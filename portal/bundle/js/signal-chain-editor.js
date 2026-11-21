@@ -16,6 +16,7 @@ import {
     slot,
     toPosition,
 } from './signal-chain.js';
+import { displays } from './signal-chain-displays.js';
 
 const same = (a, b) => (isNumber(a) && isNumber(b) ? Math.abs(a - b) < 1e-9 : a === b);
 const nudgeKeys = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 1, PageDown: -1 };
@@ -27,6 +28,15 @@ const faderTicks = [
     [0.5, '−30'],
     [0, 'off'],
 ];
+
+function svgPoint(svg, event) {
+    const rect = svg.getBoundingClientRect();
+    const box = svg.viewBox.baseVal;
+    return {
+        x: ((event.clientX - rect.left) * box.width) / rect.width,
+        y: ((event.clientY - rect.top) * box.height) / rect.height,
+    };
+}
 
 function point(angle, radius) {
     const radians = (angle * Math.PI) / 180;
@@ -43,6 +53,7 @@ export function signalChainEditor(chain) {
     return {
         chain,
         kinds,
+        displays,
         noiseColors,
         maxEffects,
         addKind: kinds[0].kind,
@@ -207,12 +218,55 @@ export function signalChainEditor(chain) {
             this.setValue(this.drag.effect, this.drag.spec, fromPosition(this.drag.spec, position));
         },
 
+        displaySvg(effect, index) {
+            const prefix = `${index}.`;
+            const hot = this.hot?.startsWith(prefix) ? `${effect.kind}.${this.hot.slice(prefix.length)}` : null;
+            return displays[effect.kind].draw(effect.params, hot);
+        },
+
+        startHandleDrag(event, effect, index) {
+            if (event.button !== 0) {
+                return;
+            }
+            const target = event.currentTarget;
+            const display = displays[effect.kind];
+            const position = svgPoint(target, event);
+            const id = event.target.closest('[data-handle]')?.dataset.handle ?? display.pick(position, effect.params);
+            if (!id) {
+                return;
+            }
+            event.preventDefault();
+            target.setPointerCapture(event.pointerId);
+            const key = id.slice(effect.kind.length + 1);
+            const spec = kindOf(effect).controls.find((control) => control.key === key);
+            this.drag = {
+                effect,
+                spec,
+                id,
+                display,
+                target,
+                start: { y: position.y, value: this.value(effect, spec) },
+            };
+            this.hot = slot(index, key);
+            this.moveHandle(event);
+        },
+
+        moveHandle(event) {
+            const { effect, spec, id, display, target, start } = this.drag;
+            const position = svgPoint(target, event);
+            this.setValue(effect, spec, display.drag(id, position, effect.params, start));
+        },
+
         moveDrag(event) {
             if (!this.drag) {
                 return;
             }
             if (this.drag.fader) {
                 this.moveFader(event);
+                return;
+            }
+            if (this.drag.display) {
+                this.moveHandle(event);
                 return;
             }
             const fine = event.shiftKey ? 0.1 : 1;

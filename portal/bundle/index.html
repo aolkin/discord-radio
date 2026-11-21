@@ -561,6 +561,27 @@
                                                     </button>
                                                 </div>
                                                 <div class="chain-module-body">
+                                                    <template x-if="displays[effect.kind]">
+                                                        <div class="chain-display">
+                                                            <svg
+                                                                class="chain-screen"
+                                                                role="img"
+                                                                aria-label="Effect display"
+                                                                x-bind:view-box.camel="'0 0 320 ' + displays[effect.kind].height"
+                                                                :aria-label="displays[effect.kind].label"
+                                                                x-html="displaySvg(effect, index)"
+                                                                @pointerdown="startHandleDrag($event, effect, index)"
+                                                                @pointermove="moveDrag($event)"
+                                                                @pointerup="endDrag()"
+                                                                @pointercancel="endDrag()"
+                                                            ></svg>
+                                                            <span
+                                                                class="chain-note"
+                                                                x-show="displays[effect.kind].note(effect.params)"
+                                                                x-text="displays[effect.kind].note(effect.params)"
+                                                            ></span>
+                                                        </div>
+                                                    </template>
                                                     <div
                                                         class="chain-controls"
                                                         :class="kindOf(effect).faders && 'chain-faders'"
