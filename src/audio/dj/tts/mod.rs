@@ -1,4 +1,4 @@
-mod hex;
+mod digits;
 
 use crate::bucket::FileResolver;
 use anyhow::Context;
@@ -14,15 +14,20 @@ use std::time::Duration;
     Eq,
     PartialOrd,
     Ord,
+    Hash,
     Serialize,
     Deserialize,
     strum::Display,
+    poise::ChoiceParameter,
 )]
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 pub enum TtsEncoding {
     #[default]
+    #[name = "hex"]
     Hex,
+    #[name = "base36"]
+    Base36,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,7 +59,8 @@ trait Encoder {
 impl TtsEncoding {
     fn encoder(self) -> &'static dyn Encoder {
         match self {
-            Self::Hex => &hex::Hex,
+            Self::Hex => &digits::HEX,
+            Self::Base36 => &digits::BASE36,
         }
     }
 

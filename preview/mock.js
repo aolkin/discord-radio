@@ -406,16 +406,17 @@
             /^\/api\/files$/,
             (_match, { query }) => {
                 const key = query.get('key') ?? '';
-                const folderUsed = (defaults) => {
-                    const folder = defaults?.tts_config?.audio_folders?.hex;
-                    return folder?.startsWith('s3://') && key.startsWith(folder.slice('s3://'.length));
-                };
+                const inFolder = (folder) => folder?.startsWith('s3://') && key.startsWith(folder.slice('s3://'.length));
+                const folderUsed = (defaults) =>
+                    Object.values(defaults?.tts_config?.audio_folders ?? {}).some(inFolder);
                 const references = [
                     ...Object.values(store.registries.pools)
                         .filter(
                             (pool) =>
                                 folderUsed(pool.segment_defaults) ||
-                                pool.entries.some((entry) => entry.filename === `s3://${key}`),
+                                pool.entries.some(
+                                    (entry) => entry.filename === `s3://${key}` || inFolder(entry.audio_folder),
+                                ),
                         )
                         .map((pool) => `pool "${pool.name}"`),
                     ...Object.values(store.registries['dj-configs'])
@@ -435,14 +436,15 @@
         ],
         [
             'GET',
-            /^\/api\/tts-audio-folder\/hex$/,
-            (_match, { query }) => {
-                const requested = query.get('folder') ?? store.ttsFolderCheck.folder;
+            /^\/api\/tts-audio-folder\/(hex|base36)$/,
+            ([, encoding], { query }) => {
+                const requested = query.get('folder') ?? `audio/${encoding}/`;
                 const folder = requested.endsWith('/') ? requested : `${requested}/`;
                 if (folder === 'audio/complete/') {
                     return respond({ folder, missing_files: [] });
                 }
-                return respond({ ...store.ttsFolderCheck, folder });
+                const missing = store.ttsFolderCheck.missing_files.map((name) => name.replace('hex_', `${encoding}_`));
+                return respond({ folder, missing_files: missing });
             },
         ],
         [

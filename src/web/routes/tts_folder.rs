@@ -27,7 +27,7 @@ pub async fn check_tts_folder(
         params
             .folder
             .as_deref()
-            .unwrap_or(&bot_state.hex_audio_folder),
+            .unwrap_or_else(|| bot_state.tts_audio_folder(encoding)),
     );
     let location = folder.strip_prefix("s3://").unwrap_or(&folder);
     if !is_plain_path(location) {
