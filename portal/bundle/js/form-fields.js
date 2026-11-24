@@ -87,7 +87,7 @@ const segmentDefaultsFields = [
     { key: 'announcements', label: 'Announcements', type: 'strings' },
 ];
 
-export const ttsEncodings = ['hex'];
+export const ttsEncodings = ['hex', 'morse'];
 
 const folderKey = (encoding) => `${encoding}_audio_folder`;
 
