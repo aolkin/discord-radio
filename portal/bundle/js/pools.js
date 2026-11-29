@@ -187,7 +187,7 @@ export function pools() {
                     let warning;
                     try {
                         const query = folder === '' ? '' : `?folder=${encodeURIComponent(folder)}`;
-                        const response = await apiRequest(`/api/tts-audio-folders/hex${query}`, {
+                        const response = await apiRequest(`/api/tts-audio-folder/hex${query}`, {
                             errorMessage: bodyOrStatus,
                         });
                         warning = ttsFolderWarning(await response.json());

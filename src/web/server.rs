@@ -136,8 +136,8 @@ pub async fn run_web_server(bot_state: Data, port: u16, bot_name: &str) -> anyho
             get(routes::files::browse_files).delete(routes::files::delete_file),
         )
         .route(
-            "/api/tts-audio-folders/{encoding}",
-            get(routes::tts_folders::check_tts_folder),
+            "/api/tts-audio-folder/{encoding}",
+            get(routes::tts_folder::check_tts_folder),
         )
         .route(
             "/api/files/upload",

@@ -34,7 +34,7 @@
                 loadJson('voice-channels.json'),
                 loadJson('bot-profile.json'),
                 loadJson('files/tracks.json'),
-                loadJson('tts-audio-folders.json'),
+                loadJson('tts-audio-folder.json'),
                 loadJson('logs/members.json'),
                 loadJson('logs/dj.json'),
                 ...modes.map((mode) => loadJson(`snapshots/playing-${mode}.json`)),
@@ -435,7 +435,7 @@
         ],
         [
             'GET',
-            /^\/api\/tts-audio-folders\/hex$/,
+            /^\/api\/tts-audio-folder\/hex$/,
             (_match, { query }) => {
                 const requested = query.get('folder') ?? store.ttsFolderCheck.folder;
                 const folder = requested.endsWith('/') ? requested : `${requested}/`;

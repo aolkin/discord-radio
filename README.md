@@ -111,7 +111,7 @@ Signal presets (`/api/signal-presets`), DJ configs (`/api/dj-configs`) and pools
 
 `DELETE /api/files?key=tracks/name.ogg` removes one file from object storage (the portal file browser has a delete action per file). It returns 409, listing the pools and DJ configs that reference the file, and 404 when the file does not exist.
 
-`GET /api/tts-audio-folders/{encoding}` checks the audio folder of one TTS encoding (`hex` is the only one) the way playback resolves it and reports which `hex_<char>.wav` files are missing. The optional `folder` parameter names the folder to check; without it, the check covers `HEX_AUDIO_FOLDER`.
+`GET /api/tts-audio-folder/{encoding}` checks the audio folder of one TTS encoding (`hex` is the only one) the way playback resolves it and reports which `hex_<char>.wav` files are missing. The optional `folder` parameter names the folder to check; without it, the check covers `HEX_AUDIO_FOLDER`.
 
 ## Commands
 
