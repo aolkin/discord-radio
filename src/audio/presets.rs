@@ -1,12 +1,21 @@
 use crate::bucket::registry::{JsonRegistry, RegistryEntry};
-use anyhow::bail;
+use anyhow::anyhow;
 use serde::{Deserialize, Serialize};
 
-#[derive(Deserialize, Serialize, Clone, Debug)]
+const BANDPASS_HZ: (f32, f32) = (20.0, 20000.0);
+const DROPOUT_MS: (f32, f32) = (0.0, 2000.0);
+
+#[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
 pub struct SignalParameters {
+    #[garde(skip)]
     pub name: String,
 
+    #[garde(
+        range(min = BANDPASS_HZ.0, max = BANDPASS_HZ.1),
+        custom(below("bandpass_high", self.bandpass_high))
+    )]
     pub bandpass_low: f32,
+    #[garde(range(min = BANDPASS_HZ.0, max = BANDPASS_HZ.1))]
     pub bandpass_high: f32,
 
     /// Noise levels (0.0-2.0) use perceptual (dB-based) scaling:
@@ -14,20 +23,53 @@ pub struct SignalParameters {
     /// - 0.5 = moderate (-30dB)
     /// - 1.0 = reference level (0dB)
     /// - 2.0 = boosted (+18dB)
+    #[garde(range(min = 0.0, max = 2.0))]
     pub white_noise_level: f32,
+    #[garde(range(min = 0.0, max = 2.0))]
     pub pink_noise_level: f32,
+    #[garde(range(min = 0.0, max = 2.0))]
     pub brown_noise_level: f32,
 
+    #[garde(range(min = 0.0, max = 1.0))]
     pub tremolo_depth: f32,
+    #[garde(range(min = 0.0, max = 20.0))]
     pub tremolo_rate: f32,
+    #[garde(range(min = 0.0, max = 1.0))]
     pub tremolo_jitter: f32,
 
+    #[garde(range(min = 0.0, max = 100.0))]
     pub clip_pregain: f32,
+    #[garde(range(min = 0.0, max = 2.0))]
     pub clip_threshold: f32,
+    #[garde(range(min = 1, max = 16))]
     pub bitcrush_bits: Option<u8>,
 
+    #[garde(range(min = 0.0, max = 1.0))]
     pub dropout_probability: f32,
+    #[garde(custom(dropout_duration))]
     pub dropout_duration_ms: (f32, f32),
+}
+
+fn below(field: &'static str, limit: f32) -> impl FnOnce(&f32, &()) -> garde::Result {
+    move |value, _| {
+        if *value >= limit {
+            return Err(garde::Error::new(format!("not below {field} ({limit})")));
+        }
+        Ok(())
+    }
+}
+
+fn dropout_duration((shortest, longest): &(f32, f32), _: &()) -> garde::Result {
+    let (min, max) = DROPOUT_MS;
+    if !(min..=max).contains(shortest) || !(min..=max).contains(longest) {
+        return Err(garde::Error::new(format!(
+            "lower than {min} or greater than {max}"
+        )));
+    }
+    if shortest > longest {
+        return Err(garde::Error::new("min greater than max"));
+    }
+    Ok(())
 }
 
 impl SignalParameters {
@@ -64,54 +106,6 @@ impl SignalParameters {
     }
 }
 
-const BANDPASS_HZ: (f32, f32) = (20.0, 20000.0);
-const NOISE_LEVEL: (f32, f32) = (0.0, 2.0);
-const UNIT: (f32, f32) = (0.0, 1.0);
-const TREMOLO_RATE_HZ: (f32, f32) = (0.0, 20.0);
-const CLIP_PREGAIN: (f32, f32) = (0.0, 100.0);
-const CLIP_THRESHOLD: (f32, f32) = (0.0, 2.0);
-const BITCRUSH_BITS: (u8, u8) = (1, 16);
-const DROPOUT_MS: (f32, f32) = (0.0, 2000.0);
-
-fn check(field: &str, value: f32, (min, max): (f32, f32)) -> anyhow::Result<()> {
-    if !(min..=max).contains(&value) {
-        bail!("{field} must be between {min} and {max}, got {value}");
-    }
-    Ok(())
-}
-
-impl SignalParameters {
-    fn check_limits(&self) -> anyhow::Result<()> {
-        check("bandpass_low", self.bandpass_low, BANDPASS_HZ)?;
-        check("bandpass_high", self.bandpass_high, BANDPASS_HZ)?;
-        if self.bandpass_low >= self.bandpass_high {
-            bail!("bandpass_low must be below bandpass_high");
-        }
-        check("white_noise_level", self.white_noise_level, NOISE_LEVEL)?;
-        check("pink_noise_level", self.pink_noise_level, NOISE_LEVEL)?;
-        check("brown_noise_level", self.brown_noise_level, NOISE_LEVEL)?;
-        check("tremolo_depth", self.tremolo_depth, UNIT)?;
-        check("tremolo_rate", self.tremolo_rate, TREMOLO_RATE_HZ)?;
-        check("tremolo_jitter", self.tremolo_jitter, UNIT)?;
-        check("clip_pregain", self.clip_pregain, CLIP_PREGAIN)?;
-        check("clip_threshold", self.clip_threshold, CLIP_THRESHOLD)?;
-        if let Some(bits) = self.bitcrush_bits {
-            let (min, max) = BITCRUSH_BITS;
-            if !(min..=max).contains(&bits) {
-                bail!("bitcrush_bits must be between {min} and {max}, got {bits}");
-            }
-        }
-        check("dropout_probability", self.dropout_probability, UNIT)?;
-        let (shortest, longest) = self.dropout_duration_ms;
-        check("dropout_duration_ms min", shortest, DROPOUT_MS)?;
-        check("dropout_duration_ms max", longest, DROPOUT_MS)?;
-        if shortest > longest {
-            bail!("dropout_duration_ms min must not exceed max");
-        }
-        Ok(())
-    }
-}
-
 impl RegistryEntry for SignalParameters {
     const KIND: &'static str = "signal preset";
     const DEFAULTS: &'static [&'static str] = &[
@@ -129,7 +123,8 @@ impl RegistryEntry for SignalParameters {
     }
 
     fn validate(&self) -> anyhow::Result<()> {
-        self.check_limits()
+        garde::Validate::validate(self)
+            .map_err(|report| anyhow!(report.to_string().trim_end().to_owned()))
     }
 }
 
