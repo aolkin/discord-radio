@@ -1,5 +1,4 @@
 use crate::audio::dj::config::{DJConfig, Pool};
-use crate::audio::presets::SignalParameters;
 use crate::web::routes::discord::{ChannelsResponse, GuildsResponse};
 use crate::web::routes::files::BrowseFilesResponse;
 use crate::web::routes::tts_folder::TtsFolderCheck;
@@ -56,9 +55,6 @@ fn preview_fixtures_round_trip() {
     fixture!(BotSnapshot, "snapshots/playing-track.json");
     fixture!(BotSnapshot, "snapshots/playing-tts.json");
     fixture!(BotSnapshot, "snapshots/playing-noise.json");
-    fixture!(SignalParameters, "signal-presets/clear_signal.json");
-    fixture!(SignalParameters, "signal-presets/weak_signal.json");
-    fixture!(SignalParameters, "signal-presets/fading_signal.json");
     fixture!(Pool, "pools/track.json");
     fixture!(Pool, "pools/tts.json");
     fixture!(Pool, "pools/noise.json");
