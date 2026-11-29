@@ -54,11 +54,16 @@ impl RadioEffectChain {
     }
 
     pub fn update_preset(&mut self, preset: &SignalParameters) {
+        // During a fade the preset is an interpolated one: an effect leaving the preset stays in
+        // the list until it reaches neutral, and a name that changes kind appears twice (old kind
+        // fading out, new kind fading in), so the chain mirrors the list instead of tracking fades.
         let mut previous = std::mem::take(&mut self.effects);
         self.effects = preset
             .effects
             .iter()
             .map(|EffectEntry { name, effect }| {
+                // Reusing the processor keeps its state (filter history, LFO phase, noise
+                // source), so a param change does not click; anything left unclaimed is dropped.
                 let reused = previous
                     .iter_mut()
                     .position(|(old_name, processor)| {
