@@ -1,6 +1,6 @@
 use crate::audio::dsp::{Effect, FrameProcessor};
 use crate::audio::helpers::perceptual_level_to_amplitude;
-use crate::audio::presets::Lerp;
+use crate::audio::lerp::Lerp;
 use rand::{RngExt, rngs::StdRng};
 use serde::{Deserialize, Serialize};
 

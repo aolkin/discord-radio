@@ -4,6 +4,7 @@ use crate::audio::dsp::effects::dropout::DropoutParams;
 use crate::audio::dsp::effects::noise::NoiseParams;
 use crate::audio::dsp::effects::tremolo::TremoloParams;
 use crate::audio::dsp::filter::{FILTER_HZ, FilterParams};
+use crate::audio::lerp::Lerp;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, is_valid_name};
 use anyhow::anyhow;
 use serde::{Deserialize, Serialize};
@@ -90,34 +91,6 @@ fn unique_names(effects: &[EffectEntry], _: &()) -> garde::Result {
         None => Ok(()),
     }
 }
-
-pub trait Lerp {
-    fn lerp(&self, other: &Self, t: f32) -> Self;
-}
-
-impl Lerp for f32 {
-    fn lerp(&self, other: &Self, t: f32) -> Self {
-        self * (1.0 - t) + other * t
-    }
-}
-
-macro_rules! lerp_struct {
-    (
-        $(#[$meta:meta])*
-        pub struct $name:ident { $($(#[$field_meta:meta])* pub $field:ident: $type:ty,)* }
-    ) => {
-        $(#[$meta])*
-        pub struct $name { $($(#[$field_meta])* pub $field: $type,)* }
-
-        impl $crate::audio::presets::Lerp for $name {
-            fn lerp(&self, other: &Self, t: f32) -> Self {
-                Self { $($field: self.$field.lerp(&other.$field, t),)* }
-            }
-        }
-    };
-}
-
-pub(crate) use lerp_struct;
 
 impl EffectParams {
     fn neutral(&self) -> Self {

@@ -1,5 +1,5 @@
 use crate::audio::dsp::{Effect, FrameProcessor};
-use crate::audio::presets::Lerp;
+use crate::audio::lerp::Lerp;
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]

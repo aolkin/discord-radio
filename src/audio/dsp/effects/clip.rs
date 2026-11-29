@@ -1,5 +1,5 @@
 use crate::audio::dsp::{Effect, FrameProcessor};
-use crate::audio::presets::lerp_struct;
+use crate::audio::lerp::lerp_struct;
 use serde::{Deserialize, Serialize};
 
 lerp_struct! {

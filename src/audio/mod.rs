@@ -4,6 +4,7 @@ pub mod dj;
 pub mod dsp;
 pub mod duration;
 pub mod helpers;
+pub mod lerp;
 pub mod presets;
 pub mod processing;
 pub mod tracks;

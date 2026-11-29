@@ -1,6 +1,6 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::dsp::{Effect, FrameProcessor};
-use crate::audio::presets::lerp_struct;
+use crate::audio::lerp::lerp_struct;
 use rand::{RngExt, rngs::StdRng};
 use serde::{Deserialize, Serialize};
 

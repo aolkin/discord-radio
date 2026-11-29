@@ -1,5 +1,5 @@
 use crate::audio::SAMPLE_RATE;
-use crate::audio::presets::lerp_struct;
+use crate::audio::lerp::lerp_struct;
 use biquad::{Biquad, Coefficients, DirectForm1, ToHertz, Type};
 use serde::{Deserialize, Serialize};
 
