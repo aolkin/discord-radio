@@ -1,3 +1,4 @@
+use crate::audio::SAMPLE_RATE;
 use crate::audio::processing::processor::AudioProcessor;
 use crate::logging::LogThrottle;
 use async_trait::async_trait;
@@ -10,7 +11,6 @@ use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
 use tracing::Span;
 
-const SAMPLE_RATE: u32 = 48000;
 const CHANNELS: u16 = 2;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
 
@@ -155,7 +155,7 @@ impl AudioChannelReader {
                 // Check if we took too long to generate audio
                 let total_generation_ms = generation_start.elapsed().as_secs_f64() * 1000.0;
                 let expected_duration_ms =
-                    (CHUNKS_TO_GENERATE * CHUNK_FRAMES) as f64 / 48000.0 * 1000.0;
+                    (CHUNKS_TO_GENERATE * CHUNK_FRAMES) as f64 / SAMPLE_RATE as f64 * 1000.0;
                 if total_generation_ms > expected_duration_ms
                     && let Some(suppressed) = self.slow_warnings.allow()
                 {

@@ -1,3 +1,4 @@
+use crate::audio::SAMPLE_RATE;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -92,7 +93,6 @@ pub enum TrackCommand {
 #[derive(Clone, Debug)]
 pub struct TrackHandle {
     pub id: TrackId,
-    sample_rate: u32,
     played_frames: Arc<AtomicU64>,
     commands: mpsc::Sender<TrackCommand>,
 }
@@ -113,7 +113,7 @@ impl TrackHandle {
     /// Total frames played, including loops.
     pub fn elapsed(&self) -> Duration {
         Duration::from_secs_f64(
-            self.played_frames.load(Ordering::Relaxed) as f64 / f64::from(self.sample_rate),
+            self.played_frames.load(Ordering::Relaxed) as f64 / f64::from(SAMPLE_RATE),
         )
     }
 }
@@ -191,15 +191,15 @@ impl MixerTrack {
         }
     }
 
-    fn apply_commands(&mut self, sample_rate: u32) {
+    fn apply_commands(&mut self) {
         while let Ok(command) = self.commands.try_recv() {
-            self.apply(command, sample_rate);
+            self.apply(command);
         }
     }
 
-    fn apply(&mut self, command: TrackCommand, sample_rate: u32) {
+    fn apply(&mut self, command: TrackCommand) {
         let frames =
-            |duration: Duration| (duration.as_secs_f64() * f64::from(sample_rate)).round() as u64;
+            |duration: Duration| (duration.as_secs_f64() * f64::from(SAMPLE_RATE)).round() as u64;
         match command {
             TrackCommand::SetVolume { volume, fade, at } => self.add_keyframe(
                 self.start_frame(at.map(frames)),
@@ -358,15 +358,13 @@ impl Drop for MixerTrack {
 pub struct Mixer {
     tracks: HashMap<TrackId, MixerTrack>,
     next_id: u64,
-    sample_rate: u32,
 }
 
 impl Mixer {
-    pub fn new(sample_rate: u32) -> Self {
+    pub fn new() -> Self {
         Self {
             tracks: HashMap::new(),
             next_id: 1,
-            sample_rate,
         }
     }
 
@@ -384,12 +382,11 @@ impl Mixer {
         let played_frames = Arc::new(AtomicU64::new(0));
         let mut track = MixerTrack::new(source, volume, played_frames.clone(), commands_rx);
         for command in commands {
-            track.apply(command, self.sample_rate);
+            track.apply(command);
         }
         self.tracks.insert(handle, track);
         TrackHandle {
             id: handle,
-            sample_rate: self.sample_rate,
             played_frames,
             commands: commands_tx,
         }
@@ -398,7 +395,7 @@ impl Mixer {
     /// Applies the edits sent through each track's [`TrackHandle`].
     pub fn drain_commands(&mut self) {
         for track in self.tracks.values_mut() {
-            track.apply_commands(self.sample_rate);
+            track.apply_commands();
         }
     }
 

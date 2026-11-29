@@ -13,7 +13,7 @@ pub struct Clip {
 impl Effect for Clip {
     type Params = ClipParams;
 
-    fn new(_sample_rate: u32, params: &ClipParams) -> Self {
+    fn new(params: &ClipParams) -> Self {
         Self { params: *params }
     }
 

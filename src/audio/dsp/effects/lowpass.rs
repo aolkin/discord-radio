@@ -8,9 +8,9 @@ pub struct Lowpass {
 impl Effect for Lowpass {
     type Params = FilterParams;
 
-    fn new(sample_rate: u32, params: &FilterParams) -> Self {
+    fn new(params: &FilterParams) -> Self {
         Self {
-            filter: StereoFilter::new(biquad::Type::LowPass, sample_rate, params.frequency),
+            filter: StereoFilter::new(biquad::Type::LowPass, params.frequency),
         }
     }
 

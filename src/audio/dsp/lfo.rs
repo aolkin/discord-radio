@@ -1,3 +1,4 @@
+use crate::audio::SAMPLE_RATE;
 use rand::{RngExt, rngs::StdRng};
 
 #[allow(clippy::upper_case_acronyms)]
@@ -6,7 +7,6 @@ pub struct LFO {
     phase_increment: f64,
     base_phase_increment: f64,
     jitter_amount: f64,
-    sample_rate: u32,
     rng: StdRng,
     frames_until_jitter: u32,
     // Amplitude jitter for tremolo effect
@@ -16,14 +16,13 @@ pub struct LFO {
 }
 
 impl LFO {
-    pub fn new(sample_rate: u32, frequency: f32, amplitude_jitter_amount: f32) -> Self {
-        let phase_increment = (frequency as f64) / (sample_rate as f64);
+    pub fn new(frequency: f32, amplitude_jitter_amount: f32) -> Self {
+        let phase_increment = (frequency as f64) / (SAMPLE_RATE as f64);
         Self {
             phase: 0.0,
             phase_increment,
             base_phase_increment: phase_increment,
             jitter_amount: 0.7,
-            sample_rate,
             rng: rand::make_rng(),
             frames_until_jitter: 0,
             amplitude_jitter_amount: amplitude_jitter_amount as f64,
@@ -33,7 +32,7 @@ impl LFO {
     }
 
     pub fn set_frequency(&mut self, frequency: f32) {
-        self.base_phase_increment = (frequency as f64) / (self.sample_rate as f64);
+        self.base_phase_increment = (frequency as f64) / (SAMPLE_RATE as f64);
         self.phase_increment = self.base_phase_increment;
     }
 
@@ -49,8 +48,7 @@ impl LFO {
             self.phase_increment = self.base_phase_increment + random_offset;
 
             let jitter_interval_ms = self.rng.random_range(50.0..=200.0);
-            self.frames_until_jitter =
-                (jitter_interval_ms / 1000.0 * self.sample_rate as f64) as u32;
+            self.frames_until_jitter = (jitter_interval_ms / 1000.0 * SAMPLE_RATE as f64) as u32;
         } else {
             self.frames_until_jitter -= 1;
         }
@@ -65,7 +63,7 @@ impl LFO {
             // Update amplitude jitter at a different rate (30-150ms intervals)
             let amplitude_jitter_interval_ms = self.rng.random_range(30.0..=150.0);
             self.frames_until_amplitude_jitter =
-                (amplitude_jitter_interval_ms / 1000.0 * self.sample_rate as f64) as u32;
+                (amplitude_jitter_interval_ms / 1000.0 * SAMPLE_RATE as f64) as u32;
         } else {
             self.frames_until_amplitude_jitter -= 1;
         }

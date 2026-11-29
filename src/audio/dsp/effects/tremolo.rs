@@ -16,9 +16,9 @@ pub struct Tremolo {
 impl Effect for Tremolo {
     type Params = TremoloParams;
 
-    fn new(sample_rate: u32, params: &TremoloParams) -> Self {
+    fn new(params: &TremoloParams) -> Self {
         Self {
-            lfo: LFO::new(sample_rate, params.rate, params.jitter),
+            lfo: LFO::new(params.rate, params.jitter),
             depth: params.depth,
         }
     }

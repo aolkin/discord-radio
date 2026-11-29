@@ -1,3 +1,4 @@
+use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::convert::convert_upload;
 use crate::bucket::cache::ObjectInfo;
 use crate::bucket::registry::is_valid_name;
@@ -12,7 +13,6 @@ use serde::{Deserialize, Serialize};
 
 const AUDIO_ROOT: &str = "tracks/";
 const IMAGE_ROOT: &str = "images/";
-const REQUIRED_SAMPLE_RATE: u32 = 48000;
 pub const MAX_UPLOAD_BYTES: usize = 100 * 1024 * 1024;
 
 /// The root that `prefix` sits under, if `prefix` is a valid folder to upload
@@ -112,7 +112,7 @@ pub async fn upload_file(
         };
         let check_bytes = bytes.to_vec();
         let converted = tokio::task::spawn_blocking(move || {
-            convert_upload(check_bytes, extension, REQUIRED_SAMPLE_RATE)
+            convert_upload(check_bytes, extension, SAMPLE_RATE)
         })
         .await
         .context("Sample rate conversion failed to run")?

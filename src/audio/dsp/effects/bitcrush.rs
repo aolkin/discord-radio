@@ -12,7 +12,7 @@ pub struct Bitcrush {
 impl Effect for Bitcrush {
     type Params = BitcrushParams;
 
-    fn new(_sample_rate: u32, params: &BitcrushParams) -> Self {
+    fn new(params: &BitcrushParams) -> Self {
         Self { params: *params }
     }
 

@@ -24,7 +24,7 @@ pub struct Noise {
 impl Effect for Noise {
     type Params = NoiseParams;
 
-    fn new(_sample_rate: u32, params: &NoiseParams) -> Self {
+    fn new(params: &NoiseParams) -> Self {
         Self {
             color: params.color,
             source: NoiseSource::new(params.color),

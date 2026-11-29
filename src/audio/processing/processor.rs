@@ -1,3 +1,4 @@
+use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::opus_encoder::OpusEncoder;
 use crate::audio::dsp::FrameProcessor;
 use crate::audio::dsp::chain::RadioEffectChain;
@@ -9,7 +10,6 @@ use std::time::{Duration, Instant};
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::{RwLock, broadcast};
 
-const SAMPLE_RATE: u32 = 48000;
 const FRAME_SIZE: usize = 960; // 20ms at 48kHz
 
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
@@ -64,8 +64,8 @@ pub struct AudioProcessor {
 
 impl AudioProcessor {
     pub fn new(initial_preset: SignalParameters) -> Self {
-        let mixer = Mixer::new(SAMPLE_RATE);
-        let dsp_chain = RadioEffectChain::new(SAMPLE_RATE, &initial_preset);
+        let mixer = Mixer::new();
+        let dsp_chain = RadioEffectChain::new(&initial_preset);
         let opus_encoder = OpusEncoder::default();
 
         Self {

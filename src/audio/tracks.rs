@@ -1,3 +1,4 @@
+use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::decoder::SymphoniaSource;
 use crate::audio::processing::mixer::{
     AudioSource, StopReason, TrackCallback, TrackCommand, TrackHandle, TrackId,
@@ -426,7 +427,7 @@ pub fn open_track_source(
     path: &str,
     start_position: Option<Duration>,
 ) -> anyhow::Result<Box<dyn AudioSource>> {
-    let mut source = SymphoniaSource::from_file(path, 48000)?;
+    let mut source = SymphoniaSource::from_file(path, SAMPLE_RATE)?;
     if let Some(pos) = start_position {
         source.seek(pos)?;
     }
