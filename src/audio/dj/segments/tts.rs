@@ -34,12 +34,8 @@ pub struct TtsMessageDefaults {
     pub loop_max: u32,
     #[serde(default)]
     pub encoding: TtsEncoding,
-    #[serde(
-        default,
-        skip_serializing_if = "BTreeMap::is_empty",
-        deserialize_with = "deserialize_audio_folders"
-    )]
-    pub audio_folders: BTreeMap<TtsEncoding, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub audio_folders: BTreeMap<TtsEncoding, AudioFolder>,
 }
 
 impl Default for TtsMessageDefaults {
@@ -75,8 +71,8 @@ pub struct TtsMessageEntry {
     pub loop_min: Option<u32>,
     pub loop_max: Option<u32>,
     pub encoding: Option<TtsEncoding>,
-    #[serde(default, deserialize_with = "deserialize_audio_folder")]
-    pub audio_folder: Option<String>,
+    #[serde(default)]
+    pub audio_folder: Option<AudioFolder>,
     #[serde(flatten)]
     pub playback: EntryPlaybackConfig,
 }
@@ -98,22 +94,26 @@ impl Weighted for TtsMessageEntry {
 #[derive(Clone, Debug, Default)]
 pub struct TtsOverrides {
     pub encoding: Option<TtsEncoding>,
-    pub audio_folder: Option<String>,
+    pub audio_folder: Option<AudioFolder>,
 }
 
-fn deserialize_audio_folder<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<String>, D::Error> {
-    Ok(Option::<String>::deserialize(deserializer)?.map(|folder| with_trailing_slash(&folder)))
+#[derive(Serialize, Clone, Debug, PartialEq, Eq, Hash)]
+#[serde(transparent)]
+pub struct AudioFolder(String);
+
+impl<'de> Deserialize<'de> for AudioFolder {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self(with_trailing_slash(&String::deserialize(
+            deserializer,
+        )?)))
+    }
 }
 
-fn deserialize_audio_folders<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<BTreeMap<TtsEncoding, String>, D::Error> {
-    Ok(BTreeMap::<TtsEncoding, String>::deserialize(deserializer)?
-        .into_iter()
-        .map(|(encoding, folder)| (encoding, with_trailing_slash(&folder)))
-        .collect())
+impl Deref for AudioFolder {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.0
+    }
 }
 
 fn encode_message(encoding: TtsEncoding, folder: &str, message: &str) -> EncodedMessage {
@@ -180,7 +180,7 @@ impl TtsSegment {
         let folder = overrides
             .audio_folder
             .as_deref()
-            .or_else(|| defaults.audio_folders.get(&encoding).map(String::as_str))
+            .or_else(|| defaults.audio_folders.get(&encoding).map(Deref::deref))
             .unwrap_or_else(|| bot_state.tts_audio_folder(encoding));
         let encoded = encode_message(encoding, folder, &message);
         let playback_config = segment_defaults.playback_config(EntryPlaybackConfig {

@@ -1,4 +1,6 @@
+mod base36;
 mod digits;
+mod hex;
 
 use crate::bucket::FileResolver;
 use anyhow::Context;
@@ -59,8 +61,8 @@ trait Encoder {
 impl TtsEncoding {
     fn encoder(self) -> &'static dyn Encoder {
         match self {
-            Self::Hex => &digits::HEX,
-            Self::Base36 => &digits::BASE36,
+            Self::Hex => &hex::Hex,
+            Self::Base36 => &base36::Base36,
         }
     }
 
