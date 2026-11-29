@@ -1,6 +1,4 @@
 {
-  "hex": {
-    "folder": "audio/hex/",
-    "missing_files": ["hex_E.wav", "hex_F.wav"]
-  }
+  "folder": "audio/hex/",
+  "missing_files": ["hex_E.wav", "hex_F.wav"]
 }

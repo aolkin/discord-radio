@@ -4,9 +4,13 @@ use crate::state::Data;
 use crate::web::error::ApiError;
 use crate::web::routes::files::is_plain_path;
 use axum::Json as AxumJson;
-use axum::extract::{Query, State};
+use axum::extract::{Path, Query, State};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+
+#[derive(Debug, Deserialize)]
+pub struct TtsFolderParams {
+    pub folder: Option<String>,
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct TtsFolderCheck {
@@ -14,34 +18,28 @@ pub struct TtsFolderCheck {
     pub missing_files: Vec<String>,
 }
 
-pub async fn check_tts_folders(
+pub async fn check_tts_folder(
     State(bot_state): State<Data>,
-    Query(overrides): Query<BTreeMap<TtsEncoding, String>>,
-) -> Result<AxumJson<BTreeMap<TtsEncoding, TtsFolderCheck>>, ApiError> {
-    let mut checks = BTreeMap::new();
-    for encoding in [TtsEncoding::Hex] {
-        let folder = with_trailing_slash(
-            overrides
-                .get(&encoding)
-                .unwrap_or(&bot_state.hex_audio_folder),
-        );
-        let location = folder.strip_prefix("s3://").unwrap_or(&folder);
-        if !is_plain_path(location) {
-            return Err(ApiError::bad_request(format!(
-                "Invalid {} audio folder {folder:?}",
-                encoding.name()
-            )));
-        }
-        let missing_files = list_missing_files(&bot_state.file_resolver, encoding, &folder)
-            .await
-            .map_err(ApiError::object_store)?;
-        checks.insert(
-            encoding,
-            TtsFolderCheck {
-                folder,
-                missing_files,
-            },
-        );
+    Path(encoding): Path<TtsEncoding>,
+    Query(params): Query<TtsFolderParams>,
+) -> Result<AxumJson<TtsFolderCheck>, ApiError> {
+    let folder = with_trailing_slash(
+        params
+            .folder
+            .as_deref()
+            .unwrap_or(&bot_state.hex_audio_folder),
+    );
+    let location = folder.strip_prefix("s3://").unwrap_or(&folder);
+    if !is_plain_path(location) {
+        return Err(ApiError::bad_request(format!(
+            "Invalid {encoding} audio folder {folder:?}"
+        )));
     }
-    Ok(AxumJson(checks))
+    let missing_files = list_missing_files(&bot_state.file_resolver, encoding, &folder)
+        .await
+        .map_err(ApiError::object_store)?;
+    Ok(AxumJson(TtsFolderCheck {
+        folder,
+        missing_files,
+    }))
 }

@@ -435,14 +435,14 @@
         ],
         [
             'GET',
-            /^\/api\/tts-audio-folders$/,
+            /^\/api\/tts-audio-folders\/hex$/,
             (_match, { query }) => {
-                const requested = query.get('hex') ?? store.ttsFolderCheck.hex.folder;
+                const requested = query.get('folder') ?? store.ttsFolderCheck.folder;
                 const folder = requested.endsWith('/') ? requested : `${requested}/`;
                 if (folder === 'audio/complete/') {
-                    return respond({ hex: { folder, missing_files: [] } });
+                    return respond({ folder, missing_files: [] });
                 }
-                return respond({ hex: { ...store.ttsFolderCheck.hex, folder } });
+                return respond({ ...store.ttsFolderCheck, folder });
             },
         ],
         [

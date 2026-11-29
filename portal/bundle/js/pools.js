@@ -186,11 +186,11 @@ export function pools() {
                 async () => {
                     let warning;
                     try {
-                        const query = folder === '' ? '' : `?hex=${encodeURIComponent(folder)}`;
-                        const response = await apiRequest(`/api/tts-audio-folders${query}`, {
+                        const query = folder === '' ? '' : `?folder=${encodeURIComponent(folder)}`;
+                        const response = await apiRequest(`/api/tts-audio-folders/hex${query}`, {
                             errorMessage: bodyOrStatus,
                         });
-                        warning = ttsFolderWarning((await response.json()).hex);
+                        warning = ttsFolderWarning(await response.json());
                     } catch (error) {
                         warning = `Could not check the hex audio folder: ${error.message}`;
                     }

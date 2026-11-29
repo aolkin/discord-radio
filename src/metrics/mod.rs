@@ -151,7 +151,7 @@ impl BotMetrics {
             loops,
             &[
                 KeyValue::new("guild_id", guild_id.to_string()),
-                KeyValue::new("encoding", encoding.name()),
+                KeyValue::new("encoding", encoding.to_string()),
             ],
         );
     }

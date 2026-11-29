@@ -1,5 +1,4 @@
 use crate::audio::dj::config::{DJConfig, Pool};
-use crate::audio::dj::tts::TtsEncoding;
 use crate::audio::presets::SignalParameters;
 use crate::web::routes::discord::{ChannelsResponse, GuildsResponse};
 use crate::web::routes::files::BrowseFilesResponse;
@@ -8,7 +7,6 @@ use crate::web::state_snapshot::BotSnapshot;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use std::collections::BTreeMap;
 
 fn contains(actual: &Value, expected: &Value) -> bool {
     match (actual, expected) {
@@ -54,7 +52,7 @@ fn preview_fixtures_round_trip() {
     fixture!(ChannelsResponse, "channels.json");
     fixture!(ChannelsResponse, "voice-channels.json");
     fixture!(BrowseFilesResponse, "files/tracks.json");
-    fixture!(BTreeMap<TtsEncoding, TtsFolderCheck>, "tts-audio-folders.json");
+    fixture!(TtsFolderCheck, "tts-audio-folders.json");
     fixture!(BotSnapshot, "snapshots/playing-track.json");
     fixture!(BotSnapshot, "snapshots/playing-tts.json");
     fixture!(BotSnapshot, "snapshots/playing-noise.json");
