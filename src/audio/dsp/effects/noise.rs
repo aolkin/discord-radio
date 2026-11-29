@@ -35,12 +35,6 @@ pub struct Noise {
     amplitude: f32,
 }
 
-impl Noise {
-    pub fn color(&self) -> NoiseColor {
-        self.color
-    }
-}
-
 impl Effect for Noise {
     type Params = NoiseParams;
 
@@ -54,6 +48,10 @@ impl Effect for Noise {
 
     fn update(&mut self, params: &NoiseParams) {
         self.amplitude = perceptual_level_to_amplitude(params.level);
+    }
+
+    fn accepts(&self, params: &NoiseParams) -> bool {
+        params.color == self.color
     }
 }
 

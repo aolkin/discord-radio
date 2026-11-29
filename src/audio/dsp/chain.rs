@@ -9,45 +9,35 @@ use crate::audio::dsp::{Effect, FrameProcessor, ambassador_impl_FrameProcessor};
 use crate::audio::presets::{EffectEntry, EffectParams, SignalParameters};
 use ambassador::Delegate;
 
-#[derive(Delegate)]
-#[delegate(FrameProcessor)]
-pub enum EffectProcessor {
-    Noise(Noise),
-    Highpass(Highpass),
-    Lowpass(Lowpass),
-    Tremolo(Tremolo),
-    Clip(Clip),
-    Bitcrush(Bitcrush),
-    Dropout(Dropout),
+macro_rules! effect_processor {
+    ($($kind:ident),* $(,)?) => {
+        #[derive(Delegate)]
+        #[delegate(FrameProcessor)]
+        pub enum EffectProcessor {
+            $($kind($kind),)*
+        }
+
+        impl EffectProcessor {
+            fn new(params: &EffectParams) -> Self {
+                match params {
+                    $(EffectParams::$kind(params) => Self::$kind($kind::new(params)),)*
+                }
+            }
+
+            fn try_update(&mut self, params: &EffectParams) -> bool {
+                match (self, params) {
+                    $((Self::$kind(effect), EffectParams::$kind(params)) if effect.accepts(params) => {
+                        effect.update(params)
+                    })*
+                    _ => return false,
+                }
+                true
+            }
+        }
+    };
 }
 
-impl EffectProcessor {
-    fn new(params: &EffectParams) -> Self {
-        match params {
-            EffectParams::Noise(p) => Self::Noise(Noise::new(p)),
-            EffectParams::Highpass(p) => Self::Highpass(Highpass::new(p)),
-            EffectParams::Lowpass(p) => Self::Lowpass(Lowpass::new(p)),
-            EffectParams::Tremolo(p) => Self::Tremolo(Tremolo::new(p)),
-            EffectParams::Clip(p) => Self::Clip(Clip::new(p)),
-            EffectParams::Bitcrush(p) => Self::Bitcrush(Bitcrush::new(p)),
-            EffectParams::Dropout(p) => Self::Dropout(Dropout::new(p)),
-        }
-    }
-
-    fn try_update(&mut self, params: &EffectParams) -> bool {
-        match (self, params) {
-            (Self::Noise(e), EffectParams::Noise(p)) if e.color() == p.color => e.update(p),
-            (Self::Highpass(e), EffectParams::Highpass(p)) => e.update(p),
-            (Self::Lowpass(e), EffectParams::Lowpass(p)) => e.update(p),
-            (Self::Tremolo(e), EffectParams::Tremolo(p)) => e.update(p),
-            (Self::Clip(e), EffectParams::Clip(p)) => e.update(p),
-            (Self::Bitcrush(e), EffectParams::Bitcrush(p)) => e.update(p),
-            (Self::Dropout(e), EffectParams::Dropout(p)) => e.update(p),
-            _ => return false,
-        }
-        true
-    }
-}
+effect_processor!(Noise, Highpass, Lowpass, Tremolo, Clip, Bitcrush, Dropout);
 
 #[derive(Clone)]
 pub struct RadioEffectChain {
