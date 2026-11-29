@@ -1,16 +1,20 @@
 use crate::audio::SAMPLE_RATE;
-use crate::audio::lerp::lerp_struct;
 use biquad::{Biquad, Coefficients, DirectForm1, ToHertz, Type};
-use serde::{Deserialize, Serialize};
 
 pub const FILTER_HZ: (f32, f32) = (20.0, 20000.0);
 
-lerp_struct! {
-    #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
-    pub struct FilterParams {
-        #[garde(range(min = FILTER_HZ.0, max = FILTER_HZ.1))]
-        pub frequency: f32,
+pub struct FilterBounds {
+    pub lowest_lowpass: f32,
+}
+
+pub fn below_lowest_lowpass(frequency: &f32, bounds: &FilterBounds) -> garde::Result {
+    if *frequency >= bounds.lowest_lowpass {
+        return Err(garde::Error::new(format!(
+            "not below the lowest lowpass frequency ({})",
+            bounds.lowest_lowpass
+        )));
     }
+    Ok(())
 }
 
 #[derive(Clone)]

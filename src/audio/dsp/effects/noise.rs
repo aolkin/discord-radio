@@ -1,3 +1,5 @@
+use crate::audio::dsp::effects::{EffectKind, EffectParams};
+use crate::audio::dsp::filter::FilterBounds;
 use crate::audio::dsp::{Effect, FrameProcessor};
 use crate::audio::helpers::perceptual_level_to_amplitude;
 use crate::audio::lerp::Lerp;
@@ -13,6 +15,7 @@ pub enum NoiseColor {
 }
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
+#[garde(context(FilterBounds))]
 pub struct NoiseParams {
     #[garde(skip)]
     pub color: NoiseColor,
@@ -137,5 +140,23 @@ impl BrownNoiseState {
         let white = self.rng.random::<f32>() * 2.0 - 1.0;
         self.last_value = (self.last_value + white * 0.02).clamp(-1.0, 1.0);
         self.last_value
+    }
+}
+
+#[typetag::serde(name = "noise")]
+impl EffectParams for NoiseParams {}
+
+impl EffectKind for NoiseParams {
+    type Processor = Noise;
+
+    fn neutral(&self) -> Self {
+        Self {
+            level: 0.0,
+            ..*self
+        }
+    }
+
+    fn fades_into(&self, other: &Self) -> bool {
+        self.color == other.color
     }
 }

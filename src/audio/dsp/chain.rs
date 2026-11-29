@@ -1,47 +1,10 @@
-use crate::audio::dsp::effects::bitcrush::Bitcrush;
-use crate::audio::dsp::effects::clip::Clip;
-use crate::audio::dsp::effects::dropout::Dropout;
-use crate::audio::dsp::effects::highpass::Highpass;
-use crate::audio::dsp::effects::lowpass::Lowpass;
-use crate::audio::dsp::effects::noise::Noise;
-use crate::audio::dsp::effects::tremolo::Tremolo;
-use crate::audio::dsp::{Effect, FrameProcessor, ambassador_impl_FrameProcessor};
-use crate::audio::presets::{EffectEntry, EffectParams, SignalParameters};
-use ambassador::Delegate;
-
-macro_rules! effect_processor {
-    ($($kind:ident),* $(,)?) => {
-        #[derive(Delegate)]
-        #[delegate(FrameProcessor)]
-        pub enum EffectProcessor {
-            $($kind($kind),)*
-        }
-
-        impl EffectProcessor {
-            fn new(params: &EffectParams) -> Self {
-                match params {
-                    $(EffectParams::$kind(params) => Self::$kind($kind::new(params)),)*
-                }
-            }
-
-            fn try_update(&mut self, params: &EffectParams) -> bool {
-                match (self, params) {
-                    $((Self::$kind(effect), EffectParams::$kind(params)) if effect.accepts(params) => {
-                        effect.update(params)
-                    })*
-                    _ => return false,
-                }
-                true
-            }
-        }
-    };
-}
-
-effect_processor!(Noise, Highpass, Lowpass, Tremolo, Clip, Bitcrush, Dropout);
+use crate::audio::dsp::FrameProcessor;
+use crate::audio::dsp::effects::EffectProcessor;
+use crate::audio::presets::{EffectEntry, SignalParameters};
 
 #[derive(Clone)]
 pub struct RadioEffectChain {
-    effects: Vec<(String, EffectProcessor)>,
+    effects: Vec<(String, Box<dyn EffectProcessor>)>,
 }
 
 impl RadioEffectChain {
@@ -67,10 +30,10 @@ impl RadioEffectChain {
                 let reused = previous
                     .iter_mut()
                     .position(|(old_name, processor)| {
-                        old_name == name && processor.try_update(effect)
+                        old_name == name && processor.try_update(&**effect)
                     })
                     .map(|index| previous.remove(index).1);
-                let processor = reused.unwrap_or_else(|| EffectProcessor::new(effect));
+                let processor = reused.unwrap_or_else(|| effect.processor());
                 (name.clone(), processor)
             })
             .collect();

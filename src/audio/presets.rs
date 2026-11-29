@@ -1,10 +1,6 @@
-use crate::audio::dsp::effects::bitcrush::BitcrushParams;
-use crate::audio::dsp::effects::clip::ClipParams;
-use crate::audio::dsp::effects::dropout::DropoutParams;
-use crate::audio::dsp::effects::noise::NoiseParams;
-use crate::audio::dsp::effects::tremolo::TremoloParams;
-use crate::audio::dsp::filter::{FILTER_HZ, FilterParams};
-use crate::audio::lerp::Lerp;
+use crate::audio::dsp::effects::EffectParams;
+use crate::audio::dsp::effects::lowpass::LowpassParams;
+use crate::audio::dsp::filter::FilterBounds;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, is_valid_name};
 use anyhow::anyhow;
 use serde::{Deserialize, Serialize};
@@ -17,59 +13,28 @@ pub struct SignalParameters {
     #[garde(
         length(max = 16),
         custom(unique_names),
-        dive(FilterBounds::of(&self.effects))
+        dive(filter_bounds(&self.effects))
     )]
     pub effects: Vec<EffectEntry>,
 }
 
-#[derive(Deserialize, Serialize, Clone, Debug, PartialEq, garde::Validate)]
+#[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
 #[garde(context(FilterBounds))]
 pub struct EffectEntry {
     #[garde(length(min = 1, max = 32), custom(registry_name))]
     pub name: String,
     #[serde(flatten)]
     #[garde(dive)]
-    pub effect: EffectParams,
+    pub effect: Box<dyn EffectParams>,
 }
 
-#[derive(Deserialize, Serialize, Clone, Debug, PartialEq, garde::Validate)]
-#[serde(tag = "kind", content = "params", rename_all = "snake_case")]
-#[garde(context(FilterBounds))]
-pub enum EffectParams {
-    Noise(#[garde(dive(()))] NoiseParams),
-    Highpass(#[garde(dive(()), custom(below_lowest_lowpass))] FilterParams),
-    Lowpass(#[garde(dive(()))] FilterParams),
-    Tremolo(#[garde(dive(()))] TremoloParams),
-    Clip(#[garde(dive(()))] ClipParams),
-    Bitcrush(#[garde(dive(()))] BitcrushParams),
-    Dropout(#[garde(dive(()))] DropoutParams),
-}
-
-pub struct FilterBounds {
-    lowest_lowpass: f32,
-}
-
-impl FilterBounds {
-    fn of(effects: &[EffectEntry]) -> Self {
-        let lowest_lowpass = effects
-            .iter()
-            .filter_map(|entry| match &entry.effect {
-                EffectParams::Lowpass(filter) => Some(filter.frequency),
-                _ => None,
-            })
-            .fold(f32::INFINITY, f32::min);
-        Self { lowest_lowpass }
-    }
-}
-
-fn below_lowest_lowpass(filter: &FilterParams, bounds: &FilterBounds) -> garde::Result {
-    if filter.frequency >= bounds.lowest_lowpass {
-        return Err(garde::Error::new(format!(
-            "not below the lowest lowpass frequency ({})",
-            bounds.lowest_lowpass
-        )));
-    }
-    Ok(())
+fn filter_bounds(effects: &[EffectEntry]) -> FilterBounds {
+    let lowest_lowpass = effects
+        .iter()
+        .filter_map(|entry| entry.effect.as_any().downcast_ref::<LowpassParams>())
+        .map(|lowpass| lowpass.frequency)
+        .fold(f32::INFINITY, f32::min);
+    FilterBounds { lowest_lowpass }
 }
 
 fn registry_name(name: &str, _: &FilterBounds) -> garde::Result {
@@ -92,57 +57,14 @@ fn unique_names(effects: &[EffectEntry], _: &()) -> garde::Result {
     }
 }
 
-impl EffectParams {
-    fn neutral(&self) -> Self {
-        match *self {
-            Self::Noise(noise) => Self::Noise(NoiseParams {
-                level: 0.0,
-                ..noise
-            }),
-            Self::Highpass(_) => Self::Highpass(FilterParams {
-                frequency: FILTER_HZ.0,
-            }),
-            Self::Lowpass(_) => Self::Lowpass(FilterParams {
-                frequency: FILTER_HZ.1,
-            }),
-            Self::Tremolo(tremolo) => Self::Tremolo(TremoloParams {
-                depth: 0.0,
-                ..tremolo
-            }),
-            Self::Clip(_) => Self::Clip(ClipParams {
-                pregain: 1.0,
-                threshold: 2.0,
-            }),
-            Self::Bitcrush(_) => Self::Bitcrush(BitcrushParams { bits: 16 }),
-            Self::Dropout(dropout) => Self::Dropout(DropoutParams {
-                probability: 0.0,
-                ..dropout
-            }),
-        }
-    }
-
-    fn lerp(&self, other: &Self, t: f32) -> Option<Self> {
-        Some(match (self, other) {
-            (Self::Noise(a), Self::Noise(b)) if a.color == b.color => Self::Noise(a.lerp(b, t)),
-            (Self::Highpass(a), Self::Highpass(b)) => Self::Highpass(a.lerp(b, t)),
-            (Self::Lowpass(a), Self::Lowpass(b)) => Self::Lowpass(a.lerp(b, t)),
-            (Self::Tremolo(a), Self::Tremolo(b)) => Self::Tremolo(a.lerp(b, t)),
-            (Self::Clip(a), Self::Clip(b)) => Self::Clip(a.lerp(b, t)),
-            (Self::Bitcrush(a), Self::Bitcrush(b)) => Self::Bitcrush(a.lerp(b, t)),
-            (Self::Dropout(a), Self::Dropout(b)) => Self::Dropout(a.lerp(b, t)),
-            _ => return None,
-        })
-    }
-
-    fn fade_in(&self, t: f32) -> Self {
-        self.neutral()
-            .lerp(self, t)
-            .expect("neutral params keep the effect's kind")
+impl PartialEq for EffectEntry {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name && self.effect.eq_dyn(&*other.effect)
     }
 }
 
 impl EffectEntry {
-    fn with_effect(&self, effect: EffectParams) -> Self {
+    fn with_effect(&self, effect: Box<dyn EffectParams>) -> Self {
         Self {
             name: self.name.clone(),
             effect,
@@ -158,11 +80,13 @@ impl SignalParameters {
             .effects
             .iter()
             .map(|to| {
+                // `self` may itself be mid-fade and hold one name twice (a kind change), so each
+                // `to` effect claims the first unclaimed `from` effect with its name and kind.
                 let matched = unmatched.iter_mut().enumerate().find_map(|(index, from)| {
                     let effect = from
                         .filter(|from| from.name == to.name)?
                         .effect
-                        .lerp(&to.effect, t)?;
+                        .lerp_dyn(&*to.effect, t)?;
                     *from = None;
                     Some((index, effect))
                 });
@@ -172,6 +96,8 @@ impl SignalParameters {
                 }
             })
             .collect();
+        // A `from` effect with no match fades out right after the effect that preceded it in
+        // `from`, so an effect whose kind changes fades out next to its replacement.
         for (index, from) in unmatched.into_iter().enumerate() {
             let Some(from) = from else { continue };
             let position = match index.checked_sub(1) {
@@ -225,100 +151,4 @@ impl JsonRegistry<SignalParameters> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::audio::dsp::effects::noise::NoiseColor;
-
-    fn entry(name: &str, effect: EffectParams) -> EffectEntry {
-        EffectEntry {
-            name: name.to_owned(),
-            effect,
-        }
-    }
-
-    fn preset(effects: Vec<EffectEntry>) -> SignalParameters {
-        SignalParameters {
-            name: "test".to_owned(),
-            effects,
-        }
-    }
-
-    fn noise(color: NoiseColor, level: f32) -> EffectParams {
-        EffectParams::Noise(NoiseParams { color, level })
-    }
-
-    fn highpass(frequency: f32) -> EffectParams {
-        EffectParams::Highpass(FilterParams { frequency })
-    }
-
-    fn lowpass(frequency: f32) -> EffectParams {
-        EffectParams::Lowpass(FilterParams { frequency })
-    }
-
-    #[test]
-    fn validate_rejects_values_that_break_the_dsp() {
-        let weak: SignalParameters =
-            serde_json::from_str(include_str!("default_presets/weak_signal.json")).unwrap();
-        assert!(weak.validate().is_ok());
-        let pink = || noise(NoiseColor::Pink, 0.5);
-        let cases = [
-            vec![entry("lowpass", lowpass(24000.0))],
-            vec![entry("highpass", highpass(0.0))],
-            vec![
-                entry("highpass", highpass(5000.0)),
-                entry("lowpass", lowpass(500.0)),
-            ],
-            vec![
-                entry("highpass", highpass(100.0)),
-                entry("lowpass", lowpass(4000.0)),
-                entry("highpass_2", highpass(5000.0)),
-            ],
-            vec![entry(
-                "dropout",
-                EffectParams::Dropout(DropoutParams {
-                    probability: 0.5,
-                    min_ms: 100.0,
-                    max_ms: 50.0,
-                }),
-            )],
-            vec![entry(
-                "bitcrush",
-                EffectParams::Bitcrush(BitcrushParams { bits: 0 }),
-            )],
-            vec![entry("noise", noise(NoiseColor::Pink, 2.5))],
-            vec![entry("noise", pink()), entry("noise", pink())],
-            vec![entry("bad name", pink())],
-            vec![entry("", pink())],
-            (0..17)
-                .map(|index| entry(&format!("noise{index}"), pink()))
-                .collect(),
-        ];
-        for effects in cases {
-            assert!(preset(effects).validate().is_err());
-        }
-    }
-
-    #[test]
-    fn interpolate_pairs_effects_by_name() {
-        let from = preset(vec![
-            entry("hiss", noise(NoiseColor::Pink, 1.0)),
-            entry("gone", highpass(220.0)),
-            entry("filter", lowpass(4000.0)),
-        ]);
-        let to = preset(vec![
-            entry("filter", lowpass(2000.0)),
-            entry("hiss", noise(NoiseColor::White, 0.5)),
-            entry("new", highpass(420.0)),
-        ]);
-        assert_eq!(
-            from.interpolate(&to, 0.5).effects,
-            vec![
-                entry("hiss", noise(NoiseColor::Pink, 0.5)),
-                entry("gone", highpass(120.0)),
-                entry("filter", lowpass(3000.0)),
-                entry("hiss", noise(NoiseColor::White, 0.25)),
-                entry("new", highpass(220.0)),
-            ]
-        );
-    }
-}
+mod tests;

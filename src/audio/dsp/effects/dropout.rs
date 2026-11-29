@@ -1,4 +1,6 @@
 use crate::audio::SAMPLE_RATE;
+use crate::audio::dsp::effects::{EffectKind, EffectParams};
+use crate::audio::dsp::filter::FilterBounds;
 use crate::audio::dsp::{Effect, FrameProcessor};
 use crate::audio::lerp::lerp_struct;
 use rand::{RngExt, rngs::StdRng};
@@ -6,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 lerp_struct! {
     #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
+    #[garde(context(FilterBounds))]
     pub struct DropoutParams {
         #[garde(range(min = 0.0, max = 1.0))]
         pub probability: f32,
@@ -76,6 +79,20 @@ impl FrameProcessor for Dropout {
             [0.0, 0.0]
         } else {
             frame
+        }
+    }
+}
+
+#[typetag::serde(name = "dropout")]
+impl EffectParams for DropoutParams {}
+
+impl EffectKind for DropoutParams {
+    type Processor = Dropout;
+
+    fn neutral(&self) -> Self {
+        Self {
+            probability: 0.0,
+            ..*self
         }
     }
 }
