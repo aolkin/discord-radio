@@ -1,3 +1,4 @@
+use crate::audio::SAMPLE_RATE;
 use crate::state::Data;
 use crate::web::error::ApiError;
 use axum::extract::{Path, State};
@@ -20,7 +21,7 @@ fn create_opus_head() -> Vec<u8> {
     head.push(1); // Version
     head.push(2); // Channel count (stereo)
     head.extend_from_slice(&312u16.to_le_bytes()); // Pre-skip (312 samples at 48kHz)
-    head.extend_from_slice(&48000u32.to_le_bytes()); // Input sample rate
+    head.extend_from_slice(&SAMPLE_RATE.to_le_bytes()); // Input sample rate
     head.extend_from_slice(&0i16.to_le_bytes()); // Output gain (0 dB)
     head.push(0); // Channel mapping family (0 = mono or stereo)
     head

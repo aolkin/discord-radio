@@ -10,6 +10,6 @@ pub trait FrameProcessor {
 pub trait Effect: FrameProcessor {
     type Params;
 
-    fn new(sample_rate: u32, params: &Self::Params) -> Self;
+    fn new(params: &Self::Params) -> Self;
     fn update(&mut self, params: &Self::Params);
 }

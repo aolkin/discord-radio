@@ -10,7 +10,6 @@ use crate::audio::dsp::{Effect, FrameProcessor};
 use crate::audio::presets::SignalParameters;
 
 pub struct RadioEffectChain {
-    sample_rate: u32,
     white_noise: Noise,
     pink_noise: Noise,
     brown_noise: Noise,
@@ -23,18 +22,17 @@ pub struct RadioEffectChain {
 }
 
 impl RadioEffectChain {
-    pub fn new(sample_rate: u32, preset: &SignalParameters) -> Self {
+    pub fn new(preset: &SignalParameters) -> Self {
         Self {
-            sample_rate,
-            white_noise: Noise::new(sample_rate, &noise(NoiseColor::White, preset)),
-            pink_noise: Noise::new(sample_rate, &noise(NoiseColor::Pink, preset)),
-            brown_noise: Noise::new(sample_rate, &noise(NoiseColor::Brown, preset)),
-            highpass: Highpass::new(sample_rate, &highpass(preset)),
-            lowpass: Lowpass::new(sample_rate, &lowpass(preset)),
-            tremolo: Tremolo::new(sample_rate, &tremolo(preset)),
-            clip: Clip::new(sample_rate, &clip(preset)),
-            bitcrush: bitcrush(preset).map(|params| Bitcrush::new(sample_rate, &params)),
-            dropout: Dropout::new(sample_rate, &dropout(preset)),
+            white_noise: Noise::new(&noise(NoiseColor::White, preset)),
+            pink_noise: Noise::new(&noise(NoiseColor::Pink, preset)),
+            brown_noise: Noise::new(&noise(NoiseColor::Brown, preset)),
+            highpass: Highpass::new(&highpass(preset)),
+            lowpass: Lowpass::new(&lowpass(preset)),
+            tremolo: Tremolo::new(&tremolo(preset)),
+            clip: Clip::new(&clip(preset)),
+            bitcrush: bitcrush(preset).map(|params| Bitcrush::new(&params)),
+            dropout: Dropout::new(&dropout(preset)),
         }
     }
 
@@ -48,9 +46,7 @@ impl RadioEffectChain {
         self.clip.update(&clip(preset));
         match (&mut self.bitcrush, bitcrush(preset)) {
             (Some(processor), Some(params)) => processor.update(&params),
-            (processor, params) => {
-                *processor = params.map(|params| Bitcrush::new(self.sample_rate, &params))
-            }
+            (processor, params) => *processor = params.map(|params| Bitcrush::new(&params)),
         }
         self.dropout.update(&dropout(preset));
     }

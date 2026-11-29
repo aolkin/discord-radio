@@ -1,3 +1,4 @@
+use crate::audio::SAMPLE_RATE;
 use crate::audio::dsp::{Effect, FrameProcessor};
 use rand::{RngExt, rngs::StdRng};
 
@@ -10,7 +11,6 @@ pub struct DropoutParams {
 
 pub struct Dropout {
     params: DropoutParams,
-    sample_rate: f32,
     frames_until_next_check: u32,
     dropout_frames_remaining: u32,
     rng: StdRng,
@@ -28,7 +28,7 @@ impl Dropout {
             return false;
         }
 
-        let check_interval_frames = self.sample_rate / 10.0;
+        let check_interval_frames = SAMPLE_RATE as f32 / 10.0;
         self.frames_until_next_check = check_interval_frames as u32;
 
         let probability = self.params.probability / 10.0;
@@ -37,7 +37,7 @@ impl Dropout {
             let duration_ms = self
                 .rng
                 .random_range(self.params.min_ms..=self.params.max_ms);
-            let duration_frames = (duration_ms / 1000.0 * self.sample_rate) as u32;
+            let duration_frames = (duration_ms / 1000.0 * SAMPLE_RATE as f32) as u32;
             self.dropout_frames_remaining = duration_frames;
             return true;
         }
@@ -49,10 +49,9 @@ impl Dropout {
 impl Effect for Dropout {
     type Params = DropoutParams;
 
-    fn new(sample_rate: u32, params: &DropoutParams) -> Self {
+    fn new(params: &DropoutParams) -> Self {
         Self {
             params: *params,
-            sample_rate: sample_rate as f32,
             frames_until_next_check: 0,
             dropout_frames_remaining: 0,
             rng: rand::make_rng(),

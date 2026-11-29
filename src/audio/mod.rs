@@ -7,3 +7,5 @@ pub mod helpers;
 pub mod presets;
 pub mod processing;
 pub mod tracks;
+
+pub const SAMPLE_RATE: u32 = 48000;

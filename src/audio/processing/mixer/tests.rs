@@ -13,12 +13,12 @@ impl AudioSource for Constant {
     fn reset(&mut self) {}
 }
 
-fn ms(n: u64) -> Duration {
-    Duration::from_millis(n)
+fn frames(n: u64) -> Duration {
+    Duration::from_secs_f64(n as f64 / f64::from(SAMPLE_RATE))
 }
 
 fn mixer_with_track() -> (Mixer, TrackHandle, oneshot::Receiver<StopReason>) {
-    let mut mixer = Mixer::new(1000);
+    let mut mixer = Mixer::new();
     let (callback, ended) = TrackCallback::oneshot();
     let handle = mixer.add_track(
         Box::new(Constant),
@@ -40,7 +40,7 @@ fn volume_ramp_started_late_ends_after_its_own_length() {
     handle
         .send(TrackCommand::SetVolume {
             volume: 0.0,
-            fade: ms(1000),
+            fade: frames(1000),
             at: None,
         })
         .unwrap();
@@ -54,8 +54,8 @@ fn stop_fades_then_removes_the_track() {
     let (mut mixer, handle, mut ended) = mixer_with_track();
     handle
         .send(TrackCommand::Stop {
-            fade: ms(100),
-            at: Some(ms(200)),
+            fade: frames(100),
+            at: Some(frames(200)),
         })
         .unwrap();
     let out = pull(&mut mixer, 300);
@@ -69,8 +69,8 @@ fn stop_fades_then_removes_the_track() {
     pull(&mut mixer, 500);
     handle
         .send(TrackCommand::Stop {
-            fade: ms(100),
-            at: Some(ms(100)),
+            fade: frames(100),
+            at: Some(frames(100)),
         })
         .unwrap();
     let out = pull(&mut mixer, 100);
@@ -98,7 +98,7 @@ fn trigger_fires_at_its_frame_even_when_a_stop_lands_there() {
     let (callback, mut fired) = TrackCallback::oneshot();
     handle
         .send(TrackCommand::AddTrigger {
-            at: ms(100),
+            at: frames(100),
             callback,
         })
         .unwrap();
@@ -111,14 +111,14 @@ fn trigger_fires_at_its_frame_even_when_a_stop_lands_there() {
     let (callback, mut fired) = TrackCallback::oneshot();
     handle
         .send(TrackCommand::AddTrigger {
-            at: ms(100),
+            at: frames(100),
             callback,
         })
         .unwrap();
     handle
         .send(TrackCommand::Stop {
             fade: Duration::ZERO,
-            at: Some(ms(100)),
+            at: Some(frames(100)),
         })
         .unwrap();
     pull(&mut mixer, 101);
