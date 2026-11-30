@@ -87,7 +87,6 @@ Continuous audio generation at 48kHz stereo, 20ms frames (960 samples).
 
 - **AudioProcessor**: Owns mixer and DSP chain
 - **ProcessingThread**: Async loop generating frames
-- **SignalParametersTransition**: Smooth parameter interpolation
 
 ### 7. Songbird Integration (`audio/raw_adapter.rs`)
 
