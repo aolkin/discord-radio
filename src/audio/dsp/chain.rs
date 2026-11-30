@@ -9,6 +9,7 @@ use crate::audio::dsp::filter::FilterParams;
 use crate::audio::dsp::{Effect, FrameProcessor};
 use crate::audio::presets::SignalParameters;
 
+#[derive(Clone)]
 pub struct RadioEffectChain {
     white_noise: Noise,
     pink_noise: Noise,

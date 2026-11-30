@@ -6,6 +6,7 @@ pub struct FilterParams {
     pub frequency: f32,
 }
 
+#[derive(Clone)]
 pub struct StereoFilter {
     response: Type<f32>,
     left: DirectForm1<f32>,

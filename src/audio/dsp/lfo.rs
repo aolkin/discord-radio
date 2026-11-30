@@ -1,13 +1,14 @@
 use crate::audio::SAMPLE_RATE;
-use rand::{RngExt, rngs::StdRng};
+use rand::{RngExt, rngs::SmallRng};
 
 #[allow(clippy::upper_case_acronyms)]
+#[derive(Clone)]
 pub struct LFO {
     phase: f64,
     phase_increment: f64,
     base_phase_increment: f64,
     jitter_amount: f64,
-    rng: StdRng,
+    rng: SmallRng,
     frames_until_jitter: u32,
     // Amplitude jitter for tremolo effect
     amplitude_jitter_amount: f64,

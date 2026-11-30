@@ -1,6 +1,6 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::dsp::{Effect, FrameProcessor};
-use rand::{RngExt, rngs::StdRng};
+use rand::{RngExt, rngs::SmallRng};
 
 #[derive(Clone, Copy, Debug)]
 pub struct DropoutParams {
@@ -9,11 +9,12 @@ pub struct DropoutParams {
     pub max_ms: f32,
 }
 
+#[derive(Clone)]
 pub struct Dropout {
     params: DropoutParams,
     frames_until_next_check: u32,
     dropout_frames_remaining: u32,
-    rng: StdRng,
+    rng: SmallRng,
 }
 
 impl Dropout {

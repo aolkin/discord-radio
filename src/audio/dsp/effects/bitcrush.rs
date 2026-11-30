@@ -5,6 +5,7 @@ pub struct BitcrushParams {
     pub bits: u8,
 }
 
+#[derive(Clone)]
 pub struct Bitcrush {
     params: BitcrushParams,
 }

@@ -6,6 +6,7 @@ pub struct ClipParams {
     pub threshold: f32,
 }
 
+#[derive(Clone)]
 pub struct Clip {
     params: ClipParams,
 }

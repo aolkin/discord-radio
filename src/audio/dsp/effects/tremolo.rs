@@ -8,6 +8,7 @@ pub struct TremoloParams {
     pub jitter: f32,
 }
 
+#[derive(Clone)]
 pub struct Tremolo {
     lfo: LFO,
     depth: f32,

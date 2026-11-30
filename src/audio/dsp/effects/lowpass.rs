@@ -1,6 +1,7 @@
 use crate::audio::dsp::filter::{FilterParams, StereoFilter};
 use crate::audio::dsp::{Effect, FrameProcessor};
 
+#[derive(Clone)]
 pub struct Lowpass {
     filter: StereoFilter,
 }
