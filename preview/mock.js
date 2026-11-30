@@ -436,14 +436,17 @@
         ],
         [
             'GET',
-            /^\/api\/tts-audio-folder\/(hex)$/,
+            /^\/api\/tts-audio-folder\/(hex|morse)$/,
             ([, encoding], { query }) => {
                 const requested = query.get('folder') ?? `audio/${encoding}/`;
                 const folder = requested.endsWith('/') ? requested : `${requested}/`;
                 if (folder === 'audio/complete/') {
                     return respond({ folder, missing_files: [] });
                 }
-                const missing = store.ttsFolderCheck.missing_files.map((name) => name.replace('hex_', `${encoding}_`));
+                const missing =
+                    encoding === 'morse'
+                        ? ['morse_dash.wav']
+                        : store.ttsFolderCheck.missing_files.map((name) => name.replace('hex_', `${encoding}_`));
                 return respond({ folder, missing_files: missing });
             },
         ],

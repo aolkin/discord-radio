@@ -1,4 +1,5 @@
 mod hex;
+mod morse;
 
 use crate::bucket::FileResolver;
 use anyhow::Context;
@@ -26,6 +27,8 @@ pub enum TtsEncoding {
     #[default]
     #[name = "hex"]
     Hex,
+    #[name = "morse"]
+    Morse,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,6 +61,7 @@ impl TtsEncoding {
     fn encoder(self) -> &'static dyn Encoder {
         match self {
             Self::Hex => &hex::Hex,
+            Self::Morse => &morse::MORSE,
         }
     }
 
