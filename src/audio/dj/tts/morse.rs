@@ -1,5 +1,4 @@
 use super::{EncodedMessage, EncodedStep, Encoder};
-use anyhow::bail;
 use rand::RngExt;
 use std::time::Duration;
 
@@ -7,45 +6,6 @@ const UNIT: Duration = Duration::from_millis(100);
 const SYMBOL_UNITS: u32 = 1;
 const LETTER_UNITS: u32 = 3;
 const WORD_UNITS: u32 = 7;
-
-const CODES: [(char, &str); 36] = [
-    ('A', ".-"),
-    ('B', "-..."),
-    ('C', "-.-."),
-    ('D', "-.."),
-    ('E', "."),
-    ('F', "..-."),
-    ('G', "--."),
-    ('H', "...."),
-    ('I', ".."),
-    ('J', ".---"),
-    ('K', "-.-"),
-    ('L', ".-.."),
-    ('M', "--"),
-    ('N', "-."),
-    ('O', "---"),
-    ('P', ".--."),
-    ('Q', "--.-"),
-    ('R', ".-."),
-    ('S', "..."),
-    ('T', "-"),
-    ('U', "..-"),
-    ('V', "...-"),
-    ('W', ".--"),
-    ('X', "-..-"),
-    ('Y', "-.--"),
-    ('Z', "--.."),
-    ('0', "-----"),
-    ('1', ".----"),
-    ('2', "..---"),
-    ('3', "...--"),
-    ('4', "....-"),
-    ('5', "....."),
-    ('6', "-...."),
-    ('7', "--..."),
-    ('8', "---.."),
-    ('9', "----."),
-];
 
 pub struct Morse;
 
@@ -56,11 +16,45 @@ fn pause(units: u32) -> EncodedStep {
 }
 
 fn code_for(c: char) -> Option<&'static str> {
-    let upper = c.to_ascii_uppercase();
-    CODES
-        .iter()
-        .find(|(letter, _)| *letter == upper)
-        .map(|(_, code)| *code)
+    Some(match c.to_ascii_uppercase() {
+        'A' => ".-",
+        'B' => "-...",
+        'C' => "-.-.",
+        'D' => "-..",
+        'E' => ".",
+        'F' => "..-.",
+        'G' => "--.",
+        'H' => "....",
+        'I' => "..",
+        'J' => ".---",
+        'K' => "-.-",
+        'L' => ".-..",
+        'M' => "--",
+        'N' => "-.",
+        'O' => "---",
+        'P' => ".--.",
+        'Q' => "--.-",
+        'R' => ".-.",
+        'S' => "...",
+        'T' => "-",
+        'U' => "..-",
+        'V' => "...-",
+        'W' => ".--",
+        'X' => "-..-",
+        'Y' => "-.--",
+        'Z' => "--..",
+        '0' => "-----",
+        '1' => ".----",
+        '2' => "..---",
+        '3' => "...--",
+        '4' => "....-",
+        '5' => ".....",
+        '6' => "-....",
+        '7' => "--...",
+        '8' => "---..",
+        '9' => "----.",
+        _ => return None,
+    })
 }
 
 impl Encoder for Morse {
@@ -72,24 +66,13 @@ impl Encoder for Morse {
     }
 
     fn encode(&self, prefix: &str, text: &str) -> anyhow::Result<EncodedMessage> {
-        let mut unplayable: Vec<char> = text
-            .chars()
-            .filter(|c| !c.is_whitespace() && code_for(*c).is_none())
-            .collect();
-        unplayable.sort();
-        unplayable.dedup();
-        if !unplayable.is_empty() {
-            let names: Vec<String> = unplayable.iter().map(|c| format!("{c:?}")).collect();
-            bail!(
-                "morse can only play A-Z and 0-9; cannot play {}",
-                names.join(", ")
-            );
-        }
-
         let mut rng = rand::rng();
         let mut hint = String::new();
         let mut steps = Vec::new();
-        let mut letters = text.chars().peekable();
+        let mut letters = text
+            .chars()
+            .filter(|c| c.is_whitespace() || code_for(*c).is_some())
+            .peekable();
         while let Some(c) = letters.next() {
             let Some(code) = code_for(c) else {
                 hint.push(c);
@@ -131,19 +114,13 @@ mod tests {
     }
 
     #[test]
-    fn spaces_letters_and_words() {
-        let message = MORSE.encode("", "a 1").unwrap();
+    fn spaces_letters_and_words_and_skips_unplayable_characters() {
+        let message = MORSE.encode("", "a !é 1").unwrap();
         assert_eq!(
             summary(&message),
             ".[100]-[700].[100]-[100]-[100]-[100]-[700]"
         );
-        assert_eq!(message.hint.chars().count(), 3);
+        assert_eq!(message.hint.chars().count(), 4);
         assert_eq!(message.hint.chars().nth(1), Some(' '));
-    }
-
-    #[test]
-    fn rejects_unplayable_characters() {
-        let error = MORSE.encode("", "hi!? é!").unwrap_err().to_string();
-        assert!(error.contains("'!'") && error.contains("'?'") && error.contains("'é'"));
     }
 }
