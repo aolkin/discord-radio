@@ -1,6 +1,6 @@
-use crate::audio::dsp::effects::EffectParams;
+use crate::audio::dsp::effects::{EffectEntry, EffectParams};
 use crate::audio::dsp::filter::FilterBounds;
-use crate::bucket::registry::{JsonRegistry, RegistryEntry, is_valid_name};
+use crate::bucket::registry::{JsonRegistry, RegistryEntry};
 use anyhow::anyhow;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -17,34 +17,15 @@ pub struct SignalParameters {
     pub effects: Vec<EffectEntry>,
 }
 
-#[derive(Deserialize, Serialize, Clone, Debug, PartialEq, garde::Validate)]
-#[garde(context(FilterBounds))]
-pub struct EffectEntry {
-    #[garde(length(min = 1, max = 32), custom(registry_name))]
-    pub name: String,
-    #[serde(flatten)]
-    #[garde(dive)]
-    pub effect: EffectParams,
-}
-
 fn filter_bounds(effects: &[EffectEntry]) -> FilterBounds {
     let lowest_lowpass = effects
         .iter()
-        .filter_map(|entry| match entry.effect {
+        .filter_map(|entry| match entry.params {
             EffectParams::Lowpass(lowpass) => Some(lowpass.frequency),
             _ => None,
         })
         .fold(f32::INFINITY, f32::min);
     FilterBounds { lowest_lowpass }
-}
-
-fn registry_name(name: &str, _: &FilterBounds) -> garde::Result {
-    if !is_valid_name(name) {
-        return Err(garde::Error::new(
-            "may only contain letters, digits, '-' and '_'",
-        ));
-    }
-    Ok(())
 }
 
 fn unique_names(effects: &[EffectEntry], _: &()) -> garde::Result {

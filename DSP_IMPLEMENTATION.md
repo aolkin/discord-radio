@@ -33,7 +33,7 @@ Wraps Symphonia decoder as an AudioSource.
 
 ### 3. DSP Effects Chain (`audio/dsp/chain.rs`)
 
-Runs a preset's effects in list order. Each effect kind has its own processor under `audio/dsp/effects/`, created from the kind's params. When the preset changes, the chain updates an effect's processor in place if the new preset has an effect with the same name and kind, creates a processor for every other effect, and drops processors whose name is gone. The effect kinds:
+Runs a preset's effects in list order. Each effect kind has its own processor under `audio/dsp/effects/`, created from the kind's params. When the preset changes, the chain updates an effect's processor in place if the new preset has an effect with the same name and kind (a noise color change rebuilds it), creates a processor for every other effect, and drops processors whose name is gone. The effect kinds:
 
 - **noise** - Adds white, pink or brown noise
 - **highpass** and **lowpass** - Limit the frequency range (typically 500Hz-5kHz for AM radio)

@@ -8,22 +8,57 @@ pub mod tremolo;
 
 use crate::audio::dsp::filter::FilterBounds;
 use crate::audio::dsp::{Effect, FrameProcessor};
+use crate::bucket::registry::is_valid_name;
 use bitcrush::{Bitcrush, BitcrushParams};
 use clip::{Clip, ClipParams};
 use dropout::{Dropout, DropoutParams};
+use garde::Validate;
 use highpass::{Highpass, HighpassParams};
 use lowpass::{Lowpass, LowpassParams};
 use noise::{Noise, NoiseParams};
 use serde::{Deserialize, Serialize};
 use tremolo::{Tremolo, TremoloParams};
 
+#[derive(Deserialize, Serialize, Clone, Debug, PartialEq, garde::Validate)]
+#[garde(context(FilterBounds))]
+pub struct EffectEntry {
+    #[garde(length(min = 1, max = 32), custom(registry_name))]
+    pub name: String,
+    #[serde(flatten)]
+    #[garde(dive)]
+    pub params: EffectParams,
+}
+
+fn registry_name(name: &str, _: &FilterBounds) -> garde::Result {
+    if !is_valid_name(name) {
+        return Err(garde::Error::new(
+            "may only contain letters, digits, '-' and '_'",
+        ));
+    }
+    Ok(())
+}
+
 macro_rules! effect_kinds {
     ($($kind:ident($params:ident)),* $(,)?) => {
-        #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
+        #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq)]
         #[serde(tag = "kind", content = "params", rename_all = "snake_case")]
-        #[garde(context(FilterBounds))]
         pub enum EffectParams {
-            $($kind(#[garde(dive)] $params),)*
+            $($kind($params),)*
+        }
+
+        impl Validate for EffectParams {
+            type Context = FilterBounds;
+
+            fn validate_into(
+                &self,
+                bounds: &FilterBounds,
+                parent: &mut dyn FnMut() -> garde::Path,
+                report: &mut garde::Report,
+            ) {
+                match self {
+                    $(Self::$kind(params) => params.validate_into(bounds, parent, report),)*
+                }
+            }
         }
 
         #[derive(Clone)]

@@ -5,10 +5,10 @@ use crate::audio::dsp::effects::highpass::HighpassParams;
 use crate::audio::dsp::effects::lowpass::LowpassParams;
 use crate::audio::dsp::effects::noise::{NoiseColor, NoiseParams};
 
-fn entry(name: &str, effect: EffectParams) -> EffectEntry {
+fn entry(name: &str, params: EffectParams) -> EffectEntry {
     EffectEntry {
         name: name.to_owned(),
-        effect,
+        params,
     }
 }
 
@@ -32,10 +32,21 @@ fn lowpass(frequency: f32) -> EffectParams {
 }
 
 #[test]
-fn validate_rejects_values_that_break_the_dsp() {
-    let weak: SignalParameters =
-        serde_json::from_str(include_str!("../default_presets/weak_signal.json")).unwrap();
-    assert!(weak.validate().is_ok());
+fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
+    let examples = std::fs::read_dir(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/examples/signal_presets"
+    ))
+    .unwrap()
+    .map(|file| std::fs::read_to_string(file.unwrap().path()).unwrap());
+    for json in SignalParameters::DEFAULTS
+        .iter()
+        .map(|json| json.to_string())
+        .chain(examples)
+    {
+        let preset: SignalParameters = serde_json::from_str(&json).unwrap();
+        preset.validate().unwrap();
+    }
     let pink = || noise(NoiseColor::Pink, 0.5);
     let cases = [
         vec![entry("lowpass", lowpass(24000.0))],

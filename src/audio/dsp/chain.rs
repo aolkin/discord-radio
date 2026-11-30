@@ -1,6 +1,6 @@
 use crate::audio::dsp::FrameProcessor;
 use crate::audio::dsp::effects::AnyProcessor;
-use crate::audio::presets::EffectEntry;
+use crate::audio::dsp::effects::EffectEntry;
 use indexmap::IndexMap;
 
 #[derive(Clone)]
@@ -21,13 +21,13 @@ impl RadioEffectChain {
         let mut previous = std::mem::take(&mut self.effects);
         self.effects = effects
             .iter()
-            .map(|EffectEntry { name, effect }| {
+            .map(|EffectEntry { name, params }| {
                 let processor = match previous.swap_remove(name) {
                     Some(mut processor) => {
-                        processor.update(effect);
+                        processor.update(params);
                         processor
                     }
-                    None => AnyProcessor::new(effect),
+                    None => AnyProcessor::new(params),
                 };
                 (name.clone(), processor)
             })
