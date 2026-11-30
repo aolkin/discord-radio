@@ -52,7 +52,7 @@ sudo apt update && sudo apt install -y cmake libopus-dev pkg-config
 ./target/release/radio-bot <content_path>
 ```
 
-Where `<content_path>` is the path to the directory containing bot content (e.g. TTS audio files). Hex audio files are named `hex_<char>.wav` for `0`-`9` and uppercase `A`-`F`, and are resolved from the folder named by the `HEX_AUDIO_FOLDER` environment variable (default `audio/hex/`; a trailing `/` is added when missing; a value such as `s3://hex/` loads them from object storage). A `tts_config` in a pool sets the default `encoding` (only `hex` for now) and can set `audio_folders.hex` to use another folder. A pool entry can set its own `encoding` and an `audio_folder` for that encoding. A missing file is skipped with a warning.
+Where `<content_path>` is the path to the directory containing bot content (e.g. TTS audio files). Hex audio files are named `hex_<char>.wav` for `0`-`9` and uppercase `A`-`F`, and are resolved from the folder named by the `HEX_AUDIO_FOLDER` environment variable (default `audio/hex/`; a trailing `/` is added when missing; a value such as `s3://hex/` loads them from object storage). A `tts_config` in a pool sets the default `encoding` and can set `audio_folders.hex` to use another folder. A pool entry can set its own `encoding` and an `audio_folder` for that encoding. A missing file is skipped with a warning.
 
 To check the build version:
 
@@ -110,8 +110,6 @@ Signal presets (`/api/signal-presets`), DJ configs (`/api/dj-configs`) and pools
 `GET /api/signal-presets` returns `{name, default}` objects. The default presets are built in and read-only: `PUT` and `POST` on one return 409 ("use Save as"). The portal tags them "Default" and turns off its save action for them.
 
 `DELETE /api/files?key=tracks/name.ogg` removes one file from object storage (the portal file browser has a delete action per file). It returns 409, listing the pools and DJ configs that reference the file, and 404 when the file does not exist.
-
-`GET /api/tts-audio-folder/{encoding}` (`hex` is the only encoding for now) checks the audio folder of that TTS encoding the way playback resolves it and reports which `<encoding>_<char>.wav` files are missing. The optional `folder` parameter names the folder to check; without it, the check covers `HEX_AUDIO_FOLDER`.
 
 ## Commands
 
