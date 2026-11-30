@@ -4,12 +4,13 @@ A Discord bot that broadcasts an automated radio station into a voice channel. I
 
 ## Features
 
-- Shuffles uploaded audio files and avoids repeats.
-- Reads messages aloud as TTS, as hexadecimal ASCII or as morse code.
-- Adds static and signal processing to simulate a weak connection.
-- Updates the voice channel status to match the playing segment.
-- Posts announcements to text channels at the start of selected segments.
-- Offers a web portal to monitor and configure the bot.
+- Broadcast an automated "radio station" into a Discord voice channel.
+- Shuffle across uploaded audio files with repeat avoidance.
+- Set each pool's `playback` in the DJ config: `single` (default) plays one entry per pick, and `all` plays every entry once before the DJ picks another pool. With `order: weighted`, `all` plays entries by weight, skipping those already played; with `order: sequential`, it plays them in file order and ignores weight.
+- Play messages as TTS: read-aloud voicing of their hexadecimal ASCII encoding, or as morse code.
+- Add static and signal processing to simulate an intermittent or weak connection.
+- Dynamically update the voice channel status based on the currently playing segment.
+- Post "announcements" to text channels at the start of selected segments.
 
 ## Requirements
 
@@ -54,22 +55,12 @@ An audio folder can be a path under `<content_path>` or an object storage locati
 
 Hex audio uses `hex_<char>.wav` for `0`-`9` and uppercase `A`-`F`.
 
-Morse audio uses `morse_dot.wav` and `morse_dash.wav`. The files set the length of each dot and dash. The bot plays A-Z, 0-9, and spaces in any case, and skips other characters.
-
-Morse silence:
-- 100 ms after each dot or dash
-- 300 ms after each letter
-- 700 ms after each word and at the end of each loop
-
-These lengths include the silence already after the last dot or dash. The channel status hint shows a random `·` or `−` for each letter.
+Morse audio uses `morse_dot.wav` and `morse_dash.wav`, and plays A-Z, 0-9, and spaces.
 
 The bot skips a missing file and logs a warning.
 
 ## DJ config options
 
-- `playback` sets how a pool plays. Set it per pool.
-  - `single` (default) plays one entry per pick.
-  - `all` plays every entry once before the DJ picks another pool. With `order: weighted`, it plays entries by weight and skips those already played. With `order: sequential`, it plays them in file order and ignores weight.
 - `tts_config` in a pool sets the default `encoding` (`hex` or `morse`). It can set `audio_folders.hex` or `audio_folders.morse` to use another folder.
 - A pool entry can set its own `encoding` and an `audio_folder` for that encoding.
 - `channel_status_hint` (default `true`) turns the generated channel status hint on or off. Set it in `tts_config` or in a pool entry. The entry wins. When off, the `channel_status` of the defaults applies.
