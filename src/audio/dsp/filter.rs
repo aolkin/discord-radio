@@ -3,20 +3,6 @@ use biquad::{Biquad, Coefficients, DirectForm1, ToHertz, Type};
 
 pub const FILTER_HZ: (f32, f32) = (20.0, 20000.0);
 
-pub struct FilterBounds {
-    pub lowest_lowpass: f32,
-}
-
-pub fn below_lowest_lowpass(frequency: &f32, bounds: &FilterBounds) -> garde::Result {
-    if *frequency >= bounds.lowest_lowpass {
-        return Err(garde::Error::new(format!(
-            "not below the lowest lowpass frequency ({})",
-            bounds.lowest_lowpass
-        )));
-    }
-    Ok(())
-}
-
 #[derive(Clone)]
 pub struct StereoFilter {
     response: Type<f32>,

@@ -6,7 +6,6 @@ pub mod lowpass;
 pub mod noise;
 pub mod tremolo;
 
-use crate::audio::dsp::filter::FilterBounds;
 use crate::audio::dsp::{Effect, FrameProcessor};
 use crate::bucket::registry::is_valid_name;
 use bitcrush::{Bitcrush, BitcrushParams};
@@ -20,7 +19,6 @@ use serde::{Deserialize, Serialize};
 use tremolo::{Tremolo, TremoloParams};
 
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, garde::Validate)]
-#[garde(context(FilterBounds))]
 pub struct EffectEntry {
     #[garde(length(min = 1, max = 32), custom(registry_name))]
     pub name: String,
@@ -29,7 +27,7 @@ pub struct EffectEntry {
     pub params: EffectParams,
 }
 
-fn registry_name(name: &str, _: &FilterBounds) -> garde::Result {
+fn registry_name(name: &str, _: &()) -> garde::Result {
     if !is_valid_name(name) {
         return Err(garde::Error::new(
             "may only contain letters, digits, '-' and '_'",
@@ -47,16 +45,16 @@ macro_rules! effect_kinds {
         }
 
         impl Validate for EffectParams {
-            type Context = FilterBounds;
+            type Context = ();
 
             fn validate_into(
                 &self,
-                bounds: &FilterBounds,
+                context: &(),
                 parent: &mut dyn FnMut() -> garde::Path,
                 report: &mut garde::Report,
             ) {
                 match self {
-                    $(Self::$kind(params) => params.validate_into(bounds, parent, report),)*
+                    $(Self::$kind(params) => params.validate_into(context, parent, report),)*
                 }
             }
         }

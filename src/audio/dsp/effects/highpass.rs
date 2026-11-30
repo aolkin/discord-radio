@@ -1,11 +1,10 @@
-use crate::audio::dsp::filter::{FILTER_HZ, FilterBounds, StereoFilter, below_lowest_lowpass};
+use crate::audio::dsp::filter::{FILTER_HZ, StereoFilter};
 use crate::audio::dsp::{Effect, FrameProcessor};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
-#[garde(context(FilterBounds))]
 pub struct HighpassParams {
-    #[garde(range(min = FILTER_HZ.0, max = FILTER_HZ.1), custom(below_lowest_lowpass))]
+    #[garde(range(min = FILTER_HZ.0, max = FILTER_HZ.1))]
     pub frequency: f32,
 }
 

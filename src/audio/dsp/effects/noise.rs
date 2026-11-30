@@ -1,4 +1,3 @@
-use crate::audio::dsp::filter::FilterBounds;
 use crate::audio::dsp::{Effect, FrameProcessor};
 use crate::audio::helpers::perceptual_level_to_amplitude;
 use rand::{RngExt, rngs::SmallRng};
@@ -13,7 +12,6 @@ pub enum NoiseColor {
 }
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
-#[garde(context(FilterBounds))]
 pub struct NoiseParams {
     #[garde(skip)]
     pub color: NoiseColor,

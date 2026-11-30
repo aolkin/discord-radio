@@ -1,4 +1,5 @@
 use super::*;
+use crate::audio::dsp::effects::EffectParams;
 use crate::audio::dsp::effects::bitcrush::BitcrushParams;
 use crate::audio::dsp::effects::dropout::DropoutParams;
 use crate::audio::dsp::effects::highpass::HighpassParams;
@@ -51,15 +52,6 @@ fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
     let cases = [
         vec![entry("lowpass", lowpass(24000.0))],
         vec![entry("highpass", highpass(0.0))],
-        vec![
-            entry("highpass", highpass(5000.0)),
-            entry("lowpass", lowpass(500.0)),
-        ],
-        vec![
-            entry("highpass", highpass(100.0)),
-            entry("lowpass", lowpass(4000.0)),
-            entry("highpass_2", highpass(5000.0)),
-        ],
         vec![entry(
             "dropout",
             EffectParams::Dropout(DropoutParams {

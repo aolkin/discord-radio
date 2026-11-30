@@ -1,10 +1,8 @@
-use crate::audio::dsp::filter::FilterBounds;
 use crate::audio::dsp::lfo::LFO;
 use crate::audio::dsp::{Effect, FrameProcessor};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
-#[garde(context(FilterBounds))]
 pub struct TremoloParams {
     #[garde(range(min = 0.0, max = 1.0))]
     pub depth: f32,

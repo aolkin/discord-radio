@@ -1,11 +1,9 @@
 use crate::audio::SAMPLE_RATE;
-use crate::audio::dsp::filter::FilterBounds;
 use crate::audio::dsp::{Effect, FrameProcessor};
 use rand::{RngExt, rngs::SmallRng};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
-#[garde(context(FilterBounds))]
 pub struct DropoutParams {
     #[garde(range(min = 0.0, max = 1.0))]
     pub probability: f32,

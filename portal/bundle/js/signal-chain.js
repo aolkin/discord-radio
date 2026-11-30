@@ -301,30 +301,6 @@ function controlError(spec, value) {
     return null;
 }
 
-function filterErrors(effects) {
-    const lowpasses = effects
-        .map((effect, index) => ({ effect, index }))
-        .filter(({ effect }) => effect.kind === 'lowpass' && isNumber(effect.params.frequency));
-    if (lowpasses.length === 0) {
-        return [];
-    }
-    const lowest = lowpasses.reduce((low, entry) =>
-        entry.effect.params.frequency < low.effect.params.frequency ? entry : low,
-    );
-    return effects
-        .map((effect, index) => ({ effect, index }))
-        .filter(
-            ({ effect }) =>
-                effect.kind === 'highpass' &&
-                isNumber(effect.params.frequency) &&
-                effect.params.frequency >= lowest.effect.params.frequency,
-        )
-        .map(({ effect, index }) => ({
-            ids: [slot(index, 'frequency'), slot(lowest.index, 'frequency')],
-            text: `${effect.name}: must cut below ${lowest.effect.name}.`,
-        }));
-}
-
 export function formErrors(form) {
     const errors = form.effects.flatMap((effect, index) => {
         const { params } = effect;
@@ -340,7 +316,7 @@ export function formErrors(form) {
         }
         return found;
     });
-    return [...errors, ...filterErrors(form.effects)];
+    return errors;
 }
 
 export function newEffect(kind, effects) {
