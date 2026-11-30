@@ -1,9 +1,7 @@
-use super::digits::{byte_digits, file_name, required_files};
 use super::{EncodedMessage, EncodedStep, Encoder};
 use rand::RngExt;
 use std::time::Duration;
 
-const NAME: &str = "hex";
 const DIGITS: &str = "0123456789ABCDEF";
 const DIGIT_PAUSE: Duration = Duration::from_millis(50);
 const BYTE_PAUSE: Duration = Duration::from_millis(800);
@@ -12,7 +10,10 @@ pub struct Hex;
 
 impl Encoder for Hex {
     fn required_files(&self, prefix: &str) -> Vec<String> {
-        required_files(prefix, NAME, DIGITS)
+        DIGITS
+            .chars()
+            .map(|digit| file_name(prefix, digit))
+            .collect()
     }
 
     fn encode(&self, prefix: &str, text: &str) -> anyhow::Result<EncodedMessage> {
@@ -23,15 +24,23 @@ impl Encoder for Hex {
     }
 }
 
+fn file_name(prefix: &str, digit: char) -> String {
+    format!("{prefix}hex_{digit}.wav")
+}
+
 fn steps(prefix: &str, text: &str) -> Vec<EncodedStep> {
-    let sound = |digit: char| EncodedStep::Sound(file_name(prefix, NAME, digit));
+    let sound = |nibble: u8| {
+        EncodedStep::Sound(file_name(
+            prefix,
+            DIGITS.as_bytes()[usize::from(nibble)] as char,
+        ))
+    };
     text.bytes()
         .flat_map(|byte| {
-            let [high, low] = byte_digits(byte, DIGITS);
             [
-                sound(high),
+                sound(byte >> 4),
                 EncodedStep::Pause(DIGIT_PAUSE),
-                sound(low),
+                sound(byte & 0xF),
                 EncodedStep::Pause(BYTE_PAUSE),
             ]
         })

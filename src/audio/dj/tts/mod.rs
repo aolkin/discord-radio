@@ -1,4 +1,3 @@
-mod digits;
 mod hex;
 
 use crate::bucket::FileResolver;
