@@ -1,29 +1,12 @@
-use crate::audio::dsp::effects::{EffectKind, EffectParams};
 use crate::audio::dsp::filter::{FILTER_HZ, FilterBounds, StereoFilter};
 use crate::audio::dsp::{Effect, FrameProcessor};
-use crate::audio::lerp::lerp_struct;
 use serde::{Deserialize, Serialize};
 
-lerp_struct! {
-    #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
-    #[garde(context(FilterBounds))]
-    pub struct LowpassParams {
-        #[garde(range(min = FILTER_HZ.0, max = FILTER_HZ.1))]
-        pub frequency: f32,
-    }
-}
-
-#[typetag::serde(name = "lowpass")]
-impl EffectParams for LowpassParams {}
-
-impl EffectKind for LowpassParams {
-    type Processor = Lowpass;
-
-    fn neutral(&self) -> Self {
-        Self {
-            frequency: FILTER_HZ.1,
-        }
-    }
+#[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
+#[garde(context(FilterBounds))]
+pub struct LowpassParams {
+    #[garde(range(min = FILTER_HZ.0, max = FILTER_HZ.1))]
+    pub frequency: f32,
 }
 
 #[derive(Clone)]

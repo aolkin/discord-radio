@@ -79,8 +79,6 @@ JSON-based effect presets with smooth transitions.
 
 - **SignalParameters**: Complete effect parameter set
 - **PresetManager**: Loads presets from the `SIGNAL_PRESETS_PATH` directory (default `signal_presets/`; the value must end with a slash), under both the content root and the object storage bucket root
-- **Preset Interpolation**: Smooth transitions between presets. Effects with the same name and kind fade their params from the old preset to the new one. An effect missing from the new preset fades to its kind's neutral params and is then dropped; an effect new to the new preset fades in from neutral at its list position. An effect that keeps its name but changes kind (or noise color) fades out while its replacement fades in. A reordered preset takes the new order at the start of the fade.
-- **Neutral params**: noise level 0, highpass 20Hz, lowpass 20kHz, tremolo depth 0, clip pregain 1 and threshold 2, bitcrush 16 bits, dropout probability 0
 
 ### 6. Audio Processing Thread (`audio/processing_thread.rs`)
 

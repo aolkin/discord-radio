@@ -1,29 +1,26 @@
 use crate::audio::SAMPLE_RATE;
-use crate::audio::dsp::effects::{EffectKind, EffectParams};
 use crate::audio::dsp::filter::FilterBounds;
 use crate::audio::dsp::{Effect, FrameProcessor};
-use crate::audio::lerp::lerp_struct;
-use rand::{RngExt, rngs::StdRng};
+use rand::{RngExt, rngs::SmallRng};
 use serde::{Deserialize, Serialize};
 
-lerp_struct! {
-    #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
-    #[garde(context(FilterBounds))]
-    pub struct DropoutParams {
-        #[garde(range(min = 0.0, max = 1.0))]
-        pub probability: f32,
-        #[garde(range(min = 0.0, max = 2000.0))]
-        pub min_ms: f32,
-        #[garde(range(min = self.min_ms, max = 2000.0))]
-        pub max_ms: f32,
-    }
+#[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
+#[garde(context(FilterBounds))]
+pub struct DropoutParams {
+    #[garde(range(min = 0.0, max = 1.0))]
+    pub probability: f32,
+    #[garde(range(min = 0.0, max = 2000.0))]
+    pub min_ms: f32,
+    #[garde(range(min = self.min_ms, max = 2000.0))]
+    pub max_ms: f32,
 }
 
+#[derive(Clone)]
 pub struct Dropout {
     params: DropoutParams,
     frames_until_next_check: u32,
     dropout_frames_remaining: u32,
-    rng: StdRng,
+    rng: SmallRng,
 }
 
 impl Dropout {
@@ -79,20 +76,6 @@ impl FrameProcessor for Dropout {
             [0.0, 0.0]
         } else {
             frame
-        }
-    }
-}
-
-#[typetag::serde(name = "dropout")]
-impl EffectParams for DropoutParams {}
-
-impl EffectKind for DropoutParams {
-    type Processor = Dropout;
-
-    fn neutral(&self) -> Self {
-        Self {
-            probability: 0.0,
-            ..*self
         }
     }
 }

@@ -1,9 +1,7 @@
-use crate::audio::dsp::effects::{EffectKind, EffectParams};
 use crate::audio::dsp::filter::FilterBounds;
 use crate::audio::dsp::{Effect, FrameProcessor};
 use crate::audio::helpers::perceptual_level_to_amplitude;
-use crate::audio::lerp::Lerp;
-use rand::{RngExt, rngs::StdRng};
+use rand::{RngExt, rngs::SmallRng};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,15 +21,7 @@ pub struct NoiseParams {
     pub level: f32,
 }
 
-impl Lerp for NoiseParams {
-    fn lerp(&self, other: &Self, t: f32) -> Self {
-        Self {
-            color: self.color,
-            level: self.level.lerp(&other.level, t),
-        }
-    }
-}
-
+#[derive(Clone)]
 pub struct Noise {
     color: NoiseColor,
     source: NoiseSource,
@@ -65,6 +55,7 @@ impl FrameProcessor for Noise {
     }
 }
 
+#[derive(Clone)]
 enum NoiseSource {
     White(WhiteNoiseState),
     Pink(PinkNoiseState),
@@ -97,8 +88,9 @@ impl NoiseSource {
     }
 }
 
+#[derive(Clone)]
 struct WhiteNoiseState {
-    rng: StdRng,
+    rng: SmallRng,
 }
 
 impl WhiteNoiseState {
@@ -107,10 +99,11 @@ impl WhiteNoiseState {
     }
 }
 
+#[derive(Clone)]
 struct PinkNoiseState {
     state: [f32; 7],
     counter: u32,
-    rng: StdRng,
+    rng: SmallRng,
 }
 
 impl PinkNoiseState {
@@ -130,9 +123,10 @@ impl PinkNoiseState {
     }
 }
 
+#[derive(Clone)]
 struct BrownNoiseState {
     last_value: f32,
-    rng: StdRng,
+    rng: SmallRng,
 }
 
 impl BrownNoiseState {
@@ -140,23 +134,5 @@ impl BrownNoiseState {
         let white = self.rng.random::<f32>() * 2.0 - 1.0;
         self.last_value = (self.last_value + white * 0.02).clamp(-1.0, 1.0);
         self.last_value
-    }
-}
-
-#[typetag::serde(name = "noise")]
-impl EffectParams for NoiseParams {}
-
-impl EffectKind for NoiseParams {
-    type Processor = Noise;
-
-    fn neutral(&self) -> Self {
-        Self {
-            level: 0.0,
-            ..*self
-        }
-    }
-
-    fn fades_into(&self, other: &Self) -> bool {
-        self.color == other.color
     }
 }
