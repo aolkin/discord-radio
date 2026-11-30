@@ -1,6 +1,6 @@
 use crate::audio::dsp::{Effect, FrameProcessor};
 use crate::audio::helpers::perceptual_level_to_amplitude;
-use rand::{RngExt, rngs::StdRng};
+use rand::{RngExt, rngs::SmallRng};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoiseColor {
@@ -15,6 +15,7 @@ pub struct NoiseParams {
     pub level: f32,
 }
 
+#[derive(Clone)]
 pub struct Noise {
     color: NoiseColor,
     source: NoiseSource,
@@ -48,6 +49,7 @@ impl FrameProcessor for Noise {
     }
 }
 
+#[derive(Clone)]
 enum NoiseSource {
     White(WhiteNoiseState),
     Pink(PinkNoiseState),
@@ -80,8 +82,9 @@ impl NoiseSource {
     }
 }
 
+#[derive(Clone)]
 struct WhiteNoiseState {
-    rng: StdRng,
+    rng: SmallRng,
 }
 
 impl WhiteNoiseState {
@@ -90,10 +93,11 @@ impl WhiteNoiseState {
     }
 }
 
+#[derive(Clone)]
 struct PinkNoiseState {
     state: [f32; 7],
     counter: u32,
-    rng: StdRng,
+    rng: SmallRng,
 }
 
 impl PinkNoiseState {
@@ -113,9 +117,10 @@ impl PinkNoiseState {
     }
 }
 
+#[derive(Clone)]
 struct BrownNoiseState {
     last_value: f32,
-    rng: StdRng,
+    rng: SmallRng,
 }
 
 impl BrownNoiseState {

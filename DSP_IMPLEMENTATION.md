@@ -61,7 +61,7 @@ Noise levels use perceptual (dB-based) scaling for natural-sounding volume contr
   - `1.0` = reference level (0dB, amplitude = 1.0)
   - `2.0` = boosted (+18dB, amplitude ≈ 7.9)
 - Internally converted to amplitude using: `amplitude = 10^(dB/20)`
-- Preset transitions interpolate linearly in the perceptual (0.0-2.0) space. The dB-per-unit slope changes at 1.0, so a transition is linear in dB only while both levels stay on the same side of it
+- A preset switch with a nonzero fade clones the running chain and crossfades the old and new chains with linear gains
 
 #### Other Effects (`audio/dsp/effects/`)
 
@@ -87,7 +87,6 @@ Continuous audio generation at 48kHz stereo, 20ms frames (960 samples).
 
 - **AudioProcessor**: Owns mixer and DSP chain
 - **ProcessingThread**: Async loop generating frames
-- **SignalParametersTransition**: Smooth parameter interpolation
 
 ### 7. Songbird Integration (`audio/raw_adapter.rs`)
 

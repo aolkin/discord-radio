@@ -15,37 +15,9 @@ const FRAME_SIZE: usize = 960; // 20ms at 48kHz
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
 const CHANNEL_CAPACITY: usize = 16; // Buffer up to 16 chunks (320ms at 20ms per chunk)
 
-pub struct SignalParametersTransition {
-    pub from: SignalParameters,
-    pub to: SignalParameters,
-    pub progress: f32,
-    pub duration_ms: f32,
-}
-
-impl SignalParametersTransition {
-    pub fn new(from: SignalParameters, to: SignalParameters, duration_ms: f32) -> Self {
-        Self {
-            from,
-            to,
-            progress: 0.0,
-            duration_ms,
-        }
-    }
-
-    pub fn advance(&mut self, delta_ms: f32) -> Option<SignalParameters> {
-        if self.progress >= 1.0 {
-            return None;
-        }
-
-        self.progress += delta_ms / self.duration_ms;
-        self.progress = self.progress.min(1.0);
-
-        Some(self.from.interpolate(&self.to, self.progress))
-    }
-
-    pub fn is_complete(&self) -> bool {
-        self.progress >= 1.0
-    }
+struct OutgoingChain {
+    chain: RadioEffectChain,
+    start_gain: f32,
 }
 
 pub type ProcessorRef = Arc<RwLock<AudioProcessor>>;
@@ -53,7 +25,10 @@ pub type ProcessorRef = Arc<RwLock<AudioProcessor>>;
 pub struct AudioProcessor {
     mixer: Mixer,
     dsp_chain: RadioEffectChain,
-    transition: Option<SignalParametersTransition>,
+    outgoing: Vec<OutgoingChain>,
+    live_start_gain: f32,
+    fade_total_frames: u32,
+    fade_elapsed_frames: u32,
     current_preset: SignalParameters,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
     opus_encoder: OpusEncoder,
@@ -71,7 +46,10 @@ impl AudioProcessor {
         Self {
             mixer,
             dsp_chain,
-            transition: None,
+            outgoing: Vec::new(),
+            live_start_gain: 1.0,
+            fade_total_frames: 1,
+            fade_elapsed_frames: 1,
             current_preset: initial_preset,
             samples_processed: 0,
             opus_encoder,
@@ -99,28 +77,28 @@ impl AudioProcessor {
     }
 
     pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration_ms: f32) {
-        // If already transitioning, start from the current interpolated position
-        // to avoid jarring jumps back to the old preset
-        let from_preset = if let Some(ref transition) = self.transition {
-            // Get current interpolated preset at this point in the transition
-            transition
-                .from
-                .interpolate(&transition.to, transition.progress)
-        } else {
-            self.current_preset.clone()
-        };
-
-        self.transition = Some(SignalParametersTransition::new(
-            from_preset,
-            to_preset,
-            duration_ms,
-        ));
+        let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u32).max(1);
+        let progress = self.fade_progress();
+        for outgoing in &mut self.outgoing {
+            outgoing.start_gain *= 1.0 - progress;
+        }
+        self.outgoing.push(OutgoingChain {
+            chain: self.dsp_chain.clone(),
+            start_gain: self.live_gain(),
+        });
+        self.dsp_chain.update_preset(&to_preset);
+        self.current_preset = to_preset;
+        self.live_start_gain = 0.0;
+        self.fade_total_frames = fade_frames;
+        self.fade_elapsed_frames = 0;
     }
 
-    pub fn set_preset_immediate(&mut self, preset: SignalParameters) {
-        self.current_preset = preset.clone();
-        self.dsp_chain.update_preset(&preset);
-        self.transition = None;
+    fn fade_progress(&self) -> f32 {
+        self.fade_elapsed_frames as f32 / self.fade_total_frames as f32
+    }
+
+    fn live_gain(&self) -> f32 {
+        self.live_start_gain + (1.0 - self.live_start_gain) * self.fade_progress()
     }
 
     pub fn current_preset_name(&self) -> &str {
@@ -128,24 +106,31 @@ impl AudioProcessor {
     }
 
     pub fn is_transitioning(&self) -> bool {
-        self.transition.is_some()
+        !self.outgoing.is_empty()
     }
 
-    fn process_transitions(&mut self, frames_to_render: usize) {
-        if let Some(ref mut transition) = self.transition {
-            // Calculate time delta based on actual frames being rendered
-            // frames_to_render is stereo frames (each frame = L+R sample)
-            let delta_ms = (frames_to_render as f32 / SAMPLE_RATE as f32) * 1000.0;
-
-            if let Some(interpolated) = transition.advance(delta_ms) {
-                self.dsp_chain.update_preset(&interpolated);
-            }
-
-            if transition.is_complete() {
-                self.current_preset = transition.to.clone();
-                self.transition = None;
-            }
+    fn mix_frame(&mut self, input: [f32; 2]) -> [f32; 2] {
+        let live = self.dsp_chain.process_frame(input);
+        if self.outgoing.is_empty() {
+            return live;
         }
+
+        self.fade_elapsed_frames += 1;
+        let progress = self.fade_progress();
+        let live_gain = self.live_gain();
+        let mut mixed = [live[0] * live_gain, live[1] * live_gain];
+        for outgoing in &mut self.outgoing {
+            let gain = outgoing.start_gain * (1.0 - progress);
+            let frame = outgoing.chain.process_frame(input);
+            mixed[0] += frame[0] * gain;
+            mixed[1] += frame[1] * gain;
+        }
+
+        if self.fade_elapsed_frames == self.fade_total_frames {
+            self.outgoing.clear();
+            self.live_start_gain = 1.0;
+        }
+        mixed
     }
 
     pub fn process_next_chunk(&mut self) -> Vec<[f32; 2]> {
@@ -153,13 +138,11 @@ impl AudioProcessor {
 
         let mut buffer = vec![[0.0, 0.0]; FRAME_SIZE];
 
-        // Advance transitions based on how many frames we're about to render
-        self.process_transitions(FRAME_SIZE);
         self.mixer.drain_commands();
 
         for frame in buffer.iter_mut() {
             let mixed = self.mixer.mix_next_frame();
-            *frame = self.dsp_chain.process_frame(mixed);
+            *frame = self.mix_frame(mixed);
         }
 
         // Track total frames processed (stereo frames, not individual samples)
@@ -197,3 +180,6 @@ impl AudioProcessor {
         buffer
     }
 }
+
+#[cfg(test)]
+mod tests;
