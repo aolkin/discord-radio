@@ -1,4 +1,4 @@
-use crate::audio::dj::config::DurationRange;
+use crate::audio::dj::config::{DurationRange, seconds, validate_entries};
 use crate::audio::dj::signal_preset::{DEFAULT_PRESET_FADE, SignalPresetPlayback};
 use crate::audio::dj::tiered::TimedValue;
 use crate::audio::dj::weighted_choice::{Identity, Weighted, WeightedPool};
@@ -13,12 +13,29 @@ pub struct SignalPresets {
     pub entries: Arc<[SignalPresetEntry]>,
 }
 
-#[derive(Deserialize, Serialize, Clone, Debug)]
+impl garde::Validate for SignalPresets {
+    type Context = ();
+
+    fn validate_into(
+        &self,
+        ctx: &(),
+        parent: &mut dyn FnMut() -> garde::Path,
+        report: &mut garde::Report,
+    ) {
+        validate_entries("entries", &self.entries, ctx, parent, report);
+    }
+}
+
+#[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
 pub struct SignalPresetEntry {
+    #[garde(skip)]
     pub signal_preset: String,
     #[serde(flatten)]
+    #[garde(dive)]
     pub duration: DurationRange,
+    #[garde(skip)]
     pub weight: u32,
+    #[garde(inner(custom(seconds)))]
     pub fade_duration_seconds: Option<f32>,
 }
 

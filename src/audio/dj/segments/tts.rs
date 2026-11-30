@@ -11,7 +11,7 @@ use crate::audio::processing::processor::AudioProcessor;
 use crate::audio::tracks::open_track_source;
 use crate::bucket::{FileResolver, with_trailing_slash};
 use crate::state::BotState;
-use anyhow::{Context, bail};
+use anyhow::Context;
 use async_trait::async_trait;
 use field_trait::field_trait_impl;
 use rand::RngExt;
@@ -26,17 +26,22 @@ use tokio::sync::RwLock;
 use tokio::task::JoinHandle;
 use tracing::Instrument;
 
-#[derive(Deserialize, Serialize, Clone, Debug)]
+#[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
 pub struct TtsMessageDefaults {
     #[serde(default = "default_loops")]
+    #[garde(skip)]
     pub loop_min: u32,
     #[serde(default = "default_loops")]
+    #[garde(range(min = self.loop_min))]
     pub loop_max: u32,
     #[serde(default)]
+    #[garde(skip)]
     pub encoding: TtsEncoding,
     #[serde(default = "default_channel_status_hint")]
+    #[garde(skip)]
     pub channel_status_hint: bool,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[garde(skip)]
     pub audio_folders: BTreeMap<TtsEncoding, AudioFolder>,
 }
 
@@ -61,8 +66,11 @@ fn default_loops() -> u32 {
 }
 
 impl TtsMessageDefaults {
-    pub fn validate(&self) -> anyhow::Result<()> {
-        ensure_loops(self.loop_min, self.loop_max)
+    pub fn loop_defaults(&self) -> LoopDefaults {
+        LoopDefaults {
+            loop_min: self.loop_min,
+            loop_max: self.loop_max,
+        }
     }
 
     pub fn pick_loops(&self, loop_min: Option<u32>, loop_max: Option<u32>) -> u32 {
@@ -71,18 +79,48 @@ impl TtsMessageDefaults {
     }
 }
 
-#[derive(Deserialize, Serialize, Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
+pub struct LoopDefaults {
+    pub loop_min: u32,
+    pub loop_max: u32,
+}
+
+#[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
+#[garde(context(LoopDefaults))]
 pub struct TtsMessageEntry {
+    #[garde(skip)]
     pub text: String,
+    #[garde(skip)]
     pub weight: u32,
+    #[garde(skip)]
     pub loop_min: Option<u32>,
+    #[garde(custom(loops_within_max(self.loop_min)))]
     pub loop_max: Option<u32>,
+    #[garde(skip)]
     pub encoding: Option<TtsEncoding>,
+    #[garde(skip)]
     pub channel_status_hint: Option<bool>,
     #[serde(default)]
+    #[garde(skip)]
     pub audio_folder: Option<AudioFolder>,
     #[serde(flatten)]
+    #[garde(skip)]
     pub playback: EntryPlaybackConfig,
+}
+
+fn loops_within_max(
+    loop_min: Option<u32>,
+) -> impl FnOnce(&Option<u32>, &LoopDefaults) -> garde::Result {
+    move |loop_max, defaults| {
+        let min = loop_min.unwrap_or(defaults.loop_min);
+        let max = loop_max.unwrap_or(defaults.loop_max);
+        if min > max {
+            return Err(garde::Error::new(format!(
+                "must not be less than loop_min ({min})"
+            )));
+        }
+        Ok(())
+    }
 }
 
 #[field_trait_impl]
@@ -134,13 +172,6 @@ fn encode_message(encoding: TtsEncoding, folder: &str, message: &str) -> Encoded
             tracing::warn!("{e:#}");
             EncodedMessage::default()
         })
-}
-
-pub fn ensure_loops(min: u32, max: u32) -> anyhow::Result<()> {
-    if min > max {
-        bail!("loop_min must not exceed loop_max");
-    }
-    Ok(())
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
