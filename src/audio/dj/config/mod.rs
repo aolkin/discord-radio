@@ -11,7 +11,6 @@ use crate::audio::dj::weighted_choice::{
 use crate::bucket::registry::{RegistryEntry, garde_error};
 use crate::state::Data;
 use ambassador::Delegate;
-use anyhow::anyhow;
 use field_trait::field_trait_impl;
 use rand::RngExt;
 use rand::seq::IndexedRandom;
@@ -327,12 +326,6 @@ impl Default for DurationRange {
     }
 }
 
-pub fn optional_seconds(seconds: Option<f32>, name: &str) -> anyhow::Result<Option<Duration>> {
-    seconds
-        .map(|seconds| {
-            garde::rules::range::apply(&seconds, (Some(0.0), Some(f32::MAX)))
-                .map_err(|e| anyhow!("{name}: {e}"))?;
-            Ok(Duration::from_secs_f32(seconds))
-        })
-        .transpose()
+pub fn optional_seconds(seconds: Option<f32>) -> Option<Duration> {
+    seconds.map(Duration::from_secs_f32)
 }

@@ -1,9 +1,10 @@
-use crate::audio::dj::config::{LoadedConfig, optional_seconds};
+use crate::audio::dj::config::{LoadedConfig, optional_seconds, seconds};
 use crate::audio::dj::signal_preset::{SignalPresetPlayback, default_preset_fade};
 use crate::audio::dj::state_machine::{ChannelStatus, DJState, DJStateMachine};
 use crate::audio::dj::tiered::{ConfigurableTier, TimedValue};
 use crate::audio::dj::tts::TtsEncoding;
 use crate::audio::processing::processor::ProcessorRef;
+use crate::bucket::registry::garde_error;
 use crate::logging::guild_span;
 use crate::state::Data;
 use anyhow::{Context, bail};
@@ -71,33 +72,37 @@ impl TtsMessageRequest {
 }
 
 /// A track for the DJ to play. `start_position` and `duration` are in seconds.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, garde::Validate)]
 pub struct TrackRequest {
+    #[garde(skip)]
     pub filename: String,
+    #[garde(skip)]
     pub volume: Option<f32>,
+    #[garde(inner(custom(seconds)))]
     pub start_position: Option<f32>,
+    #[garde(inner(custom(seconds)))]
     pub duration: Option<f32>,
 }
 
 impl TrackRequest {
     pub fn validate(&self) -> anyhow::Result<()> {
-        optional_seconds(self.start_position, "start_position")?;
-        optional_seconds(self.duration, "duration")?;
-        Ok(())
+        garde::Validate::validate(self).map_err(garde_error)
     }
 }
 
 /// An idle segment for the DJ to enter, forcing `signal_preset` when set.
 /// `duration` is in seconds; without it the segment never ends on its own.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, garde::Validate)]
 pub struct IdleRequest {
+    #[garde(skip)]
     pub signal_preset: Option<String>,
+    #[garde(inner(custom(seconds)))]
     pub duration: Option<f32>,
 }
 
 impl IdleRequest {
     pub fn validate(&self, bot_state: Data) -> anyhow::Result<()> {
-        optional_seconds(self.duration, "duration")?;
+        garde::Validate::validate(self).map_err(garde_error)?;
         ensure_preset(bot_state, self.signal_preset.as_deref())
     }
 }
@@ -116,20 +121,24 @@ impl ConfigureRequest {
 
 /// Sets (or, with `preset` unset, clears) the signal preset of `tier`.
 /// `fade_duration` and `duration` are in seconds and apply only when setting.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, garde::Validate)]
 pub struct SignalPresetRequest {
+    #[garde(skip)]
     pub tier: ConfigurableTier,
+    #[garde(skip)]
     pub preset: Option<String>,
+    #[garde(inner(custom(seconds)))]
     pub fade_duration: Option<f32>,
+    #[garde(inner(custom(seconds)))]
     pub duration: Option<f32>,
 }
 
 impl SignalPresetRequest {
     pub fn into_command(self, bot_state: Data) -> anyhow::Result<DJCommand> {
+        garde::Validate::validate(&self).map_err(garde_error)?;
         ensure_preset(bot_state, self.preset.as_deref())?;
-        let fade = optional_seconds(self.fade_duration, "fade_duration")?
-            .or(default_preset_fade(self.tier));
-        let duration = optional_seconds(self.duration, "duration")?;
+        let fade = optional_seconds(self.fade_duration).or(default_preset_fade(self.tier));
+        let duration = optional_seconds(self.duration);
         let playback = self.preset.map(|name| {
             TimedValue::new(
                 SignalPresetPlayback {
@@ -146,16 +155,20 @@ impl SignalPresetRequest {
 
 /// Sets (or, with `status` unset, clears) the channel status of `tier`.
 /// `duration` is in seconds and applies only when setting.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, garde::Validate)]
 pub struct ChannelStatusRequest {
+    #[garde(skip)]
     pub tier: ConfigurableTier,
+    #[garde(skip)]
     pub status: Option<ChannelStatus>,
+    #[garde(inner(custom(seconds)))]
     pub duration: Option<f32>,
 }
 
 impl ChannelStatusRequest {
     pub fn into_command(self) -> anyhow::Result<DJCommand> {
-        let duration = optional_seconds(self.duration, "duration")?;
+        garde::Validate::validate(&self).map_err(garde_error)?;
+        let duration = optional_seconds(self.duration);
         let status = self.status.map(|status| TimedValue::new(status, duration));
         Ok(DJCommand::SetChannelStatus(self.tier, status))
     }
