@@ -75,12 +75,7 @@ impl AudioProcessor {
     }
 
     pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration_ms: f32) {
-        let fade_frames = (duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u32;
-        if fade_frames == 0 {
-            self.set_preset_immediate(to_preset);
-            return;
-        }
-
+        let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u32).max(1);
         self.outgoing.push(OutgoingChain {
             chain: self.dsp_chain.clone(),
             gain: self.live_gain,
@@ -89,14 +84,6 @@ impl AudioProcessor {
         self.current_preset = to_preset;
         self.live_gain = 0.0;
         self.fade_frames_left = fade_frames;
-    }
-
-    pub fn set_preset_immediate(&mut self, preset: SignalParameters) {
-        self.dsp_chain.update_preset(&preset);
-        self.current_preset = preset;
-        self.outgoing.clear();
-        self.live_gain = 1.0;
-        self.fade_frames_left = 0;
     }
 
     pub fn current_preset_name(&self) -> &str {
