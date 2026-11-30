@@ -2,7 +2,15 @@
     const realFetch = window.fetch.bind(window);
     const fixtureBase = '/preview/fixtures';
     const registries = {
-        'signal-presets': ['clear_signal', 'weak_signal', 'fading_signal'],
+        'signal-presets': [
+            'clear_signal',
+            'strong_signal',
+            'fading_signal',
+            'weak_signal',
+            'noise_pink',
+            'noise_brown',
+            'noise_white',
+        ],
         pools: ['noise', 'tts', 'track'],
         'dj-configs': ['default', 'quiet'],
     };

@@ -1,119 +1,44 @@
-use crate::audio::dsp::effects::bitcrush::{Bitcrush, BitcrushParams};
-use crate::audio::dsp::effects::clip::{Clip, ClipParams};
-use crate::audio::dsp::effects::dropout::{Dropout, DropoutParams};
-use crate::audio::dsp::effects::highpass::Highpass;
-use crate::audio::dsp::effects::lowpass::Lowpass;
-use crate::audio::dsp::effects::noise::{Noise, NoiseColor, NoiseParams};
-use crate::audio::dsp::effects::tremolo::{Tremolo, TremoloParams};
-use crate::audio::dsp::filter::FilterParams;
-use crate::audio::dsp::{Effect, FrameProcessor};
-use crate::audio::presets::SignalParameters;
+use crate::audio::dsp::FrameProcessor;
+use crate::audio::dsp::effects::AnyProcessor;
+use crate::audio::dsp::effects::EffectEntry;
+use indexmap::IndexMap;
 
 #[derive(Clone)]
 pub struct RadioEffectChain {
-    white_noise: Noise,
-    pink_noise: Noise,
-    brown_noise: Noise,
-    highpass: Highpass,
-    lowpass: Lowpass,
-    tremolo: Tremolo,
-    clip: Clip,
-    bitcrush: Option<Bitcrush>,
-    dropout: Dropout,
+    effects: IndexMap<String, AnyProcessor>,
 }
 
 impl RadioEffectChain {
-    pub fn new(preset: &SignalParameters) -> Self {
-        Self {
-            white_noise: Noise::new(&noise(NoiseColor::White, preset)),
-            pink_noise: Noise::new(&noise(NoiseColor::Pink, preset)),
-            brown_noise: Noise::new(&noise(NoiseColor::Brown, preset)),
-            highpass: Highpass::new(&highpass(preset)),
-            lowpass: Lowpass::new(&lowpass(preset)),
-            tremolo: Tremolo::new(&tremolo(preset)),
-            clip: Clip::new(&clip(preset)),
-            bitcrush: bitcrush(preset).map(|params| Bitcrush::new(&params)),
-            dropout: Dropout::new(&dropout(preset)),
-        }
+    pub fn new(effects: &[EffectEntry]) -> Self {
+        let mut chain = Self {
+            effects: IndexMap::new(),
+        };
+        chain.apply(effects);
+        chain
     }
 
-    pub fn update_preset(&mut self, preset: &SignalParameters) {
-        self.white_noise.update(&noise(NoiseColor::White, preset));
-        self.pink_noise.update(&noise(NoiseColor::Pink, preset));
-        self.brown_noise.update(&noise(NoiseColor::Brown, preset));
-        self.highpass.update(&highpass(preset));
-        self.lowpass.update(&lowpass(preset));
-        self.tremolo.update(&tremolo(preset));
-        self.clip.update(&clip(preset));
-        match (&mut self.bitcrush, bitcrush(preset)) {
-            (Some(processor), Some(params)) => processor.update(&params),
-            (processor, params) => *processor = params.map(|params| Bitcrush::new(&params)),
-        }
-        self.dropout.update(&dropout(preset));
+    pub fn apply(&mut self, effects: &[EffectEntry]) {
+        let mut previous = std::mem::take(&mut self.effects);
+        self.effects = effects
+            .iter()
+            .map(|EffectEntry { name, params }| {
+                let processor = match previous.swap_remove(name) {
+                    Some(mut processor) => {
+                        processor.update(params);
+                        processor
+                    }
+                    None => AnyProcessor::new(params),
+                };
+                (name.clone(), processor)
+            })
+            .collect();
     }
 }
 
 impl FrameProcessor for RadioEffectChain {
     fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
-        let frame = self.white_noise.process_frame(frame);
-        let frame = self.pink_noise.process_frame(frame);
-        let frame = self.brown_noise.process_frame(frame);
-        let frame = self.highpass.process_frame(frame);
-        let frame = self.lowpass.process_frame(frame);
-        let frame = self.tremolo.process_frame(frame);
-        let mut frame = self.clip.process_frame(frame);
-        if let Some(bitcrush) = &mut self.bitcrush {
-            frame = bitcrush.process_frame(frame);
-        }
-        self.dropout.process_frame(frame)
-    }
-}
-
-fn noise(color: NoiseColor, preset: &SignalParameters) -> NoiseParams {
-    let level = match color {
-        NoiseColor::White => preset.white_noise_level,
-        NoiseColor::Pink => preset.pink_noise_level,
-        NoiseColor::Brown => preset.brown_noise_level,
-    };
-    NoiseParams { color, level }
-}
-
-fn highpass(preset: &SignalParameters) -> FilterParams {
-    FilterParams {
-        frequency: preset.bandpass_low,
-    }
-}
-
-fn lowpass(preset: &SignalParameters) -> FilterParams {
-    FilterParams {
-        frequency: preset.bandpass_high,
-    }
-}
-
-fn tremolo(preset: &SignalParameters) -> TremoloParams {
-    TremoloParams {
-        depth: preset.tremolo_depth,
-        rate: preset.tremolo_rate,
-        jitter: preset.tremolo_jitter,
-    }
-}
-
-fn clip(preset: &SignalParameters) -> ClipParams {
-    ClipParams {
-        pregain: preset.clip_pregain,
-        threshold: preset.clip_threshold,
-    }
-}
-
-fn bitcrush(preset: &SignalParameters) -> Option<BitcrushParams> {
-    preset.bitcrush_bits.map(|bits| BitcrushParams { bits })
-}
-
-fn dropout(preset: &SignalParameters) -> DropoutParams {
-    let (min_ms, max_ms) = preset.dropout_duration_ms;
-    DropoutParams {
-        probability: preset.dropout_probability,
-        min_ms,
-        max_ms,
+        self.effects
+            .values_mut()
+            .fold(frame, |frame, processor| processor.process_frame(frame))
     }
 }

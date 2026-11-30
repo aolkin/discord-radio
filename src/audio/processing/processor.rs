@@ -40,7 +40,7 @@ pub struct AudioProcessor {
 impl AudioProcessor {
     pub fn new(initial_preset: SignalParameters) -> Self {
         let mixer = Mixer::new();
-        let dsp_chain = RadioEffectChain::new(&initial_preset);
+        let dsp_chain = RadioEffectChain::new(&initial_preset.effects);
         let opus_encoder = OpusEncoder::default();
 
         Self {
@@ -86,7 +86,7 @@ impl AudioProcessor {
             chain: self.dsp_chain.clone(),
             start_gain: self.live_gain(),
         });
-        self.dsp_chain.update_preset(&to_preset);
+        self.dsp_chain.apply(&to_preset.effects);
         self.current_preset = to_preset;
         self.live_start_gain = 0.0;
         self.fade_total_frames = fade_frames;

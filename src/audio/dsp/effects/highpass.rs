@@ -1,5 +1,13 @@
-use crate::audio::dsp::filter::{FilterParams, StereoFilter};
+use crate::audio::dsp::filter::{FILTER_HZ, FilterBounds, StereoFilter, below_lowest_lowpass};
 use crate::audio::dsp::{Effect, FrameProcessor};
+use serde::{Deserialize, Serialize};
+
+#[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
+#[garde(context(FilterBounds))]
+pub struct HighpassParams {
+    #[garde(range(min = FILTER_HZ.0, max = FILTER_HZ.1), custom(below_lowest_lowpass))]
+    pub frequency: f32,
+}
 
 #[derive(Clone)]
 pub struct Highpass {
@@ -7,15 +15,15 @@ pub struct Highpass {
 }
 
 impl Effect for Highpass {
-    type Params = FilterParams;
+    type Params = HighpassParams;
 
-    fn new(params: &FilterParams) -> Self {
+    fn new(params: &HighpassParams) -> Self {
         Self {
             filter: StereoFilter::new(biquad::Type::HighPass, params.frequency),
         }
     }
 
-    fn update(&mut self, params: &FilterParams) {
+    fn update(&mut self, params: &HighpassParams) {
         self.filter.set_frequency(params.frequency);
     }
 }

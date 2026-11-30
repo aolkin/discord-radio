@@ -1,9 +1,20 @@
 use crate::audio::SAMPLE_RATE;
 use biquad::{Biquad, Coefficients, DirectForm1, ToHertz, Type};
 
-#[derive(Clone, Copy, Debug)]
-pub struct FilterParams {
-    pub frequency: f32,
+pub const FILTER_HZ: (f32, f32) = (20.0, 20000.0);
+
+pub struct FilterBounds {
+    pub lowest_lowpass: f32,
+}
+
+pub fn below_lowest_lowpass(frequency: &f32, bounds: &FilterBounds) -> garde::Result {
+    if *frequency >= bounds.lowest_lowpass {
+        return Err(garde::Error::new(format!(
+            "not below the lowest lowpass frequency ({})",
+            bounds.lowest_lowpass
+        )));
+    }
+    Ok(())
 }
 
 #[derive(Clone)]

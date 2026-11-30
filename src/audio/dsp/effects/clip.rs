@@ -1,8 +1,13 @@
+use crate::audio::dsp::filter::FilterBounds;
 use crate::audio::dsp::{Effect, FrameProcessor};
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
+#[garde(context(FilterBounds))]
 pub struct ClipParams {
+    #[garde(range(min = 0.0, max = 100.0))]
     pub pregain: f32,
+    #[garde(range(min = 0.0, max = 2.0))]
     pub threshold: f32,
 }
 
