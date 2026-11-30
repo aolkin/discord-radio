@@ -1,6 +1,6 @@
 use crate::audio::dsp::FrameProcessor;
 use crate::audio::dsp::effects::EffectProcessor;
-use crate::audio::presets::{EffectEntry, SignalParameters};
+use crate::audio::presets::EffectEntry;
 
 #[derive(Clone)]
 pub struct RadioEffectChain {
@@ -8,26 +8,25 @@ pub struct RadioEffectChain {
 }
 
 impl RadioEffectChain {
-    pub fn new(preset: &SignalParameters) -> Self {
+    pub fn new(effects: &[EffectEntry]) -> Self {
         let mut chain = Self {
             effects: Vec::new(),
         };
-        chain.update_preset(preset);
+        chain.set_effects(effects);
         chain
     }
 
-    pub fn update_preset(&mut self, preset: &SignalParameters) {
+    pub fn set_effects(&mut self, effects: &[EffectEntry]) {
         // `SignalParameters::interpolate` owns fading and the chain only mirrors the list it gets.
         // During a fade that list keeps a leaving effect, at partly neutral params, until the fade
         // ends, and holds a name twice while its kind changes (old kind out, new kind in).
         let mut previous = std::mem::take(&mut self.effects);
-        self.effects = preset
-            .effects
+        self.effects = effects
             .iter()
             .map(|EffectEntry { name, effect }| {
                 // Reusing the processor keeps its state (filter history, LFO phase, noise
                 // source), so a param change does not click. A processor no entry claims is
-                // dropped: its fade-out has finished, or the preset was set without a fade.
+                // dropped: its fade-out has finished, or the list was set without a fade.
                 let reused = previous
                     .iter_mut()
                     .position(|(old_name, processor)| {
