@@ -14,14 +14,17 @@ use std::time::Duration;
     Eq,
     PartialOrd,
     Ord,
+    Hash,
     Serialize,
     Deserialize,
     strum::Display,
+    poise::ChoiceParameter,
 )]
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 pub enum TtsEncoding {
     #[default]
+    #[name = "hex"]
     Hex,
 }
 
