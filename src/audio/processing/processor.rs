@@ -17,7 +17,7 @@ const CHANNEL_CAPACITY: usize = 16; // Buffer up to 16 chunks (320ms at 20ms per
 
 struct OutgoingChain {
     chain: RadioEffectChain,
-    gain: f32,
+    start_gain: f32,
 }
 
 pub type ProcessorRef = Arc<RwLock<AudioProcessor>>;
@@ -26,8 +26,9 @@ pub struct AudioProcessor {
     mixer: Mixer,
     dsp_chain: RadioEffectChain,
     outgoing: Vec<OutgoingChain>,
-    live_gain: f32,
-    fade_frames_left: u32,
+    live_start_gain: f32,
+    fade_total_frames: u32,
+    fade_elapsed_frames: u32,
     current_preset: SignalParameters,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
     opus_encoder: OpusEncoder,
@@ -46,8 +47,9 @@ impl AudioProcessor {
             mixer,
             dsp_chain,
             outgoing: Vec::new(),
-            live_gain: 1.0,
-            fade_frames_left: 0,
+            live_start_gain: 1.0,
+            fade_total_frames: 1,
+            fade_elapsed_frames: 1,
             current_preset: initial_preset,
             samples_processed: 0,
             opus_encoder,
@@ -76,14 +78,27 @@ impl AudioProcessor {
 
     pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration_ms: f32) {
         let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u32).max(1);
+        let progress = self.fade_progress();
+        for outgoing in &mut self.outgoing {
+            outgoing.start_gain *= 1.0 - progress;
+        }
         self.outgoing.push(OutgoingChain {
             chain: self.dsp_chain.clone(),
-            gain: self.live_gain,
+            start_gain: self.live_gain(),
         });
         self.dsp_chain.update_preset(&to_preset);
         self.current_preset = to_preset;
-        self.live_gain = 0.0;
-        self.fade_frames_left = fade_frames;
+        self.live_start_gain = 0.0;
+        self.fade_total_frames = fade_frames;
+        self.fade_elapsed_frames = 0;
+    }
+
+    fn fade_progress(&self) -> f32 {
+        self.fade_elapsed_frames as f32 / self.fade_total_frames as f32
+    }
+
+    fn live_gain(&self) -> f32 {
+        self.live_start_gain + (1.0 - self.live_start_gain) * self.fade_progress()
     }
 
     pub fn current_preset_name(&self) -> &str {
@@ -100,20 +115,20 @@ impl AudioProcessor {
             return live;
         }
 
-        let step = 1.0 / self.fade_frames_left as f32;
-        self.live_gain += (1.0 - self.live_gain) * step;
-        let mut mixed = [live[0] * self.live_gain, live[1] * self.live_gain];
+        self.fade_elapsed_frames += 1;
+        let progress = self.fade_progress();
+        let live_gain = self.live_gain();
+        let mut mixed = [live[0] * live_gain, live[1] * live_gain];
         for outgoing in &mut self.outgoing {
-            outgoing.gain -= outgoing.gain * step;
+            let gain = outgoing.start_gain * (1.0 - progress);
             let frame = outgoing.chain.process_frame(input);
-            mixed[0] += frame[0] * outgoing.gain;
-            mixed[1] += frame[1] * outgoing.gain;
+            mixed[0] += frame[0] * gain;
+            mixed[1] += frame[1] * gain;
         }
 
-        self.fade_frames_left -= 1;
-        if self.fade_frames_left == 0 {
+        if self.fade_elapsed_frames == self.fade_total_frames {
             self.outgoing.clear();
-            self.live_gain = 1.0;
+            self.live_start_gain = 1.0;
         }
         mixed
     }
