@@ -157,7 +157,7 @@ More sample presets are in `examples/signal_presets/`. The bot loads presets fro
 }
 ```
 
-A preset holds at most 16 effects. Effect names are unique within the preset, 1 to 32 characters of letters, digits, `-` and `_`. A kind may appear more than once. Every highpass frequency must be below the lowest lowpass frequency.
+A preset holds at most 16 effects. Effect names are unique within the preset, 1 to 32 characters of letters, digits, `-` and `_`. A kind may appear more than once.
 
 **Noise Level Parameters:**
 

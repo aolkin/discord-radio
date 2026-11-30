@@ -1,5 +1,4 @@
-use crate::audio::dsp::effects::{EffectEntry, EffectParams};
-use crate::audio::dsp::filter::FilterBounds;
+use crate::audio::dsp::effects::EffectEntry;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry};
 use anyhow::anyhow;
 use serde::{Deserialize, Serialize};
@@ -9,23 +8,8 @@ use std::collections::HashSet;
 pub struct SignalParameters {
     #[garde(skip)]
     pub name: String,
-    #[garde(
-        length(max = 16),
-        custom(unique_names),
-        dive(filter_bounds(&self.effects))
-    )]
+    #[garde(length(max = 16), custom(unique_names), dive)]
     pub effects: Vec<EffectEntry>,
-}
-
-fn filter_bounds(effects: &[EffectEntry]) -> FilterBounds {
-    let lowest_lowpass = effects
-        .iter()
-        .filter_map(|entry| match entry.params {
-            EffectParams::Lowpass(lowpass) => Some(lowpass.frequency),
-            _ => None,
-        })
-        .fold(f32::INFINITY, f32::min);
-    FilterBounds { lowest_lowpass }
 }
 
 fn unique_names(effects: &[EffectEntry], _: &()) -> garde::Result {
