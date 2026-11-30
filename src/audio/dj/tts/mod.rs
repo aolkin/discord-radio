@@ -1,4 +1,3 @@
-mod base36;
 mod digits;
 mod hex;
 
@@ -28,8 +27,6 @@ pub enum TtsEncoding {
     #[default]
     #[name = "hex"]
     Hex,
-    #[name = "base36"]
-    Base36,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,7 +59,6 @@ impl TtsEncoding {
     fn encoder(self) -> &'static dyn Encoder {
         match self {
             Self::Hex => &hex::Hex,
-            Self::Base36 => &base36::Base36,
         }
     }
 

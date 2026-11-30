@@ -229,19 +229,16 @@ async fn main() -> anyhow::Result<()> {
     let dj_config_manager =
         DJConfigRegistry::from_storage(dj_configs_path, pools_path, file_resolver.clone()).await;
 
-    let tts_audio_folders = [
-        (TtsEncoding::Hex, "HEX_AUDIO_FOLDER", "audio/hex/"),
-        (TtsEncoding::Base36, "BASE36_AUDIO_FOLDER", "audio/base36/"),
-    ]
-    .into_iter()
-    .map(|(encoding, variable, default)| {
-        let folder = bucket::with_trailing_slash(
-            &std::env::var(variable).unwrap_or_else(|_| default.to_string()),
-        );
-        tracing::info!("Using {} audio folder: {}", encoding, folder);
-        (encoding, folder)
-    })
-    .collect();
+    let tts_audio_folders = [(TtsEncoding::Hex, "HEX_AUDIO_FOLDER", "audio/hex/")]
+        .into_iter()
+        .map(|(encoding, variable, default)| {
+            let folder = bucket::with_trailing_slash(
+                &std::env::var(variable).unwrap_or_else(|_| default.to_string()),
+            );
+            tracing::info!("Using {} audio folder: {}", encoding, folder);
+            (encoding, folder)
+        })
+        .collect();
 
     let songbird = songbird::Songbird::serenity();
     let data: Data = Box::leak(Box::new(BotState::new(

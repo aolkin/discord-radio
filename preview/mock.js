@@ -436,7 +436,7 @@
         ],
         [
             'GET',
-            /^\/api\/tts-audio-folder\/(hex|base36)$/,
+            /^\/api\/tts-audio-folder\/(hex)$/,
             ([, encoding], { query }) => {
                 const requested = query.get('folder') ?? `audio/${encoding}/`;
                 const folder = requested.endsWith('/') ? requested : `${requested}/`;
