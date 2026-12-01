@@ -117,12 +117,6 @@ impl garde::Validate for Pool {
         self.segment_defaults
             .validate_into(ctx, &mut || parent().join("segment_defaults"), report);
         let path = parent().join("entries");
-        if self.entries.iter().all(|entry| entry.weight() == 0) {
-            report.append(
-                path.clone(),
-                garde::Error::new("pool has no entry with weight above 0"),
-            );
-        }
         let loop_defaults = self.segment_defaults.tts_config().loop_defaults();
         garde::Validate::validate_into(
             &*self.entries,
