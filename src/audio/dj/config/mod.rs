@@ -26,10 +26,9 @@ pub mod registry;
 pub mod signal_presets;
 
 #[derive(Deserialize, Serialize, Debug, Default, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct DJConfig {
-    #[garde(skip)]
     pub name: String,
-    #[garde(skip)]
     pub pools: BTreeMap<String, PoolConfig>,
     #[garde(dive)]
     pub signal_presets: SignalPresets,
@@ -139,18 +138,16 @@ impl garde::Validate for Pool {
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, Default, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct SegmentDefaults {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[garde(dive)]
     pub tts_config: Option<TtsMessageDefaults>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[garde(skip)]
     pub signal_preset: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[garde(skip)]
     pub channel_status: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[garde(skip)]
     pub announcements: Vec<String>,
 }
 
@@ -257,10 +254,9 @@ impl PoolEntry {
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct ChannelStatusEntry {
-    #[garde(skip)]
     pub status: String,
-    #[garde(skip)]
     pub weight: u32,
     #[serde(flatten)]
     #[garde(dive)]

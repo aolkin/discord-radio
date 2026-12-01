@@ -13,17 +13,16 @@ use std::ops::Deref;
 use std::time::{Duration, Instant};
 
 #[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
+#[garde(allow_unvalidated)]
 #[garde(context(LoopDefaults))]
 pub struct NoiseEntry {
     #[serde(flatten)]
     #[garde(dive(()))]
     pub duration: DurationRange,
-    #[garde(skip)]
     pub weight: u32,
     #[garde(inner(custom(seconds)))]
     pub fade_duration_seconds: Option<f32>,
     #[serde(flatten)]
-    #[garde(skip)]
     pub playback: EntryPlaybackConfig,
 }
 

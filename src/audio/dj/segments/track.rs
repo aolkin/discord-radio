@@ -19,15 +19,13 @@ use std::time::Duration;
 const FADE_TIME: Duration = Duration::from_secs(1);
 
 #[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
+#[garde(allow_unvalidated)]
 #[garde(context(LoopDefaults))]
 pub struct TrackEntry {
-    #[garde(skip)]
     pub filename: String,
-    #[garde(skip)]
     pub weight: u32,
     #[garde(inner(custom(seconds)))]
     pub max_duration_seconds: Option<f32>,
-    #[garde(skip)]
     pub allow_subsection: Option<bool>,
     /// Volume level (0.0-2.0).
     ///
@@ -38,10 +36,8 @@ pub struct TrackEntry {
     ///
     /// This scaling provides more perceptually uniform volume changes
     /// compared to linear scaling.
-    #[garde(skip)]
     pub volume: Option<f32>,
     #[serde(flatten)]
-    #[garde(skip)]
     pub playback: EntryPlaybackConfig,
 }
 

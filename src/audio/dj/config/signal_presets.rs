@@ -27,13 +27,12 @@ impl garde::Validate for SignalPresets {
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct SignalPresetEntry {
-    #[garde(skip)]
     pub signal_preset: String,
     #[serde(flatten)]
     #[garde(dive)]
     pub duration: DurationRange,
-    #[garde(skip)]
     pub weight: u32,
     #[garde(inner(custom(seconds)))]
     pub fade_duration_seconds: Option<f32>,

@@ -27,21 +27,18 @@ use tokio::task::JoinHandle;
 use tracing::Instrument;
 
 #[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct TtsMessageDefaults {
     #[serde(default = "default_loops")]
-    #[garde(skip)]
     pub loop_min: u32,
     #[serde(default = "default_loops")]
     #[garde(range(min = self.loop_min))]
     pub loop_max: u32,
     #[serde(default)]
-    #[garde(skip)]
     pub encoding: TtsEncoding,
     #[serde(default = "default_channel_status_hint")]
-    #[garde(skip)]
     pub channel_status_hint: bool,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    #[garde(skip)]
     pub audio_folders: BTreeMap<TtsEncoding, AudioFolder>,
 }
 
@@ -86,25 +83,19 @@ pub struct LoopDefaults {
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
+#[garde(allow_unvalidated)]
 #[garde(context(LoopDefaults))]
 pub struct TtsMessageEntry {
-    #[garde(skip)]
     pub text: String,
-    #[garde(skip)]
     pub weight: u32,
-    #[garde(skip)]
     pub loop_min: Option<u32>,
     #[garde(custom(loops_within_max(self.loop_min)))]
     pub loop_max: Option<u32>,
-    #[garde(skip)]
     pub encoding: Option<TtsEncoding>,
-    #[garde(skip)]
     pub channel_status_hint: Option<bool>,
     #[serde(default)]
-    #[garde(skip)]
     pub audio_folder: Option<AudioFolder>,
     #[serde(flatten)]
-    #[garde(skip)]
     pub playback: EntryPlaybackConfig,
 }
 
