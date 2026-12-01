@@ -66,8 +66,9 @@ pub struct TtsMessageRequest {
 }
 
 impl TtsMessageRequest {
-    pub fn validate(&self, bot_state: Data) -> anyhow::Result<()> {
-        ensure_pool(bot_state, self.pool.as_deref())
+    pub fn into_command(self, bot_state: Data) -> anyhow::Result<DJCommand> {
+        ensure_pool(bot_state, self.pool.as_deref())?;
+        Ok(DJCommand::ForceTtsMessage(self))
     }
 }
 
@@ -84,8 +85,9 @@ pub struct TrackRequest {
 }
 
 impl TrackRequest {
-    pub fn validate(&self) -> anyhow::Result<()> {
-        garde::Validate::validate(self).map_err(garde_error)
+    pub fn into_command(self) -> anyhow::Result<DJCommand> {
+        garde::Validate::validate(&self).map_err(garde_error)?;
+        Ok(DJCommand::ForceTrack(self))
     }
 }
 
@@ -100,9 +102,10 @@ pub struct IdleRequest {
 }
 
 impl IdleRequest {
-    pub fn validate(&self, bot_state: Data) -> anyhow::Result<()> {
-        garde::Validate::validate(self).map_err(garde_error)?;
-        ensure_preset(bot_state, self.signal_preset.as_deref())
+    pub fn into_command(self, bot_state: Data) -> anyhow::Result<DJCommand> {
+        garde::Validate::validate(&self).map_err(garde_error)?;
+        ensure_preset(bot_state, self.signal_preset.as_deref())?;
+        Ok(DJCommand::ForceIdle(self))
     }
 }
 
