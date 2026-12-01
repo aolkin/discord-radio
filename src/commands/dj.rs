@@ -5,7 +5,6 @@ use crate::audio::dj::manager::{
 use crate::audio::dj::state_machine::ChannelStatus;
 use crate::audio::dj::tiered::ConfigurableTier;
 use crate::audio::dj::tts::TtsEncoding;
-use crate::bucket::registry::garde_error;
 use crate::commands::utils;
 use crate::commands::utils::{Context, require_guild};
 use crate::state::GuildInactive;
@@ -97,9 +96,7 @@ pub async fn tts(
         encoding,
         pool,
     };
-    garde::Validate::validate_with(&request, ctx.data())
-        .map_err(garde_error)
-        .context("Failed to play message")?;
+    garde::Validate::validate_with(&request, ctx.data()).context("Failed to play message")?;
     let command = DJCommand::ForceTtsMessage(request);
 
     let reply = ctx
@@ -163,7 +160,7 @@ pub async fn track(
         start_position,
         duration,
     };
-    garde::Validate::validate(&request).map_err(garde_error)?;
+    garde::Validate::validate(&request)?;
 
     ctx.data()
         .file_resolver
@@ -209,7 +206,7 @@ pub async fn idle(
         signal_preset: signal_preset.clone(),
         duration,
     };
-    garde::Validate::validate_with(&request, ctx.data()).map_err(garde_error)?;
+    garde::Validate::validate_with(&request, ctx.data())?;
 
     send_to_dj(ctx.data(), guild_id, DJCommand::ForceIdle(request))
         .context("Failed to make the DJ idle")?;
@@ -320,7 +317,7 @@ async fn set_dj_preset(
         fade_duration,
         duration,
     };
-    garde::Validate::validate_with(&request, ctx.data()).map_err(garde_error)?;
+    garde::Validate::validate_with(&request, ctx.data())?;
     send_to_dj(ctx.data(), guild_id, request.into())
         .with_context(|| format!("Failed to update DJ {label}"))?;
     ctx.say(message).await?;
@@ -410,7 +407,7 @@ pub async fn channel_status(
         status: new_status,
         duration,
     };
-    garde::Validate::validate(&request).map_err(garde_error)?;
+    garde::Validate::validate(&request)?;
     send_to_dj(ctx.data(), guild_id, request.into())
         .with_context(|| format!("Failed to update DJ channel status {label}"))?;
     ctx.say(message).await?;
@@ -573,16 +570,13 @@ pub async fn skip(
     ctx.defer_ephemeral().await?;
 
     let request = AdvanceDjStateRequest { pool };
-    garde::Validate::validate_with(&request, ctx.data())
-        .map_err(garde_error)
-        .and_then(|_| {
-            send_to_dj(
-                ctx.data(),
-                guild_id,
-                DJCommand::ForceAdvance(request.pool.clone()),
-            )
-        })
-        .context("Failed to skip")?;
+    garde::Validate::validate_with(&request, ctx.data()).context("Failed to skip")?;
+    send_to_dj(
+        ctx.data(),
+        guild_id,
+        DJCommand::ForceAdvance(request.pool.clone()),
+    )
+    .context("Failed to skip")?;
     let pool = request.pool;
 
     let message = match pool {
