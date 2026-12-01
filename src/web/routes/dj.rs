@@ -2,7 +2,6 @@ use crate::audio::dj::manager::{
     AdvanceDjStateRequest, ChannelStatusRequest, ConfigureRequest, DJCommand, DjBusy, IdleRequest,
     SignalPresetRequest, TrackRequest, TtsMessageRequest,
 };
-use crate::bucket::registry::garde_error;
 use crate::state::{Data, GuildInactive};
 use crate::web::error::ApiError;
 use crate::web::routes::discord::sendable_channels;
@@ -48,16 +47,8 @@ fn send_dj_command(
     Ok(StatusCode::OK)
 }
 
-fn invalid_request(report: garde::Report) -> ApiError {
-    let status = if report
-        .iter()
-        .all(|(path, _)| matches!(path.to_string().as_str(), "preset" | "signal_preset"))
-    {
-        StatusCode::NOT_FOUND
-    } else {
-        StatusCode::BAD_REQUEST
-    };
-    ApiError::new(status, garde_error(report))
+fn invalid_request(error: impl Into<anyhow::Error>) -> ApiError {
+    ApiError::new(StatusCode::BAD_REQUEST, error)
 }
 
 pub async fn play_tts_message(
@@ -98,9 +89,7 @@ pub async fn configure_dj(
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<ConfigureRequest>,
 ) -> Result<StatusCode, ApiError> {
-    let command = request
-        .into_command(bot_state)
-        .map_err(|e| ApiError::new(StatusCode::BAD_REQUEST, e))?;
+    let command = request.into_command(bot_state).map_err(invalid_request)?;
     send_dj_command(&bot_state, guild_id, command)
 }
 
