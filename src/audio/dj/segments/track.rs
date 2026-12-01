@@ -2,7 +2,7 @@ use super::{
     CommonSegmentPlaybackConfig, Segment, SegmentCtx, SegmentPlaybackConfig, StateDisplay,
     TrackSlot,
 };
-use crate::audio::dj::config::{EntryPlaybackConfig, SegmentDefaults, seconds};
+use crate::audio::dj::config::{EntryPlaybackConfig, SegmentDefaults};
 use crate::audio::dj::segments::LoopDefaults;
 use crate::audio::dj::segments::signals::{Completed, CompletedSignal};
 use crate::audio::dj::weighted_choice::{Identity, Weighted};
@@ -24,7 +24,7 @@ const FADE_TIME: Duration = Duration::from_secs(1);
 pub struct TrackEntry {
     pub filename: String,
     pub weight: u32,
-    #[garde(inner(custom(seconds)))]
+    #[garde(inner(range(min = 0.0, max = f32::MAX)))]
     pub max_duration_seconds: Option<f32>,
     pub allow_subsection: Option<bool>,
     /// Volume level (0.0-2.0).

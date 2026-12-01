@@ -340,9 +340,9 @@ pub struct EntryPlaybackConfig {
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, garde::Validate)]
 pub struct DurationRange {
-    #[garde(custom(seconds))]
+    #[garde(range(min = 0.0, max = f32::MAX))]
     pub min_duration_seconds: f32,
-    #[garde(custom(seconds), custom(above(self.min_duration_seconds)))]
+    #[garde(range(min = 0.0, max = f32::MAX), custom(above(self.min_duration_seconds)))]
     pub max_duration_seconds: f32,
 }
 
@@ -377,19 +377,11 @@ impl Default for DurationRange {
     }
 }
 
-pub fn seconds<C>(seconds: &f32, _: &C) -> garde::Result {
-    if !(seconds.is_finite() && *seconds >= 0.0) {
-        return Err(garde::Error::new(format!(
-            "{seconds} is not a non-negative number of seconds"
-        )));
-    }
-    Ok(())
-}
-
 pub fn optional_seconds(seconds: Option<f32>, name: &str) -> anyhow::Result<Option<Duration>> {
     seconds
         .map(|seconds| {
-            self::seconds(&seconds, &()).map_err(|e| anyhow!("{name}: {e}"))?;
+            garde::rules::range::apply(&seconds, (Some(0.0), Some(f32::MAX)))
+                .map_err(|e| anyhow!("{name}: {e}"))?;
             Ok(Duration::from_secs_f32(seconds))
         })
         .transpose()

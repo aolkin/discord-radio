@@ -1,4 +1,4 @@
-use crate::audio::dj::config::{DurationRange, seconds};
+use crate::audio::dj::config::DurationRange;
 use crate::audio::dj::signal_preset::{DEFAULT_PRESET_FADE, SignalPresetPlayback};
 use crate::audio::dj::tiered::TimedValue;
 use crate::audio::dj::weighted_choice::{Identity, Weighted, WeightedPool};
@@ -35,7 +35,7 @@ pub struct SignalPresetEntry {
     #[garde(dive)]
     pub duration: DurationRange,
     pub weight: u32,
-    #[garde(inner(custom(seconds)))]
+    #[garde(inner(range(min = 0.0, max = f32::MAX)))]
     pub fade_duration_seconds: Option<f32>,
 }
 

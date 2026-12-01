@@ -1,4 +1,4 @@
-use crate::audio::dj::config::{DurationRange, EntryPlaybackConfig, SegmentDefaults, seconds};
+use crate::audio::dj::config::{DurationRange, EntryPlaybackConfig, SegmentDefaults};
 use crate::audio::dj::segments::LoopDefaults;
 use crate::audio::dj::segments::signals::Completed;
 use crate::audio::dj::segments::{
@@ -20,7 +20,7 @@ pub struct NoiseEntry {
     #[garde(dive(()))]
     pub duration: DurationRange,
     pub weight: u32,
-    #[garde(inner(custom(seconds)))]
+    #[garde(inner(range(min = 0.0, max = f32::MAX)))]
     pub fade_duration_seconds: Option<f32>,
     #[serde(flatten)]
     pub playback: EntryPlaybackConfig,
