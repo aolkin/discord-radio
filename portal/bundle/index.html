@@ -442,7 +442,7 @@
                         <h2 class="card-title" x-text="chain.isNew ? 'New Signal Preset' : 'Edit Signal Preset'"></h2>
                         <div class="loading" x-show="!chain.draft">Loading...</div>
                         <template x-if="chain.draft">
-                            <div class="chain-editor">
+                            <div class="chain-editor" @keydown="historyKey($event)">
                                 <div class="chain-head">
                                     <div class="chain-row">
                                         <div class="chain-group chain-name" x-show="!chain.isNew">
@@ -493,10 +493,37 @@
                                             <button
                                                 type="button"
                                                 class="btn chain-button"
+                                                :disabled="undoStack.length === 0"
+                                                @click="undo()"
+                                            >
+                                                Undo
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="btn chain-button"
+                                                :disabled="redoStack.length === 0"
+                                                @click="redo()"
+                                            >
+                                                Redo
+                                            </button>
+                                        </div>
+                                        <div class="chain-group">
+                                            <button
+                                                type="button"
+                                                class="btn chain-button"
+                                                x-show="!chain.isNew"
+                                                :disabled="chain.saving || errors().length > 0"
+                                                @click="openSaveAs()"
+                                            >
+                                                Save as…
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="btn chain-button"
                                                 :disabled="saveDisabled()"
-                                                :title="!chain.isNew && chain.isDefault(chain.name) ? 'Default presets cannot be overwritten.' : ''"
-                                                @click="save()"
-                                                x-text="chain.isNew ? (chain.saving ? 'Creating...' : 'Create') : (chain.saving ? 'Saving...' : 'Save')"
+                                                :title="!chain.isNew && chain.isDefault(chain.name) ? 'Default presets cannot be overwritten. Use Save as.' : ''"
+                                                @click="primary()"
+                                                x-text="chain.isNew ? (chain.saving ? 'Creating...' : 'Create') : 'Review changes'"
                                             ></button>
                                         </div>
                                     </div>
@@ -519,12 +546,100 @@
                                             Default presets cannot be overwritten.
                                         </span>
                                     </div>
+                                    <form
+                                        class="chain-save-as"
+                                        x-show="chain.saveAsName !== null"
+                                        @submit.prevent="saveAs()"
+                                        @keydown.escape="chain.saveAsName = null"
+                                    >
+                                        <label class="chain-label" for="save-as-name">Save as</label>
+                                        <input
+                                            id="save-as-name"
+                                            type="text"
+                                            class="form-input"
+                                            autocomplete="off"
+                                            spellcheck="false"
+                                            x-model="chain.saveAsName"
+                                            :aria-invalid="saveAsError() !== ''"
+                                            title="Letters, digits, - and _ only"
+                                        >
+                                        <button
+                                            type="button"
+                                            class="btn btn-secondary"
+                                            @click="chain.saveAsName = null"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            class="btn btn-primary"
+                                            :disabled="saveAsError() !== '' || chain.saving"
+                                        >
+                                            Save copy
+                                        </button>
+                                    </form>
+                                    <div
+                                        class="hint hint-warning"
+                                        role="status"
+                                        x-show="chain.saveAsName !== null && saveAsError() !== ''"
+                                        x-text="saveAsError()"
+                                    ></div>
                                     <template x-for="(error, errorIndex) in errors()" :key="errorIndex">
                                         <div class="error-message" x-text="error.text"></div>
                                     </template>
                                 </div>
 
-                                <div class="chain-rack">
+                                <section
+                                    class="review"
+                                    x-show="chain.reviewing"
+                                    @keydown.escape="chain.reviewing = false"
+                                >
+                                    <div
+                                        class="review-title"
+                                        x-text="changes().length === 1 ? '1 change' : changes().length + ' changes'"
+                                    ></div>
+                                    <div class="hint">Nothing is saved yet.</div>
+                                    <template x-for="group in changes()" :key="group.key">
+                                        <div class="review-group">
+                                            <div class="review-group-head">
+                                                <span class="review-group-title" x-text="group.title"></span>
+                                                <span
+                                                    class="review-badge"
+                                                    :class="'review-badge-' + group.status"
+                                                    x-text="group.status.charAt(0).toUpperCase() + group.status.slice(1)"
+                                                ></span>
+                                            </div>
+                                            <template x-for="row in group.rows" :key="row.label">
+                                                <div class="review-row">
+                                                    <span class="review-label" x-text="row.label"></span>
+                                                    <span class="review-values">
+                                                        <del class="review-was" x-text="row.was"></del>
+                                                        <span class="review-arrow" aria-hidden="true">→</span>
+                                                        <ins class="review-now" x-text="row.now"></ins>
+                                                    </span>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </template>
+                                    <div class="row-gap-10">
+                                        <button
+                                            type="button"
+                                            class="btn btn-secondary"
+                                            @click="chain.reviewing = false"
+                                        >
+                                            Keep editing
+                                        </button>
+                                        <button
+                                            id="chain-apply"
+                                            type="button"
+                                            class="btn btn-primary"
+                                            :disabled="saveDisabled()"
+                                            @click="save()"
+                                            x-text="chain.saving ? 'Applying...' : 'Apply changes'"
+                                        ></button>
+                                    </div>
+                                </section>
+                                <div class="chain-rack" x-show="!chain.reviewing">
                                     <div class="chain-cable">music in</div>
                                     <template x-for="(effect, index) in form().effects" :key="index">
                                         <div>
@@ -544,17 +659,43 @@
                                                         class="chain-readout"
                                                         x-text="kindOf(effect).readout(effect.params)"
                                                     ></span>
-                                                    <button
-                                                        type="button"
-                                                        class="chain-remove"
-                                                        :aria-label="'Remove ' + label(effect, index)"
-                                                        :title="'Remove ' + label(effect, index)"
-                                                        @click="remove(index)"
-                                                    >
-                                                        <svg viewBox="0 0 16 16" aria-hidden="true">
-                                                            <path d="M4 4l8 8M12 4l-8 8" />
-                                                        </svg>
-                                                    </button>
+                                                    <div class="chain-module-actions">
+                                                        <button
+                                                            type="button"
+                                                            class="chain-remove"
+                                                            :disabled="index === 0"
+                                                            :aria-label="'Move ' + label(effect, index) + ' up'"
+                                                            :title="'Move ' + label(effect, index) + ' up'"
+                                                            @click="move(index, -1)"
+                                                        >
+                                                            <svg viewBox="0 0 16 16" aria-hidden="true">
+                                                                <path d="M4 10l4-4 4 4" />
+                                                            </svg>
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            class="chain-remove"
+                                                            :disabled="index === form().effects.length - 1"
+                                                            :aria-label="'Move ' + label(effect, index) + ' down'"
+                                                            :title="'Move ' + label(effect, index) + ' down'"
+                                                            @click="move(index, 1)"
+                                                        >
+                                                            <svg viewBox="0 0 16 16" aria-hidden="true">
+                                                                <path d="M4 6l4 4 4-4" />
+                                                            </svg>
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            class="chain-remove"
+                                                            :aria-label="'Remove ' + label(effect, index)"
+                                                            :title="'Remove ' + label(effect, index)"
+                                                            @click="remove(index)"
+                                                        >
+                                                            <svg viewBox="0 0 16 16" aria-hidden="true">
+                                                                <path d="M4 4l8 8M12 4l-8 8" />
+                                                            </svg>
+                                                        </button>
+                                                    </div>
                                                 </div>
                                                 <div class="chain-module-body">
                                                     <template x-if="displays[effect.kind]">
