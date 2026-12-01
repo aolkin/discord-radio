@@ -398,3 +398,7 @@ impl Debug for BotState {
             .finish_non_exhaustive()
     }
 }
+
+impl axum::extract::FromRef<Data> for () {
+    fn from_ref(_: &Data) -> Self {}
+}
