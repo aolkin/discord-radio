@@ -4,7 +4,6 @@ use crate::audio::dj::state_machine::{ChannelStatus, DJState, DJStateMachine};
 use crate::audio::dj::tiered::{ConfigurableTier, TimedValue};
 use crate::audio::dj::tts::TtsEncoding;
 use crate::audio::processing::processor::ProcessorRef;
-use crate::bucket::registry::garde_error;
 use crate::logging::guild_span;
 use crate::state::Data;
 use anyhow::{Context, bail};
@@ -34,47 +33,50 @@ pub enum DJCommand {
     SetChannelStatus(ConfigurableTier, Option<TimedValue<ChannelStatus>>),
 }
 
-#[derive(Debug, thiserror::Error)]
-#[error("signal preset {0:?} not found")]
-pub struct PresetNotFound(pub String);
-
-pub fn ensure_pool(bot_state: Data, pool: Option<&str>) -> anyhow::Result<()> {
-    if let Some(pool) = pool {
-        bot_state.dj_config_manager.pools.require(pool)?;
-    }
-    Ok(())
+fn pool_exists(pool: &str, bot_state: &Data) -> garde::Result {
+    bot_state
+        .dj_config_manager
+        .pools
+        .require(pool)
+        .map(drop)
+        .map_err(|e| garde::Error::new(e.to_string()))
 }
 
-pub fn ensure_preset(bot_state: Data, preset: Option<&str>) -> anyhow::Result<()> {
-    if let Some(preset) = preset
-        && bot_state.preset_manager.get(preset).is_none()
-    {
-        return Err(PresetNotFound(preset.to_string()).into());
+fn preset_exists(preset: &str, bot_state: &Data) -> garde::Result {
+    match bot_state.preset_manager.get(preset) {
+        Some(_) => Ok(()),
+        None => Err(garde::Error::new(format!(
+            "signal preset {preset:?} not found"
+        ))),
     }
-    Ok(())
+}
+
+#[derive(Debug, Deserialize, garde::Validate)]
+#[garde(allow_unvalidated)]
+#[garde(context(Data))]
+pub struct AdvanceDjStateRequest {
+    #[garde(inner(custom(pool_exists)))]
+    pub pool: Option<String>,
 }
 
 /// A TTS message for the DJ to play, with TTS defaults from the pool named
 /// `pool` when set. `volume`, `loops` and `encoding` replace the defaults when set.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, garde::Validate)]
+#[garde(allow_unvalidated)]
+#[garde(context(Data))]
 pub struct TtsMessageRequest {
     pub message: String,
     pub volume: Option<f32>,
     pub loops: Option<u32>,
     pub encoding: Option<TtsEncoding>,
+    #[garde(inner(custom(pool_exists)))]
     pub pool: Option<String>,
-}
-
-impl TtsMessageRequest {
-    pub fn into_command(self, bot_state: Data) -> anyhow::Result<DJCommand> {
-        ensure_pool(bot_state, self.pool.as_deref())?;
-        Ok(DJCommand::ForceTtsMessage(self))
-    }
 }
 
 /// A track for the DJ to play. `start_position` and `duration` are in seconds.
 #[derive(Debug, Deserialize, garde::Validate)]
 #[garde(allow_unvalidated)]
+#[garde(context(Data))]
 pub struct TrackRequest {
     pub filename: String,
     pub volume: Option<f32>,
@@ -84,29 +86,16 @@ pub struct TrackRequest {
     pub duration: Option<f32>,
 }
 
-impl TrackRequest {
-    pub fn into_command(self) -> anyhow::Result<DJCommand> {
-        garde::Validate::validate(&self).map_err(garde_error)?;
-        Ok(DJCommand::ForceTrack(self))
-    }
-}
-
 /// An idle segment for the DJ to enter, forcing `signal_preset` when set.
 /// `duration` is in seconds; without it the segment never ends on its own.
 #[derive(Debug, Deserialize, garde::Validate)]
 #[garde(allow_unvalidated)]
+#[garde(context(Data))]
 pub struct IdleRequest {
+    #[garde(inner(custom(preset_exists)))]
     pub signal_preset: Option<String>,
     #[garde(inner(range(min = 0.0, max = f32::MAX)))]
     pub duration: Option<f32>,
-}
-
-impl IdleRequest {
-    pub fn into_command(self, bot_state: Data) -> anyhow::Result<DJCommand> {
-        garde::Validate::validate(&self).map_err(garde_error)?;
-        ensure_preset(bot_state, self.signal_preset.as_deref())?;
-        Ok(DJCommand::ForceIdle(self))
-    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -125,8 +114,10 @@ impl ConfigureRequest {
 /// `fade_duration` and `duration` are in seconds and apply only when setting.
 #[derive(Debug, Deserialize, garde::Validate)]
 #[garde(allow_unvalidated)]
+#[garde(context(Data))]
 pub struct SignalPresetRequest {
     pub tier: ConfigurableTier,
+    #[garde(inner(custom(preset_exists)))]
     pub preset: Option<String>,
     #[garde(inner(range(min = 0.0, max = f32::MAX)))]
     pub fade_duration: Option<f32>,
@@ -135,9 +126,7 @@ pub struct SignalPresetRequest {
 }
 
 impl SignalPresetRequest {
-    pub fn into_command(self, bot_state: Data) -> anyhow::Result<DJCommand> {
-        garde::Validate::validate(&self).map_err(garde_error)?;
-        ensure_preset(bot_state, self.preset.as_deref())?;
+    pub fn into_command(self) -> DJCommand {
         let fade = self
             .fade_duration
             .map(Duration::from_secs_f32)
@@ -153,7 +142,7 @@ impl SignalPresetRequest {
                 duration,
             )
         });
-        Ok(DJCommand::SetSignalPreset(self.tier, playback))
+        DJCommand::SetSignalPreset(self.tier, playback)
     }
 }
 
@@ -161,6 +150,7 @@ impl SignalPresetRequest {
 /// `duration` is in seconds and applies only when setting.
 #[derive(Debug, Deserialize, garde::Validate)]
 #[garde(allow_unvalidated)]
+#[garde(context(Data))]
 pub struct ChannelStatusRequest {
     pub tier: ConfigurableTier,
     pub status: Option<ChannelStatus>,
@@ -169,11 +159,10 @@ pub struct ChannelStatusRequest {
 }
 
 impl ChannelStatusRequest {
-    pub fn into_command(self) -> anyhow::Result<DJCommand> {
-        garde::Validate::validate(&self).map_err(garde_error)?;
+    pub fn into_command(self) -> DJCommand {
         let duration = self.duration.map(Duration::from_secs_f32);
         let status = self.status.map(|status| TimedValue::new(status, duration));
-        Ok(DJCommand::SetChannelStatus(self.tier, status))
+        DJCommand::SetChannelStatus(self.tier, status)
     }
 }
 

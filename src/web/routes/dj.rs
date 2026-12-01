@@ -1,7 +1,8 @@
 use crate::audio::dj::manager::{
-    ChannelStatusRequest, ConfigureRequest, DJCommand, DjBusy, IdleRequest, PresetNotFound,
-    SignalPresetRequest, TrackRequest, TtsMessageRequest, ensure_pool,
+    AdvanceDjStateRequest, ChannelStatusRequest, ConfigureRequest, DJCommand, DjBusy, IdleRequest,
+    SignalPresetRequest, TrackRequest, TtsMessageRequest,
 };
+use crate::bucket::registry::garde_error;
 use crate::state::{Data, GuildInactive};
 use crate::web::error::ApiError;
 use crate::web::routes::discord::sendable_channels;
@@ -11,17 +12,12 @@ use axum::http::StatusCode;
 use serde::Deserialize;
 use serenity::model::id::{ChannelId, GuildId};
 
-#[derive(Debug, Deserialize)]
-pub struct AdvanceDjStateRequest {
-    pub pool: Option<String>,
-}
-
 pub async fn advance_dj_state(
     State(bot_state): State<Data>,
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<AdvanceDjStateRequest>,
 ) -> Result<StatusCode, ApiError> {
-    ensure_pool(bot_state, request.pool.as_deref()).map_err(invalid_request)?;
+    garde::Validate::validate_with(&request, &bot_state).map_err(invalid_request)?;
     send_dj_command(&bot_state, guild_id, DJCommand::ForceAdvance(request.pool))
 }
 
@@ -52,13 +48,16 @@ fn send_dj_command(
     Ok(StatusCode::OK)
 }
 
-fn invalid_request(error: anyhow::Error) -> ApiError {
-    let status = if error.is::<PresetNotFound>() {
+fn invalid_request(report: garde::Report) -> ApiError {
+    let status = if report
+        .iter()
+        .all(|(path, _)| matches!(path.to_string().as_str(), "preset" | "signal_preset"))
+    {
         StatusCode::NOT_FOUND
     } else {
         StatusCode::BAD_REQUEST
     };
-    ApiError::new(status, error)
+    ApiError::new(status, garde_error(report))
 }
 
 pub async fn play_tts_message(
@@ -66,8 +65,8 @@ pub async fn play_tts_message(
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<TtsMessageRequest>,
 ) -> Result<StatusCode, ApiError> {
-    let command = request.into_command(bot_state).map_err(invalid_request)?;
-    send_dj_command(&bot_state, guild_id, command)
+    garde::Validate::validate_with(&request, &bot_state).map_err(invalid_request)?;
+    send_dj_command(&bot_state, guild_id, DJCommand::ForceTtsMessage(request))
 }
 
 pub async fn play_track(
@@ -75,15 +74,14 @@ pub async fn play_track(
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<TrackRequest>,
 ) -> Result<StatusCode, ApiError> {
-    let filename = request.filename.clone();
-    let command = request.into_command().map_err(invalid_request)?;
+    garde::Validate::validate_with(&request, &bot_state).map_err(invalid_request)?;
     bot_state
         .file_resolver
-        .resolve(&filename)
+        .resolve(&request.filename)
         .await
         .map_err(ApiError::object_store)?;
 
-    send_dj_command(&bot_state, guild_id, command)
+    send_dj_command(&bot_state, guild_id, DJCommand::ForceTrack(request))
 }
 
 pub async fn force_dj_idle(
@@ -91,8 +89,8 @@ pub async fn force_dj_idle(
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<IdleRequest>,
 ) -> Result<StatusCode, ApiError> {
-    let command = request.into_command(bot_state).map_err(invalid_request)?;
-    send_dj_command(&bot_state, guild_id, command)
+    garde::Validate::validate_with(&request, &bot_state).map_err(invalid_request)?;
+    send_dj_command(&bot_state, guild_id, DJCommand::ForceIdle(request))
 }
 
 pub async fn configure_dj(
@@ -100,7 +98,9 @@ pub async fn configure_dj(
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<ConfigureRequest>,
 ) -> Result<StatusCode, ApiError> {
-    let command = request.into_command(bot_state).map_err(invalid_request)?;
+    let command = request
+        .into_command(bot_state)
+        .map_err(|e| ApiError::new(StatusCode::BAD_REQUEST, e))?;
     send_dj_command(&bot_state, guild_id, command)
 }
 
@@ -109,8 +109,8 @@ pub async fn set_dj_preset(
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<SignalPresetRequest>,
 ) -> Result<StatusCode, ApiError> {
-    let command = request.into_command(bot_state).map_err(invalid_request)?;
-    send_dj_command(&bot_state, guild_id, command)
+    garde::Validate::validate_with(&request, &bot_state).map_err(invalid_request)?;
+    send_dj_command(&bot_state, guild_id, request.into_command())
 }
 
 #[derive(Debug, Deserialize)]
@@ -172,6 +172,6 @@ pub async fn set_dj_channel_status(
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<ChannelStatusRequest>,
 ) -> Result<StatusCode, ApiError> {
-    let command = request.into_command().map_err(invalid_request)?;
-    send_dj_command(&bot_state, guild_id, command)
+    garde::Validate::validate_with(&request, &bot_state).map_err(invalid_request)?;
+    send_dj_command(&bot_state, guild_id, request.into_command())
 }
