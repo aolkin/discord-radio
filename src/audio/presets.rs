@@ -44,9 +44,7 @@ impl EffectEdit {
                     bail!("no effect at index {index}");
                 };
                 if discriminant(&current.params) != discriminant(&effect.params) {
-                    bail!(
-                        "effect {index} is a different kind; change an effect's kind with add and remove"
-                    );
+                    bail!("effect {index} is a different kind");
                 }
                 *current = effect;
             }
