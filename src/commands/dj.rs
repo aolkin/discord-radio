@@ -305,6 +305,7 @@ async fn set_dj_preset(
         preset,
         fade_duration,
         duration,
+        force: false,
     };
     garde::Validate::validate_with(&request, ctx.data())?;
     ctx.data()

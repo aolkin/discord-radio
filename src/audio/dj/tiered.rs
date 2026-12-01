@@ -129,6 +129,7 @@ pub struct TieredStateMachine<E, V> {
     state: TieredValueState<V>,
     entries: Arc<[E]>,
     last_applied: Option<TieredValue<V>>,
+    force_change: bool,
 }
 
 impl<E: Weighted + Default, V: Clone + PartialEq> TieredStateMachine<E, V>
@@ -189,11 +190,16 @@ where
         }
     }
 
+    pub fn force_change(&mut self) {
+        self.force_change = true;
+    }
+
     pub fn changed(&mut self) -> Option<TieredChange<V>> {
         let current = self.value();
         let previous = self.last_applied.replace(current.clone());
+        let forced = std::mem::take(&mut self.force_change);
         match &previous {
-            Some(previous) if previous.value == current.value => None,
+            Some(previous) if previous.value == current.value && !forced => None,
             _ => Some(TieredChange { previous, current }),
         }
     }
@@ -211,6 +217,7 @@ impl<E: Weighted, V> From<TieredValueState<V>> for TieredStateMachine<E, V> {
             state,
             entries: Arc::default(),
             last_applied: None,
+            force_change: false,
         }
     }
 }

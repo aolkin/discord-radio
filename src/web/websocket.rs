@@ -107,7 +107,7 @@ async fn handle_action(
         ClientAction::EditLiveSignal { edits } => {
             let active = radio.dj_manager.state().read().await.signal_preset();
             if active.tier != Tier::Override || active.remaining.is_some() {
-                set_override(bot_state, guild_id, Some(active.value.name))?;
+                set_override(bot_state, guild_id, active.value.name, false)?;
                 dj_synced(bot_state, guild_id).await?;
             }
             let mut processor = radio.audio_processor.write().await;
@@ -115,8 +115,7 @@ async fn handle_action(
             Ok(processor.current_preset().clone())
         }
         ClientAction::LoadLiveSignal { signal_preset } => {
-            set_override(bot_state, guild_id, None)?;
-            set_override(bot_state, guild_id, Some(signal_preset))?;
+            set_override(bot_state, guild_id, signal_preset, true)?;
             dj_synced(bot_state, guild_id).await?;
             let processor = radio.audio_processor.read().await;
             Ok(processor.current_preset().clone())
@@ -124,12 +123,18 @@ async fn handle_action(
     }
 }
 
-fn set_override(bot_state: Data, guild_id: GuildId, preset: Option<String>) -> anyhow::Result<()> {
+fn set_override(
+    bot_state: Data,
+    guild_id: GuildId,
+    preset: String,
+    force: bool,
+) -> anyhow::Result<()> {
     let request = SignalPresetRequest {
         tier: ConfigurableTier::Override,
-        preset,
+        preset: Some(preset),
         fade_duration: None,
         duration: None,
+        force,
     };
     garde::Validate::validate_with(&request, &bot_state)?;
     bot_state

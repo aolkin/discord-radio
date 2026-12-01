@@ -693,8 +693,12 @@ impl DJStateMachine {
                     .remove(&channel);
                 Ok(())
             }
-            DJCommand::SetSignalPreset(tier, preset) => {
-                self.state.write().await.signal_preset.update(tier, preset);
+            DJCommand::SetSignalPreset(tier, preset, force) => {
+                let mut state = self.state.write().await;
+                state.signal_preset.update(tier, preset);
+                if force {
+                    state.signal_preset.force_change();
+                }
                 Ok(())
             }
             DJCommand::Sync(applied) => {
