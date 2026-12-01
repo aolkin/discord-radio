@@ -12,7 +12,7 @@ use serenity::model::id::{ChannelId, GuildId};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc::error::TrySendError;
-use tokio::sync::{RwLock, mpsc, watch};
+use tokio::sync::{RwLock, mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 use tracing::Instrument;
 
@@ -31,6 +31,7 @@ pub enum DJCommand {
     RemoveAnnouncementChannel(ChannelId),
     SetSignalPreset(ConfigurableTier, Option<TimedValue<SignalPresetPlayback>>),
     SetChannelStatus(ConfigurableTier, Option<TimedValue<ChannelStatus>>),
+    Sync(oneshot::Sender<()>),
 }
 
 fn pool_exists(pool: &str, bot_state: &Data) -> garde::Result {

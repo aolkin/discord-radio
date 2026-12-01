@@ -1,6 +1,6 @@
 use crate::audio::dsp::FrameProcessor;
 use crate::audio::dsp::effects::AnyProcessor;
-use crate::audio::dsp::effects::EffectEntry;
+use crate::audio::dsp::effects::{EffectEntry, EffectParams};
 
 #[derive(Clone)]
 pub struct RadioEffectChain {
@@ -15,6 +15,10 @@ impl RadioEffectChain {
                 .map(|entry| AnyProcessor::new(&entry.params))
                 .collect(),
         }
+    }
+
+    pub fn update(&mut self, index: usize, params: &EffectParams) {
+        self.effects[index].update(params);
     }
 }
 

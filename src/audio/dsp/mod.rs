@@ -11,6 +11,5 @@ pub trait Effect: FrameProcessor + Clone {
     type Params;
 
     fn new(params: &Self::Params) -> Self;
-    #[allow(dead_code)]
     fn update(&mut self, params: &Self::Params);
 }

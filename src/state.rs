@@ -20,10 +20,18 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::{Debug, Formatter};
 use std::sync::{Arc, Mutex as StdMutex, OnceLock};
 use std::time::{Duration, Instant};
-use tokio::sync::broadcast::Receiver;
+use tokio::sync::broadcast::{self, Receiver};
 use tokio::sync::{Mutex, RwLock};
 
 pub type Data = &'static BotState;
+
+const SIGNAL_EDIT_CAPACITY: usize = 64;
+
+#[derive(Debug, Clone)]
+pub struct SignalEdit {
+    pub guild_id: GuildId,
+    pub parameters: SignalParameters,
+}
 
 #[derive(Debug, thiserror::Error)]
 #[error("guild {0} is not active")]
@@ -68,6 +76,7 @@ pub struct BotState {
     tts_audio_folders: BTreeMap<TtsEncoding, String>,
     pub bot_user_id: UserId,
     pub cache: OnceLock<Arc<serenity::cache::Cache>>,
+    pub signal_edits: broadcast::Sender<SignalEdit>,
 }
 
 impl BotState {
@@ -94,6 +103,7 @@ impl BotState {
             tts_audio_folders,
             bot_user_id,
             cache: OnceLock::new(),
+            signal_edits: broadcast::channel(SIGNAL_EDIT_CAPACITY).0,
         }
     }
 

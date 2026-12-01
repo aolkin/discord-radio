@@ -697,6 +697,10 @@ impl DJStateMachine {
                 self.state.write().await.signal_preset.update(tier, preset);
                 Ok(())
             }
+            DJCommand::Sync(applied) => {
+                let _ = applied.send(());
+                Ok(())
+            }
             DJCommand::SetChannelStatus(tier, status) => {
                 self.state.write().await.channel_status.update(tier, status);
                 Ok(())

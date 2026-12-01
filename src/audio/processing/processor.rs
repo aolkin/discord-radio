@@ -2,7 +2,7 @@ use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::opus_encoder::OpusEncoder;
 use crate::audio::dsp::FrameProcessor;
 use crate::audio::dsp::chain::RadioEffectChain;
-use crate::audio::presets::SignalParameters;
+use crate::audio::presets::{EffectEdit, SignalParameters};
 use crate::audio::processing::mixer::{AudioSource, Mixer, TrackCommand, TrackHandle};
 use crate::logging::LogThrottle;
 use std::sync::Arc;
@@ -12,6 +12,7 @@ use tokio::sync::{RwLock, broadcast};
 
 const FRAME_SIZE: usize = 960; // 20ms at 48kHz
 
+const LIVE_EDIT_FADE_MS: f32 = 75.0;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
 const CHANNEL_CAPACITY: usize = 16; // Buffer up to 16 chunks (320ms at 20ms per chunk)
 
@@ -104,8 +105,25 @@ impl AudioProcessor {
         self.live_start_gain + (1.0 - self.live_start_gain) * self.fade_progress()
     }
 
-    pub fn current_preset_name(&self) -> &str {
-        &self.current_preset.name
+    pub fn current_preset(&self) -> &SignalParameters {
+        &self.current_preset
+    }
+
+    pub fn apply_edit(&mut self, edit: EffectEdit) -> anyhow::Result<()> {
+        let in_place = match &edit {
+            EffectEdit::SetParams { index, effect } => Some((*index, effect.params)),
+            _ => None,
+        };
+        let mut preset = self.current_preset.clone();
+        preset.apply(edit)?;
+        match in_place {
+            Some((index, params)) => {
+                self.dsp_chain.update(index, &params);
+                self.current_preset = preset;
+            }
+            None => self.start_preset_transition(preset, LIVE_EDIT_FADE_MS),
+        }
+        Ok(())
     }
 
     pub fn is_transitioning(&self) -> bool {

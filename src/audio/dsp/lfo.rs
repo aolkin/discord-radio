@@ -32,13 +32,11 @@ impl LFO {
         }
     }
 
-    #[allow(dead_code)]
     pub fn set_frequency(&mut self, frequency: f32) {
         self.base_phase_increment = (frequency as f64) / (SAMPLE_RATE as f64);
         self.phase_increment = self.base_phase_increment;
     }
 
-    #[allow(dead_code)]
     pub fn set_amplitude_jitter(&mut self, amount: f32) {
         self.amplitude_jitter_amount = amount as f64;
     }

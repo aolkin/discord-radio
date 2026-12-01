@@ -25,7 +25,7 @@ fn check<T: DeserializeOwned + Serialize>(path: &str, json: &str) {
         serde_json::from_str(json).unwrap_or_else(|e| panic!("{path} is not JSON: {e:#}"));
     let parsed: T = serde_json::from_value(expected.clone())
         .unwrap_or_else(|e| panic!("{path} does not match its type: {e:#}"));
-    let actual = serde_json::to_value(&parsed).unwrap();
+    let actual: Value = serde_json::from_str(&serde_json::to_string(&parsed).unwrap()).unwrap();
     assert!(
         contains(&actual, &expected),
         "{path} changes when it is parsed and written back:\n{actual:#}"

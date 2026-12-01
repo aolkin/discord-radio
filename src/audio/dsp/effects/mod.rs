@@ -59,7 +59,6 @@ macro_rules! effect_kinds {
                 }
             }
 
-            #[allow(dead_code)]
             pub fn update(&mut self, params: &EffectParams) {
                 match (self, params) {
                     $((Self::$kind(processor), EffectParams::$kind(params))
