@@ -73,10 +73,9 @@ impl TtsMessageRequest {
 
 /// A track for the DJ to play. `start_position` and `duration` are in seconds.
 #[derive(Debug, Deserialize, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct TrackRequest {
-    #[garde(skip)]
     pub filename: String,
-    #[garde(skip)]
     pub volume: Option<f32>,
     #[garde(inner(custom(seconds)))]
     pub start_position: Option<f32>,
@@ -93,8 +92,8 @@ impl TrackRequest {
 /// An idle segment for the DJ to enter, forcing `signal_preset` when set.
 /// `duration` is in seconds; without it the segment never ends on its own.
 #[derive(Debug, Deserialize, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct IdleRequest {
-    #[garde(skip)]
     pub signal_preset: Option<String>,
     #[garde(inner(custom(seconds)))]
     pub duration: Option<f32>,
@@ -122,10 +121,9 @@ impl ConfigureRequest {
 /// Sets (or, with `preset` unset, clears) the signal preset of `tier`.
 /// `fade_duration` and `duration` are in seconds and apply only when setting.
 #[derive(Debug, Deserialize, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct SignalPresetRequest {
-    #[garde(skip)]
     pub tier: ConfigurableTier,
-    #[garde(skip)]
     pub preset: Option<String>,
     #[garde(inner(custom(seconds)))]
     pub fade_duration: Option<f32>,
@@ -156,10 +154,9 @@ impl SignalPresetRequest {
 /// Sets (or, with `status` unset, clears) the channel status of `tier`.
 /// `duration` is in seconds and applies only when setting.
 #[derive(Debug, Deserialize, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct ChannelStatusRequest {
-    #[garde(skip)]
     pub tier: ConfigurableTier,
-    #[garde(skip)]
     pub status: Option<ChannelStatus>,
     #[garde(inner(custom(seconds)))]
     pub duration: Option<f32>,
