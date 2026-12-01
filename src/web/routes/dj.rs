@@ -99,7 +99,7 @@ pub async fn set_dj_preset(
     AxumJson(request): AxumJson<SignalPresetRequest>,
 ) -> Result<StatusCode, ApiError> {
     garde::Validate::validate_with(&request, &bot_state).map_err(invalid_request)?;
-    send_dj_command(&bot_state, guild_id, request.into_command())
+    send_dj_command(&bot_state, guild_id, request.into())
 }
 
 #[derive(Debug, Deserialize)]
@@ -162,5 +162,5 @@ pub async fn set_dj_channel_status(
     AxumJson(request): AxumJson<ChannelStatusRequest>,
 ) -> Result<StatusCode, ApiError> {
     garde::Validate::validate(&request).map_err(invalid_request)?;
-    send_dj_command(&bot_state, guild_id, request.into_command())
+    send_dj_command(&bot_state, guild_id, request.into())
 }

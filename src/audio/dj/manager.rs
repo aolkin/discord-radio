@@ -124,14 +124,14 @@ pub struct SignalPresetRequest {
     pub duration: Option<f32>,
 }
 
-impl SignalPresetRequest {
-    pub fn into_command(self) -> DJCommand {
-        let fade = self
+impl From<SignalPresetRequest> for DJCommand {
+    fn from(request: SignalPresetRequest) -> Self {
+        let fade = request
             .fade_duration
             .map(Duration::from_secs_f32)
-            .or(default_preset_fade(self.tier));
-        let duration = self.duration.map(Duration::from_secs_f32);
-        let playback = self.preset.map(|name| {
+            .or(default_preset_fade(request.tier));
+        let duration = request.duration.map(Duration::from_secs_f32);
+        let playback = request.preset.map(|name| {
             TimedValue::new(
                 SignalPresetPlayback {
                     name,
@@ -141,7 +141,7 @@ impl SignalPresetRequest {
                 duration,
             )
         });
-        DJCommand::SetSignalPreset(self.tier, playback)
+        DJCommand::SetSignalPreset(request.tier, playback)
     }
 }
 
@@ -156,11 +156,13 @@ pub struct ChannelStatusRequest {
     pub duration: Option<f32>,
 }
 
-impl ChannelStatusRequest {
-    pub fn into_command(self) -> DJCommand {
-        let duration = self.duration.map(Duration::from_secs_f32);
-        let status = self.status.map(|status| TimedValue::new(status, duration));
-        DJCommand::SetChannelStatus(self.tier, status)
+impl From<ChannelStatusRequest> for DJCommand {
+    fn from(request: ChannelStatusRequest) -> Self {
+        let duration = request.duration.map(Duration::from_secs_f32);
+        let status = request
+            .status
+            .map(|status| TimedValue::new(status, duration));
+        DJCommand::SetChannelStatus(request.tier, status)
     }
 }
 
