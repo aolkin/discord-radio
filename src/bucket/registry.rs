@@ -205,3 +205,7 @@ fn file_name_stem(filename: &str) -> &str {
     let file_name = filename.rsplit('/').next().unwrap_or(filename);
     file_name.strip_suffix(".json").unwrap_or(file_name)
 }
+
+pub fn garde_error(report: garde::Report) -> anyhow::Error {
+    anyhow!(report.to_string().trim_end().to_owned())
+}

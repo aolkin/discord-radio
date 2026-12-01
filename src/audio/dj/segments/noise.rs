@@ -11,11 +11,14 @@ use serde::{Deserialize, Serialize};
 use std::ops::Deref;
 use std::time::{Duration, Instant};
 
-#[derive(Deserialize, Serialize, Clone, Debug)]
+#[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct NoiseEntry {
     #[serde(flatten)]
+    #[garde(dive)]
     pub duration: DurationRange,
     pub weight: u32,
+    #[garde(inner(range(min = 0.0, max = f32::MAX)))]
     pub fade_duration_seconds: Option<f32>,
     #[serde(flatten)]
     pub playback: EntryPlaybackConfig,

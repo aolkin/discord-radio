@@ -17,10 +17,12 @@ use std::time::Duration;
 
 const FADE_TIME: Duration = Duration::from_secs(1);
 
-#[derive(Deserialize, Serialize, Clone, Debug)]
+#[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct TrackEntry {
     pub filename: String,
     pub weight: u32,
+    #[garde(inner(range(min = 0.0, max = f32::MAX)))]
     pub max_duration_seconds: Option<f32>,
     pub allow_subsection: Option<bool>,
     /// Volume level (0.0-2.0).

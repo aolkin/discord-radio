@@ -1,6 +1,5 @@
 use crate::audio::dsp::effects::EffectEntry;
-use crate::bucket::registry::{JsonRegistry, RegistryEntry};
-use anyhow::anyhow;
+use crate::bucket::registry::{JsonRegistry, RegistryEntry, garde_error};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
@@ -40,8 +39,7 @@ impl RegistryEntry for SignalParameters {
     }
 
     fn validate(&self) -> anyhow::Result<()> {
-        garde::Validate::validate(self)
-            .map_err(|report| anyhow!(report.to_string().trim_end().to_owned()))
+        garde::Validate::validate(self).map_err(garde_error)
     }
 }
 

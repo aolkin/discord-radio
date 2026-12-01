@@ -1,17 +1,17 @@
 use crate::audio::dj::announcement::Announcement;
 use crate::audio::dj::segments::{
     CommonSegmentPlaybackConfig, NoiseEntry, NoiseSegment, Segment, TrackEntry, TrackSegment,
-    TtsMessageDefaults, TtsMessageEntry, TtsSegment, ensure_loops,
+    TtsMessageDefaults, TtsMessageEntry, TtsSegment,
 };
 use crate::audio::dj::state_machine::ChannelStatus;
 use crate::audio::dj::tiered::TimedValue;
 use crate::audio::dj::weighted_choice::{
-    Identity, Weighted, WeightedPool, ambassador_impl_Weighted,
+    Entries, Identity, Weighted, WeightedPool, ambassador_impl_Weighted,
 };
-use crate::bucket::registry::RegistryEntry;
+use crate::bucket::registry::{RegistryEntry, garde_error};
 use crate::state::Data;
 use ambassador::Delegate;
-use anyhow::{Context, bail};
+use anyhow::anyhow;
 use field_trait::field_trait_impl;
 use rand::RngExt;
 use rand::seq::IndexedRandom;
@@ -25,11 +25,14 @@ use std::time::Duration;
 pub mod registry;
 pub mod signal_presets;
 
-#[derive(Deserialize, Serialize, Debug, Default)]
+#[derive(Deserialize, Serialize, Debug, Default, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct DJConfig {
     pub name: String,
     pub pools: BTreeMap<String, PoolConfig>,
+    #[garde(dive)]
     pub signal_presets: SignalPresets,
+    #[garde(dive)]
     pub channel_statuses: ChannelStatuses,
 }
 
@@ -75,22 +78,28 @@ pub struct LoadedConfig {
 }
 
 #[field_trait_impl(WeightedPool<ChannelStatusEntry>)]
-#[derive(Deserialize, Serialize, Debug, Default)]
+#[derive(Deserialize, Serialize, Debug, Default, garde::Validate)]
 pub struct ChannelStatuses {
-    pub entries: Arc<[ChannelStatusEntry]>,
+    #[garde(dive)]
+    pub entries: Entries<ChannelStatusEntry>,
 }
 
-#[derive(Deserialize, Serialize, Debug)]
+#[derive(Deserialize, Serialize, Debug, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct Pool {
     pub name: String,
     #[serde(default)]
+    #[garde(dive)]
     pub segment_defaults: SegmentDefaults,
-    pub entries: Arc<[PoolEntry]>,
+    #[garde(dive)]
+    pub entries: Entries<PoolEntry>,
 }
 
-#[derive(Deserialize, Serialize, Clone, Debug, Default)]
+#[derive(Deserialize, Serialize, Clone, Debug, Default, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct SegmentDefaults {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[garde(dive)]
     pub tts_config: Option<TtsMessageDefaults>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signal_preset: Option<String>,
@@ -154,12 +163,6 @@ impl Weighted for ConfiguredPool {
     }
 }
 
-impl Pool {
-    pub fn has_weighted_entry(&self) -> bool {
-        self.entries.iter().any(|entry| entry.weight() > 0)
-    }
-}
-
 impl RegistryEntry for Pool {
     const KIND: &'static str = "pool";
 
@@ -168,51 +171,21 @@ impl RegistryEntry for Pool {
     }
 
     fn validate(&self) -> anyhow::Result<()> {
-        let defaults = self.segment_defaults.tts_config();
-        defaults.validate().context("tts_config")?;
-        if !self.has_weighted_entry() {
-            bail!("pool has no entry with weight above 0");
-        }
-        self.entries
-            .iter()
-            .try_for_each(|entry| entry.validate(defaults))
+        garde::Validate::validate(self).map_err(garde_error)
     }
 }
 
 /// The kind is inferred from which fields are present.
-#[derive(Deserialize, Serialize, Debug, Delegate)]
+#[derive(Deserialize, Serialize, Debug, Delegate, garde::Validate)]
 #[serde(untagged)]
 #[delegate(Weighted)]
 pub enum PoolEntry {
-    Track(TrackEntry),
-    Tts(TtsMessageEntry),
-    Noise(NoiseEntry),
+    Track(#[garde(dive)] TrackEntry),
+    Tts(#[garde(dive)] TtsMessageEntry),
+    Noise(#[garde(dive)] NoiseEntry),
 }
 
 impl PoolEntry {
-    fn validate(&self, tts_defaults: &TtsMessageDefaults) -> anyhow::Result<()> {
-        match self {
-            PoolEntry::Track(track) => {
-                if let Some(seconds) = track.max_duration_seconds {
-                    ensure_seconds(seconds, || format!("track {:?}", track.filename))?;
-                }
-            }
-            PoolEntry::Tts(message) => ensure_loops(
-                message.loop_min.unwrap_or(tts_defaults.loop_min),
-                message.loop_max.unwrap_or(tts_defaults.loop_max),
-            )
-            .with_context(|| format!("TTS message {:?}", message.text))?,
-            PoolEntry::Noise(noise) => {
-                let context = || format!("noise period {:?}", noise.playback.signal_preset);
-                noise.duration.validate(context)?;
-                if let Some(seconds) = noise.fade_duration_seconds {
-                    ensure_seconds(seconds, context)?;
-                }
-            }
-        }
-        Ok(())
-    }
-
     pub async fn segment(
         &self,
         segment_defaults: &SegmentDefaults,
@@ -237,11 +210,13 @@ impl PoolEntry {
     }
 }
 
-#[derive(Deserialize, Serialize, Clone, Debug)]
+#[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct ChannelStatusEntry {
     pub status: String,
     pub weight: u32,
     #[serde(flatten)]
+    #[garde(dive)]
     pub duration: DurationRange,
 }
 
@@ -312,21 +287,8 @@ impl RegistryEntry for DJConfig {
         &self.name
     }
 
-    /// Rejects values that would make the DJ panic when it picks them.
     fn validate(&self) -> anyhow::Result<()> {
-        for preset in self.signal_presets.entries.iter() {
-            let context = || format!("signal preset {:?}", preset.signal_preset);
-            if let Some(seconds) = preset.fade_duration_seconds {
-                ensure_seconds(seconds, context)?;
-            }
-            preset.duration.validate(context)?;
-        }
-        for status in self.channel_statuses.entries.iter() {
-            status
-                .duration
-                .validate(|| format!("channel status {:?}", status.status))?;
-        }
-        Ok(())
+        garde::Validate::validate(self).map_err(garde_error)
     }
 }
 
@@ -337,9 +299,11 @@ pub struct EntryPlaybackConfig {
     pub announcement: Option<String>,
 }
 
-#[derive(Deserialize, Serialize, Clone, Copy, Debug)]
+#[derive(Deserialize, Serialize, Clone, Copy, Debug, garde::Validate)]
 pub struct DurationRange {
+    #[garde(range(min = 0.0, max = f32::MAX))]
     pub min_duration_seconds: f32,
+    #[garde(range(min = self.min_duration_seconds, max = f32::MAX))]
     pub max_duration_seconds: f32,
 }
 
@@ -352,17 +316,6 @@ impl DurationRange {
         };
         Duration::from_secs_f32(seconds)
     }
-
-    pub fn validate(&self, context: impl Fn() -> String) -> anyhow::Result<()> {
-        ensure_seconds(self.min_duration_seconds, &context)?;
-        if self.min_duration_seconds >= self.max_duration_seconds {
-            bail!(
-                "{}: min_duration_seconds must be less than max_duration_seconds",
-                context()
-            );
-        }
-        Ok(())
-    }
 }
 
 impl Default for DurationRange {
@@ -374,20 +327,11 @@ impl Default for DurationRange {
     }
 }
 
-pub fn ensure_seconds(seconds: f32, context: impl Fn() -> String) -> anyhow::Result<()> {
-    if !(seconds.is_finite() && seconds >= 0.0) {
-        bail!(
-            "{}: {seconds} is not a non-negative number of seconds",
-            context()
-        );
-    }
-    Ok(())
-}
-
 pub fn optional_seconds(seconds: Option<f32>, name: &str) -> anyhow::Result<Option<Duration>> {
     seconds
         .map(|seconds| {
-            ensure_seconds(seconds, || name.to_string())?;
+            garde::rules::range::apply(&seconds, (Some(0.0), Some(f32::MAX)))
+                .map_err(|e| anyhow!("{name}: {e}"))?;
             Ok(Duration::from_secs_f32(seconds))
         })
         .transpose()

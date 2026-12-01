@@ -11,7 +11,7 @@ use crate::audio::processing::processor::AudioProcessor;
 use crate::audio::tracks::open_track_source;
 use crate::bucket::{FileResolver, with_trailing_slash};
 use crate::state::BotState;
-use anyhow::{Context, bail};
+use anyhow::Context;
 use async_trait::async_trait;
 use field_trait::field_trait_impl;
 use rand::RngExt;
@@ -26,11 +26,13 @@ use tokio::sync::RwLock;
 use tokio::task::JoinHandle;
 use tracing::Instrument;
 
-#[derive(Deserialize, Serialize, Clone, Debug)]
+#[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct TtsMessageDefaults {
     #[serde(default = "default_loops")]
     pub loop_min: u32,
     #[serde(default = "default_loops")]
+    #[garde(range(min = self.loop_min))]
     pub loop_max: u32,
     #[serde(default)]
     pub encoding: TtsEncoding,
@@ -61,21 +63,25 @@ fn default_loops() -> u32 {
 }
 
 impl TtsMessageDefaults {
-    pub fn validate(&self) -> anyhow::Result<()> {
-        ensure_loops(self.loop_min, self.loop_max)
-    }
-
     pub fn pick_loops(&self, loop_min: Option<u32>, loop_max: Option<u32>) -> u32 {
-        rand::rng()
-            .random_range(loop_min.unwrap_or(self.loop_min)..=loop_max.unwrap_or(self.loop_max))
+        let min = loop_min.unwrap_or(self.loop_min);
+        let max = loop_max.unwrap_or(self.loop_max);
+        let (min, max) = match (min <= max, loop_max.is_some()) {
+            (true, _) => (min, max),
+            (false, true) => (max, max),
+            (false, false) => (min, min),
+        };
+        rand::rng().random_range(min..=max)
     }
 }
 
-#[derive(Deserialize, Serialize, Clone, Debug)]
+#[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct TtsMessageEntry {
     pub text: String,
     pub weight: u32,
     pub loop_min: Option<u32>,
+    #[garde(inner(range(min = self.loop_min.unwrap_or(0))))]
     pub loop_max: Option<u32>,
     pub encoding: Option<TtsEncoding>,
     pub channel_status_hint: Option<bool>,
@@ -134,13 +140,6 @@ fn encode_message(encoding: TtsEncoding, folder: &str, message: &str) -> Encoded
             tracing::warn!("{e:#}");
             EncodedMessage::default()
         })
-}
-
-pub fn ensure_loops(min: u32, max: u32) -> anyhow::Result<()> {
-    if min > max {
-        bail!("loop_min must not exceed loop_max");
-    }
-    Ok(())
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]

@@ -1,7 +1,8 @@
 use crate::audio::dj::config::{
-    ConfiguredPool, DJConfig, LoadedConfig, Pool, PoolEntry, SegmentDefaults,
+    ConfiguredPool, DJConfig, LoadedConfig, Order, Pool, PoolEntry, SegmentDefaults,
 };
 use crate::audio::dj::manager::DEFAULT_DJ_CONFIG;
+use crate::audio::dj::weighted_choice::Weighted;
 use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
 use anyhow::Context;
@@ -114,6 +115,11 @@ impl DJConfigRegistry {
             .iter()
             .map(|(pool_name, pool_config)| {
                 let file = self.pools.require(pool_name)?;
+                if pool_config.order == Order::Weighted
+                    && file.entries.iter().all(|entry| entry.weight() == 0)
+                {
+                    anyhow::bail!("pool {pool_name:?} has no entry with weight above 0");
+                }
                 Ok(ConfiguredPool {
                     weight: pool_config.weight.get(),
                     playback: pool_config.playback,
