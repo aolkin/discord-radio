@@ -454,12 +454,13 @@ pub async fn configure(
 
     ctx.defer_ephemeral().await?;
 
-    ConfigureRequest {
+    let request = ConfigureRequest {
         config: config.clone(),
-    }
-    .into_command(ctx.data())
-    .and_then(|command| send_to_dj(ctx.data(), guild_id, command))
-    .context("Failed to configure DJ")?;
+    };
+    let command = request
+        .into_command(ctx.data())
+        .context("Failed to configure DJ")?;
+    send_to_dj(ctx.data(), guild_id, command).context("Failed to configure DJ")?;
 
     ctx.say(format!("DJ configured: configuration '{config}'"))
         .await?;
