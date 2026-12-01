@@ -342,19 +342,8 @@ pub struct EntryPlaybackConfig {
 pub struct DurationRange {
     #[garde(range(min = 0.0, max = f32::MAX))]
     pub min_duration_seconds: f32,
-    #[garde(range(min = 0.0, max = f32::MAX), custom(above(self.min_duration_seconds)))]
+    #[garde(range(min = self.min_duration_seconds, max = f32::MAX))]
     pub max_duration_seconds: f32,
-}
-
-fn above(min: f32) -> impl FnOnce(&f32, &()) -> garde::Result {
-    move |max, _| {
-        if min >= *max {
-            return Err(garde::Error::new(
-                "must be greater than min_duration_seconds",
-            ));
-        }
-        Ok(())
-    }
 }
 
 impl DurationRange {
