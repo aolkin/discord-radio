@@ -59,6 +59,7 @@ macro_rules! effect_kinds {
             }
         }
 
+        #[derive(Clone)]
         pub enum AnyProcessor {
             $($kind($kind),)*
         }

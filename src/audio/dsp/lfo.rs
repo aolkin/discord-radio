@@ -2,6 +2,7 @@ use crate::audio::SAMPLE_RATE;
 use rand::{RngExt, rngs::SmallRng};
 
 #[allow(clippy::upper_case_acronyms)]
+#[derive(Clone)]
 pub struct LFO {
     phase: f64,
     phase_increment: f64,

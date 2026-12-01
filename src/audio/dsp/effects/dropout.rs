@@ -13,6 +13,7 @@ pub struct DropoutParams {
     pub max_ms: f32,
 }
 
+#[derive(Clone)]
 pub struct Dropout {
     params: DropoutParams,
     frames_until_next_check: u32,

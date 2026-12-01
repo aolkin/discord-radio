@@ -9,10 +9,11 @@ pub struct NoiseParams {
     pub level: f32,
 }
 
-pub trait NoiseSource: Default {
+pub trait NoiseSource: Clone + Default {
     fn next(&mut self) -> f32;
 }
 
+#[derive(Clone)]
 pub struct Noise<Source> {
     source: Source,
     amplitude: f32,
@@ -44,6 +45,7 @@ impl<Source: NoiseSource> FrameProcessor for Noise<Source> {
     }
 }
 
+#[derive(Clone)]
 pub struct WhiteNoiseState {
     rng: SmallRng,
 }
@@ -62,6 +64,7 @@ impl NoiseSource for WhiteNoiseState {
     }
 }
 
+#[derive(Clone)]
 pub struct PinkNoiseState {
     state: [f32; 7],
     counter: u32,
@@ -95,6 +98,7 @@ impl NoiseSource for PinkNoiseState {
     }
 }
 
+#[derive(Clone)]
 pub struct BrownNoiseState {
     last_value: f32,
     rng: SmallRng,

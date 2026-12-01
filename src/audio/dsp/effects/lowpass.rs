@@ -8,6 +8,7 @@ pub struct LowpassParams {
     pub frequency: f32,
 }
 
+#[derive(Clone)]
 pub struct Lowpass {
     filter: StereoFilter,
 }

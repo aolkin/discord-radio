@@ -2,6 +2,7 @@ use crate::audio::dsp::FrameProcessor;
 use crate::audio::dsp::effects::AnyProcessor;
 use crate::audio::dsp::effects::EffectEntry;
 
+#[derive(Clone)]
 pub struct RadioEffectChain {
     effects: Vec<AnyProcessor>,
 }

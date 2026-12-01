@@ -3,6 +3,7 @@ use biquad::{Biquad, Coefficients, DirectForm1, ToHertz, Type};
 
 pub const FILTER_HZ: (f32, f32) = (20.0, 20000.0);
 
+#[derive(Clone)]
 pub struct StereoFilter {
     response: Type<f32>,
     left: DirectForm1<f32>,
