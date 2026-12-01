@@ -96,8 +96,8 @@ pub async fn tts(
         encoding,
         pool,
     };
-    request
-        .validate(ctx.data())
+    let command = request
+        .into_command(ctx.data())
         .context("Failed to play message")?;
 
     let reply = ctx
@@ -108,8 +108,7 @@ pub async fn tts(
         )
         .await?;
 
-    send_to_dj(ctx.data(), guild_id, DJCommand::ForceTtsMessage(request))
-        .context("Failed to play message")?;
+    send_to_dj(ctx.data(), guild_id, command).context("Failed to play message")?;
     let loops_text = match loops {
         Some(n) => format!("{n} loops"),
         None => "default loop count".to_string(),
@@ -162,7 +161,7 @@ pub async fn track(
         start_position,
         duration,
     };
-    request.validate()?;
+    let command = request.into_command()?;
 
     ctx.data()
         .file_resolver
@@ -170,8 +169,7 @@ pub async fn track(
         .await
         .context("Failed to resolve audio file")?;
 
-    send_to_dj(ctx.data(), guild_id, DJCommand::ForceTrack(request))
-        .context("Failed to use DJ for track playback")?;
+    send_to_dj(ctx.data(), guild_id, command).context("Failed to use DJ for track playback")?;
     ctx.say(format!(
         "DJ is now playing track: {} (volume {})",
         filename,
@@ -208,10 +206,9 @@ pub async fn idle(
         signal_preset: signal_preset.clone(),
         duration,
     };
-    request.validate(ctx.data())?;
+    let command = request.into_command(ctx.data())?;
 
-    send_to_dj(ctx.data(), guild_id, DJCommand::ForceIdle(request))
-        .context("Failed to make the DJ idle")?;
+    send_to_dj(ctx.data(), guild_id, command).context("Failed to make the DJ idle")?;
     let what = match &signal_preset {
         Some(preset) => format!("playing signal preset '{preset}'"),
         None => "idle".to_string(),

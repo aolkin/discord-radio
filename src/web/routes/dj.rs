@@ -66,8 +66,8 @@ pub async fn play_tts_message(
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<TtsMessageRequest>,
 ) -> Result<StatusCode, ApiError> {
-    request.validate(bot_state).map_err(invalid_request)?;
-    send_dj_command(&bot_state, guild_id, DJCommand::ForceTtsMessage(request))
+    let command = request.into_command(bot_state).map_err(invalid_request)?;
+    send_dj_command(&bot_state, guild_id, command)
 }
 
 pub async fn play_track(
@@ -75,14 +75,15 @@ pub async fn play_track(
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<TrackRequest>,
 ) -> Result<StatusCode, ApiError> {
-    request.validate().map_err(invalid_request)?;
+    let filename = request.filename.clone();
+    let command = request.into_command().map_err(invalid_request)?;
     bot_state
         .file_resolver
-        .resolve(&request.filename)
+        .resolve(&filename)
         .await
         .map_err(ApiError::object_store)?;
 
-    send_dj_command(&bot_state, guild_id, DJCommand::ForceTrack(request))
+    send_dj_command(&bot_state, guild_id, command)
 }
 
 pub async fn force_dj_idle(
@@ -90,8 +91,8 @@ pub async fn force_dj_idle(
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<IdleRequest>,
 ) -> Result<StatusCode, ApiError> {
-    request.validate(bot_state).map_err(invalid_request)?;
-    send_dj_command(&bot_state, guild_id, DJCommand::ForceIdle(request))
+    let command = request.into_command(bot_state).map_err(invalid_request)?;
+    send_dj_command(&bot_state, guild_id, command)
 }
 
 pub async fn configure_dj(
