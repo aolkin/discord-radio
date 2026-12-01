@@ -2,7 +2,7 @@ use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::opus_encoder::OpusEncoder;
 use crate::audio::dsp::FrameProcessor;
 use crate::audio::dsp::chain::RadioEffectChain;
-use crate::audio::presets::{EffectEdit, SignalParameters};
+use crate::audio::presets::{EffectEdit, PresetChange, SignalParameters};
 use crate::audio::processing::mixer::{AudioSource, Mixer, TrackCommand, TrackHandle};
 use crate::logging::LogThrottle;
 use std::sync::Arc;
@@ -117,23 +117,18 @@ impl AudioProcessor {
     }
 
     pub fn apply_edits(&mut self, edits: Vec<EffectEdit>) -> anyhow::Result<()> {
-        let in_place: Option<Vec<_>> = edits
-            .iter()
-            .map(|edit| match edit {
-                EffectEdit::SetParams { index, effect } => Some((*index, effect.params)),
-                _ => None,
-            })
-            .collect();
+        if edits.is_empty() {
+            return Ok(());
+        }
         let mut preset = self.current_preset.clone();
-        preset.apply(edits)?;
-        match in_place {
-            Some(updates) => {
+        match preset.apply(edits)? {
+            PresetChange::Structure => self.start_preset_transition(preset, LIVE_EDIT_FADE_MS),
+            PresetChange::Params(updates) => {
                 for (index, params) in updates {
                     self.dsp_chain.update(index, &params);
                 }
                 self.current_preset = preset;
             }
-            None => self.start_preset_transition(preset, LIVE_EDIT_FADE_MS),
         }
         self.edited = true;
         Ok(())

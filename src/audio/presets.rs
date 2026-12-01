@@ -1,4 +1,4 @@
-use crate::audio::dsp::effects::EffectEntry;
+use crate::audio::dsp::effects::{EffectEntry, EffectParams};
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, garde_error};
 use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
@@ -59,13 +59,23 @@ impl EffectEdit {
     }
 }
 
+#[derive(Debug, PartialEq)]
+pub enum PresetChange {
+    Params(Vec<(usize, EffectParams)>),
+    Structure,
+}
+
 impl SignalParameters {
-    pub fn apply(&mut self, edits: Vec<EffectEdit>) -> anyhow::Result<()> {
-        if edits.is_empty() {
-            bail!("no edits to apply");
-        }
+    pub fn apply(&mut self, edits: Vec<EffectEdit>) -> anyhow::Result<PresetChange> {
+        let structural = edits
+            .iter()
+            .any(|edit| !matches!(edit, EffectEdit::SetParams { .. }));
         let mut effects = self.effects.clone();
+        let mut params = Vec::new();
         for (position, edit) in edits.into_iter().enumerate() {
+            if let EffectEdit::SetParams { index, effect } = &edit {
+                params.push((*index, effect.params));
+            }
             edit.apply(&mut effects)
                 .with_context(|| format!("edit {position}"))?;
         }
@@ -75,7 +85,11 @@ impl SignalParameters {
         };
         edited.validate()?;
         *self = edited;
-        Ok(())
+        Ok(if structural {
+            PresetChange::Structure
+        } else {
+            PresetChange::Params(params)
+        })
     }
 }
 

@@ -70,7 +70,7 @@ fn live_edits_apply_as_one_transaction() {
         Ok(serde_json::from_value(json)?)
     };
     let mut edited = base.clone();
-    edited
+    let change = edited
         .apply(
             edits(serde_json::json!([
                 { "op": "add", "index": 1, "kind": "highpass", "params": { "frequency": 200.0 } },
@@ -82,10 +82,20 @@ fn live_edits_apply_as_one_transaction() {
             .unwrap(),
         )
         .unwrap();
+    assert_eq!(change, PresetChange::Structure);
     assert_eq!(
         edited.effects,
         vec![entry(highpass(200.0)), entry(noise(0.5))]
     );
+    let change = edited
+        .apply(
+            edits(serde_json::json!([
+                { "op": "set_params", "index": 1, "kind": "pink_noise", "params": { "level": 0.25 } },
+            ]))
+            .unwrap(),
+        )
+        .unwrap();
+    assert_eq!(change, PresetChange::Params(vec![(1, noise(0.25))]));
     let mut rejected = base.clone();
     let too_loud = rejected
         .apply(
