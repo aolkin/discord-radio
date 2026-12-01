@@ -3,9 +3,8 @@
   "effects": [
     {
       "name": "noise",
-      "kind": "noise",
+      "kind": "brown_noise",
       "params": {
-        "color": "brown",
         "level": 0.725
       }
     },

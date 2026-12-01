@@ -3,9 +3,8 @@
   "effects": [
     {
       "name": "noise",
-      "kind": "noise",
+      "kind": "white_noise",
       "params": {
-        "color": "white",
         "level": 0.333
       }
     },

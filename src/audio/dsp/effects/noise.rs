@@ -3,36 +3,32 @@ use crate::audio::helpers::perceptual_level_to_amplitude;
 use rand::{RngExt, rngs::SmallRng};
 use serde::{Deserialize, Serialize};
 
-#[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
-pub enum NoiseColor {
-    White,
-    Pink,
-    Brown,
-}
-
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
 pub struct NoiseParams {
-    #[garde(skip)]
-    pub color: NoiseColor,
     #[garde(range(min = 0.0, max = 2.0))]
     pub level: f32,
 }
 
+pub trait NoiseSource: Clone + Default {
+    fn next(&mut self) -> f32;
+}
+
 #[derive(Clone)]
-pub struct Noise {
-    color: NoiseColor,
-    source: NoiseSource,
+pub struct Noise<Source> {
+    source: Source,
     amplitude: f32,
 }
 
-impl Effect for Noise {
+pub type WhiteNoise = Noise<WhiteNoiseState>;
+pub type PinkNoise = Noise<PinkNoiseState>;
+pub type BrownNoise = Noise<BrownNoiseState>;
+
+impl<Source: NoiseSource> Effect for Noise<Source> {
     type Params = NoiseParams;
 
     fn new(params: &NoiseParams) -> Self {
         Self {
-            color: params.color,
-            source: NoiseSource::new(params.color),
+            source: Source::default(),
             amplitude: perceptual_level_to_amplitude(params.level),
         }
     }
@@ -40,13 +36,9 @@ impl Effect for Noise {
     fn update(&mut self, params: &NoiseParams) {
         self.amplitude = perceptual_level_to_amplitude(params.level);
     }
-
-    fn accepts(&self, params: &NoiseParams) -> bool {
-        params.color == self.color
-    }
 }
 
-impl FrameProcessor for Noise {
+impl<Source: NoiseSource> FrameProcessor for Noise<Source> {
     fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
         let sample = self.source.next() * self.amplitude;
         [frame[0] + sample, frame[1] + sample]
@@ -54,57 +46,42 @@ impl FrameProcessor for Noise {
 }
 
 #[derive(Clone)]
-enum NoiseSource {
-    White(WhiteNoiseState),
-    Pink(PinkNoiseState),
-    Brown(BrownNoiseState),
-}
-
-impl NoiseSource {
-    fn new(color: NoiseColor) -> Self {
-        let rng = rand::make_rng();
-        match color {
-            NoiseColor::White => Self::White(WhiteNoiseState { rng }),
-            NoiseColor::Pink => Self::Pink(PinkNoiseState {
-                state: [0.0; 7],
-                counter: 0,
-                rng,
-            }),
-            NoiseColor::Brown => Self::Brown(BrownNoiseState {
-                last_value: 0.0,
-                rng,
-            }),
-        }
-    }
-
-    fn next(&mut self) -> f32 {
-        match self {
-            Self::White(state) => state.next(),
-            Self::Pink(state) => state.next(),
-            Self::Brown(state) => state.next(),
-        }
-    }
-}
-
-#[derive(Clone)]
-struct WhiteNoiseState {
+pub struct WhiteNoiseState {
     rng: SmallRng,
 }
 
-impl WhiteNoiseState {
+impl Default for WhiteNoiseState {
+    fn default() -> Self {
+        Self {
+            rng: rand::make_rng(),
+        }
+    }
+}
+
+impl NoiseSource for WhiteNoiseState {
     fn next(&mut self) -> f32 {
         self.rng.random::<f32>() * 2.0 - 1.0
     }
 }
 
 #[derive(Clone)]
-struct PinkNoiseState {
+pub struct PinkNoiseState {
     state: [f32; 7],
     counter: u32,
     rng: SmallRng,
 }
 
-impl PinkNoiseState {
+impl Default for PinkNoiseState {
+    fn default() -> Self {
+        Self {
+            state: [0.0; 7],
+            counter: 0,
+            rng: rand::make_rng(),
+        }
+    }
+}
+
+impl NoiseSource for PinkNoiseState {
     fn next(&mut self) -> f32 {
         let mut pink = 0.0;
 
@@ -122,12 +99,21 @@ impl PinkNoiseState {
 }
 
 #[derive(Clone)]
-struct BrownNoiseState {
+pub struct BrownNoiseState {
     last_value: f32,
     rng: SmallRng,
 }
 
-impl BrownNoiseState {
+impl Default for BrownNoiseState {
+    fn default() -> Self {
+        Self {
+            last_value: 0.0,
+            rng: rand::make_rng(),
+        }
+    }
+}
+
+impl NoiseSource for BrownNoiseState {
     fn next(&mut self) -> f32 {
         let white = self.rng.random::<f32>() * 2.0 - 1.0;
         self.last_value = (self.last_value + white * 0.02).clamp(-1.0, 1.0);

@@ -14,7 +14,7 @@ use dropout::{Dropout, DropoutParams};
 use garde::Validate;
 use highpass::{Highpass, HighpassParams};
 use lowpass::{Lowpass, LowpassParams};
-use noise::{Noise, NoiseParams};
+use noise::{BrownNoise, NoiseParams, PinkNoise, WhiteNoise};
 use serde::{Deserialize, Serialize};
 use tremolo::{Tremolo, TremoloParams};
 
@@ -74,7 +74,7 @@ macro_rules! effect_kinds {
             pub fn update(&mut self, params: &EffectParams) {
                 match (self, params) {
                     $((Self::$kind(processor), EffectParams::$kind(params))
-                        if processor.accepts(params) => processor.update(params),)*
+                        => processor.update(params),)*
                     (processor, params) => *processor = Self::new(params),
                 }
             }
@@ -91,7 +91,9 @@ macro_rules! effect_kinds {
 }
 
 effect_kinds!(
-    Noise(NoiseParams),
+    WhiteNoise(NoiseParams),
+    PinkNoise(NoiseParams),
+    BrownNoise(NoiseParams),
     Highpass(HighpassParams),
     Lowpass(LowpassParams),
     Tremolo(TremoloParams),

@@ -33,9 +33,9 @@ Wraps Symphonia decoder as an AudioSource.
 
 ### 3. DSP Effects Chain (`audio/dsp/chain.rs`)
 
-Runs a preset's effects in list order. Each effect kind has its own processor under `audio/dsp/effects/`, created from the kind's params. When the preset changes, the chain updates an effect's processor in place if the new preset has an effect with the same name and kind (a noise color change rebuilds it), creates a processor for every other effect, and drops processors whose name is gone. The effect kinds:
+Runs a preset's effects in list order. Each effect kind has its own processor under `audio/dsp/effects/`, created from the kind's params. When the preset changes, the chain updates an effect's processor in place if the new preset has an effect with the same name and kind, creates a processor for every other effect, and drops processors whose name is gone. The effect kinds:
 
-- **noise** - Adds white, pink or brown noise
+- **white_noise**, **pink_noise** and **brown_noise** - Add white, pink or brown noise
 - **highpass** and **lowpass** - Limit the frequency range (typically 500Hz-5kHz for AM radio)
 - **tremolo** - Simulates signal fading with frequency and amplitude jitter
 - **clip** - Soft clipping distortion
@@ -146,7 +146,7 @@ More sample presets are in `examples/signal_presets/`. The bot loads presets fro
 {
   "name": "preset_name",
   "effects": [
-    { "name": "noise", "kind": "noise", "params": { "color": "white", "level": 0.3 } },
+    { "name": "noise", "kind": "white_noise", "params": { "level": 0.3 } },
     { "name": "highpass", "kind": "highpass", "params": { "frequency": 500.0 } },
     { "name": "lowpass", "kind": "lowpass", "params": { "frequency": 5000.0 } },
     { "name": "tremolo", "kind": "tremolo", "params": { "depth": 0.4, "rate": 2.0, "jitter": 0.3 } },

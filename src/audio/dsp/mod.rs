@@ -12,8 +12,4 @@ pub trait Effect: FrameProcessor + Clone {
 
     fn new(params: &Self::Params) -> Self;
     fn update(&mut self, params: &Self::Params);
-
-    fn accepts(&self, _params: &Self::Params) -> bool {
-        true
-    }
 }

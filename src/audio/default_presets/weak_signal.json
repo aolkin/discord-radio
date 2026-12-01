@@ -3,9 +3,8 @@
   "effects": [
     {
       "name": "noise",
-      "kind": "noise",
+      "kind": "pink_noise",
       "params": {
-        "color": "pink",
         "level": 0.593
       }
     },
