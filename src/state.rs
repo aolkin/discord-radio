@@ -1,7 +1,7 @@
 use crate::activity::ActivityManager;
 use crate::audio::connection::{AudioClock, connect_voice_channel};
 use crate::audio::dj::config::registry::DJConfigRegistry;
-use crate::audio::dj::manager::DJManager;
+use crate::audio::dj::manager::{DJCommand, DJManager};
 use crate::audio::dj::tts::TtsEncoding;
 use crate::audio::duration::DurationCache;
 use crate::audio::presets::SignalParameters;
@@ -11,7 +11,7 @@ use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
 use crate::persistence::StateStore;
-use anyhow::Context as _;
+use anyhow::{Context as _, bail};
 use serde::Serialize;
 use serenity::all::{ChannelId, UserId};
 use serenity::model::id::GuildId;
@@ -20,18 +20,10 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::{Debug, Formatter};
 use std::sync::{Arc, Mutex as StdMutex, OnceLock};
 use std::time::{Duration, Instant};
-use tokio::sync::broadcast::{self, Receiver};
+use tokio::sync::broadcast::Receiver;
 use tokio::sync::{Mutex, RwLock};
 
 pub type Data = &'static BotState;
-
-const SIGNAL_EDIT_CAPACITY: usize = 64;
-
-#[derive(Debug, Clone)]
-pub struct SignalEdit {
-    pub guild_id: GuildId,
-    pub parameters: SignalParameters,
-}
 
 #[derive(Debug, thiserror::Error)]
 #[error("guild {0} is not active")]
@@ -76,7 +68,6 @@ pub struct BotState {
     tts_audio_folders: BTreeMap<TtsEncoding, String>,
     pub bot_user_id: UserId,
     pub cache: OnceLock<Arc<serenity::cache::Cache>>,
-    pub signal_edits: broadcast::Sender<SignalEdit>,
 }
 
 impl BotState {
@@ -103,7 +94,6 @@ impl BotState {
             tts_audio_folders,
             bot_user_id,
             cache: OnceLock::new(),
-            signal_edits: broadcast::channel(SIGNAL_EDIT_CAPACITY).0,
         }
     }
 
@@ -126,6 +116,13 @@ impl BotState {
 
     pub fn require_radio(&self, guild_id: GuildId) -> Result<GuildRadio, GuildInactive> {
         self.radio(guild_id).ok_or(GuildInactive(guild_id))
+    }
+
+    pub fn send_to_dj(&self, guild_id: GuildId, command: DJCommand) -> anyhow::Result<()> {
+        if !self.require_radio(guild_id)?.dj_manager.send(command)? {
+            bail!(GuildInactive(guild_id));
+        }
+        Ok(())
     }
 
     /// Every guild that has radio state, ordered by guild id.

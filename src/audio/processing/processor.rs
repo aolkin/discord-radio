@@ -12,7 +12,7 @@ use tokio::sync::{RwLock, broadcast};
 
 const FRAME_SIZE: usize = 960; // 20ms at 48kHz
 
-const LIVE_EDIT_FADE_MS: f32 = 75.0;
+const LIVE_EDIT_FADE_MS: f32 = 50.0;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
 const CHANNEL_CAPACITY: usize = 16; // Buffer up to 16 chunks (320ms at 20ms per chunk)
 

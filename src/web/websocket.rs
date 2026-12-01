@@ -1,8 +1,7 @@
 use crate::audio::dj::manager::{DJCommand, SignalPresetRequest};
 use crate::audio::dj::tiered::{ConfigurableTier, Tier};
 use crate::audio::presets::{EffectEdit, SignalParameters};
-use crate::commands::dj::send_to_dj;
-use crate::state::{Data, GuildRadio, SignalEdit};
+use crate::state::{Data, GuildRadio};
 use crate::web::state_snapshot::BotSnapshot;
 use anyhow::{Context, bail};
 use axum::extract::ws::{Message, WebSocket};
@@ -10,7 +9,6 @@ use axum::extract::{State, WebSocketUpgrade};
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
 use serenity::model::id::GuildId;
-use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::oneshot;
 use tokio::time::{Duration, interval};
 use tracing::Instrument;
@@ -55,33 +53,20 @@ pub async fn websocket_handler(ws: WebSocketUpgrade, State(bot_state): State<Dat
 }
 
 async fn handle_socket(mut socket: WebSocket, bot_state: Data) {
-    let mut edits = bot_state.signal_edits.subscribe();
     let mut interval = interval(Duration::from_secs(1));
 
     loop {
         let message = tokio::select! {
             _ = interval.tick() => ServerMessage::Snapshot(BotSnapshot::capture(&bot_state).await),
-            edit = edits.recv() => match edit {
-                Ok(edit) => ServerMessage::SignalParameters {
-                    guild_id: edit.guild_id.to_string(),
-                    parameters: edit.parameters,
-                },
-                Err(RecvError::Lagged(skipped)) => {
-                    tracing::warn!("WebSocket client missed {skipped} signal edits");
-                    continue;
-                }
-                Err(RecvError::Closed) => break,
-            },
             received = socket.recv() => match received {
-                Some(Ok(Message::Text(text))) => {
-                    match handle_message(bot_state, &text).await {
-                        Ok(()) => continue,
-                        Err((guild_id, e)) => ServerMessage::Error {
-                            guild_id: guild_id.map(|id| id.to_string()),
-                            message: format!("{e:#}"),
-                        },
-                    }
-                }
+                Some(Ok(Message::Text(text))) => match handle_message(bot_state, &text).await {
+                    Ok(Some(reply)) => reply,
+                    Ok(None) => continue,
+                    Err((guild_id, e)) => ServerMessage::Error {
+                        guild_id: guild_id.map(|id| id.to_string()),
+                        message: format!("{e:#}"),
+                    },
+                },
                 Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
                 Some(Ok(_)) => continue,
             },
@@ -105,21 +90,27 @@ async fn handle_socket(mut socket: WebSocket, bot_state: Data) {
 async fn handle_message(
     bot_state: Data,
     text: &str,
-) -> Result<(), (Option<GuildId>, anyhow::Error)> {
+) -> Result<Option<ServerMessage>, (Option<GuildId>, anyhow::Error)> {
     let ClientMessage { guild_id, action } = serde_json::from_str(text)
         .context("reading WebSocket message")
         .map_err(|e| (None, e))?;
     bot_state.touch(guild_id);
-    handle_action(bot_state, guild_id, action)
+    let parameters = handle_action(bot_state, guild_id, action)
         .await
-        .map_err(|e| (Some(guild_id), e))
+        .map_err(|e| (Some(guild_id), e))?;
+    Ok(
+        parameters.map(|parameters| ServerMessage::SignalParameters {
+            guild_id: guild_id.to_string(),
+            parameters,
+        }),
+    )
 }
 
 async fn handle_action(
     bot_state: Data,
     guild_id: GuildId,
     action: ClientAction,
-) -> anyhow::Result<()> {
+) -> anyhow::Result<Option<SignalParameters>> {
     let radio = bot_state.require_radio(guild_id)?;
     match action {
         ClientAction::Start => {
@@ -128,19 +119,21 @@ async fn handle_action(
                 set_override(bot_state, guild_id, Some(active.value.name))?;
                 dj_synced(bot_state, guild_id).await?;
             }
+            Ok(None)
         }
-        ClientAction::Edit { edit } => edit_live(bot_state, guild_id, &radio, edit).await?,
+        ClientAction::Edit { edit } => edit_live(&radio, edit).await.map(Some),
         ClientAction::Load { signal_preset } => {
-            bot_state.preset_manager.require(&signal_preset)?;
             set_override(bot_state, guild_id, None)?;
             set_override(bot_state, guild_id, Some(signal_preset))?;
             dj_synced(bot_state, guild_id).await?;
             let processor = radio.audio_processor.read().await;
-            send_edit(bot_state, guild_id, processor.current_preset().clone());
+            Ok(Some(processor.current_preset().clone()))
         }
-        ClientAction::End => set_override(bot_state, guild_id, None)?,
+        ClientAction::End => {
+            set_override(bot_state, guild_id, None)?;
+            Ok(None)
+        }
     }
-    Ok(())
 }
 
 fn set_override(bot_state: Data, guild_id: GuildId, preset: Option<String>) -> anyhow::Result<()> {
@@ -150,37 +143,27 @@ fn set_override(bot_state: Data, guild_id: GuildId, preset: Option<String>) -> a
         fade_duration: None,
         duration: None,
     };
-    send_to_dj(bot_state, guild_id, request.into_command(bot_state)?)
+    garde::Validate::validate_with(&request, &bot_state)?;
+    bot_state
+        .send_to_dj(guild_id, request.into())
         .context("updating the signal preset override")
 }
 
 async fn dj_synced(bot_state: Data, guild_id: GuildId) -> anyhow::Result<()> {
     let (applied, synced) = oneshot::channel();
-    send_to_dj(bot_state, guild_id, DJCommand::Sync(applied))
+    bot_state
+        .send_to_dj(guild_id, DJCommand::Sync(applied))
         .context("waiting for the DJ to apply the signal preset override")?;
     synced
         .await
         .context("the DJ stopped before applying the signal preset override")
 }
 
-async fn edit_live(
-    bot_state: Data,
-    guild_id: GuildId,
-    radio: &GuildRadio,
-    edit: EffectEdit,
-) -> anyhow::Result<()> {
+async fn edit_live(radio: &GuildRadio, edit: EffectEdit) -> anyhow::Result<SignalParameters> {
     if radio.dj_manager.state().read().await.signal_preset().tier != Tier::Override {
         bail!("no live signal edit is active: the signal preset override is not set");
     }
     let mut processor = radio.audio_processor.write().await;
     processor.apply_edit(edit)?;
-    send_edit(bot_state, guild_id, processor.current_preset().clone());
-    Ok(())
-}
-
-fn send_edit(bot_state: Data, guild_id: GuildId, parameters: SignalParameters) {
-    let _ = bot_state.signal_edits.send(SignalEdit {
-        guild_id,
-        parameters,
-    });
+    Ok(processor.current_preset().clone())
 }
