@@ -2,28 +2,24 @@
   "name": "strong_signal",
   "effects": [
     {
-      "name": "noise",
       "kind": "white_noise",
       "params": {
         "level": 0.333
       }
     },
     {
-      "name": "highpass",
       "kind": "highpass",
       "params": {
         "frequency": 800.0
       }
     },
     {
-      "name": "lowpass",
       "kind": "lowpass",
       "params": {
         "frequency": 4500.0
       }
     },
     {
-      "name": "tremolo",
       "kind": "tremolo",
       "params": {
         "depth": 0.3,
@@ -32,7 +28,6 @@
       }
     },
     {
-      "name": "clip",
       "kind": "clip",
       "params": {
         "pregain": 1.0,

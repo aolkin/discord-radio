@@ -3720,7 +3720,6 @@ dependencies = [
  "futures-util",
  "garde",
  "http",
- "indexmap",
  "js-bundler",
  "moka",
  "ogg",

@@ -7,7 +7,6 @@ pub mod noise;
 pub mod tremolo;
 
 use crate::audio::dsp::{Effect, FrameProcessor};
-use crate::bucket::registry::is_valid_name;
 use bitcrush::{Bitcrush, BitcrushParams};
 use clip::{Clip, ClipParams};
 use dropout::{Dropout, DropoutParams};
@@ -20,20 +19,9 @@ use tremolo::{Tremolo, TremoloParams};
 
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, garde::Validate)]
 pub struct EffectEntry {
-    #[garde(length(min = 1, max = 32), custom(registry_name))]
-    pub name: String,
     #[serde(flatten)]
     #[garde(dive)]
     pub params: EffectParams,
-}
-
-fn registry_name(name: &str, _: &()) -> garde::Result {
-    if !is_valid_name(name) {
-        return Err(garde::Error::new(
-            "may only contain letters, digits, '-' and '_'",
-        ));
-    }
-    Ok(())
 }
 
 macro_rules! effect_kinds {

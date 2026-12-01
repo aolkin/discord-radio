@@ -6,11 +6,8 @@ use crate::audio::dsp::effects::highpass::HighpassParams;
 use crate::audio::dsp::effects::lowpass::LowpassParams;
 use crate::audio::dsp::effects::noise::NoiseParams;
 
-fn entry(name: &str, params: EffectParams) -> EffectEntry {
-    EffectEntry {
-        name: name.to_owned(),
-        params,
-    }
+fn entry(params: EffectParams) -> EffectEntry {
+    EffectEntry { params }
 }
 
 fn preset(effects: Vec<EffectEntry>) -> SignalParameters {
@@ -50,27 +47,16 @@ fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
     }
     let pink = || noise(0.5);
     let cases = [
-        vec![entry("lowpass", lowpass(24000.0))],
-        vec![entry("highpass", highpass(0.0))],
-        vec![entry(
-            "dropout",
-            EffectParams::Dropout(DropoutParams {
-                probability: 0.5,
-                min_ms: 100.0,
-                max_ms: 50.0,
-            }),
-        )],
-        vec![entry(
-            "bitcrush",
-            EffectParams::Bitcrush(BitcrushParams { bits: 0 }),
-        )],
-        vec![entry("noise", noise(2.5))],
-        vec![entry("noise", pink()), entry("noise", pink())],
-        vec![entry("bad name", pink())],
-        vec![entry("", pink())],
-        (0..17)
-            .map(|index| entry(&format!("noise{index}"), pink()))
-            .collect(),
+        vec![entry(lowpass(24000.0))],
+        vec![entry(highpass(0.0))],
+        vec![entry(EffectParams::Dropout(DropoutParams {
+            probability: 0.5,
+            min_ms: 100.0,
+            max_ms: 50.0,
+        }))],
+        vec![entry(EffectParams::Bitcrush(BitcrushParams { bits: 0 }))],
+        vec![entry(noise(2.5))],
+        (0..17).map(|_| entry(pink())).collect(),
     ];
     for effects in cases {
         assert!(preset(effects).validate().is_err());

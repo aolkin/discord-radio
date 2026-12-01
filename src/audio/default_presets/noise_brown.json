@@ -2,14 +2,12 @@
   "name": "noise_brown",
   "effects": [
     {
-      "name": "noise",
       "kind": "brown_noise",
       "params": {
         "level": 0.725
       }
     },
     {
-      "name": "tremolo",
       "kind": "tremolo",
       "params": {
         "depth": 0.3,
@@ -18,7 +16,6 @@
       }
     },
     {
-      "name": "clip",
       "kind": "clip",
       "params": {
         "pregain": 1.0,

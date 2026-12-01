@@ -2,7 +2,6 @@
   "name": "demo_clipping",
   "effects": [
     {
-      "name": "clip",
       "kind": "clip",
       "params": {
         "pregain": 3.0,

@@ -79,11 +79,13 @@ export function signalChainEditor(chain) {
             return effect.params[spec.key];
         },
 
-        savedValue(effect, spec) {
-            const saved = this.chain.draft.saved.effects.find(
-                (entry) => entry.name === effect.name && entry.kind === effect.kind,
-            );
-            return saved?.params[spec.key];
+        label(effect, index) {
+            return `${kindOf(effect).name} ${index + 1}`;
+        },
+
+        savedValue(effect, index, spec) {
+            const saved = this.chain.draft.saved.effects[index];
+            return saved?.kind === effect.kind ? saved.params[spec.key] : undefined;
         },
 
         setValue(effect, spec, value) {
@@ -97,7 +99,7 @@ export function signalChainEditor(chain) {
         add() {
             if (this.canAdd()) {
                 const effects = this.form().effects;
-                effects.push(newEffect(this.addKind, effects));
+                effects.push(newEffect(this.addKind));
             }
         },
 
@@ -295,8 +297,8 @@ export function signalChainEditor(chain) {
             this.nudge(effect, spec, event.deltaY < 0 ? 1 : -1, false);
         },
 
-        resetToSaved(effect, spec) {
-            const saved = this.savedValue(effect, spec);
+        resetToSaved(effect, index, spec) {
+            const saved = this.savedValue(effect, index, spec);
             if (saved !== undefined) {
                 effect.params[spec.key] = saved;
             }

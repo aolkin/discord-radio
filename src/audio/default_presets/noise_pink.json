@@ -2,14 +2,12 @@
   "name": "noise_pink",
   "effects": [
     {
-      "name": "noise",
       "kind": "pink_noise",
       "params": {
         "level": 0.615
       }
     },
     {
-      "name": "tremolo",
       "kind": "tremolo",
       "params": {
         "depth": 0.3,
@@ -18,7 +16,6 @@
       }
     },
     {
-      "name": "clip",
       "kind": "clip",
       "params": {
         "pregain": 1.0,

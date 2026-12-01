@@ -2,7 +2,6 @@
   "name": "demo_tremolo",
   "effects": [
     {
-      "name": "tremolo",
       "kind": "tremolo",
       "params": {
         "depth": 0.6,
@@ -11,7 +10,6 @@
       }
     },
     {
-      "name": "clip",
       "kind": "clip",
       "params": {
         "pregain": 1.0,
