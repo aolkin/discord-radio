@@ -1,7 +1,7 @@
 use crate::audio::dj::announcement::Announcement;
 use crate::audio::dj::segments::{
-    CommonSegmentPlaybackConfig, LoopDefaults, NoiseEntry, NoiseSegment, Segment, TrackEntry,
-    TrackSegment, TtsMessageDefaults, TtsMessageEntry, TtsSegment,
+    CommonSegmentPlaybackConfig, NoiseEntry, NoiseSegment, Segment, TrackEntry, TrackSegment,
+    TtsMessageDefaults, TtsMessageEntry, TtsSegment,
 };
 use crate::audio::dj::state_machine::ChannelStatus;
 use crate::audio::dj::tiered::TimedValue;
@@ -91,7 +91,7 @@ pub struct Pool {
     #[serde(default)]
     #[garde(dive)]
     pub segment_defaults: SegmentDefaults,
-    #[garde(dive(self.segment_defaults.tts_config().loop_defaults()))]
+    #[garde(dive)]
     pub entries: Entries<PoolEntry>,
 }
 
@@ -179,7 +179,6 @@ impl RegistryEntry for Pool {
 #[derive(Deserialize, Serialize, Debug, Delegate, garde::Validate)]
 #[serde(untagged)]
 #[delegate(Weighted)]
-#[garde(context(LoopDefaults))]
 pub enum PoolEntry {
     Track(#[garde(dive)] TrackEntry),
     Tts(#[garde(dive)] TtsMessageEntry),

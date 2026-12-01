@@ -63,33 +63,20 @@ fn default_loops() -> u32 {
 }
 
 impl TtsMessageDefaults {
-    pub fn loop_defaults(&self) -> LoopDefaults {
-        LoopDefaults {
-            loop_min: self.loop_min,
-            loop_max: self.loop_max,
-        }
-    }
-
     pub fn pick_loops(&self, loop_min: Option<u32>, loop_max: Option<u32>) -> u32 {
-        rand::rng()
-            .random_range(loop_min.unwrap_or(self.loop_min)..=loop_max.unwrap_or(self.loop_max))
+        let min = loop_min.unwrap_or(self.loop_min);
+        let max = loop_max.unwrap_or(self.loop_max).max(min);
+        rand::rng().random_range(min..=max)
     }
-}
-
-#[derive(Clone, Copy, Debug)]
-pub struct LoopDefaults {
-    pub loop_min: u32,
-    pub loop_max: u32,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
 #[garde(allow_unvalidated)]
-#[garde(context(LoopDefaults))]
 pub struct TtsMessageEntry {
     pub text: String,
     pub weight: u32,
     pub loop_min: Option<u32>,
-    #[garde(custom(loops_within_max(self.loop_min)))]
+    #[garde(inner(range(min = self.loop_min.unwrap_or(0))))]
     pub loop_max: Option<u32>,
     pub encoding: Option<TtsEncoding>,
     pub channel_status_hint: Option<bool>,
@@ -97,21 +84,6 @@ pub struct TtsMessageEntry {
     pub audio_folder: Option<AudioFolder>,
     #[serde(flatten)]
     pub playback: EntryPlaybackConfig,
-}
-
-fn loops_within_max(
-    loop_min: Option<u32>,
-) -> impl FnOnce(&Option<u32>, &LoopDefaults) -> garde::Result {
-    move |loop_max, defaults| {
-        let min = loop_min.unwrap_or(defaults.loop_min);
-        let max = loop_max.unwrap_or(defaults.loop_max);
-        if min > max {
-            return Err(garde::Error::new(format!(
-                "must not be less than loop_min ({min})"
-            )));
-        }
-        Ok(())
-    }
 }
 
 #[field_trait_impl]

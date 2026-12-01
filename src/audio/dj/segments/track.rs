@@ -3,7 +3,6 @@ use super::{
     TrackSlot,
 };
 use crate::audio::dj::config::{EntryPlaybackConfig, SegmentDefaults};
-use crate::audio::dj::segments::LoopDefaults;
 use crate::audio::dj::segments::signals::{Completed, CompletedSignal};
 use crate::audio::dj::weighted_choice::{Identity, Weighted};
 use crate::audio::duration::DurationCache;
@@ -20,7 +19,6 @@ const FADE_TIME: Duration = Duration::from_secs(1);
 
 #[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
 #[garde(allow_unvalidated)]
-#[garde(context(LoopDefaults))]
 pub struct TrackEntry {
     pub filename: String,
     pub weight: u32,

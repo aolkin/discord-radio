@@ -1,5 +1,4 @@
 use crate::audio::dj::config::{DurationRange, EntryPlaybackConfig, SegmentDefaults};
-use crate::audio::dj::segments::LoopDefaults;
 use crate::audio::dj::segments::signals::Completed;
 use crate::audio::dj::segments::{
     CommonSegmentPlaybackConfig, Segment, SegmentPlaybackConfig, StateDisplay,
@@ -14,10 +13,9 @@ use std::time::{Duration, Instant};
 
 #[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
 #[garde(allow_unvalidated)]
-#[garde(context(LoopDefaults))]
 pub struct NoiseEntry {
     #[serde(flatten)]
-    #[garde(dive(()))]
+    #[garde(dive)]
     pub duration: DurationRange,
     pub weight: u32,
     #[garde(inner(range(min = 0.0, max = f32::MAX)))]
