@@ -586,23 +586,6 @@
                                                         class="chain-controls"
                                                         :class="kindOf(effect).faders && 'chain-faders'"
                                                     >
-                                                        <template x-if="effect.kind === 'noise'">
-                                                            <label class="chain-color">
-                                                                <span class="chain-control-name">Color</span>
-                                                                <select
-                                                                    :value="effect.params.color"
-                                                                    @change="effect.params.color = $event.target.value"
-                                                                >
-                                                                    <template x-for="color in noiseColors" :key="color">
-                                                                        <option
-                                                                            :value="color"
-                                                                            :selected="color === effect.params.color"
-                                                                            x-text="color"
-                                                                        ></option>
-                                                                    </template>
-                                                                </select>
-                                                            </label>
-                                                        </template>
                                                         <template
                                                             x-for="spec in kindOf(effect).controls"
                                                             :key="effect.kind + spec.key"
@@ -703,7 +686,7 @@
                                             </section>
                                             <div
                                                 class="chain-cable"
-                                                x-text="effect.kind === 'noise' ? 'music + noise' : ''"
+                                                x-text="kindOf(effect).faders ? 'music + noise' : ''"
                                             ></div>
                                         </div>
                                     </template>

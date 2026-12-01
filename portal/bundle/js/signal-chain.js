@@ -61,30 +61,32 @@ const dropoutLength = (key, name, color) =>
         meaning: () => '',
     });
 
-export const noiseColors = ['white', 'pink', 'brown'];
+const noiseKind = (color, name) => ({
+    kind: `${color}_noise`,
+    name,
+    description: `Adds ${color} noise under the music.`,
+    faders: true,
+    defaults: { level: 0.4 },
+    controls: [
+        control('level', 'Level', {
+            min: 0,
+            max: 2,
+            scale: 'linear',
+            low: 0,
+            high: 2,
+            decimals: 3,
+            unit: '',
+            color: '--chain-rose',
+            meaning: (value) => dbText(levelDb(value)),
+        }),
+    ],
+    readout: (params) => dbText(levelDb(params.level)),
+});
 
 export const kinds = [
-    {
-        kind: 'noise',
-        name: 'Noise',
-        description: 'Adds white, pink or brown noise under the music.',
-        faders: true,
-        defaults: { color: 'pink', level: 0.4 },
-        controls: [
-            control('level', 'Level', {
-                min: 0,
-                max: 2,
-                scale: 'linear',
-                low: 0,
-                high: 2,
-                decimals: 3,
-                unit: '',
-                color: '--chain-rose',
-                meaning: (value) => dbText(levelDb(value)),
-            }),
-        ],
-        readout: (params) => `${params.color} · ${dbText(levelDb(params.level))}`,
-    },
+    noiseKind('white', 'White noise'),
+    noiseKind('pink', 'Pink noise'),
+    noiseKind('brown', 'Brown noise'),
     {
         kind: 'highpass',
         name: 'Low cut',
