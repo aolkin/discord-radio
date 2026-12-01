@@ -9,8 +9,7 @@ pub struct NoiseParams {
     pub level: f32,
 }
 
-pub trait NoiseSource: Clone {
-    fn new() -> Self;
+pub trait NoiseSource: Clone + Default {
     fn next(&mut self) -> f32;
 }
 
@@ -29,7 +28,7 @@ impl<Source: NoiseSource> Effect for Noise<Source> {
 
     fn new(params: &NoiseParams) -> Self {
         Self {
-            source: Source::new(),
+            source: Source::default(),
             amplitude: perceptual_level_to_amplitude(params.level),
         }
     }
@@ -51,13 +50,15 @@ pub struct WhiteNoiseState {
     rng: SmallRng,
 }
 
-impl NoiseSource for WhiteNoiseState {
-    fn new() -> Self {
+impl Default for WhiteNoiseState {
+    fn default() -> Self {
         Self {
             rng: rand::make_rng(),
         }
     }
+}
 
+impl NoiseSource for WhiteNoiseState {
     fn next(&mut self) -> f32 {
         self.rng.random::<f32>() * 2.0 - 1.0
     }
@@ -70,15 +71,17 @@ pub struct PinkNoiseState {
     rng: SmallRng,
 }
 
-impl NoiseSource for PinkNoiseState {
-    fn new() -> Self {
+impl Default for PinkNoiseState {
+    fn default() -> Self {
         Self {
             state: [0.0; 7],
             counter: 0,
             rng: rand::make_rng(),
         }
     }
+}
 
+impl NoiseSource for PinkNoiseState {
     fn next(&mut self) -> f32 {
         let mut pink = 0.0;
 
@@ -101,14 +104,16 @@ pub struct BrownNoiseState {
     rng: SmallRng,
 }
 
-impl NoiseSource for BrownNoiseState {
-    fn new() -> Self {
+impl Default for BrownNoiseState {
+    fn default() -> Self {
         Self {
             last_value: 0.0,
             rng: rand::make_rng(),
         }
     }
+}
 
+impl NoiseSource for BrownNoiseState {
     fn next(&mut self) -> f32 {
         let white = self.rng.random::<f32>() * 2.0 - 1.0;
         self.last_value = (self.last_value + white * 0.02).clamp(-1.0, 1.0);
