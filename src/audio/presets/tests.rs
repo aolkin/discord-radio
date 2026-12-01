@@ -6,17 +6,14 @@ use crate::audio::dsp::effects::highpass::HighpassParams;
 use crate::audio::dsp::effects::lowpass::LowpassParams;
 use crate::audio::dsp::effects::noise::NoiseParams;
 
-fn entry(name: &str, params: EffectParams) -> EffectEntry {
-    EffectEntry {
-        name: name.to_owned(),
-        params,
-    }
+fn entry(name: &str, params: EffectParams) -> (String, EffectParams) {
+    (name.to_owned(), params)
 }
 
-fn preset(effects: Vec<EffectEntry>) -> SignalParameters {
+fn preset(effects: Vec<(String, EffectParams)>) -> SignalParameters {
     SignalParameters {
         name: "test".to_owned(),
-        effects,
+        effects: effects.into_iter().collect(),
     }
 }
 
@@ -65,7 +62,6 @@ fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
             EffectParams::Bitcrush(BitcrushParams { bits: 0 }),
         )],
         vec![entry("noise", noise(2.5))],
-        vec![entry("noise", pink()), entry("noise", pink())],
         vec![entry("bad name", pink())],
         vec![entry("", pink())],
         (0..17)
@@ -75,4 +71,9 @@ fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
     for effects in cases {
         assert!(preset(effects).validate().is_err());
     }
+    let duplicate = r#"{"name":"test","effects":[
+        {"name":"noise","kind":"pink_noise","params":{"level":0.5}},
+        {"name":"noise","kind":"pink_noise","params":{"level":0.5}}]}"#;
+    let error = serde_json::from_str::<SignalParameters>(duplicate).unwrap_err();
+    assert!(error.to_string().contains("`noise`"));
 }
