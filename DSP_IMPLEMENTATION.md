@@ -61,7 +61,7 @@ Noise levels use perceptual (dB-based) scaling for natural-sounding volume contr
   - `1.0` = reference level (0dB, amplitude = 1.0)
   - `2.0` = boosted (+18dB, amplitude ≈ 7.9)
 - Internally converted to amplitude using: `amplitude = 10^(dB/20)`
-- A preset switch with a nonzero fade clones the running chain and crossfades the old and new chains with linear gains
+- A preset switch with a nonzero fade builds a fresh chain from the new preset (no state carried over from the old one) and crossfades the old and new chains with linear gains
 
 #### Other Effects (`audio/dsp/effects/`)
 
