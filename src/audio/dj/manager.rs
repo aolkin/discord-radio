@@ -1,4 +1,4 @@
-use crate::audio::dj::config::{LoadedConfig, optional_seconds};
+use crate::audio::dj::config::LoadedConfig;
 use crate::audio::dj::signal_preset::{SignalPresetPlayback, default_preset_fade};
 use crate::audio::dj::state_machine::{ChannelStatus, DJState, DJStateMachine};
 use crate::audio::dj::tiered::{ConfigurableTier, TimedValue};
@@ -135,8 +135,11 @@ impl SignalPresetRequest {
     pub fn into_command(self, bot_state: Data) -> anyhow::Result<DJCommand> {
         garde::Validate::validate(&self).map_err(garde_error)?;
         ensure_preset(bot_state, self.preset.as_deref())?;
-        let fade = optional_seconds(self.fade_duration).or(default_preset_fade(self.tier));
-        let duration = optional_seconds(self.duration);
+        let fade = self
+            .fade_duration
+            .map(Duration::from_secs_f32)
+            .or(default_preset_fade(self.tier));
+        let duration = self.duration.map(Duration::from_secs_f32);
         let playback = self.preset.map(|name| {
             TimedValue::new(
                 SignalPresetPlayback {
@@ -165,7 +168,7 @@ pub struct ChannelStatusRequest {
 impl ChannelStatusRequest {
     pub fn into_command(self) -> anyhow::Result<DJCommand> {
         garde::Validate::validate(&self).map_err(garde_error)?;
-        let duration = optional_seconds(self.duration);
+        let duration = self.duration.map(Duration::from_secs_f32);
         let status = self.status.map(|status| TimedValue::new(status, duration));
         Ok(DJCommand::SetChannelStatus(self.tier, status))
     }

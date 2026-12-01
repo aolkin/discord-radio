@@ -325,7 +325,3 @@ impl Default for DurationRange {
         }
     }
 }
-
-pub fn optional_seconds(seconds: Option<f32>) -> Option<Duration> {
-    seconds.map(Duration::from_secs_f32)
-}
