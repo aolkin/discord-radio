@@ -120,8 +120,8 @@ impl AudioProcessor {
         if edits.is_empty() {
             return Ok(());
         }
-        let mut preset = self.current_preset.clone();
-        match preset.apply(edits)? {
+        let (preset, change) = self.current_preset.updated(edits)?;
+        match change {
             PresetChange::Structure => self.start_preset_transition(preset, LIVE_EDIT_FADE_MS),
             PresetChange::Params(updates) => {
                 for (index, params) in updates {

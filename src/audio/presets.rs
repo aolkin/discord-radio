@@ -66,7 +66,7 @@ pub enum PresetChange {
 }
 
 impl SignalParameters {
-    pub fn apply(&mut self, edits: Vec<EffectEdit>) -> anyhow::Result<PresetChange> {
+    pub fn updated(&self, edits: Vec<EffectEdit>) -> anyhow::Result<(Self, PresetChange)> {
         let structural = edits
             .iter()
             .any(|edit| !matches!(edit, EffectEdit::SetParams { .. }));
@@ -84,12 +84,12 @@ impl SignalParameters {
             effects,
         };
         edited.validate()?;
-        *self = edited;
-        Ok(if structural {
+        let change = if structural {
             PresetChange::Structure
         } else {
             PresetChange::Params(params)
-        })
+        };
+        Ok((edited, change))
     }
 }
 

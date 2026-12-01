@@ -69,9 +69,8 @@ fn live_edits_apply_as_one_transaction() {
     let edits = |json: serde_json::Value| -> anyhow::Result<Vec<EffectEdit>> {
         Ok(serde_json::from_value(json)?)
     };
-    let mut edited = base.clone();
-    let change = edited
-        .apply(
+    let (edited, change) = base
+        .updated(
             edits(serde_json::json!([
                 { "op": "add", "index": 1, "kind": "highpass", "params": { "frequency": 200.0 } },
                 { "op": "set_params", "index": 0, "kind": "pink_noise", "params": { "level": 0.5 } },
@@ -87,8 +86,8 @@ fn live_edits_apply_as_one_transaction() {
         edited.effects,
         vec![entry(highpass(200.0)), entry(noise(0.5))]
     );
-    let change = edited
-        .apply(
+    let (_, change) = edited
+        .updated(
             edits(serde_json::json!([
                 { "op": "set_params", "index": 1, "kind": "pink_noise", "params": { "level": 0.25 } },
             ]))
@@ -96,9 +95,8 @@ fn live_edits_apply_as_one_transaction() {
         )
         .unwrap();
     assert_eq!(change, PresetChange::Params(vec![(1, noise(0.25))]));
-    let mut rejected = base.clone();
-    let too_loud = rejected
-        .apply(
+    let too_loud = base
+        .updated(
             edits(serde_json::json!([
                 { "op": "set_params", "index": 0, "kind": "pink_noise", "params": { "level": 2.5 } },
             ]))
@@ -106,8 +104,8 @@ fn live_edits_apply_as_one_transaction() {
         )
         .unwrap_err();
     assert!(format!("{too_loud:#}").contains("effects[0].params.level"));
-    let second_fails = rejected
-        .apply(
+    let second_fails = base
+        .updated(
             edits(serde_json::json!([
                 { "op": "remove", "index": 0 },
                 { "op": "remove", "index": 1 },
@@ -123,7 +121,6 @@ fn live_edits_apply_as_one_transaction() {
         serde_json::json!([{ "op": "set_params", "index": 2, "kind": "lowpass", "params": { "frequency": 2000.0 } }]),
         serde_json::json!([{ "op": "remove", "index": 2 }]),
     ] {
-        assert!(edits(json).and_then(|edits| rejected.apply(edits)).is_err());
+        assert!(edits(json).and_then(|edits| base.updated(edits)).is_err());
     }
-    assert_eq!(rejected.effects, base.effects);
 }
