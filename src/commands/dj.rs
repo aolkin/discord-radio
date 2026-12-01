@@ -163,7 +163,7 @@ pub async fn track(
         start_position,
         duration,
     };
-    garde::Validate::validate_with(&request, ctx.data()).map_err(garde_error)?;
+    garde::Validate::validate(&request).map_err(garde_error)?;
 
     ctx.data()
         .file_resolver
@@ -410,7 +410,7 @@ pub async fn channel_status(
         status: new_status,
         duration,
     };
-    garde::Validate::validate_with(&request, ctx.data()).map_err(garde_error)?;
+    garde::Validate::validate(&request).map_err(garde_error)?;
     send_to_dj(ctx.data(), guild_id, request.into_command())
         .with_context(|| format!("Failed to update DJ channel status {label}"))?;
     ctx.say(message).await?;

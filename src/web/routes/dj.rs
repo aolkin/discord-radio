@@ -65,7 +65,7 @@ pub async fn play_track(
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<TrackRequest>,
 ) -> Result<StatusCode, ApiError> {
-    garde::Validate::validate_with(&request, &bot_state).map_err(invalid_request)?;
+    garde::Validate::validate(&request).map_err(invalid_request)?;
     bot_state
         .file_resolver
         .resolve(&request.filename)
@@ -161,6 +161,6 @@ pub async fn set_dj_channel_status(
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<ChannelStatusRequest>,
 ) -> Result<StatusCode, ApiError> {
-    garde::Validate::validate_with(&request, &bot_state).map_err(invalid_request)?;
+    garde::Validate::validate(&request).map_err(invalid_request)?;
     send_dj_command(&bot_state, guild_id, request.into_command())
 }

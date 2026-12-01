@@ -76,7 +76,6 @@ pub struct TtsMessageRequest {
 /// A track for the DJ to play. `start_position` and `duration` are in seconds.
 #[derive(Debug, Deserialize, garde::Validate)]
 #[garde(allow_unvalidated)]
-#[garde(context(Data))]
 pub struct TrackRequest {
     pub filename: String,
     pub volume: Option<f32>,
@@ -150,7 +149,6 @@ impl SignalPresetRequest {
 /// `duration` is in seconds and applies only when setting.
 #[derive(Debug, Deserialize, garde::Validate)]
 #[garde(allow_unvalidated)]
-#[garde(context(Data))]
 pub struct ChannelStatusRequest {
     pub tier: ConfigurableTier,
     pub status: Option<ChannelStatus>,
