@@ -19,6 +19,10 @@ impl Effect for Clip {
     fn new(params: &ClipParams) -> Self {
         Self { params: *params }
     }
+
+    fn update(&mut self, params: &ClipParams) {
+        self.params = *params;
+    }
 }
 
 impl FrameProcessor for Clip {

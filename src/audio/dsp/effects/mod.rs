@@ -69,6 +69,15 @@ macro_rules! effect_kinds {
                     $(EffectParams::$kind(params) => Self::$kind($kind::new(params)),)*
                 }
             }
+
+            #[allow(dead_code)]
+            pub fn update(&mut self, params: &EffectParams) {
+                match (self, params) {
+                    $((Self::$kind(processor), EffectParams::$kind(params))
+                        => processor.update(params),)*
+                    (processor, params) => *processor = Self::new(params),
+                }
+            }
         }
 
         impl FrameProcessor for AnyProcessor {

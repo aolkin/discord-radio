@@ -20,6 +20,10 @@ impl Effect for Highpass {
             filter: StereoFilter::new(biquad::Type::HighPass, params.frequency),
         }
     }
+
+    fn update(&mut self, params: &HighpassParams) {
+        self.filter.set_frequency(params.frequency);
+    }
 }
 
 impl FrameProcessor for Highpass {

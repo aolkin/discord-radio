@@ -31,6 +31,10 @@ impl<Source: NoiseSource> Effect for Noise<Source> {
             amplitude: perceptual_level_to_amplitude(params.level),
         }
     }
+
+    fn update(&mut self, params: &NoiseParams) {
+        self.amplitude = perceptual_level_to_amplitude(params.level);
+    }
 }
 
 impl<Source: NoiseSource> FrameProcessor for Noise<Source> {

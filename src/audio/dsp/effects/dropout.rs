@@ -61,6 +61,10 @@ impl Effect for Dropout {
             rng: rand::make_rng(),
         }
     }
+
+    fn update(&mut self, params: &DropoutParams) {
+        self.params = *params;
+    }
 }
 
 impl FrameProcessor for Dropout {

@@ -17,6 +17,10 @@ impl Effect for Bitcrush {
     fn new(params: &BitcrushParams) -> Self {
         Self { params: *params }
     }
+
+    fn update(&mut self, params: &BitcrushParams) {
+        self.params = *params;
+    }
 }
 
 impl FrameProcessor for Bitcrush {

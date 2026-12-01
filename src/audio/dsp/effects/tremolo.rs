@@ -26,6 +26,12 @@ impl Effect for Tremolo {
             depth: params.depth,
         }
     }
+
+    fn update(&mut self, params: &TremoloParams) {
+        self.depth = params.depth;
+        self.lfo.set_frequency(params.rate);
+        self.lfo.set_amplitude_jitter(params.jitter);
+    }
 }
 
 impl FrameProcessor for Tremolo {

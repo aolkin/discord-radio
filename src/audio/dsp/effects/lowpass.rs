@@ -20,6 +20,10 @@ impl Effect for Lowpass {
             filter: StereoFilter::new(biquad::Type::LowPass, params.frequency),
         }
     }
+
+    fn update(&mut self, params: &LowpassParams) {
+        self.filter.set_frequency(params.frequency);
+    }
 }
 
 impl FrameProcessor for Lowpass {
