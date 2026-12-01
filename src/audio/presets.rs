@@ -85,10 +85,9 @@ impl SignalParameters {
             effects,
         };
         edited.validate()?;
-        let change = match params {
-            Some(params) => PresetChange::Params(params),
-            None => PresetChange::Structure,
-        };
+        let change = params
+            .map(PresetChange::Params)
+            .unwrap_or(PresetChange::Structure);
         Ok((edited, change))
     }
 }
