@@ -6,7 +6,7 @@ use crate::audio::dj::segments::{
 use crate::audio::dj::state_machine::ChannelStatus;
 use crate::audio::dj::tiered::TimedValue;
 use crate::audio::dj::weighted_choice::{
-    Identity, Weighted, WeightedPool, ambassador_impl_Weighted,
+    Entries, Identity, Weighted, WeightedPool, ambassador_impl_Weighted,
 };
 use crate::bucket::registry::{RegistryEntry, garde_error};
 use crate::state::Data;
@@ -78,53 +78,21 @@ pub struct LoadedConfig {
 }
 
 #[field_trait_impl(WeightedPool<ChannelStatusEntry>)]
-#[derive(Deserialize, Serialize, Debug, Default)]
+#[derive(Deserialize, Serialize, Debug, Default, garde::Validate)]
 pub struct ChannelStatuses {
-    pub entries: Arc<[ChannelStatusEntry]>,
+    #[garde(dive)]
+    pub entries: Entries<ChannelStatusEntry>,
 }
 
-impl garde::Validate for ChannelStatuses {
-    type Context = ();
-
-    fn validate_into(
-        &self,
-        ctx: &(),
-        parent: &mut dyn FnMut() -> garde::Path,
-        report: &mut garde::Report,
-    ) {
-        let path = parent().join("entries");
-        garde::Validate::validate_into(&*self.entries, ctx, &mut || path.clone(), report);
-    }
-}
-
-#[derive(Deserialize, Serialize, Debug)]
+#[derive(Deserialize, Serialize, Debug, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct Pool {
     pub name: String,
     #[serde(default)]
+    #[garde(dive)]
     pub segment_defaults: SegmentDefaults,
-    pub entries: Arc<[PoolEntry]>,
-}
-
-impl garde::Validate for Pool {
-    type Context = ();
-
-    fn validate_into(
-        &self,
-        ctx: &(),
-        parent: &mut dyn FnMut() -> garde::Path,
-        report: &mut garde::Report,
-    ) {
-        self.segment_defaults
-            .validate_into(ctx, &mut || parent().join("segment_defaults"), report);
-        let path = parent().join("entries");
-        let loop_defaults = self.segment_defaults.tts_config().loop_defaults();
-        garde::Validate::validate_into(
-            &*self.entries,
-            &loop_defaults,
-            &mut || path.clone(),
-            report,
-        );
-    }
+    #[garde(dive(self.segment_defaults.tts_config().loop_defaults()))]
+    pub entries: Entries<PoolEntry>,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, Default, garde::Validate)]

@@ -4,6 +4,7 @@ use rand::RngExt;
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::hash::{Hash, Hasher};
+use std::ops::Deref;
 use std::sync::Arc;
 
 use crate::audio::dj::config::Order;
@@ -16,6 +17,37 @@ pub trait Weighted {
     /// Ignores the weight, so editing only an item's weight keeps its place
     /// in a selector's history.
     fn identity(&self) -> Identity;
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Entries<T>(Arc<[T]>);
+
+impl<T> Default for Entries<T> {
+    fn default() -> Self {
+        Self(Arc::default())
+    }
+}
+
+impl<T> Deref for Entries<T> {
+    type Target = Arc<[T]>;
+
+    fn deref(&self) -> &Arc<[T]> {
+        &self.0
+    }
+}
+
+impl<T: garde::Validate> garde::Validate for Entries<T> {
+    type Context = T::Context;
+
+    fn validate_into(
+        &self,
+        ctx: &T::Context,
+        parent: &mut dyn FnMut() -> garde::Path,
+        report: &mut garde::Report,
+    ) {
+        garde::Validate::validate_into(&*self.0, ctx, parent, report);
+    }
 }
 
 #[field_trait]
