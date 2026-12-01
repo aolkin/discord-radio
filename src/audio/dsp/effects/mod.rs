@@ -59,7 +59,6 @@ macro_rules! effect_kinds {
             }
         }
 
-        #[derive(Clone)]
         pub enum AnyProcessor {
             $($kind($kind),)*
         }
@@ -68,14 +67,6 @@ macro_rules! effect_kinds {
             pub fn new(params: &EffectParams) -> Self {
                 match params {
                     $(EffectParams::$kind(params) => Self::$kind($kind::new(params)),)*
-                }
-            }
-
-            pub fn update(&mut self, params: &EffectParams) {
-                match (self, params) {
-                    $((Self::$kind(processor), EffectParams::$kind(params))
-                        => processor.update(params),)*
-                    (processor, params) => *processor = Self::new(params),
                 }
             }
         }

@@ -9,7 +9,6 @@ pub struct ClipParams {
     pub threshold: f32,
 }
 
-#[derive(Clone)]
 pub struct Clip {
     params: ClipParams,
 }
@@ -19,10 +18,6 @@ impl Effect for Clip {
 
     fn new(params: &ClipParams) -> Self {
         Self { params: *params }
-    }
-
-    fn update(&mut self, params: &ClipParams) {
-        self.params = *params;
     }
 }
 

@@ -12,7 +12,6 @@ pub struct TremoloParams {
     pub jitter: f32,
 }
 
-#[derive(Clone)]
 pub struct Tremolo {
     lfo: LFO,
     depth: f32,
@@ -26,12 +25,6 @@ impl Effect for Tremolo {
             lfo: LFO::new(params.rate, params.jitter),
             depth: params.depth,
         }
-    }
-
-    fn update(&mut self, params: &TremoloParams) {
-        self.depth = params.depth;
-        self.lfo.set_frequency(params.rate);
-        self.lfo.set_amplitude_jitter(params.jitter);
     }
 }
 

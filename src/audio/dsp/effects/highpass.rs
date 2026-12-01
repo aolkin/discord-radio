@@ -8,7 +8,6 @@ pub struct HighpassParams {
     pub frequency: f32,
 }
 
-#[derive(Clone)]
 pub struct Highpass {
     filter: StereoFilter,
 }
@@ -20,10 +19,6 @@ impl Effect for Highpass {
         Self {
             filter: StereoFilter::new(biquad::Type::HighPass, params.frequency),
         }
-    }
-
-    fn update(&mut self, params: &HighpassParams) {
-        self.filter.set_frequency(params.frequency);
     }
 }
 

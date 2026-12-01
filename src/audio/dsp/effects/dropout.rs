@@ -13,7 +13,6 @@ pub struct DropoutParams {
     pub max_ms: f32,
 }
 
-#[derive(Clone)]
 pub struct Dropout {
     params: DropoutParams,
     frames_until_next_check: u32,
@@ -61,10 +60,6 @@ impl Effect for Dropout {
             dropout_frames_remaining: 0,
             rng: rand::make_rng(),
         }
-    }
-
-    fn update(&mut self, params: &DropoutParams) {
-        self.params = *params;
     }
 }
 

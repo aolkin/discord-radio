@@ -82,11 +82,14 @@ impl AudioProcessor {
         for outgoing in &mut self.outgoing {
             outgoing.start_gain *= 1.0 - progress;
         }
+        let previous = std::mem::replace(
+            &mut self.dsp_chain,
+            RadioEffectChain::new(&to_preset.effects),
+        );
         self.outgoing.push(OutgoingChain {
-            chain: self.dsp_chain.clone(),
+            chain: previous,
             start_gain: self.live_gain(),
         });
-        self.dsp_chain.apply(&to_preset.effects);
         self.current_preset = to_preset;
         self.live_start_gain = 0.0;
         self.fade_total_frames = fade_frames;

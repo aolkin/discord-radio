@@ -2,7 +2,6 @@ use crate::audio::SAMPLE_RATE;
 use rand::{RngExt, rngs::SmallRng};
 
 #[allow(clippy::upper_case_acronyms)]
-#[derive(Clone)]
 pub struct LFO {
     phase: f64,
     phase_increment: f64,
@@ -30,15 +29,6 @@ impl LFO {
             frames_until_amplitude_jitter: 0,
             current_amplitude_scale: 1.0,
         }
-    }
-
-    pub fn set_frequency(&mut self, frequency: f32) {
-        self.base_phase_increment = (frequency as f64) / (SAMPLE_RATE as f64);
-        self.phase_increment = self.base_phase_increment;
-    }
-
-    pub fn set_amplitude_jitter(&mut self, amount: f32) {
-        self.amplitude_jitter_amount = amount as f64;
     }
 
     pub fn next(&mut self) -> f32 {

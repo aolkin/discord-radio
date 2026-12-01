@@ -7,9 +7,8 @@ pub trait FrameProcessor {
     fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2];
 }
 
-pub trait Effect: FrameProcessor + Clone {
+pub trait Effect: FrameProcessor {
     type Params;
 
     fn new(params: &Self::Params) -> Self;
-    fn update(&mut self, params: &Self::Params);
 }
