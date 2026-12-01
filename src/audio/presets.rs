@@ -67,14 +67,15 @@ pub enum PresetChange {
 
 impl SignalParameters {
     pub fn updated(&self, edits: Vec<EffectEdit>) -> anyhow::Result<(Self, PresetChange)> {
-        let structural = edits
-            .iter()
-            .any(|edit| !matches!(edit, EffectEdit::SetParams { .. }));
         let mut effects = self.effects.clone();
-        let mut params = Vec::new();
+        let mut params = Some(Vec::new());
         for (position, edit) in edits.into_iter().enumerate() {
-            if let EffectEdit::SetParams { index, effect } = &edit {
-                params.push((*index, effect.params));
+            match (&edit, &mut params) {
+                (EffectEdit::SetParams { index, effect }, Some(params)) => {
+                    params.push((*index, effect.params));
+                }
+                (EffectEdit::SetParams { .. }, None) => {}
+                _ => params = None,
             }
             edit.apply(&mut effects)
                 .with_context(|| format!("edit {position}"))?;
@@ -84,10 +85,9 @@ impl SignalParameters {
             effects,
         };
         edited.validate()?;
-        let change = if structural {
-            PresetChange::Structure
-        } else {
-            PresetChange::Params(params)
+        let change = match params {
+            Some(params) => PresetChange::Params(params),
+            None => PresetChange::Structure,
         };
         Ok((edited, change))
     }
