@@ -1,6 +1,6 @@
 use crate::audio::dsp::effects::EffectEntry;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, garde_error};
-use anyhow::bail;
+use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
 use std::mem::discriminant;
 
@@ -28,16 +28,11 @@ pub enum EffectEdit {
     Remove {
         index: usize,
     },
-    Move {
-        from: usize,
-        to: usize,
-    },
 }
 
-impl SignalParameters {
-    pub fn apply(&mut self, edit: EffectEdit) -> anyhow::Result<()> {
-        let mut effects = self.effects.clone();
-        match edit {
+impl EffectEdit {
+    fn apply(self, effects: &mut Vec<EffectEntry>) -> anyhow::Result<()> {
+        match self {
             EffectEdit::Add { index, effect } => {
                 if index > effects.len() {
                     bail!("index {index} is past the end of the effects list");
@@ -61,16 +56,20 @@ impl SignalParameters {
                 }
                 effects.remove(index);
             }
-            EffectEdit::Move { from, to } => {
-                if from >= effects.len() || to >= effects.len() {
-                    bail!(
-                        "cannot move effect {from} to {to} in a list of {}",
-                        effects.len()
-                    );
-                }
-                let entry = effects.remove(from);
-                effects.insert(to, entry);
-            }
+        }
+        Ok(())
+    }
+}
+
+impl SignalParameters {
+    pub fn apply(&mut self, edits: Vec<EffectEdit>) -> anyhow::Result<()> {
+        if edits.is_empty() {
+            bail!("no edits to apply");
+        }
+        let mut effects = self.effects.clone();
+        for (position, edit) in edits.into_iter().enumerate() {
+            edit.apply(&mut effects)
+                .with_context(|| format!("edit {position}"))?;
         }
         let edited = Self {
             name: self.name.clone(),

@@ -31,6 +31,7 @@ pub struct AudioProcessor {
     fade_total_frames: u32,
     fade_elapsed_frames: u32,
     current_preset: SignalParameters,
+    edited: bool,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
     opus_encoder: OpusEncoder,
     opus_stream: broadcast::Sender<Vec<u8>>,
@@ -52,6 +53,7 @@ impl AudioProcessor {
             fade_total_frames: 1,
             fade_elapsed_frames: 1,
             current_preset: initial_preset,
+            edited: false,
             samples_processed: 0,
             opus_encoder,
             opus_stream: broadcast::channel(CHANNEL_CAPACITY).0,
@@ -92,6 +94,7 @@ impl AudioProcessor {
             start_gain: self.live_gain(),
         });
         self.current_preset = to_preset;
+        self.edited = false;
         self.live_start_gain = 0.0;
         self.fade_total_frames = fade_frames;
         self.fade_elapsed_frames = 0;
@@ -109,20 +112,30 @@ impl AudioProcessor {
         &self.current_preset
     }
 
-    pub fn apply_edit(&mut self, edit: EffectEdit) -> anyhow::Result<()> {
-        let in_place = match &edit {
-            EffectEdit::SetParams { index, effect } => Some((*index, effect.params)),
-            _ => None,
-        };
+    pub fn is_edited(&self) -> bool {
+        self.edited
+    }
+
+    pub fn apply_edits(&mut self, edits: Vec<EffectEdit>) -> anyhow::Result<()> {
+        let in_place: Option<Vec<_>> = edits
+            .iter()
+            .map(|edit| match edit {
+                EffectEdit::SetParams { index, effect } => Some((*index, effect.params)),
+                _ => None,
+            })
+            .collect();
         let mut preset = self.current_preset.clone();
-        preset.apply(edit)?;
+        preset.apply(edits)?;
         match in_place {
-            Some((index, params)) => {
-                self.dsp_chain.update(index, &params);
+            Some(updates) => {
+                for (index, params) in updates {
+                    self.dsp_chain.update(index, &params);
+                }
                 self.current_preset = preset;
             }
             None => self.start_preset_transition(preset, LIVE_EDIT_FADE_MS),
         }
+        self.edited = true;
         Ok(())
     }
 

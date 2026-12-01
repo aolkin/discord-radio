@@ -22,6 +22,7 @@ pub struct SignalPresetInfo {
     #[serde(flatten)]
     pub tier: TierInfo,
     pub parameters: SignalParameters,
+    pub edited: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -117,6 +118,7 @@ impl BotSnapshot {
                 transitioning: processor.is_transitioning(),
                 tier: preset_tier,
                 parameters: processor.current_preset().clone(),
+                edited: processor.is_edited(),
             };
 
             let channel_status_tier = TierInfo::from(&channel_status);

@@ -26,7 +26,7 @@ enum ClientAction {
     #[serde(rename = "start_live_signal")]
     Start,
     #[serde(rename = "edit_live_signal")]
-    Edit { edit: EffectEdit },
+    Edit { edits: Vec<EffectEdit> },
     #[serde(rename = "load_live_signal")]
     Load { signal_preset: String },
     #[serde(rename = "end_live_signal")]
@@ -121,7 +121,7 @@ async fn handle_action(
             }
             Ok(None)
         }
-        ClientAction::Edit { edit } => edit_live(&radio, edit).await.map(Some),
+        ClientAction::Edit { edits } => edit_live(&radio, edits).await.map(Some),
         ClientAction::Load { signal_preset } => {
             set_override(bot_state, guild_id, None)?;
             set_override(bot_state, guild_id, Some(signal_preset))?;
@@ -159,11 +159,11 @@ async fn dj_synced(bot_state: Data, guild_id: GuildId) -> anyhow::Result<()> {
         .context("the DJ stopped before applying the signal preset override")
 }
 
-async fn edit_live(radio: &GuildRadio, edit: EffectEdit) -> anyhow::Result<SignalParameters> {
+async fn edit_live(radio: &GuildRadio, edits: Vec<EffectEdit>) -> anyhow::Result<SignalParameters> {
     if radio.dj_manager.state().read().await.signal_preset().tier != Tier::Override {
         bail!("no live signal edit is active: the signal preset override is not set");
     }
     let mut processor = radio.audio_processor.write().await;
-    processor.apply_edit(edit)?;
+    processor.apply_edits(edits)?;
     Ok(processor.current_preset().clone())
 }
