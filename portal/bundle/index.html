@@ -533,11 +533,7 @@
                                                     <div class="chain-module-title">
                                                         <span class="chain-module-name">
                                                             <small x-text="index + 1"></small>
-                                                            <span x-text="effect.name"></span>
-                                                            <span
-                                                                class="chain-kind"
-                                                                x-text="kindOf(effect).name"
-                                                            ></span>
+                                                            <span x-text="kindOf(effect).name"></span>
                                                         </span>
                                                         <span
                                                             class="chain-module-description"
@@ -551,8 +547,8 @@
                                                     <button
                                                         type="button"
                                                         class="chain-remove"
-                                                        :aria-label="'Remove ' + effect.name"
-                                                        :title="'Remove ' + effect.name"
+                                                        :aria-label="'Remove ' + label(effect, index)"
+                                                        :title="'Remove ' + label(effect, index)"
                                                         @click="remove(index)"
                                                     >
                                                         <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -599,7 +595,7 @@
                                                                     role="slider"
                                                                     tabindex="0"
                                                                     :class="kindOf(effect).faders ? 'chain-fader' : 'chain-knob'"
-                                                                    :aria-label="effect.name + ' ' + spec.name"
+                                                                    :aria-label="label(effect, index) + ' ' + spec.name"
                                                                     :aria-orientation="kindOf(effect).faders ? 'vertical' : null"
                                                                     :aria-valuemin="spec.min"
                                                                     :aria-valuemax="spec.max"
@@ -611,7 +607,7 @@
                                                                     @pointerup="endDrag()"
                                                                     @pointercancel="endDrag()"
                                                                     @wheel.prevent="wheel($event, effect, spec)"
-                                                                    @dblclick="resetToSaved(effect, spec)"
+                                                                    @dblclick="resetToSaved(effect, index, spec)"
                                                                     @keydown="sliderKey($event, effect, index, spec)"
                                                                 >
                                                                     <template x-if="!kindOf(effect).faders">
@@ -655,7 +651,7 @@
                                                                     class="chain-value"
                                                                     :class="isBad(index, spec) && 'bad'"
                                                                     x-show="typing !== slot(index, spec.key)"
-                                                                    :aria-label="'Type a value for ' + effect.name + ' ' + spec.name"
+                                                                    :aria-label="'Type a value for ' + label(effect, index) + ' ' + spec.name"
                                                                     @click="startTyping(effect, index, spec)"
                                                                     x-text="formatValue(spec, value(effect, spec))"
                                                                 ></button>
@@ -665,7 +661,7 @@
                                                                         type="text"
                                                                         inputmode="decimal"
                                                                         x-init="$nextTick(() => $el.select())"
-                                                                        :aria-label="effect.name + ' ' + spec.name + ' value'"
+                                                                        :aria-label="label(effect, index) + ' ' + spec.name + ' value'"
                                                                         x-model="typed"
                                                                         @keydown.enter.prevent="finishTyping(effect, index, spec, true)"
                                                                         @keydown.escape="finishTyping(effect, index, spec, false)"

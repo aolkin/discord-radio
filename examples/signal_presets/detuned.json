@@ -2,14 +2,12 @@
   "name": "detuned",
   "effects": [
     {
-      "name": "noise",
       "kind": "white_noise",
       "params": {
         "level": 0.333
       }
     },
     {
-      "name": "clip",
       "kind": "clip",
       "params": {
         "pregain": 1.0,
@@ -17,7 +15,6 @@
       }
     },
     {
-      "name": "dropout",
       "kind": "dropout",
       "params": {
         "probability": 0.15,

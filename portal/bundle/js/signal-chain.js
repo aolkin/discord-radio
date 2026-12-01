@@ -309,11 +309,11 @@ export function formErrors(form) {
         const found = kindOf(effect)
             .controls.map((spec) => ({ ids: [slot(index, spec.key)], text: controlError(spec, params[spec.key]) }))
             .filter(({ text }) => text !== null)
-            .map((error) => ({ ...error, text: `${effect.name}: ${error.text}` }));
+            .map((error) => ({ ...error, text: `${kindOf(effect).name} ${index + 1}: ${error.text}` }));
         if (effect.kind === 'dropout' && params.min_ms > params.max_ms) {
             found.push({
                 ids: [slot(index, 'min_ms'), slot(index, 'max_ms')],
-                text: `${effect.name}: Shortest must not be longer than Longest.`,
+                text: `${kindOf(effect).name} ${index + 1}: Shortest must not be longer than Longest.`,
             });
         }
         return found;
@@ -321,11 +321,6 @@ export function formErrors(form) {
     return errors;
 }
 
-export function newEffect(kind, effects) {
-    const taken = new Set(effects.map((effect) => effect.name));
-    let name = kind;
-    for (let count = 2; taken.has(name); count++) {
-        name = `${kind}-${count}`;
-    }
-    return { name, kind, params: clone(kindOf({ kind }).defaults) };
+export function newEffect(kind) {
+    return { kind, params: clone(kindOf({ kind }).defaults) };
 }

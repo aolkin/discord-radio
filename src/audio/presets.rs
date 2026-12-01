@@ -1,25 +1,13 @@
 use crate::audio::dsp::effects::EffectEntry;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, garde_error};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
 
 #[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
 pub struct SignalParameters {
     #[garde(skip)]
     pub name: String,
-    #[garde(length(max = 16), custom(unique_names), dive)]
+    #[garde(length(max = 16), dive)]
     pub effects: Vec<EffectEntry>,
-}
-
-fn unique_names(effects: &[EffectEntry], _: &()) -> garde::Result {
-    let mut names = HashSet::new();
-    match effects.iter().find(|entry| !names.insert(&entry.name)) {
-        Some(entry) => Err(garde::Error::new(format!(
-            "effect name `{}` is used more than once",
-            entry.name
-        ))),
-        None => Ok(()),
-    }
 }
 
 impl RegistryEntry for SignalParameters {
