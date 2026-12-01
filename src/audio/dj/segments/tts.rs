@@ -65,7 +65,12 @@ fn default_loops() -> u32 {
 impl TtsMessageDefaults {
     pub fn pick_loops(&self, loop_min: Option<u32>, loop_max: Option<u32>) -> u32 {
         let min = loop_min.unwrap_or(self.loop_min);
-        let max = loop_max.unwrap_or(self.loop_max).max(min);
+        let max = loop_max.unwrap_or(self.loop_max);
+        let (min, max) = match (min <= max, loop_max.is_some()) {
+            (true, _) => (min, max),
+            (false, true) => (max, max),
+            (false, false) => (min, min),
+        };
         rand::rng().random_range(min..=max)
     }
 }
