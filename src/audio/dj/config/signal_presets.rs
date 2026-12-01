@@ -1,4 +1,4 @@
-use crate::audio::dj::config::{DurationRange, seconds, validate_entries};
+use crate::audio::dj::config::{DurationRange, seconds};
 use crate::audio::dj::signal_preset::{DEFAULT_PRESET_FADE, SignalPresetPlayback};
 use crate::audio::dj::tiered::TimedValue;
 use crate::audio::dj::weighted_choice::{Identity, Weighted, WeightedPool};
@@ -22,7 +22,8 @@ impl garde::Validate for SignalPresets {
         parent: &mut dyn FnMut() -> garde::Path,
         report: &mut garde::Report,
     ) {
-        validate_entries("entries", &self.entries, ctx, parent, report);
+        let path = parent().join("entries");
+        garde::Validate::validate_into(&*self.entries, ctx, &mut || path.clone(), report);
     }
 }
 

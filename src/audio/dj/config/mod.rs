@@ -92,19 +92,9 @@ impl garde::Validate for ChannelStatuses {
         parent: &mut dyn FnMut() -> garde::Path,
         report: &mut garde::Report,
     ) {
-        validate_entries("entries", &self.entries, ctx, parent, report);
+        let path = parent().join("entries");
+        garde::Validate::validate_into(&*self.entries, ctx, &mut || path.clone(), report);
     }
-}
-
-pub fn validate_entries<T: garde::Validate>(
-    field: &str,
-    entries: &[T],
-    ctx: &T::Context,
-    parent: &mut dyn FnMut() -> garde::Path,
-    report: &mut garde::Report,
-) {
-    let path = parent().join(field);
-    garde::Validate::validate_into(entries, ctx, &mut || path.clone(), report);
 }
 
 #[derive(Deserialize, Serialize, Debug)]
@@ -126,14 +116,20 @@ impl garde::Validate for Pool {
     ) {
         self.segment_defaults
             .validate_into(ctx, &mut || parent().join("segment_defaults"), report);
+        let path = parent().join("entries");
         if self.entries.iter().all(|entry| entry.weight() == 0) {
             report.append(
-                parent().join("entries"),
+                path.clone(),
                 garde::Error::new("pool has no entry with weight above 0"),
             );
         }
         let loop_defaults = self.segment_defaults.tts_config().loop_defaults();
-        validate_entries("entries", &self.entries, &loop_defaults, parent, report);
+        garde::Validate::validate_into(
+            &*self.entries,
+            &loop_defaults,
+            &mut || path.clone(),
+            report,
+        );
     }
 }
 
