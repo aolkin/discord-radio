@@ -1,4 +1,4 @@
-use crate::audio::dj::config::{LoadedConfig, optional_seconds, seconds};
+use crate::audio::dj::config::{LoadedConfig, optional_seconds};
 use crate::audio::dj::signal_preset::{SignalPresetPlayback, default_preset_fade};
 use crate::audio::dj::state_machine::{ChannelStatus, DJState, DJStateMachine};
 use crate::audio::dj::tiered::{ConfigurableTier, TimedValue};
@@ -77,9 +77,9 @@ impl TtsMessageRequest {
 pub struct TrackRequest {
     pub filename: String,
     pub volume: Option<f32>,
-    #[garde(inner(custom(seconds)))]
+    #[garde(inner(range(min = 0.0, max = f32::MAX)))]
     pub start_position: Option<f32>,
-    #[garde(inner(custom(seconds)))]
+    #[garde(inner(range(min = 0.0, max = f32::MAX)))]
     pub duration: Option<f32>,
 }
 
@@ -95,7 +95,7 @@ impl TrackRequest {
 #[garde(allow_unvalidated)]
 pub struct IdleRequest {
     pub signal_preset: Option<String>,
-    #[garde(inner(custom(seconds)))]
+    #[garde(inner(range(min = 0.0, max = f32::MAX)))]
     pub duration: Option<f32>,
 }
 
@@ -125,9 +125,9 @@ impl ConfigureRequest {
 pub struct SignalPresetRequest {
     pub tier: ConfigurableTier,
     pub preset: Option<String>,
-    #[garde(inner(custom(seconds)))]
+    #[garde(inner(range(min = 0.0, max = f32::MAX)))]
     pub fade_duration: Option<f32>,
-    #[garde(inner(custom(seconds)))]
+    #[garde(inner(range(min = 0.0, max = f32::MAX)))]
     pub duration: Option<f32>,
 }
 
@@ -158,7 +158,7 @@ impl SignalPresetRequest {
 pub struct ChannelStatusRequest {
     pub tier: ConfigurableTier,
     pub status: Option<ChannelStatus>,
-    #[garde(inner(custom(seconds)))]
+    #[garde(inner(range(min = 0.0, max = f32::MAX)))]
     pub duration: Option<f32>,
 }
 
