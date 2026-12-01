@@ -8,15 +8,15 @@ use crate::web::routes::discord::sendable_channels;
 use axum::Json as AxumJson;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
+use axum_valid::Garde;
 use serde::Deserialize;
 use serenity::model::id::{ChannelId, GuildId};
 
 pub async fn advance_dj_state(
     State(bot_state): State<Data>,
     Path(guild_id): Path<GuildId>,
-    AxumJson(request): AxumJson<AdvanceDjStateRequest>,
+    Garde(AxumJson(request)): Garde<AxumJson<AdvanceDjStateRequest>>,
 ) -> Result<StatusCode, ApiError> {
-    garde::Validate::validate_with(&request, &bot_state).map_err(invalid_request)?;
     send_dj_command(&bot_state, guild_id, DJCommand::ForceAdvance(request.pool))
 }
 
@@ -54,18 +54,16 @@ fn invalid_request(error: impl Into<anyhow::Error>) -> ApiError {
 pub async fn play_tts_message(
     State(bot_state): State<Data>,
     Path(guild_id): Path<GuildId>,
-    AxumJson(request): AxumJson<TtsMessageRequest>,
+    Garde(AxumJson(request)): Garde<AxumJson<TtsMessageRequest>>,
 ) -> Result<StatusCode, ApiError> {
-    garde::Validate::validate_with(&request, &bot_state).map_err(invalid_request)?;
     send_dj_command(&bot_state, guild_id, DJCommand::ForceTtsMessage(request))
 }
 
 pub async fn play_track(
     State(bot_state): State<Data>,
     Path(guild_id): Path<GuildId>,
-    AxumJson(request): AxumJson<TrackRequest>,
+    Garde(AxumJson(request)): Garde<AxumJson<TrackRequest>>,
 ) -> Result<StatusCode, ApiError> {
-    garde::Validate::validate(&request).map_err(invalid_request)?;
     bot_state
         .file_resolver
         .resolve(&request.filename)
@@ -78,9 +76,8 @@ pub async fn play_track(
 pub async fn force_dj_idle(
     State(bot_state): State<Data>,
     Path(guild_id): Path<GuildId>,
-    AxumJson(request): AxumJson<IdleRequest>,
+    Garde(AxumJson(request)): Garde<AxumJson<IdleRequest>>,
 ) -> Result<StatusCode, ApiError> {
-    garde::Validate::validate_with(&request, &bot_state).map_err(invalid_request)?;
     send_dj_command(&bot_state, guild_id, DJCommand::ForceIdle(request))
 }
 
@@ -96,9 +93,8 @@ pub async fn configure_dj(
 pub async fn set_dj_preset(
     State(bot_state): State<Data>,
     Path(guild_id): Path<GuildId>,
-    AxumJson(request): AxumJson<SignalPresetRequest>,
+    Garde(AxumJson(request)): Garde<AxumJson<SignalPresetRequest>>,
 ) -> Result<StatusCode, ApiError> {
-    garde::Validate::validate_with(&request, &bot_state).map_err(invalid_request)?;
     send_dj_command(&bot_state, guild_id, request.into())
 }
 
@@ -159,8 +155,7 @@ pub async fn remove_announcement_channel(
 pub async fn set_dj_channel_status(
     State(bot_state): State<Data>,
     Path(guild_id): Path<GuildId>,
-    AxumJson(request): AxumJson<ChannelStatusRequest>,
+    Garde(AxumJson(request)): Garde<AxumJson<ChannelStatusRequest>>,
 ) -> Result<StatusCode, ApiError> {
-    garde::Validate::validate(&request).map_err(invalid_request)?;
     send_dj_command(&bot_state, guild_id, request.into())
 }

@@ -60,6 +60,7 @@ rust-embed = { version = "8.13.0", features = ["interpolate-folder-path", "mime-
 field-trait = { path = "crates/field-trait" }
 ambassador = "0.5.1"
 garde = { version = "0.23", features = ["derive"] }
+axum-valid = { version = "0.25.0", default-features = false, features = ["garde", "json"] }
 
 [build-dependencies]
 js-bundler = { path = "crates/js-bundler" }
