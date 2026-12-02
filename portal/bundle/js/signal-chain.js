@@ -257,11 +257,15 @@ export const kindOf = (effect) => kinds.find((entry) => entry.kind === effect.ki
 
 export const controlsOf = (effect) => [...kindOf(effect).controls, mixControl];
 
-export const readControl = (effect, spec) => (spec.onEffect ? effect.mix : effect.params[spec.key]);
+export const readControl = (effect, spec) => (spec.onEffect ? (effect.mix ?? 1) : effect.params[spec.key]);
 
 export function writeControl(effect, spec, value) {
     if (spec.onEffect) {
-        effect.mix = value;
+        if (value === 1) {
+            delete effect.mix;
+        } else {
+            effect.mix = value;
+        }
     } else {
         effect.params[spec.key] = value;
     }
@@ -352,7 +356,7 @@ export function formErrors(form) {
 }
 
 export function newEffect(kind) {
-    return { kind, mix: 1, params: clone(kindOf({ kind }).defaults) };
+    return { kind, params: clone(kindOf({ kind }).defaults) };
 }
 
 const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
