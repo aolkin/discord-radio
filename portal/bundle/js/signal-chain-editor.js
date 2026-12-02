@@ -62,6 +62,7 @@ export function signalChainEditor(chain) {
         drag: null,
         undoStack: [],
         redoStack: [],
+        liveDraft: null,
 
         init() {
             this.$watch('chain.name', () => {
@@ -71,6 +72,24 @@ export function signalChainEditor(chain) {
                 this.undoStack = [];
                 this.redoStack = [];
             });
+            this.$watch('chain.draft?.form.effects', () => this.syncLive());
+        },
+
+        syncLive() {
+            const draft = this.chain.draft;
+            if (draft !== this.liveDraft) {
+                this.liveDraft = draft;
+                this.chain.resetLive();
+            } else if (draft && this.errors().length === 0) {
+                this.chain.syncLive(clone(draft.form.effects));
+            }
+        },
+
+        liveText() {
+            const guilds = this.chain.liveGuilds;
+            const names = guilds.map((guild) => this.chain.guildName(guild.guild_id)).join(', ');
+            const edited = guilds.some((guild) => guild.signal_preset.edited);
+            return `Playing live in ${names}. Changes are heard now${edited ? ' (edited since it started)' : ''}.`;
         },
 
         record() {

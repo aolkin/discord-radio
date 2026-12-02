@@ -87,6 +87,14 @@ export function connection() {
             });
         },
 
+        sendLiveEdits(guildId, edits) {
+            if (this.ws?.readyState !== WebSocket.OPEN) {
+                return false;
+            }
+            this.ws.send(JSON.stringify({ type: 'edit_live_signal', guild_id: guildId, edits }));
+            return true;
+        },
+
         connect() {
             const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
             const wsUrl = `${protocol}//${window.location.host}/ws`;
@@ -105,6 +113,11 @@ export function connection() {
             this.ws.onmessage = (event) => {
                 try {
                     const data = JSON.parse(event.data);
+                    if (data.type === 'error') {
+                        this.showToast(`Live signal edit failed: ${data.message}`, 'error');
+                        this.liveEditFailed(data.guild_id);
+                        return;
+                    }
                     if (data.type !== 'snapshot') {
                         return;
                     }
