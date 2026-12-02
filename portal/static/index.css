@@ -2318,6 +2318,10 @@ fieldset.form-group {
     stroke-linecap: round;
 }
 
+.chain-fold {
+    align-self: flex-start;
+}
+
 .chain-add {
     align-self: flex-start;
     margin-left: 26px;

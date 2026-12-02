@@ -69,9 +69,11 @@ export function signalChainEditor(chain) {
         undoStack: [],
         redoStack: [],
         liveDraft: null,
+        collapsed: [],
 
         init() {
             this.$watch('chain.name', () => {
+                this.collapsed = [];
                 this.typing = null;
                 this.drag = null;
                 this.hot = null;
@@ -202,6 +204,18 @@ export function signalChainEditor(chain) {
             return this.form().effects.length < maxEffects;
         },
 
+        isCollapsed(index) {
+            return this.collapsed[index] === true;
+        },
+
+        toggleCollapsed(index) {
+            this.collapsed[index] = !this.isCollapsed(index);
+        },
+
+        setAllCollapsed(value) {
+            this.collapsed = this.form().effects.map(() => value);
+        },
+
         add() {
             if (this.canAdd()) {
                 this.record();
@@ -213,6 +227,7 @@ export function signalChainEditor(chain) {
             this.record();
             this.typing = null;
             this.form().effects.splice(index, 1);
+            this.collapsed.splice(index, 1);
         },
 
         move(index, direction) {
@@ -222,6 +237,9 @@ export function signalChainEditor(chain) {
                 this.record();
                 this.typing = null;
                 [effects[index], effects[target]] = [effects[target], effects[index]];
+                const folded = [this.isCollapsed(index), this.isCollapsed(target)];
+                this.collapsed[index] = folded[1];
+                this.collapsed[target] = folded[0];
             }
         },
 
