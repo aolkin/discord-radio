@@ -1,4 +1,4 @@
-use crate::audio::dsp::effects::{EffectEntry, EffectParams};
+use crate::audio::dsp::effects::EffectEntry;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, garde_error};
 use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
@@ -69,7 +69,7 @@ impl EffectEdit {
 
 #[derive(Debug, PartialEq)]
 pub enum PresetChange {
-    Params(Vec<(usize, EffectParams)>),
+    Params(Vec<(usize, EffectEntry)>),
     Structure,
 }
 
@@ -80,7 +80,7 @@ impl SignalParameters {
         for (position, edit) in edits.into_iter().enumerate() {
             match (&edit.op, &mut params) {
                 (EffectOp::SetParams(effect), Some(params)) => {
-                    params.push((edit.index, effect.params));
+                    params.push((edit.index, effect.clone()));
                 }
                 (EffectOp::SetParams(_), None) => {}
                 _ => params = None,

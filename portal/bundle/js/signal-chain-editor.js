@@ -1,6 +1,7 @@
 import {
     clamp,
     clone,
+    controlsOf,
     describeChanges,
     formatValue,
     formErrors,
@@ -12,9 +13,11 @@ import {
     limitText,
     maxEffects,
     newEffect,
+    readControl,
     roundTo,
     slot,
     toPosition,
+    writeControl,
 } from './signal-chain.js';
 import { displays } from './signal-chain-displays.js';
 
@@ -137,10 +140,16 @@ export function signalChainEditor(chain) {
         },
 
         kindOf,
+        controlsOf,
+
+        isFader(effect, spec) {
+            return kindOf(effect).faders === true && !spec.onEffect;
+        },
+
         slot,
 
         value(effect, spec) {
-            return effect.params[spec.key];
+            return readControl(effect, spec);
         },
 
         label(effect, index) {
@@ -149,11 +158,11 @@ export function signalChainEditor(chain) {
 
         savedValue(effect, index, spec) {
             const saved = this.chain.draft.saved.effects[index];
-            return saved?.kind === effect.kind ? saved.params[spec.key] : undefined;
+            return saved?.kind === effect.kind ? readControl(saved, spec) : undefined;
         },
 
-        assign(effect, key, value) {
-            if (!same(effect.params[key], value)) {
+        assign(effect, spec, value) {
+            if (!same(readControl(effect, spec), value)) {
                 if (this.drag) {
                     if (!this.drag.recorded) {
                         this.record();
@@ -162,12 +171,12 @@ export function signalChainEditor(chain) {
                 } else {
                     this.record();
                 }
-                effect.params[key] = value;
+                writeControl(effect, spec, value);
             }
         },
 
         setValue(effect, spec, value) {
-            this.assign(effect, spec.key, clamp(keepOrdered(effect.params, spec, value), spec.min, spec.max));
+            this.assign(effect, spec, clamp(keepOrdered(effect.params, spec, value), spec.min, spec.max));
         },
 
         canAdd() {
@@ -319,7 +328,7 @@ export function signalChainEditor(chain) {
             const target = event.currentTarget;
             target.setPointerCapture(event.pointerId);
             target.focus({ preventScroll: true });
-            const fader = kindOf(effect).faders === true;
+            const fader = this.isFader(effect, spec);
             this.drag = {
                 effect,
                 spec,
@@ -361,7 +370,7 @@ export function signalChainEditor(chain) {
             event.preventDefault();
             target.setPointerCapture(event.pointerId);
             const key = id.slice(effect.kind.length + 1);
-            const spec = kindOf(effect).controls.find((control) => control.key === key);
+            const spec = controlsOf(effect).find((control) => control.key === key);
             this.drag = {
                 effect,
                 spec,
@@ -423,7 +432,7 @@ export function signalChainEditor(chain) {
         resetToSaved(effect, index, spec) {
             const saved = this.savedValue(effect, index, spec);
             if (saved !== undefined) {
-                this.assign(effect, spec.key, saved);
+                this.assign(effect, spec, saved);
             }
         },
 
@@ -453,7 +462,7 @@ export function signalChainEditor(chain) {
             if (commit) {
                 const raw = this.typed.trim();
                 const value = Number(raw);
-                this.assign(effect, spec.key, raw === '' || Number.isNaN(value) ? '' : value);
+                this.assign(effect, spec, raw === '' || Number.isNaN(value) ? '' : value);
             }
         },
     };

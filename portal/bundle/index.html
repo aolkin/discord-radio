@@ -729,7 +729,7 @@
                                                         :class="kindOf(effect).faders && 'chain-faders'"
                                                     >
                                                         <template
-                                                            x-for="spec in kindOf(effect).controls"
+                                                            x-for="spec in controlsOf(effect)"
                                                             :key="effect.kind + spec.key"
                                                         >
                                                             <div
@@ -740,9 +740,9 @@
                                                                 <div
                                                                     role="slider"
                                                                     tabindex="0"
-                                                                    :class="kindOf(effect).faders ? 'chain-fader' : 'chain-knob'"
+                                                                    :class="isFader(effect, spec) ? 'chain-fader' : 'chain-knob'"
                                                                     :aria-label="label(effect, index) + ' ' + spec.name"
-                                                                    :aria-orientation="kindOf(effect).faders ? 'vertical' : null"
+                                                                    :aria-orientation="isFader(effect, spec) ? 'vertical' : null"
                                                                     :aria-valuemin="spec.min"
                                                                     :aria-valuemax="spec.max"
                                                                     aria-valuenow="0"
@@ -756,7 +756,7 @@
                                                                     @dblclick="resetToSaved(effect, index, spec)"
                                                                     @keydown="sliderKey($event, effect, index, spec)"
                                                                 >
-                                                                    <template x-if="!kindOf(effect).faders">
+                                                                    <template x-if="!isFader(effect, spec)">
                                                                         <svg
                                                                             class="chain-dial"
                                                                             viewBox="0 0 60 60"
@@ -764,7 +764,7 @@
                                                                             x-html="knobSvg(effect, spec)"
                                                                         ></svg>
                                                                     </template>
-                                                                    <template x-if="kindOf(effect).faders">
+                                                                    <template x-if="isFader(effect, spec)">
                                                                         <div class="chain-fader-parts">
                                                                             <div
                                                                                 class="chain-fader-fill"

@@ -235,7 +235,41 @@ export const kinds = [
     },
 ];
 
+const mixControl = control('mix', 'Mix', {
+    min: 0,
+    max: 1,
+    scale: 'linear',
+    low: 0,
+    high: 1,
+    decimals: 2,
+    unit: '',
+    color: '--chain-violet',
+    onEffect: true,
+    meaning: (value) => {
+        if (value <= 0) {
+            return 'effect off';
+        }
+        return value >= 1 ? 'fully wet' : `${Math.round(value * 100)}% effect`;
+    },
+});
+
 export const kindOf = (effect) => kinds.find((entry) => entry.kind === effect.kind);
+
+export const controlsOf = (effect) => [...kindOf(effect).controls, mixControl];
+
+export const readControl = (effect, spec) => (spec.onEffect ? (effect.mix ?? 1) : effect.params[spec.key]);
+
+export function writeControl(effect, spec, value) {
+    if (spec.onEffect) {
+        if (value === 1) {
+            delete effect.mix;
+        } else {
+            effect.mix = value;
+        }
+    } else {
+        effect.params[spec.key] = value;
+    }
+}
 
 const allowsZero = (spec) => spec.scale === 'log' && spec.min <= 0;
 
@@ -275,7 +309,7 @@ export function formatValue(spec, value) {
 }
 
 export function limitText(spec) {
-    return `params.${spec.key} · server limit ${spec.min}–${spec.max}`;
+    return `${spec.onEffect ? '' : 'params.'}${spec.key} · server limit ${spec.min}–${spec.max}`;
 }
 
 export function keepOrdered(params, spec, value) {
@@ -306,8 +340,8 @@ function controlError(spec, value) {
 export function formErrors(form) {
     const errors = form.effects.flatMap((effect, index) => {
         const { params } = effect;
-        const found = kindOf(effect)
-            .controls.map((spec) => ({ ids: [slot(index, spec.key)], text: controlError(spec, params[spec.key]) }))
+        const found = controlsOf(effect)
+            .map((spec) => ({ ids: [slot(index, spec.key)], text: controlError(spec, readControl(effect, spec)) }))
             .filter(({ text }) => text !== null)
             .map((error) => ({ ...error, text: `${kindOf(effect).name} ${index + 1}: ${error.text}` }));
         if (effect.kind === 'dropout' && params.min_ms > params.max_ms) {
@@ -398,12 +432,12 @@ export function describeChanges(saved, current) {
             return;
         }
         const old = saved[matches.get(index)];
-        const rows = kindOf(effect)
-            .controls.filter((spec) => !sameValue(old.params[spec.key], effect.params[spec.key]))
+        const rows = controlsOf(effect)
+            .filter((spec) => !sameValue(readControl(old, spec), readControl(effect, spec)))
             .map((spec) => ({
                 label: spec.name,
-                was: formatValue(spec, old.params[spec.key]),
-                now: formatValue(spec, effect.params[spec.key]),
+                was: formatValue(spec, readControl(old, spec)),
+                now: formatValue(spec, readControl(effect, spec)),
             }));
         if (rows.length > 0) {
             changes.push({ key: `changed-${index}`, status: 'changed', title: `${name} ${index + 1}`, rows });
