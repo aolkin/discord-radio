@@ -647,6 +647,14 @@
                                         ></button>
                                     </div>
                                 </section>
+                                <div class="chain-group chain-fold" x-show="!chain.reviewing">
+                                    <button type="button" class="btn chain-button" @click="setAllCollapsed(true)">
+                                        Collapse all
+                                    </button>
+                                    <button type="button" class="btn chain-button" @click="setAllCollapsed(false)">
+                                        Expand all
+                                    </button>
+                                </div>
                                 <div class="chain-rack" x-show="!chain.reviewing">
                                     <div class="chain-cable">music in</div>
                                     <template x-for="(effect, index) in form().effects" :key="index">
@@ -668,6 +676,20 @@
                                                         x-text="kindOf(effect).readout(effect.params)"
                                                     ></span>
                                                     <div class="chain-module-actions">
+                                                        <button
+                                                            type="button"
+                                                            class="chain-remove"
+                                                            :aria-expanded="!isCollapsed(index)"
+                                                            :aria-label="(isCollapsed(index) ? 'Expand ' : 'Collapse ') + label(effect, index)"
+                                                            :title="(isCollapsed(index) ? 'Expand ' : 'Collapse ') + label(effect, index)"
+                                                            @click="toggleCollapsed(index)"
+                                                        >
+                                                            <svg viewBox="0 0 16 16" aria-hidden="true">
+                                                                <path
+                                                                    :d="isCollapsed(index) ? 'M6 4l4 4-4 4' : 'M4 6l4 4 4-4'"
+                                                                />
+                                                            </svg>
+                                                        </button>
                                                         <button
                                                             type="button"
                                                             class="chain-remove chain-power"
@@ -718,7 +740,7 @@
                                                         </button>
                                                     </div>
                                                 </div>
-                                                <div class="chain-module-body">
+                                                <div class="chain-module-body" x-show="!isCollapsed(index)">
                                                     <template x-if="displays[effect.kind]">
                                                         <div class="chain-display">
                                                             <svg
