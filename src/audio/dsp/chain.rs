@@ -16,6 +16,11 @@ impl Stage {
         }
     }
 
+    fn update(&mut self, entry: &EffectEntry) {
+        self.processor.update(&entry.params);
+        self.mix = entry.mix;
+    }
+
     fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
         let wet = self.processor.process_frame(frame);
         if self.mix == 1.0 {
@@ -41,9 +46,7 @@ impl RadioEffectChain {
     }
 
     pub fn update(&mut self, index: usize, entry: &EffectEntry) {
-        let stage = &mut self.stages[index];
-        stage.processor.update(&entry.params);
-        stage.mix = entry.mix;
+        self.stages[index].update(entry);
     }
 }
 
