@@ -7,7 +7,7 @@ use crate::audio::dsp::effects::lowpass::LowpassParams;
 use crate::audio::dsp::effects::noise::NoiseParams;
 
 fn entry(params: EffectParams) -> EffectEntry {
-    EffectEntry { params }
+    EffectEntry { mix: 1.0, params }
 }
 
 fn preset(effects: Vec<EffectEntry>) -> SignalParameters {
@@ -56,6 +56,10 @@ fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
         }))],
         vec![entry(EffectParams::Bitcrush(BitcrushParams { bits: 0 }))],
         vec![entry(noise(2.5))],
+        vec![EffectEntry {
+            mix: 1.5,
+            ..entry(noise(0.5))
+        }],
         (0..17).map(|_| entry(pink())).collect(),
     ];
     for effects in cases {
@@ -89,12 +93,16 @@ fn live_edits_apply_as_one_transaction() {
     let (_, change) = edited
         .updated(
             edits(serde_json::json!([
-                { "op": "set_params", "index": 1, "kind": "pink_noise", "params": { "level": 0.25 } },
+                { "op": "set_params", "index": 1, "mix": 0.5, "kind": "pink_noise", "params": { "level": 0.25 } },
             ]))
             .unwrap(),
         )
         .unwrap();
-    assert_eq!(change, PresetChange::Params(vec![(1, noise(0.25))]));
+    let mixed = EffectEntry {
+        mix: 0.5,
+        ..entry(noise(0.25))
+    };
+    assert_eq!(change, PresetChange::Params(vec![(1, mixed)]));
     let too_loud = base
         .updated(
             edits(serde_json::json!([

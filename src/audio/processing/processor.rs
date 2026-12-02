@@ -124,8 +124,8 @@ impl AudioProcessor {
         match change {
             PresetChange::Structure => self.start_preset_transition(preset, LIVE_EDIT_FADE_MS),
             PresetChange::Params(updates) => {
-                for (index, params) in updates {
-                    self.dsp_chain.update(index, &params);
+                for (index, entry) in updates {
+                    self.dsp_chain.update(index, &entry);
                 }
                 self.current_preset = preset;
             }

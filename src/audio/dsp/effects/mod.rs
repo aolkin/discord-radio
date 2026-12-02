@@ -19,9 +19,16 @@ use tremolo::{Tremolo, TremoloParams};
 
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, garde::Validate)]
 pub struct EffectEntry {
+    #[serde(default = "full_mix")]
+    #[garde(range(min = 0.0, max = 1.0))]
+    pub mix: f32,
     #[serde(flatten)]
     #[garde(dive)]
     pub params: EffectParams,
+}
+
+fn full_mix() -> f32 {
+    1.0
 }
 
 macro_rules! effect_kinds {
