@@ -355,6 +355,20 @@ export function formErrors(form) {
     return errors;
 }
 
+export const isOff = (effect) => effect.restoreMix !== undefined;
+
+export const withoutLocal = (effects) => effects.map(({ restoreMix, ...saved }) => saved);
+
+export function offErrors(form) {
+    return form.effects
+        .map((effect, index) => ({ effect, index }))
+        .filter(({ effect }) => isOff(effect))
+        .map(({ effect, index }) => ({
+            ids: [slot(index, 'mix')],
+            text: `${kindOf(effect).name} ${index + 1} is powered off, and a saved preset cannot store that. Switch it on, remove it, or set its Mix to 0% to save.`,
+        }));
+}
+
 export function newEffect(kind) {
     return { kind, params: clone(kindOf({ kind }).defaults) };
 }
