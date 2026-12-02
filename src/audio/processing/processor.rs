@@ -2,7 +2,7 @@ use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::opus_encoder::OpusEncoder;
 use crate::audio::dsp::FrameProcessor;
 use crate::audio::dsp::chain::RadioEffectChain;
-use crate::audio::presets::SignalParameters;
+use crate::audio::presets::{EffectEdit, PresetChange, SignalParameters};
 use crate::audio::processing::mixer::{AudioSource, Mixer, TrackCommand, TrackHandle};
 use crate::logging::LogThrottle;
 use std::sync::Arc;
@@ -12,6 +12,7 @@ use tokio::sync::{RwLock, broadcast};
 
 const FRAME_SIZE: usize = 960; // 20ms at 48kHz
 
+const LIVE_EDIT_FADE_MS: f32 = 50.0;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
 const CHANNEL_CAPACITY: usize = 16; // Buffer up to 16 chunks (320ms at 20ms per chunk)
 
@@ -30,6 +31,7 @@ pub struct AudioProcessor {
     fade_total_frames: u32,
     fade_elapsed_frames: u32,
     current_preset: SignalParameters,
+    edited: bool,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
     opus_encoder: OpusEncoder,
     opus_stream: broadcast::Sender<Vec<u8>>,
@@ -51,6 +53,7 @@ impl AudioProcessor {
             fade_total_frames: 1,
             fade_elapsed_frames: 1,
             current_preset: initial_preset,
+            edited: false,
             samples_processed: 0,
             opus_encoder,
             opus_stream: broadcast::channel(CHANNEL_CAPACITY).0,
@@ -91,6 +94,7 @@ impl AudioProcessor {
             start_gain: self.live_gain(),
         });
         self.current_preset = to_preset;
+        self.edited = false;
         self.live_start_gain = 0.0;
         self.fade_total_frames = fade_frames;
         self.fade_elapsed_frames = 0;
@@ -104,8 +108,30 @@ impl AudioProcessor {
         self.live_start_gain + (1.0 - self.live_start_gain) * self.fade_progress()
     }
 
-    pub fn current_preset_name(&self) -> &str {
-        &self.current_preset.name
+    pub fn current_preset(&self) -> &SignalParameters {
+        &self.current_preset
+    }
+
+    pub fn is_edited(&self) -> bool {
+        self.edited
+    }
+
+    pub fn apply_edits(&mut self, edits: Vec<EffectEdit>) -> anyhow::Result<()> {
+        if edits.is_empty() {
+            return Ok(());
+        }
+        let (preset, change) = self.current_preset.updated(edits)?;
+        match change {
+            PresetChange::Structure => self.start_preset_transition(preset, LIVE_EDIT_FADE_MS),
+            PresetChange::Params(updates) => {
+                for (index, params) in updates {
+                    self.dsp_chain.update(index, &params);
+                }
+                self.current_preset = preset;
+            }
+        }
+        self.edited = true;
+        Ok(())
     }
 
     pub fn is_transitioning(&self) -> bool {

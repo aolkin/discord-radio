@@ -7,25 +7,9 @@ use crate::audio::dj::tiered::ConfigurableTier;
 use crate::audio::dj::tts::TtsEncoding;
 use crate::commands::utils;
 use crate::commands::utils::{Context, require_guild};
-use crate::state::GuildInactive;
 use anyhow::{Context as _, bail};
-use serenity::all::{ChannelId, ChannelType, CreateAutocompleteResponse, GuildId};
+use serenity::all::{ChannelId, ChannelType, CreateAutocompleteResponse};
 use std::path::Path;
-
-fn send_to_dj(
-    bot_state: crate::state::Data,
-    guild_id: GuildId,
-    command: DJCommand,
-) -> anyhow::Result<()> {
-    if !bot_state
-        .require_radio(guild_id)?
-        .dj_manager
-        .send(command)?
-    {
-        bail!(GuildInactive(guild_id));
-    }
-    Ok(())
-}
 
 /// Join a voice channel to broadcast audio
 #[poise::command(slash_command, guild_only)]
@@ -107,7 +91,9 @@ pub async fn tts(
         )
         .await?;
 
-    send_to_dj(ctx.data(), guild_id, command).context("Failed to play message")?;
+    ctx.data()
+        .send_to_dj(guild_id, command)
+        .context("Failed to play message")?;
     let loops_text = match loops {
         Some(n) => format!("{n} loops"),
         None => "default loop count".to_string(),
@@ -169,7 +155,9 @@ pub async fn track(
         .context("Failed to resolve audio file")?;
     let command = DJCommand::ForceTrack(request);
 
-    send_to_dj(ctx.data(), guild_id, command).context("Failed to use DJ for track playback")?;
+    ctx.data()
+        .send_to_dj(guild_id, command)
+        .context("Failed to use DJ for track playback")?;
     ctx.say(format!(
         "DJ is now playing track: {} (volume {})",
         filename,
@@ -208,7 +196,8 @@ pub async fn idle(
     };
     garde::Validate::validate_with(&request, ctx.data())?;
 
-    send_to_dj(ctx.data(), guild_id, DJCommand::ForceIdle(request))
+    ctx.data()
+        .send_to_dj(guild_id, DJCommand::ForceIdle(request))
         .context("Failed to make the DJ idle")?;
     let what = match &signal_preset {
         Some(preset) => format!("playing signal preset '{preset}'"),
@@ -318,7 +307,8 @@ async fn set_dj_preset(
         duration,
     };
     garde::Validate::validate_with(&request, ctx.data())?;
-    send_to_dj(ctx.data(), guild_id, request.into())
+    ctx.data()
+        .send_to_dj(guild_id, request.into())
         .with_context(|| format!("Failed to update DJ {label}"))?;
     ctx.say(message).await?;
 
@@ -408,7 +398,8 @@ pub async fn channel_status(
         duration,
     };
     garde::Validate::validate(&request)?;
-    send_to_dj(ctx.data(), guild_id, request.into())
+    ctx.data()
+        .send_to_dj(guild_id, request.into())
         .with_context(|| format!("Failed to update DJ channel status {label}"))?;
     ctx.say(message).await?;
 
@@ -460,7 +451,9 @@ pub async fn configure(
     let command = request
         .into_command(ctx.data())
         .context("Failed to configure DJ")?;
-    send_to_dj(ctx.data(), guild_id, command).context("Failed to configure DJ")?;
+    ctx.data()
+        .send_to_dj(guild_id, command)
+        .context("Failed to configure DJ")?;
 
     ctx.say(format!("DJ configured: configuration '{config}'"))
         .await?;
@@ -497,12 +490,9 @@ pub async fn announcements_add(
 
     ctx.defer_ephemeral().await?;
 
-    send_to_dj(
-        ctx.data(),
-        guild_id,
-        DJCommand::AddAnnouncementChannel(channel),
-    )
-    .context("Failed to add DJ announcement channel")?;
+    ctx.data()
+        .send_to_dj(guild_id, DJCommand::AddAnnouncementChannel(channel))
+        .context("Failed to add DJ announcement channel")?;
 
     ctx.say(format!("DJ announcements will also go to <#{channel}>"))
         .await?;
@@ -542,12 +532,9 @@ pub async fn announcements_remove(
         return Ok(());
     }
 
-    send_to_dj(
-        ctx.data(),
-        guild_id,
-        DJCommand::RemoveAnnouncementChannel(channel),
-    )
-    .context("Failed to remove DJ announcement channel")?;
+    ctx.data()
+        .send_to_dj(guild_id, DJCommand::RemoveAnnouncementChannel(channel))
+        .context("Failed to remove DJ announcement channel")?;
 
     ctx.say(format!("DJ announcements no longer go to <#{channel}>"))
         .await?;
@@ -572,12 +559,9 @@ pub async fn skip(
 
     let request = AdvanceDjStateRequest { pool };
     garde::Validate::validate_with(&request, ctx.data()).context("Failed to skip")?;
-    send_to_dj(
-        ctx.data(),
-        guild_id,
-        DJCommand::ForceAdvance(request.pool.clone()),
-    )
-    .context("Failed to skip")?;
+    ctx.data()
+        .send_to_dj(guild_id, DJCommand::ForceAdvance(request.pool.clone()))
+        .context("Failed to skip")?;
     let pool = request.pool;
 
     let message = match pool {

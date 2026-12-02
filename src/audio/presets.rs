@@ -1,13 +1,103 @@
-use crate::audio::dsp::effects::EffectEntry;
+use crate::audio::dsp::effects::{EffectEntry, EffectParams};
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, garde_error};
+use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
+use std::mem::discriminant;
 
-#[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
+#[derive(Deserialize, Serialize, Clone, Debug, PartialEq, garde::Validate)]
 pub struct SignalParameters {
     #[garde(skip)]
     pub name: String,
     #[garde(length(max = 16), dive)]
     pub effects: Vec<EffectEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct EffectEdit {
+    index: usize,
+    #[serde(flatten)]
+    op: EffectOp,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+enum EffectOp {
+    Add(EffectEntry),
+    SetParams(EffectEntry),
+    Replace(EffectEntry),
+    Remove,
+}
+
+impl EffectEdit {
+    fn apply(self, effects: &mut Vec<EffectEntry>) -> anyhow::Result<()> {
+        let index = self.index;
+        match self.op {
+            EffectOp::Add(effect) => {
+                if index > effects.len() {
+                    bail!("index {index} is past the end of the effects list");
+                }
+                effects.insert(index, effect);
+            }
+            EffectOp::SetParams(effect) => {
+                let Some(current) = effects.get_mut(index) else {
+                    bail!("no effect at index {index}");
+                };
+                if discriminant(&current.params) != discriminant(&effect.params) {
+                    bail!("effect {index} is a different kind");
+                }
+                *current = effect;
+            }
+            EffectOp::Replace(effect) => {
+                if index > effects.len() {
+                    bail!("index {index} is past the end of the effects list");
+                }
+                if index == effects.len() {
+                    effects.push(effect);
+                } else {
+                    effects[index] = effect;
+                }
+            }
+            EffectOp::Remove => {
+                if index < effects.len() {
+                    effects.remove(index);
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum PresetChange {
+    Params(Vec<(usize, EffectParams)>),
+    Structure,
+}
+
+impl SignalParameters {
+    pub fn updated(&self, edits: Vec<EffectEdit>) -> anyhow::Result<(Self, PresetChange)> {
+        let mut effects = self.effects.clone();
+        let mut params = Some(Vec::new());
+        for (position, edit) in edits.into_iter().enumerate() {
+            match (&edit.op, &mut params) {
+                (EffectOp::SetParams(effect), Some(params)) => {
+                    params.push((edit.index, effect.params));
+                }
+                (EffectOp::SetParams(_), None) => {}
+                _ => params = None,
+            }
+            edit.apply(&mut effects)
+                .with_context(|| format!("edit {position}"))?;
+        }
+        let edited = Self {
+            name: self.name.clone(),
+            effects,
+        };
+        edited.validate()?;
+        let change = params
+            .map(PresetChange::Params)
+            .unwrap_or(PresetChange::Structure);
+        Ok((edited, change))
+    }
 }
 
 impl RegistryEntry for SignalParameters {

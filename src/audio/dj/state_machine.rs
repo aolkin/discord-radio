@@ -318,6 +318,9 @@ impl DJStateMachine {
         let processor_arc = self.audio_processor.clone();
         if let Some(new_preset) = self.bot_state.preset_manager.get(&target.value.name) {
             let mut processor = processor_arc.write().await;
+            if processor.current_preset() == &*new_preset {
+                return;
+            }
             processor.start_preset_transition((*new_preset).clone(), fade.as_secs_f32() * 1000.0);
 
             tracing::info!(
@@ -695,6 +698,10 @@ impl DJStateMachine {
             }
             DJCommand::SetSignalPreset(tier, preset) => {
                 self.state.write().await.signal_preset.update(tier, preset);
+                Ok(())
+            }
+            DJCommand::Sync(applied) => {
+                let _ = applied.send(());
                 Ok(())
             }
             DJCommand::SetChannelStatus(tier, status) => {

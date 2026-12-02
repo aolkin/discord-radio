@@ -1,6 +1,7 @@
 use crate::activity::ActivityEntry;
 use crate::audio::dj::state_machine::{ChannelStatus, PoolProgress};
 use crate::audio::dj::tiered::TieredValue;
+use crate::audio::presets::SignalParameters;
 use crate::audio::tracks::TrackSnapshot;
 use crate::state::Data;
 use serde::{Deserialize, Serialize};
@@ -20,6 +21,8 @@ pub struct SignalPresetInfo {
     pub transitioning: bool,
     #[serde(flatten)]
     pub tier: TierInfo,
+    pub parameters: SignalParameters,
+    pub edited: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -106,7 +109,7 @@ impl BotSnapshot {
 
             // Get signal preset info
             let processor = guild.audio_processor.read().await;
-            let preset_name = processor.current_preset_name().to_string();
+            let preset_name = processor.current_preset().name.clone();
 
             let preset_tier = TierInfo::from(&preset);
             let signal_preset = SignalPresetInfo {
@@ -114,6 +117,8 @@ impl BotSnapshot {
                 expected_name: preset.value.name,
                 transitioning: processor.is_transitioning(),
                 tier: preset_tier,
+                parameters: processor.current_preset().clone(),
+                edited: processor.is_edited(),
             };
 
             let channel_status_tier = TierInfo::from(&channel_status);

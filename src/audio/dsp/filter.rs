@@ -20,7 +20,6 @@ impl StereoFilter {
         }
     }
 
-    #[allow(dead_code)]
     pub fn set_frequency(&mut self, frequency: f32) {
         let coefficients = coefficients(self.response, frequency);
         self.left.update_coefficients(coefficients);
