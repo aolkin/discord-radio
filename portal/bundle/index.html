@@ -541,6 +541,11 @@
                                         >
                                             Discard changes
                                         </button>
+                                        <span
+                                            class="chain-live"
+                                            x-show="chain.liveGuilds.length > 0"
+                                            x-text="liveText()"
+                                        ></span>
                                         <span x-show="chain.isNew && nameError() !== ''" x-text="nameError()"></span>
                                         <span x-show="!chain.isNew && chain.isDefault(chain.name)">
                                             Default presets cannot be overwritten.

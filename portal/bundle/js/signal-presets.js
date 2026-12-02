@@ -1,6 +1,6 @@
 import { apiRequest } from './api.js';
 import { newItem, registryEditor } from './registry-editor.js';
-import { clone } from './signal-chain.js';
+import { clone, liveEdits } from './signal-chain.js';
 
 export const signalPresetForms = () => ({
     signalPresetSetting: 'manual',
@@ -30,6 +30,26 @@ export function signalPresets() {
         ...presetEditor.methods,
         ...signalPresetForms(),
         signalPresetSaving: false,
+        liveSent: {},
+
+        resetLive() {
+            this.liveSent = {};
+        },
+
+        liveEditFailed(guildId) {
+            delete this.liveSent[guildId];
+        },
+
+        syncLive(effects) {
+            const sent = {};
+            for (const guild of this.presetChain().liveGuilds) {
+                const before = this.liveSent[guild.guild_id] ?? guild.signal_preset.parameters.effects;
+                const edits = liveEdits(before, effects);
+                const delivered = edits.length === 0 || this.sendLiveEdits(guild.guild_id, edits);
+                sent[guild.guild_id] = delivered ? clone(effects) : before;
+            }
+            this.liveSent = sent;
+        },
 
         presetChain() {
             const app = this;
@@ -48,6 +68,14 @@ export function signalPresets() {
                 get isNew() {
                     return app.route.name === newItem;
                 },
+                get liveGuilds() {
+                    return app.route.kind === kind && app.route.name !== newItem
+                        ? app.guilds.filter((guild) => guild.signal_preset.name === app.route.name)
+                        : [];
+                },
+                syncLive: (effects) => app.syncLive(effects),
+                resetLive: () => app.resetLive(),
+                guildName: (guildId) => app.guildName(guildId),
                 get saving() {
                     return app.presetEditorSaving;
                 },
