@@ -29,11 +29,7 @@ pub enum DJCommand {
     SetConfig(watch::Receiver<Arc<LoadedConfig>>),
     AddAnnouncementChannel(ChannelId),
     RemoveAnnouncementChannel(ChannelId),
-    SetSignalPreset(
-        ConfigurableTier,
-        Option<TimedValue<SignalPresetPlayback>>,
-        bool,
-    ),
+    SetSignalPreset(ConfigurableTier, Option<TimedValue<SignalPresetPlayback>>),
     SetChannelStatus(ConfigurableTier, Option<TimedValue<ChannelStatus>>),
     Sync(oneshot::Sender<()>),
 }
@@ -127,8 +123,6 @@ pub struct SignalPresetRequest {
     pub fade_duration: Option<f32>,
     #[garde(inner(range(min = 0.0, max = f32::MAX)))]
     pub duration: Option<f32>,
-    #[serde(default)]
-    pub force: bool,
 }
 
 impl From<SignalPresetRequest> for DJCommand {
@@ -148,7 +142,7 @@ impl From<SignalPresetRequest> for DJCommand {
                 duration,
             )
         });
-        DJCommand::SetSignalPreset(request.tier, playback, request.force)
+        DJCommand::SetSignalPreset(request.tier, playback)
     }
 }
 

@@ -104,11 +104,23 @@ fn live_edits_apply_as_one_transaction() {
         )
         .unwrap_err();
     assert!(format!("{too_loud:#}").contains("effects[0].params.level"));
+    let (loaded, change) = base
+        .updated(
+            edits(serde_json::json!([
+                { "op": "replace", "index": 0, "kind": "highpass", "params": { "frequency": 200.0 } },
+                { "op": "remove", "index": 1 },
+                { "op": "remove", "index": 1 },
+            ]))
+            .unwrap(),
+        )
+        .unwrap();
+    assert_eq!(change, PresetChange::Structure);
+    assert_eq!(loaded.effects, vec![entry(highpass(200.0))]);
     let second_fails = base
         .updated(
             edits(serde_json::json!([
                 { "op": "remove", "index": 0 },
-                { "op": "remove", "index": 1 },
+                { "op": "replace", "index": 2, "kind": "highpass", "params": { "frequency": 200.0 } },
             ]))
             .unwrap(),
         )
@@ -119,7 +131,6 @@ fn live_edits_apply_as_one_transaction() {
         serde_json::json!([{ "op": "set_params", "index": 0, "kind": "pink_noise", "params": {} }]),
         serde_json::json!([{ "op": "set_params", "index": 0, "kind": "white_noise", "params": { "level": 0.5 } }]),
         serde_json::json!([{ "op": "set_params", "index": 2, "kind": "lowpass", "params": { "frequency": 2000.0 } }]),
-        serde_json::json!([{ "op": "remove", "index": 2 }]),
     ] {
         assert!(edits(json).and_then(|edits| base.updated(edits)).is_err());
     }

@@ -4,7 +4,7 @@ use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
 use std::mem::discriminant;
 
-#[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
+#[derive(Deserialize, Serialize, Clone, Debug, PartialEq, garde::Validate)]
 pub struct SignalParameters {
     #[garde(skip)]
     pub name: String,
@@ -21,6 +21,11 @@ pub enum EffectEdit {
         effect: EffectEntry,
     },
     SetParams {
+        index: usize,
+        #[serde(flatten)]
+        effect: EffectEntry,
+    },
+    Replace {
         index: usize,
         #[serde(flatten)]
         effect: EffectEntry,
@@ -48,11 +53,20 @@ impl EffectEdit {
                 }
                 *current = effect;
             }
-            EffectEdit::Remove { index } => {
-                if index >= effects.len() {
-                    bail!("no effect at index {index}");
+            EffectEdit::Replace { index, effect } => {
+                if index > effects.len() {
+                    bail!("index {index} is past the end of the effects list");
                 }
-                effects.remove(index);
+                if index == effects.len() {
+                    effects.push(effect);
+                } else {
+                    effects[index] = effect;
+                }
+            }
+            EffectEdit::Remove { index } => {
+                if index < effects.len() {
+                    effects.remove(index);
+                }
             }
         }
         Ok(())

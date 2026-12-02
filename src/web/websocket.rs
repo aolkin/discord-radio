@@ -24,7 +24,6 @@ struct ClientMessage {
 #[serde(tag = "type", rename_all = "snake_case")]
 enum ClientAction {
     EditLiveSignal { edits: Vec<EffectEdit> },
-    LoadLiveSignal { signal_preset: String },
 }
 
 #[derive(Debug, Serialize)]
@@ -107,34 +106,22 @@ async fn handle_action(
         ClientAction::EditLiveSignal { edits } => {
             let active = radio.dj_manager.state().read().await.signal_preset();
             if active.tier != Tier::Override || active.remaining.is_some() {
-                set_override(bot_state, guild_id, active.value.name, false)?;
+                pin_preset(bot_state, guild_id, active.value.name)?;
                 dj_synced(bot_state, guild_id).await?;
             }
             let mut processor = radio.audio_processor.write().await;
             processor.apply_edits(edits)?;
             Ok(processor.current_preset().clone())
         }
-        ClientAction::LoadLiveSignal { signal_preset } => {
-            set_override(bot_state, guild_id, signal_preset, true)?;
-            dj_synced(bot_state, guild_id).await?;
-            let processor = radio.audio_processor.read().await;
-            Ok(processor.current_preset().clone())
-        }
     }
 }
 
-fn set_override(
-    bot_state: Data,
-    guild_id: GuildId,
-    preset: String,
-    force: bool,
-) -> anyhow::Result<()> {
+fn pin_preset(bot_state: Data, guild_id: GuildId, preset: String) -> anyhow::Result<()> {
     let request = SignalPresetRequest {
         tier: ConfigurableTier::Override,
         preset: Some(preset),
         fade_duration: None,
         duration: None,
-        force,
     };
     garde::Validate::validate_with(&request, &bot_state)?;
     bot_state
