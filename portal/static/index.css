@@ -2256,9 +2256,43 @@ fieldset.form-group {
     cursor: pointer;
 }
 
-.chain-remove:hover {
+.chain-remove:hover:not(:disabled) {
     background: var(--color-button-secondary);
     color: var(--color-danger);
+}
+
+.chain-remove:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.chain-module-actions {
+    display: flex;
+    gap: var(--space-1);
+}
+
+.chain-save-as {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    margin-top: var(--space-2);
+}
+
+.chain-save-as .form-input {
+    flex: 1 1 12rem;
+    width: auto;
+}
+
+.review-badge-moved,
+.review-badge-changed {
+    color: var(--color-text);
+    background: var(--color-button-secondary);
+}
+
+.chain-editor > .review {
+    display: grid;
+    gap: var(--space-2);
 }
 
 .chain-remove svg {

@@ -1,6 +1,7 @@
 import {
     clamp,
     clone,
+    describeChanges,
     formatValue,
     formErrors,
     fromPosition,
@@ -59,13 +60,57 @@ export function signalChainEditor(chain) {
         typing: null,
         typed: '',
         drag: null,
+        undoStack: [],
+        redoStack: [],
 
         init() {
             this.$watch('chain.name', () => {
                 this.typing = null;
                 this.drag = null;
                 this.hot = null;
+                this.undoStack = [];
+                this.redoStack = [];
             });
+        },
+
+        record() {
+            this.undoStack.push(JSON.stringify(this.form().effects));
+            this.redoStack = [];
+        },
+
+        restore(from, to) {
+            if (from.length > 0) {
+                to.push(JSON.stringify(this.form().effects));
+                this.form().effects = JSON.parse(from.pop());
+                this.typing = null;
+            }
+        },
+
+        undo() {
+            this.restore(this.undoStack, this.redoStack);
+        },
+
+        redo() {
+            this.restore(this.redoStack, this.undoStack);
+        },
+
+        historyKey(event) {
+            const key = event.key.toLowerCase();
+            const target = event.target;
+            if (
+                !(event.ctrlKey || event.metaKey) ||
+                (key !== 'z' && key !== 'y') ||
+                target instanceof HTMLInputElement ||
+                target instanceof HTMLSelectElement
+            ) {
+                return;
+            }
+            event.preventDefault();
+            if (key === 'y' || event.shiftKey) {
+                this.redo();
+            } else {
+                this.undo();
+            }
         },
 
         form() {
@@ -88,8 +133,22 @@ export function signalChainEditor(chain) {
             return saved?.kind === effect.kind ? saved.params[spec.key] : undefined;
         },
 
+        assign(effect, key, value) {
+            if (!same(effect.params[key], value)) {
+                if (this.drag) {
+                    if (!this.drag.recorded) {
+                        this.record();
+                        this.drag.recorded = true;
+                    }
+                } else {
+                    this.record();
+                }
+                effect.params[key] = value;
+            }
+        },
+
         setValue(effect, spec, value) {
-            effect.params[spec.key] = clamp(keepOrdered(effect.params, spec, value), spec.min, spec.max);
+            this.assign(effect, spec.key, clamp(keepOrdered(effect.params, spec, value), spec.min, spec.max));
         },
 
         canAdd() {
@@ -98,21 +157,66 @@ export function signalChainEditor(chain) {
 
         add() {
             if (this.canAdd()) {
-                const effects = this.form().effects;
-                effects.push(newEffect(this.addKind));
+                this.record();
+                this.form().effects.push(newEffect(this.addKind));
             }
         },
 
         remove(index) {
+            this.record();
+            this.typing = null;
             this.form().effects.splice(index, 1);
+        },
+
+        move(index, direction) {
+            const effects = this.form().effects;
+            const target = index + direction;
+            if (target >= 0 && target < effects.length) {
+                this.record();
+                this.typing = null;
+                [effects[index], effects[target]] = [effects[target], effects[index]];
+            }
         },
 
         dirty() {
             return JSON.stringify(this.form().effects) !== JSON.stringify(this.chain.draft.saved.effects);
         },
 
+        changes() {
+            return describeChanges(this.chain.draft.saved.effects, this.form().effects);
+        },
+
         discard() {
+            this.record();
             this.form().effects = clone(this.chain.draft.saved.effects);
+            this.chain.reviewing = false;
+        },
+
+        review() {
+            if (!this.saveDisabled()) {
+                this.chain.reviewing = true;
+                this.chain.focusWhenShown('#chain-apply');
+            }
+        },
+
+        primary() {
+            return this.chain.isNew ? this.save() : this.review();
+        },
+
+        saveAsError() {
+            return this.chain.saveAsName === null ? '' : this.chain.saveAsError();
+        },
+
+        openSaveAs() {
+            if (this.errors().length === 0) {
+                this.chain.openSaveAs();
+            }
+        },
+
+        async saveAs() {
+            if (this.saveAsError() === '' && this.errors().length === 0) {
+                await this.chain.saveAs();
+            }
         },
 
         errors() {
@@ -300,7 +404,7 @@ export function signalChainEditor(chain) {
         resetToSaved(effect, index, spec) {
             const saved = this.savedValue(effect, index, spec);
             if (saved !== undefined) {
-                effect.params[spec.key] = saved;
+                this.assign(effect, spec.key, saved);
             }
         },
 
@@ -330,7 +434,7 @@ export function signalChainEditor(chain) {
             if (commit) {
                 const raw = this.typed.trim();
                 const value = Number(raw);
-                effect.params[spec.key] = raw === '' || Number.isNaN(value) ? '' : value;
+                this.assign(effect, spec.key, raw === '' || Number.isNaN(value) ? '' : value);
             }
         },
     };

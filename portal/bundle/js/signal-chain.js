@@ -324,3 +324,98 @@ export function formErrors(form) {
 export function newEffect(kind) {
     return { kind, params: clone(kindOf({ kind }).defaults) };
 }
+
+const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+function matchEffects(saved, current) {
+    const matches = new Map();
+    const taken = new Set();
+    const claim = (index, savedIndex) => {
+        matches.set(index, savedIndex);
+        taken.add(savedIndex);
+    };
+    current.forEach((effect, index) => {
+        if (saved[index] && sameValue(saved[index], effect)) {
+            claim(index, index);
+        }
+    });
+    const pairUp = (fits) => {
+        current.forEach((effect, index) => {
+            const candidates = Array.from(saved.keys()).filter(
+                (savedIndex) => !taken.has(savedIndex) && fits(saved[savedIndex], effect),
+            );
+            if (!matches.has(index) && candidates.length > 0) {
+                claim(
+                    index,
+                    candidates.reduce((best, next) => (Math.abs(next - index) < Math.abs(best - index) ? next : best)),
+                );
+            }
+        });
+    };
+    pairUp(sameValue);
+    pairUp((old, effect) => old.kind === effect.kind);
+    return matches;
+}
+
+function unmovedIndexes(matches) {
+    const pairs = [...matches].sort((a, b) => a[0] - b[0]);
+    const best = pairs.map(() => ({ length: 1, previous: -1 }));
+    pairs.forEach(([, savedIndex], at) => {
+        for (let before = 0; before < at; before++) {
+            if (pairs[before][1] < savedIndex && best[before].length + 1 > best[at].length) {
+                best[at] = { length: best[before].length + 1, previous: before };
+            }
+        }
+    });
+    const unmoved = new Set();
+    let cursor = best.reduce((top, entry, index) => (entry.length > best[top].length ? index : top), 0);
+    while (pairs.length > 0 && cursor !== -1) {
+        unmoved.add(pairs[cursor][0]);
+        cursor = best[cursor].previous;
+    }
+    return unmoved;
+}
+
+export function describeChanges(saved, current) {
+    const matches = matchEffects(saved, current);
+    const unmoved = unmovedIndexes(matches);
+    const matchedSaved = new Set(matches.values());
+    const changes = [];
+    saved.forEach((effect, index) => {
+        if (!matchedSaved.has(index)) {
+            changes.push({
+                key: `removed-${index}`,
+                status: 'removed',
+                title: `${kindOf(effect).name} ${index + 1}`,
+                rows: [],
+            });
+        }
+    });
+    current.forEach((effect, index) => {
+        const name = kindOf(effect).name;
+        if (!matches.has(index)) {
+            changes.push({ key: `added-${index}`, status: 'added', title: `${name} at ${index + 1}`, rows: [] });
+            return;
+        }
+        const old = saved[matches.get(index)];
+        const rows = kindOf(effect)
+            .controls.filter((spec) => !sameValue(old.params[spec.key], effect.params[spec.key]))
+            .map((spec) => ({
+                label: spec.name,
+                was: formatValue(spec, old.params[spec.key]),
+                now: formatValue(spec, effect.params[spec.key]),
+            }));
+        if (rows.length > 0) {
+            changes.push({ key: `changed-${index}`, status: 'changed', title: `${name} ${index + 1}`, rows });
+        }
+        if (!unmoved.has(index)) {
+            changes.push({
+                key: `moved-${index}`,
+                status: 'moved',
+                title: name,
+                rows: [{ label: 'Position', was: String(matches.get(index) + 1), now: String(index + 1) }],
+            });
+        }
+    });
+    return changes;
+}

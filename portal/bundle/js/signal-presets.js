@@ -54,6 +54,22 @@ export function signalPresets() {
                 get names() {
                     return app.presets;
                 },
+                get reviewing() {
+                    return app.draftReviewing;
+                },
+                set reviewing(value) {
+                    app.draftReviewing = value;
+                },
+                get saveAsName() {
+                    return app.saveAsName;
+                },
+                set saveAsName(value) {
+                    app.saveAsName = value;
+                },
+                focusWhenShown: (selector) => app.focusWhenShown(selector),
+                openSaveAs: () => app.openSaveAs(kind),
+                saveAsError: () => app.saveAsError(kind),
+                saveAs: () => app.saveAs(kind),
                 isDefault: (name) => app.isDefault(kind, name),
                 open: (name) => app.openItem(kind, name),
                 save: () => app.applyDraft(kind),
