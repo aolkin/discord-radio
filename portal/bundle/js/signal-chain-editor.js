@@ -7,16 +7,19 @@ import {
     formErrors,
     fromPosition,
     isNumber,
+    isOff,
     keepOrdered,
     kindOf,
     kinds,
     limitText,
     maxEffects,
     newEffect,
+    offErrors,
     readControl,
     roundTo,
     slot,
     toPosition,
+    withoutLocal,
     writeControl,
 } from './signal-chain.js';
 import { displays } from './signal-chain-displays.js';
@@ -84,7 +87,7 @@ export function signalChainEditor(chain) {
                 this.liveDraft = draft;
                 this.chain.resetLive();
             } else if (draft && this.errors().length === 0) {
-                this.chain.syncLive(clone(draft.form.effects));
+                this.chain.syncLive(withoutLocal(clone(draft.form.effects)));
             }
         },
 
@@ -172,6 +175,22 @@ export function signalChainEditor(chain) {
                     this.record();
                 }
                 writeControl(effect, spec, value);
+                if (spec.onEffect) {
+                    delete effect.restoreMix;
+                }
+            }
+        },
+
+        isOff,
+
+        togglePower(effect) {
+            this.record();
+            if (isOff(effect)) {
+                effect.mix = effect.restoreMix;
+                delete effect.restoreMix;
+            } else {
+                effect.restoreMix = effect.mix > 0 ? effect.mix : 1;
+                effect.mix = 0;
             }
         },
 
@@ -236,19 +255,27 @@ export function signalChainEditor(chain) {
         },
 
         openSaveAs() {
-            if (this.errors().length === 0) {
+            if (!this.saveBlocked()) {
                 this.chain.openSaveAs();
             }
         },
 
         async saveAs() {
-            if (this.saveAsError() === '' && this.errors().length === 0) {
+            if (this.saveAsError() === '' && !this.saveBlocked()) {
                 await this.chain.saveAs();
             }
         },
 
         errors() {
             return formErrors(this.form());
+        },
+
+        powerErrors() {
+            return offErrors(this.form());
+        },
+
+        saveBlocked() {
+            return this.errors().length > 0 || this.powerErrors().length > 0;
         },
 
         isBad(index, spec) {
@@ -265,7 +292,7 @@ export function signalChainEditor(chain) {
         },
 
         saveDisabled() {
-            if (this.chain.saving || this.errors().length > 0) {
+            if (this.chain.saving || this.saveBlocked()) {
                 return true;
             }
             if (this.chain.isNew) {

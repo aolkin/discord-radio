@@ -2266,6 +2266,15 @@ fieldset.form-group {
     color: var(--color-danger);
 }
 
+.chain-power:hover:not(:disabled) {
+    color: var(--color-text);
+}
+
+.chain-power-off,
+.chain-power-off:hover:not(:disabled) {
+    color: var(--color-danger);
+}
+
 .chain-remove:disabled {
     opacity: 0.35;
     cursor: default;

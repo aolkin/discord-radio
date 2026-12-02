@@ -512,7 +512,7 @@
                                                 type="button"
                                                 class="btn chain-button"
                                                 x-show="!chain.isNew"
-                                                :disabled="chain.saving || errors().length > 0"
+                                                :disabled="chain.saving || saveBlocked()"
                                                 @click="openSaveAs()"
                                             >
                                                 Save as…
@@ -592,6 +592,9 @@
                                     <template x-for="(error, errorIndex) in errors()" :key="errorIndex">
                                         <div class="error-message" x-text="error.text"></div>
                                     </template>
+                                    <template x-for="(error, errorIndex) in powerErrors()" :key="'power' + errorIndex">
+                                        <div class="error-message" role="alert" x-text="error.text"></div>
+                                    </template>
                                 </div>
 
                                 <section
@@ -665,6 +668,19 @@
                                                         x-text="kindOf(effect).readout(effect.params)"
                                                     ></span>
                                                     <div class="chain-module-actions">
+                                                        <button
+                                                            type="button"
+                                                            class="chain-remove chain-power"
+                                                            :class="isOff(effect) && 'chain-power-off'"
+                                                            :aria-pressed="!isOff(effect)"
+                                                            :aria-label="'Power ' + label(effect, index)"
+                                                            :title="isOff(effect) ? 'Switch ' + label(effect, index) + ' on' : 'Switch ' + label(effect, index) + ' off'"
+                                                            @click="togglePower(effect)"
+                                                        >
+                                                            <svg viewBox="0 0 16 16" aria-hidden="true">
+                                                                <path d="M8 2v6M4.5 4.5a5 5 0 1 0 7 0" />
+                                                            </svg>
+                                                        </button>
                                                         <button
                                                             type="button"
                                                             class="chain-remove"
