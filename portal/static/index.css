@@ -2173,6 +2173,11 @@ fieldset.form-group {
     font-weight: 600;
 }
 
+.chain-live {
+    color: var(--color-success);
+    font-weight: 600;
+}
+
 .chain-rack {
     display: flex;
     flex-direction: column;
