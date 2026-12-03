@@ -1,12 +1,9 @@
 {
   "name": "strong_signal",
+  "sources": [
+    { "kind": "white_noise", "params": {}, "level": 0.333 }
+  ],
   "effects": [
-    {
-      "kind": "white_noise",
-      "params": {
-        "level": 0.333
-      }
-    },
     {
       "kind": "highpass",
       "params": {

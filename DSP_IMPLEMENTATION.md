@@ -35,7 +35,6 @@ Wraps Symphonia decoder as an AudioSource.
 
 Runs a preset's effects in list order. Each effect kind has its own processor under `audio/dsp/effects/`, created from the kind's params. The effect kinds:
 
-- **white_noise**, **pink_noise** and **brown_noise** - Add white, pink or brown noise
 - **highpass** and **lowpass** - Limit the frequency range (typically 500Hz-5kHz for AM radio)
 - **tremolo** - Simulates signal fading with frequency and amplitude jitter
 - **clip** - Soft clipping distortion
@@ -44,7 +43,9 @@ Runs a preset's effects in list order. Each effect kind has its own processor un
 
 ### 4. DSP Modules
 
-#### Noise Generation (`audio/dsp/effects/noise.rs`)
+#### Noise Generation (`audio/dsp/sources/`)
+
+The processor owns the live sources (`audio/dsp/sources/`). It advances each one per frame and adds their sum to the mixer output (after the clamp, before the effect chain), so the effects process the sum. Noise plays when no track plays and is identical on both channels. Dry/wet mix does not apply to sources.
 
 - **White Noise**: Uniform random noise across all frequencies
 - **Pink Noise**: 1/f noise using Voss-McCartney algorithm
@@ -61,7 +62,8 @@ Noise levels use perceptual (dB-based) scaling for natural-sounding volume contr
   - `1.0` = reference level (0dB, amplitude = 1.0)
   - `2.0` = boosted (+18dB, amplitude ≈ 7.9)
 - Internally converted to amplitude using: `amplitude = 10^(dB/20)`
-- A preset switch with a nonzero fade builds a fresh chain from the new preset (no state carried over from the old one) and crossfades the old and new chains with linear gains
+- A preset switch with a nonzero fade builds a fresh effect chain from the new preset (no state carried over from the old one) and crossfades the old and new chains with linear gains
+- The same switch fades the outgoing preset's sources to 0 and the new preset's sources in from 0, with the same linear gains as the chains. Each switch builds a fresh source for every entry of the new preset, and the outgoing sources are dropped when the fade ends. A source with amplitude 0 draws no random numbers
 
 #### Other Effects (`audio/dsp/effects/`)
 
@@ -145,8 +147,10 @@ More sample presets are in `examples/signal_presets/`. The bot loads presets fro
 ```json
 {
   "name": "preset_name",
+  "sources": [
+    { "kind": "white_noise", "params": {}, "level": 0.3 }
+  ],
   "effects": [
-    { "kind": "white_noise", "params": { "level": 0.3 } },
     { "kind": "highpass", "params": { "frequency": 500.0 } },
     { "kind": "lowpass", "params": { "frequency": 5000.0 } },
     { "kind": "tremolo", "params": { "depth": 0.4, "rate": 2.0, "jitter": 0.3 } },
@@ -159,9 +163,11 @@ More sample presets are in `examples/signal_presets/`. The bot loads presets fro
 
 A preset holds at most 16 effects. A kind may appear more than once.
 
+`sources` is optional (default: none). Each entry has a `kind` (`white_noise`, `pink_noise` or `brown_noise`), its `params` (empty for noise) and a `level`. The list may be empty or in any order, and a kind may repeat. Sources do not count against the 16 effects.
+
 **Noise Level Parameters:**
 
-Noise `level` uses **perceptual (dB-based) scaling**:
+A source's `level` uses **perceptual (dB-based) scaling**:
 
 - Range: `0.0` to `2.0` (typical usage: `0.0` to `1.0`)
 - `0.0` = silence (amplitude 0)
@@ -192,7 +198,6 @@ This provides natural-feeling volume control matching human loudness perception.
 
 - Uses `StdRng` for thread-safe random number generation
 - Atomic float operations for lock-free parameter updates
-- Custom noise/LFO implementations to avoid non-Sync dasp internals
 - Frame-based processing minimizes overhead
 
 ## Volume Scaling

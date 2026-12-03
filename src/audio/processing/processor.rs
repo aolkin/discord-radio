@@ -1,6 +1,7 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::opus_encoder::OpusEncoder;
 use crate::audio::dsp::chain::SignalProcessorStage;
+use crate::audio::dsp::sources::SignalSourceStage;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::presets::{EffectEdit, PresetChange, SignalParameters};
 use crate::audio::processing::mixer::{AudioSource, Mixer, TrackCommand, TrackHandle};
@@ -18,6 +19,7 @@ const CHANNEL_CAPACITY: usize = 16; // Buffer up to 16 chunks (320ms at 20ms per
 
 struct OutgoingChain {
     chain: Vec<SignalProcessorStage>,
+    sources: Vec<SignalSourceStage>,
     start_gain: f32,
 }
 
@@ -26,6 +28,7 @@ pub type ProcessorRef = Arc<RwLock<AudioProcessor>>;
 pub struct AudioProcessor {
     mixer: Mixer,
     dsp_chain: Vec<SignalProcessorStage>,
+    sources: Vec<SignalSourceStage>,
     outgoing: Vec<OutgoingChain>,
     live_start_gain: f32,
     fade_total_frames: u32,
@@ -48,6 +51,7 @@ impl AudioProcessor {
         Self {
             mixer,
             dsp_chain,
+            sources: (&initial_preset).into(),
             outgoing: Vec::new(),
             live_start_gain: 1.0,
             fade_total_frames: 1,
@@ -86,8 +90,10 @@ impl AudioProcessor {
             outgoing.start_gain *= 1.0 - progress;
         }
         let previous = std::mem::replace(&mut self.dsp_chain, (&to_preset).into());
+        let previous_sources = std::mem::replace(&mut self.sources, (&to_preset).into());
         self.outgoing.push(OutgoingChain {
             chain: previous,
+            sources: previous_sources,
             start_gain: self.live_gain(),
         });
         self.current_preset = to_preset;
@@ -135,6 +141,20 @@ impl AudioProcessor {
         !self.outgoing.is_empty()
     }
 
+    fn mix_sources(&mut self) -> [f32; 2] {
+        let progress = self.fade_progress();
+        let live_gain = self.live_gain();
+        let live = self.sources.process_frame(());
+        let mut mixed = [live[0] * live_gain, live[1] * live_gain];
+        for outgoing in &mut self.outgoing {
+            let gain = outgoing.start_gain * (1.0 - progress);
+            let frame = outgoing.sources.process_frame(());
+            mixed[0] += frame[0] * gain;
+            mixed[1] += frame[1] * gain;
+        }
+        mixed
+    }
+
     fn mix_frame(&mut self, input: [f32; 2]) -> [f32; 2] {
         let live = self.dsp_chain.process_frame(input);
         if self.outgoing.is_empty() {
@@ -167,7 +187,9 @@ impl AudioProcessor {
         self.mixer.drain_commands();
 
         for frame in buffer.iter_mut() {
-            let mixed = self.mixer.mix_next_frame();
+            let [left, right] = self.mixer.mix_next_frame();
+            let [source_left, source_right] = self.mix_sources();
+            let mixed = [left + source_left, right + source_right];
             *frame = self.mix_frame(mixed);
         }
 

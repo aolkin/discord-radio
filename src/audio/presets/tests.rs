@@ -1,10 +1,11 @@
 use super::*;
+use crate::audio::dsp::EmptyParams;
 use crate::audio::dsp::effects::EffectParams;
 use crate::audio::dsp::effects::bitcrush::BitcrushParams;
 use crate::audio::dsp::effects::dropout::DropoutParams;
 use crate::audio::dsp::effects::highpass::HighpassParams;
 use crate::audio::dsp::effects::lowpass::LowpassParams;
-use crate::audio::dsp::effects::noise::NoiseParams;
+use crate::audio::dsp::sources::SourceParams;
 
 fn entry(params: EffectParams) -> EffectEntry {
     EffectEntry { mix: 1.0, params }
@@ -13,12 +14,13 @@ fn entry(params: EffectParams) -> EffectEntry {
 fn preset(effects: Vec<EffectEntry>) -> SignalParameters {
     SignalParameters {
         name: "test".to_owned(),
+        sources: vec![],
         effects,
     }
 }
 
-fn noise(level: f32) -> EffectParams {
-    EffectParams::PinkNoise(NoiseParams { level })
+fn crush(bits: u8) -> EffectParams {
+    EffectParams::Bitcrush(BitcrushParams { bits })
 }
 
 fn highpass(frequency: f32) -> EffectParams {
@@ -45,7 +47,14 @@ fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
         let preset: SignalParameters = serde_json::from_str(&json).unwrap();
         preset.validate().unwrap();
     }
-    let pink = || noise(0.5);
+    let crush4 = || crush(4);
+    let with_sources = |sources: Vec<(SourceParams, f32)>| SignalParameters {
+        sources: sources
+            .into_iter()
+            .map(|(params, level)| SourceEntry { params, level })
+            .collect(),
+        ..preset(vec![])
+    };
     let cases = [
         vec![entry(lowpass(24000.0))],
         vec![entry(highpass(0.0))],
@@ -55,21 +64,43 @@ fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
             max_ms: 50.0,
         }))],
         vec![entry(EffectParams::Bitcrush(BitcrushParams { bits: 0 }))],
-        vec![entry(noise(2.5))],
+        vec![entry(crush(20))],
         vec![EffectEntry {
             mix: 1.5,
-            ..entry(noise(0.5))
+            ..entry(crush(4))
         }],
-        (0..17).map(|_| entry(pink())).collect(),
-    ];
-    for effects in cases {
-        assert!(preset(effects).validate().is_err());
+        (0..17).map(|_| entry(crush4())).collect(),
+    ]
+    .map(preset);
+    let source_cases = [with_sources(vec![(
+        SourceParams::WhiteNoise(EmptyParams {}),
+        2.5,
+    )])];
+    for case in cases.into_iter().chain(source_cases) {
+        assert!(case.validate().is_err());
     }
+    let report = with_sources(vec![
+        (SourceParams::PinkNoise(EmptyParams {}), 0.5),
+        (SourceParams::BrownNoise(EmptyParams {}), 2.5),
+        (SourceParams::PinkNoise(EmptyParams {}), 0.5),
+    ])
+    .validate()
+    .unwrap_err()
+    .to_string();
+    assert!(report.contains("sources[1].level"));
+    assert!(
+        with_sources(vec![
+            (SourceParams::BrownNoise(EmptyParams {}), 0.5),
+            (SourceParams::WhiteNoise(EmptyParams {}), 0.0),
+        ])
+        .validate()
+        .is_ok()
+    );
 }
 
 #[test]
 fn live_edits_apply_as_one_transaction() {
-    let base = preset(vec![entry(noise(1.0)), entry(lowpass(4000.0))]);
+    let base = preset(vec![entry(crush(8)), entry(lowpass(4000.0))]);
     let edits = |json: serde_json::Value| -> anyhow::Result<Vec<EffectEdit>> {
         Ok(serde_json::from_value(json)?)
     };
@@ -77,9 +108,9 @@ fn live_edits_apply_as_one_transaction() {
         .updated(
             edits(serde_json::json!([
                 { "op": "add", "index": 1, "kind": "highpass", "params": { "frequency": 200.0 } },
-                { "op": "set_params", "index": 0, "kind": "pink_noise", "params": { "level": 0.5 } },
+                { "op": "set_params", "index": 0, "kind": "bitcrush", "params": { "bits": 4 } },
                 { "op": "remove", "index": 0 },
-                { "op": "add", "index": 2, "kind": "pink_noise", "params": { "level": 0.5 } },
+                { "op": "add", "index": 2, "kind": "bitcrush", "params": { "bits": 4 } },
                 { "op": "remove", "index": 1 },
             ]))
             .unwrap(),
@@ -88,30 +119,30 @@ fn live_edits_apply_as_one_transaction() {
     assert_eq!(change, PresetChange::Structure);
     assert_eq!(
         edited.effects,
-        vec![entry(highpass(200.0)), entry(noise(0.5))]
+        vec![entry(highpass(200.0)), entry(crush(4))]
     );
     let (_, change) = edited
         .updated(
             edits(serde_json::json!([
-                { "op": "set_params", "index": 1, "mix": 0.5, "kind": "pink_noise", "params": { "level": 0.25 } },
+                { "op": "set_params", "index": 1, "mix": 0.5, "kind": "bitcrush", "params": { "bits": 2 } },
             ]))
             .unwrap(),
         )
         .unwrap();
     let mixed = EffectEntry {
         mix: 0.5,
-        ..entry(noise(0.25))
+        ..entry(crush(2))
     };
     assert_eq!(change, PresetChange::Params(vec![(1, mixed)]));
     let too_loud = base
         .updated(
             edits(serde_json::json!([
-                { "op": "set_params", "index": 0, "kind": "pink_noise", "params": { "level": 2.5 } },
+                { "op": "set_params", "index": 0, "kind": "bitcrush", "params": { "bits": 20 } },
             ]))
             .unwrap(),
         )
         .unwrap_err();
-    assert!(format!("{too_loud:#}").contains("effects[0].params.level"));
+    assert!(format!("{too_loud:#}").contains("effects[0].params.bits"));
     let (loaded, change) = base
         .updated(
             edits(serde_json::json!([
@@ -136,8 +167,8 @@ fn live_edits_apply_as_one_transaction() {
     assert!(format!("{second_fails:#}").contains("edit 1"));
     for json in [
         serde_json::json!([{ "op": "add", "index": 3, "kind": "highpass", "params": { "frequency": 200.0 } }]),
-        serde_json::json!([{ "op": "set_params", "index": 0, "kind": "pink_noise", "params": {} }]),
-        serde_json::json!([{ "op": "set_params", "index": 0, "kind": "white_noise", "params": { "level": 0.5 } }]),
+        serde_json::json!([{ "op": "set_params", "index": 0, "kind": "bitcrush", "params": {} }]),
+        serde_json::json!([{ "op": "set_params", "index": 0, "kind": "highpass", "params": { "frequency": 200.0 } }]),
         serde_json::json!([{ "op": "set_params", "index": 2, "kind": "lowpass", "params": { "frequency": 2000.0 } }]),
     ] {
         assert!(edits(json).and_then(|edits| base.updated(edits)).is_err());
