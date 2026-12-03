@@ -1,4 +1,5 @@
 use crate::audio::dsp::filter::{FILTER_HZ, StereoFilter};
+use crate::audio::dsp::frame::Frame;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use serde::{Deserialize, Serialize};
 
@@ -28,7 +29,7 @@ impl Configurable for Lowpass {
 }
 
 impl FrameProcessor for Lowpass {
-    fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
+    fn process_frame(&mut self, frame: Frame) -> Frame {
         self.filter.process_frame(frame)
     }
 }

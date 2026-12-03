@@ -1,3 +1,4 @@
+use crate::audio::dsp::frame::Frame;
 use crate::audio::dsp::lfo::LFO;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use serde::{Deserialize, Serialize};
@@ -36,9 +37,9 @@ impl Configurable for Tremolo {
 }
 
 impl FrameProcessor for Tremolo {
-    fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
+    fn process_frame(&mut self, frame: Frame) -> Frame {
         let lfo = self.lfo.next();
         let gain = 1.0 - self.depth + (lfo * 0.5 + 0.5) * self.depth;
-        [frame[0] * gain, frame[1] * gain]
+        frame * gain
     }
 }

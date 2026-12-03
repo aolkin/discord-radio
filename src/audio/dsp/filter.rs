@@ -1,4 +1,5 @@
 use crate::audio::SAMPLE_RATE;
+use crate::audio::dsp::frame::Frame;
 use biquad::{Biquad, Coefficients, DirectForm1, ToHertz, Type};
 
 pub const FILTER_HZ: (f32, f32) = (20.0, 20000.0);
@@ -26,8 +27,8 @@ impl StereoFilter {
         self.right.update_coefficients(coefficients);
     }
 
-    pub fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
-        [self.left.run(frame[0]), self.right.run(frame[1])]
+    pub fn process_frame(&mut self, frame: Frame) -> Frame {
+        [self.left.run(frame[0]), self.right.run(frame[1])].into()
     }
 }
 

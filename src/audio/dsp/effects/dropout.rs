@@ -1,4 +1,5 @@
 use crate::audio::SAMPLE_RATE;
+use crate::audio::dsp::frame::Frame;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use rand::{RngExt, rngs::SmallRng};
 use serde::{Deserialize, Serialize};
@@ -69,9 +70,9 @@ impl Configurable for Dropout {
 }
 
 impl FrameProcessor for Dropout {
-    fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
+    fn process_frame(&mut self, frame: Frame) -> Frame {
         if self.should_dropout() {
-            [0.0, 0.0]
+            Frame::default()
         } else {
             frame
         }

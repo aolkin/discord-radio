@@ -1,5 +1,6 @@
 use crate::audio::dsp::effects::AnyProcessor;
 use crate::audio::dsp::effects::EffectEntry;
+use crate::audio::dsp::frame::Frame;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::presets::SignalParameters;
 
@@ -26,15 +27,12 @@ impl Configurable for SignalProcessorStage {
 }
 
 impl FrameProcessor for SignalProcessorStage {
-    fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
+    fn process_frame(&mut self, frame: Frame) -> Frame {
         let wet = self.processor.process_frame(frame);
         if self.mix == 1.0 {
             return wet;
         }
-        [
-            frame[0] * (1.0 - self.mix) + wet[0] * self.mix,
-            frame[1] * (1.0 - self.mix) + wet[1] * self.mix,
-        ]
+        frame * (1.0 - self.mix) + wet * self.mix
     }
 }
 
@@ -49,7 +47,7 @@ impl From<&SignalParameters> for Vec<SignalProcessorStage> {
 }
 
 impl FrameProcessor for Vec<SignalProcessorStage> {
-    fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
+    fn process_frame(&mut self, frame: Frame) -> Frame {
         self.iter_mut()
             .fold(frame, |frame, stage| stage.process_frame(frame))
     }

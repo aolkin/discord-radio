@@ -1,3 +1,4 @@
+use crate::audio::dsp::frame::Frame;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use serde::{Deserialize, Serialize};
 
@@ -27,8 +28,8 @@ impl Configurable for Clip {
 }
 
 impl FrameProcessor for Clip {
-    fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
-        frame.map(|sample| soft_clip(sample * self.params.pregain, self.params.threshold))
+    fn process_frame(&mut self, frame: Frame) -> Frame {
+        frame.map_samples(|sample| soft_clip(sample * self.params.pregain, self.params.threshold))
     }
 }
 

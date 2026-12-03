@@ -3,10 +3,15 @@ use tokio::sync::oneshot;
 
 struct Constant;
 
-impl AudioSource for Constant {
-    fn next_frame(&mut self) -> Option<[f32; 2]> {
-        Some([1.0, 1.0])
+impl Iterator for Constant {
+    type Item = Frame;
+
+    fn next(&mut self) -> Option<Frame> {
+        Some(Frame::mono(1.0))
     }
+}
+
+impl Seekable for Constant {
     fn seek(&mut self, _: Duration) -> anyhow::Result<()> {
         Ok(())
     }
