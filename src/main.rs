@@ -224,10 +224,12 @@ async fn main() -> anyhow::Result<()> {
     let dj_configs_path =
         std::env::var("DJ_CONFIGS_PATH").unwrap_or_else(|_| "dj_configs/".to_string());
     tracing::info!("Using DJ configs path: {}", dj_configs_path);
-    let pools_path = std::env::var("POOLS_PATH").unwrap_or_else(|_| "pools/".to_string());
-    tracing::info!("Using pools path: {}", pools_path);
+    let playlists_path =
+        std::env::var("PLAYLISTS_PATH").unwrap_or_else(|_| "playlists/".to_string());
+    tracing::info!("Using playlists path: {}", playlists_path);
     let dj_config_manager =
-        DJConfigRegistry::from_storage(dj_configs_path, pools_path, file_resolver.clone()).await;
+        DJConfigRegistry::from_storage(dj_configs_path, playlists_path, file_resolver.clone())
+            .await;
 
     let tts_audio_folders = [
         (TtsEncoding::Hex, "HEX_AUDIO_FOLDER", "audio/hex/"),

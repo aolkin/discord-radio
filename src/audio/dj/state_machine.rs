@@ -2,8 +2,8 @@ use crate::audio::dj::announcement::Announcement;
 use crate::audio::dj::config::registry::DJConfigRegistry;
 use crate::audio::dj::config::signal_presets::SignalPresetEntry;
 use crate::audio::dj::config::{
-    AnnouncementEntry, ChannelStatusEntry, ConfiguredPool, DurationRange, EntryPlaybackConfig,
-    LoadedConfig, Order, Playback, PoolEntry, SegmentDefaults,
+    AnnouncementEntry, ChannelStatusEntry, ConfiguredPlaylist, DurationRange, EntryPlaybackConfig,
+    LoadedConfig, Order, Playback, PlaylistEntry, SegmentDefaults,
 };
 use crate::audio::dj::manager::{
     ADVANCE_RETRY_DELAY, DEFAULT_DJ_CONFIG, DJCommand, IdleRequest, TrackRequest, TtsMessageRequest,
@@ -32,15 +32,15 @@ pub struct SegmentContainer {
     pub segment: Box<dyn Segment>,
     #[serde(serialize_with = "ser_instant", deserialize_with = "deser_instant")]
     pub started_at: Instant,
-    pub pool: Option<String>,
+    pub playlist: Option<String>,
 }
 
 impl SegmentContainer {
-    pub fn new(segment: Box<dyn Segment>, pool: Option<String>) -> Self {
+    pub fn new(segment: Box<dyn Segment>, playlist: Option<String>) -> Self {
         SegmentContainer {
             segment,
             started_at: Instant::now(),
-            pool,
+            playlist,
         }
     }
 
@@ -91,15 +91,15 @@ pub struct DJState {
     pub announcement: TieredStateMachine<AnnouncementEntry, Option<Announcement>>,
     #[serde(default)]
     pub announcement_channels: BTreeSet<ChannelId>,
-    pub pool_selector: WeightedSelector,
+    pub playlist_selector: WeightedSelector,
     pub entry_selectors: BTreeMap<String, WeightedSelector>,
-    pub playing_pool: Option<PlayingPool>,
+    pub playing_playlist: Option<PlayingPlaylist>,
     pub config_name: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct PlayingPool {
-    pub pool: String,
+pub struct PlayingPlaylist {
+    pub playlist: String,
     pub selector: WeightedSelector,
 }
 
@@ -111,61 +111,63 @@ impl Default for DJState {
             channel_status: TieredStateMachine::new(&ChannelStatusEntry::default()),
             announcement: TieredStateMachine::new(&AnnouncementEntry::default()),
             announcement_channels: BTreeSet::new(),
-            pool_selector: WeightedSelector::default(),
+            playlist_selector: WeightedSelector::default(),
             entry_selectors: BTreeMap::new(),
-            playing_pool: None,
+            playing_playlist: None,
             config_name: DEFAULT_DJ_CONFIG.to_string(),
         }
     }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PoolProgress {
+pub struct PlaylistProgress {
     pub played: usize,
     pub total: usize,
 }
 
 impl DJState {
-    pub fn pool_progress(&self, registry: &DJConfigRegistry) -> Option<PoolProgress> {
-        let playing = self
-            .playing_pool
-            .as_ref()
-            .filter(|playing| self.segment.pool.as_deref() == Some(playing.pool.as_str()))?;
-        let pool = registry.pools.get(&playing.pool)?;
-        Some(PoolProgress {
+    pub fn playlist_progress(&self, registry: &DJConfigRegistry) -> Option<PlaylistProgress> {
+        let playing = self.playing_playlist.as_ref().filter(|playing| {
+            self.segment.playlist.as_deref() == Some(playing.playlist.as_str())
+        })?;
+        let playlist = registry.playlists.get(&playing.playlist)?;
+        Some(PlaylistProgress {
             played: playing.selector.played_count(),
-            total: pool.entries.len(),
+            total: playlist.entries.len(),
         })
     }
 
-    fn continuing_pool<'a>(&self, pools: &'a [ConfiguredPool]) -> Option<&'a ConfiguredPool> {
-        let playing = self.playing_pool.as_ref()?;
-        pools
-            .iter()
-            .find(|pool| pool.file.name == playing.pool && pool.playback == Playback::All)
+    fn continuing_playlist<'a>(
+        &self,
+        playlists: &'a [ConfiguredPlaylist],
+    ) -> Option<&'a ConfiguredPlaylist> {
+        let playing = self.playing_playlist.as_ref()?;
+        playlists.iter().find(|playlist| {
+            playlist.file.name == playing.playlist && playlist.playback == Playback::All
+        })
     }
 
-    fn pick_entry<'a>(&mut self, pool: &'a ConfiguredPool) -> Option<&'a PoolEntry> {
-        match pool.playback {
+    fn pick_entry<'a>(&mut self, playlist: &'a ConfiguredPlaylist) -> Option<&'a PlaylistEntry> {
+        match playlist.playback {
             Playback::Single => {
-                self.playing_pool = None;
+                self.playing_playlist = None;
                 self.entry_selectors
-                    .entry(pool.file.name.clone())
+                    .entry(playlist.file.name.clone())
                     .or_default()
-                    .choose(pool.order, &pool.file.entries)
+                    .choose(playlist.order, &playlist.file.entries)
             }
             Playback::All => {
                 let playing = self
-                    .playing_pool
-                    .take_if(|playing| playing.pool == pool.file.name)
-                    .unwrap_or_else(|| PlayingPool {
-                        pool: pool.file.name.clone(),
+                    .playing_playlist
+                    .take_if(|playing| playing.playlist == playlist.file.name)
+                    .unwrap_or_else(|| PlayingPlaylist {
+                        playlist: playlist.file.name.clone(),
                         selector: WeightedSelector::default(),
                     });
-                self.playing_pool
+                self.playing_playlist
                     .insert(playing)
                     .selector
-                    .choose_unplayed(pool.order, &pool.file.entries)
+                    .choose_unplayed(playlist.order, &playlist.file.entries)
             }
         }
     }
@@ -444,66 +446,74 @@ impl DJStateMachine {
     pub async fn force_advance(
         &mut self,
         bot_state: &Data,
-        pool_name: Option<&str>,
+        playlist_name: Option<&str>,
     ) -> anyhow::Result<()> {
-        let next_state = self.next_segment(pool_name, bot_state).await?;
+        let next_state = self.next_segment(playlist_name, bot_state).await?;
         tracing::info!("DJ transitioning to state: {}", next_state.typetag_name());
         self.enter_state(next_state, bot_state).await
     }
 
-    /// Picks a segment from the pool named `pool_name`, or else from a pool
+    /// Picks a segment from the playlist named `playlist_name`, or else from a playlist
     /// chosen by weight.
     async fn next_segment(
         &mut self,
-        pool_name: Option<&str>,
+        playlist_name: Option<&str>,
         bot_state: Data,
     ) -> anyhow::Result<SegmentContainer> {
-        let requested = pool_name.map(|name| self.pool_named(name)).transpose()?;
+        let requested = playlist_name
+            .map(|name| self.playlist_named(name))
+            .transpose()?;
         let loaded = self.config.borrow().clone();
         let mut state = self.state.write().await;
         let first = match &requested {
-            Some(pool) => {
-                state.playing_pool = None;
-                Some(pool)
+            Some(playlist) => {
+                state.playing_playlist = None;
+                Some(playlist)
             }
-            None => state.continuing_pool(&loaded.pools),
+            None => state.continuing_playlist(&loaded.playlists),
         };
-        let first_pick = first.and_then(|pool| Some((pool, state.pick_entry(pool)?)));
-        let (pool, entry) = match first_pick {
+        let first_pick = first.and_then(|playlist| Some((playlist, state.pick_entry(playlist)?)));
+        let (playlist, entry) = match first_pick {
             Some(picked) => picked,
             None => {
-                state.playing_pool = None;
-                let Some(pool) = state.pool_selector.choose(Order::Weighted, &loaded.pools) else {
+                state.playing_playlist = None;
+                let Some(playlist) = state
+                    .playlist_selector
+                    .choose(Order::Weighted, &loaded.playlists)
+                else {
                     return Ok(NoiseSegment::from_entry(
                         &DEFAULT_NOISE_PERIOD,
                         &SegmentDefaults::default(),
                     )
                     .into());
                 };
-                let name = pool.file.name.clone();
+                let name = playlist.file.name.clone();
                 let entry = state
-                    .pick_entry(pool)
-                    .with_context(|| format!("pool {name:?} has no entry to play"))?;
-                (pool, entry)
+                    .pick_entry(playlist)
+                    .with_context(|| format!("playlist {name:?} has no entry to play"))?;
+                (playlist, entry)
             }
         };
         drop(state);
-        let segment = entry.segment(&pool.segment_defaults, &bot_state).await;
-        Ok(SegmentContainer::new(segment, Some(pool.file.name.clone())))
+        let segment = entry.segment(&playlist.segment_defaults, &bot_state).await;
+        Ok(SegmentContainer::new(
+            segment,
+            Some(playlist.file.name.clone()),
+        ))
     }
 
-    fn pool_named(&self, name: &str) -> anyhow::Result<ConfiguredPool> {
-        if let Some(pool) = self
+    fn playlist_named(&self, name: &str) -> anyhow::Result<ConfiguredPlaylist> {
+        if let Some(playlist) = self
             .config
             .borrow()
-            .pools
+            .playlists
             .iter()
-            .find(|pool| pool.file.name == name)
+            .find(|playlist| playlist.file.name == name)
         {
-            return Ok(pool.clone());
+            return Ok(playlist.clone());
         }
-        let file = self.bot_state.dj_config_manager.pools.require(name)?;
-        Ok(ConfiguredPool {
+        let file = self.bot_state.dj_config_manager.playlists.require(name)?;
+        Ok(ConfiguredPlaylist {
             weight: 0,
             playback: Playback::default(),
             order: Order::default(),
@@ -512,12 +522,12 @@ impl DJStateMachine {
         })
     }
 
-    async fn set_config(&mut self, LoadedConfig { config, pools }: &LoadedConfig) {
+    async fn set_config(&mut self, LoadedConfig { config, playlists }: &LoadedConfig) {
         let mut state = self.state.write().await;
         state.config_name = config.name.clone();
         state
             .entry_selectors
-            .retain(|name, _| pools.iter().any(|pool| pool.file.name == *name));
+            .retain(|name, _| playlists.iter().any(|playlist| playlist.file.name == *name));
         state.signal_preset.set_pool(&config.signal_presets);
         state.channel_status.set_pool(&config.channel_statuses);
     }
@@ -532,11 +542,11 @@ impl DJStateMachine {
             request.message
         );
         let segment_defaults = request
-            .pool
+            .playlist
             .as_deref()
-            .map(|name| self.pool_named(name))
+            .map(|name| self.playlist_named(name))
             .transpose()?
-            .map(|pool| pool.segment_defaults)
+            .map(|playlist| playlist.segment_defaults)
             .unwrap_or_default();
         let defaults = segment_defaults.tts_config();
         let loops = request
@@ -556,7 +566,7 @@ impl DJStateMachine {
                 &segment_defaults,
                 bot_state,
             )),
-            request.pool,
+            request.playlist,
         );
         self.enter_state(next_state, bot_state).await
     }
@@ -657,8 +667,9 @@ impl DJStateMachine {
         let bot_state = self.bot_state;
         let cmd_name: &'static str = (&command).into();
         let result = match command {
-            DJCommand::ForceAdvance(pool_name) => {
-                self.force_advance(&bot_state, pool_name.as_deref()).await
+            DJCommand::ForceAdvance(playlist_name) => {
+                self.force_advance(&bot_state, playlist_name.as_deref())
+                    .await
             }
             DJCommand::ForceTtsMessage(request) => {
                 self.force_tts_message(&bot_state, request).await
@@ -719,13 +730,13 @@ impl DJStateMachine {
         let state = self.state.read().await;
         let event_type = state.segment.typetag_name().to_string();
         let mut details = state.segment.loggable_properties();
-        if let Some(pool) = state.segment.pool.as_deref()
+        if let Some(playlist) = state.segment.playlist.as_deref()
             && let Some(details) = details.as_object_mut()
         {
-            details.insert("pool".to_string(), pool.into());
-            if let Some(progress) = state.pool_progress(bot_state.dj_config_manager) {
-                details.insert("pool_played".to_string(), progress.played.into());
-                details.insert("pool_total".to_string(), progress.total.into());
+            details.insert("playlist".to_string(), playlist.into());
+            if let Some(progress) = state.playlist_progress(bot_state.dj_config_manager) {
+                details.insert("playlist_played".to_string(), progress.played.into());
+                details.insert("playlist_total".to_string(), progress.total.into());
             }
         }
         // Drop the read guard before awaiting the log write below so it isn't held

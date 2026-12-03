@@ -6,7 +6,7 @@ A Discord bot that broadcasts an automated radio station into a voice channel. I
 
 - Broadcast an automated "radio station" into a Discord voice channel.
 - Shuffle across uploaded audio files with repeat avoidance.
-- Set each pool's `playback` in the DJ config: `single` (default) plays one entry per pick, and `all` plays every entry once before the DJ picks another pool. With `order: weighted`, `all` plays entries by weight, skipping those already played; with `order: sequential`, it plays them in file order and ignores weight.
+- Set each playlist's `playback` in the DJ config: `single` (default) plays one entry per pick, and `all` plays every entry once before the DJ picks another playlist. With `order: weighted`, `all` plays entries by weight, skipping those already played; with `order: sequential`, it plays them in file order and ignores weight.
 - Play messages as TTS: read-aloud voicing of their hexadecimal ASCII encoding, or as morse code.
 - Add static and signal processing to simulate an intermittent or weak connection.
 - Dynamically update the voice channel status based on the currently playing segment.
@@ -61,9 +61,9 @@ The bot skips a missing file and logs a warning.
 
 ## DJ config options
 
-- `tts_config` in a pool sets the default `encoding` (`hex` or `morse`). It can set `audio_folders.hex` or `audio_folders.morse` to use another folder.
-- A pool entry can set its own `encoding` and an `audio_folder` for that encoding.
-- `channel_status_hint` (default `true`) turns the generated channel status hint on or off. Set it in `tts_config` or in a pool entry. The entry wins. When off, the `channel_status` of the defaults applies.
+- `tts_config` in a playlist sets the default `encoding` (`hex` or `morse`). It can set `audio_folders.hex` or `audio_folders.morse` to use another folder.
+- A playlist entry can set its own `encoding` and an `audio_folder` for that encoding.
+- `channel_status_hint` (default `true`) turns the generated channel status hint on or off. Set it in `tts_config` or in a playlist entry. The entry wins. When off, the `channel_status` of the defaults applies.
 
 ## Web portal
 
@@ -77,8 +77,8 @@ The portal shows:
 
 The portal can:
 - Join and leave a voice channel from a guild's page.
-- Save signal presets, pools, and DJ configs under a new name (Save as). The built-in default presets are read-only and tagged "Default".
-- Delete a file from object storage in the file browser. The bot refuses when a pool or DJ config uses the file.
+- Save signal presets, playlists, and DJ configs under a new name (Save as). The built-in default presets are read-only and tagged "Default".
+- Delete a file from object storage in the file browser. The bot refuses when a playlist or DJ config uses the file.
 
 A guild is active when its DJ runs. Joining voice activates a guild and does not restart a running DJ. Without voice, the DJ skips channel status and announcements. Leaving voice keeps the guild active.
 
@@ -87,10 +87,10 @@ A guild is active when its DJ runs. Joining voice activates a guild and does not
 ### DJ commands
 
 - `/dj join` - Join a voice channel to broadcast audio.
-- `/dj skip` - Move the DJ to its next state now. Optionally pick a segment from a named pool. In a pool with `playback: all`, skipping without a pool plays that pool's next entry. Naming a pool starts that pool over.
+- `/dj skip` - Move the DJ to its next state now. Optionally pick a segment from a named playlist. In a playlist with `playback: all`, skipping without a playlist plays that playlist's next entry. Naming a playlist starts that playlist over.
 - `/dj idle` - Make the DJ go idle now. Optionally play a signal preset, for a number of seconds or until the DJ is advanced.
 - `/dj track` - Play an audio track now.
-- `/dj tts` - Play a text message as TTS now. Optionally set the encoding (`hex` or `morse`) and the segment defaults of a named pool.
+- `/dj tts` - Play a text message as TTS now. Optionally set the encoding (`hex` or `morse`) and the segment defaults of a named playlist.
 - `/dj status` - Show the DJ's current status.
 - `/dj configure` - Switch the DJ to another DJ config.
 - `/dj announcements add` - Add a text channel to the announcement channels. The DJ posts each announcement to every channel in the list.

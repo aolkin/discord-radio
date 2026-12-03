@@ -1,4 +1,4 @@
-use crate::audio::dj::config::{DJConfig, Pool};
+use crate::audio::dj::config::{DJConfig, Playlist};
 use crate::audio::presets::SignalParameters;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, RegistryError};
 use crate::state::Data;
@@ -45,12 +45,15 @@ impl RoutedEntry for DJConfig {
         bot_state: &Data,
         body: &serde_json::Map<String, serde_json::Value>,
     ) -> Result<(), ApiError> {
-        if let Some(pools) = body.get("pools").and_then(|pools| pools.as_object()) {
-            for pool in pools.keys() {
+        if let Some(playlists) = body
+            .get("playlists")
+            .and_then(|playlists| playlists.as_object())
+        {
+            for playlist in playlists.keys() {
                 bot_state
                     .dj_config_manager
-                    .pools
-                    .require(pool)
+                    .playlists
+                    .require(playlist)
                     .status(StatusCode::UNPROCESSABLE_ENTITY)?;
             }
         }
@@ -58,11 +61,11 @@ impl RoutedEntry for DJConfig {
     }
 }
 
-impl RoutedEntry for Pool {
-    const PATH: &'static str = "/api/pools";
+impl RoutedEntry for Playlist {
+    const PATH: &'static str = "/api/playlists";
 
     fn registry(bot_state: Data) -> &'static JsonRegistry<Self> {
-        &bot_state.dj_config_manager.pools
+        &bot_state.dj_config_manager.playlists
     }
 }
 
