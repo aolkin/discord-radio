@@ -17,7 +17,11 @@ pub async fn advance_dj_state(
     Path(guild_id): Path<GuildId>,
     Garde(AxumJson(request)): Garde<AxumJson<AdvanceDjStateRequest>>,
 ) -> Result<StatusCode, ApiError> {
-    send_dj_command(&bot_state, guild_id, DJCommand::ForceAdvance(request.pool))
+    send_dj_command(
+        &bot_state,
+        guild_id,
+        DJCommand::ForceAdvance(request.playlist),
+    )
 }
 
 fn send_dj_command(

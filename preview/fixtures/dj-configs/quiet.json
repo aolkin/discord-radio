@@ -1,6 +1,6 @@
 {
   "name": "quiet",
-  "pools": {
+  "playlists": {
     "noise": { "weight": 1, "playback": "single", "order": "weighted", "segment_defaults": {} }
   },
   "signal_presets": {

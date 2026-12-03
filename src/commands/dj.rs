@@ -56,13 +56,14 @@ pub async fn tts(
     #[description = "Message to convert to speech and play"] message: String,
     #[description = "Volume 0.0-2.0 (0=silence, 1.0=unity, 2.0=+18dB boost, default 1.0)"]
     volume: Option<f32>,
-    #[description = "Times to loop the message (default from the pool's TTS config)"] loops: Option<
-        u32,
+    #[description = "Times to loop the message (default from the playlist's TTS config)"]
+    loops: Option<u32>,
+    #[description = "Playlist to take segment defaults from"]
+    #[autocomplete = "autocomplete_playlist"]
+    playlist: Option<String>,
+    #[description = "Encoding (default from the playlist's TTS config)"] encoding: Option<
+        TtsEncoding,
     >,
-    #[description = "Pool to take segment defaults from"]
-    #[autocomplete = "autocomplete_pool"]
-    pool: Option<String>,
-    #[description = "Encoding (default from the pool's TTS config)"] encoding: Option<TtsEncoding>,
 ) -> anyhow::Result<()> {
     let guild_id = require_guild(ctx)?;
     let user_id = ctx.author().id;
@@ -78,7 +79,7 @@ pub async fn tts(
         volume,
         loops,
         encoding,
-        pool,
+        playlist,
     };
     garde::Validate::validate_with(&request, ctx.data()).context("Failed to play message")?;
     let command = DJCommand::ForceTtsMessage(request);
@@ -243,19 +244,19 @@ async fn autocomplete_audio_file(ctx: Context<'_>, partial: &'_ str) -> CreateAu
     autocomplete_response(results)
 }
 
-async fn autocomplete_pool(ctx: Context<'_>, partial: &'_ str) -> CreateAutocompleteResponse {
+async fn autocomplete_playlist(ctx: Context<'_>, partial: &'_ str) -> CreateAutocompleteResponse {
     let partial = partial.to_lowercase();
-    let mut pools: Vec<String> = ctx
+    let mut playlists: Vec<String> = ctx
         .data()
         .dj_config_manager
-        .pools
+        .playlists
         .list()
         .into_iter()
         .filter(|name| name.to_lowercase().contains(&partial))
         .collect();
-    pools.sort();
-    pools.truncate(25);
-    autocomplete_response(pools)
+    playlists.sort();
+    playlists.truncate(25);
+    autocomplete_response(playlists)
 }
 
 async fn autocomplete_preset(ctx: Context<'_>, partial: &'_ str) -> CreateAutocompleteResponse {
@@ -547,25 +548,25 @@ pub async fn announcements_remove(
 #[tracing::instrument(skip_all, fields(guild_id = ctx.guild_id().map(|id| id.get())))]
 pub async fn skip(
     ctx: Context<'_>,
-    #[description = "Only advance to a segment from this pool (default: any)"]
-    #[autocomplete = "autocomplete_pool"]
-    pool: Option<String>,
+    #[description = "Only advance to a segment from this playlist (default: any)"]
+    #[autocomplete = "autocomplete_playlist"]
+    playlist: Option<String>,
 ) -> anyhow::Result<()> {
     let guild_id = require_guild(ctx)?;
 
-    tracing::info!("User {} executed dj skip {:?}", ctx.author().id, pool);
+    tracing::info!("User {} executed dj skip {:?}", ctx.author().id, playlist);
 
     ctx.defer_ephemeral().await?;
 
-    let request = AdvanceDjStateRequest { pool };
+    let request = AdvanceDjStateRequest { playlist };
     garde::Validate::validate_with(&request, ctx.data()).context("Failed to skip")?;
     ctx.data()
-        .send_to_dj(guild_id, DJCommand::ForceAdvance(request.pool.clone()))
+        .send_to_dj(guild_id, DJCommand::ForceAdvance(request.playlist.clone()))
         .context("Failed to skip")?;
-    let pool = request.pool;
+    let playlist = request.playlist;
 
-    let message = match pool {
-        Some(pool) => format!("Skipping to a segment from pool {pool:?}"),
+    let message = match playlist {
+        Some(playlist) => format!("Skipping to a segment from playlist {playlist:?}"),
         None => "Skipping".to_string(),
     };
     ctx.say(message).await?;
@@ -618,19 +619,19 @@ pub async fn status(ctx: Context<'_>) -> anyhow::Result<()> {
         None => format!("{kind} ({time})"),
     };
 
-    let pool_info = match state.segment.pool.as_deref() {
-        Some(pool) => match state.pool_progress(ctx.data().dj_config_manager) {
+    let playlist_info = match state.segment.playlist.as_deref() {
+        Some(playlist) => match state.playlist_progress(ctx.data().dj_config_manager) {
             Some(progress) => format!(
-                "\nPool: **{pool}** ({} of {})",
+                "\nPlaylist: **{playlist}** ({} of {})",
                 progress.played, progress.total
             ),
-            None => format!("\nPool: **{pool}**"),
+            None => format!("\nPlaylist: **{playlist}**"),
         },
         None => String::new(),
     };
 
     ctx.say(format!(
-        "DJ State: {state_description}{pool_info}{preset_info}{announcement_info}"
+        "DJ State: {state_description}{playlist_info}{preset_info}{announcement_info}"
     ))
     .await?;
 
