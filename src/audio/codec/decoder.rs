@@ -1,3 +1,4 @@
+use crate::audio::dsp::frame::Frame;
 use crate::audio::processing::mixer::AudioSource;
 use anyhow::{Context, bail};
 use std::path::Path;
@@ -162,7 +163,7 @@ impl SymphoniaSource {
         }
     }
 
-    fn get_next_source_frame(&mut self) -> Option<[f32; 2]> {
+    fn get_next_source_frame(&mut self) -> Option<Frame> {
         // Need to decode if we don't have a buffer or have consumed current buffer
         let needs_decode = self.current_frame_idx >= self.sample_buf.len() / self.channels;
 
@@ -187,11 +188,11 @@ impl SymphoniaSource {
 
         let frame = if channels == 1 {
             let mono = samples[self.current_frame_idx];
-            [mono, mono]
+            Frame::new(mono, mono)
         } else if channels >= 2 {
             let left = samples[self.current_frame_idx * channels];
             let right = samples[self.current_frame_idx * channels + 1];
-            [left, right]
+            Frame::new(left, right)
         } else {
             tracing::error!("Unexpected channel count: {}", channels);
             return None;
@@ -203,7 +204,7 @@ impl SymphoniaSource {
 }
 
 impl AudioSource for SymphoniaSource {
-    fn next_frame(&mut self) -> Option<[f32; 2]> {
+    fn next_frame(&mut self) -> Option<Frame> {
         self.get_next_source_frame()
     }
 
@@ -322,7 +323,7 @@ mod tests {
         assert_eq!(count, frames);
 
         source.reset();
-        assert_eq!(source.next_frame(), Some([0.0, 0.0]));
+        assert_eq!(source.next_frame(), Some(Frame::default()));
 
         source.seek(Duration::from_millis(50)).unwrap();
         let mut remaining = 0;

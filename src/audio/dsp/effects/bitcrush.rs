@@ -1,3 +1,4 @@
+use crate::audio::dsp::frame::Frame;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use serde::{Deserialize, Serialize};
 
@@ -25,7 +26,7 @@ impl Configurable for Bitcrush {
 }
 
 impl FrameProcessor for Bitcrush {
-    fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
+    fn process_frame(&mut self, frame: Frame) -> Frame {
         let step_size = 1.0 / 2.0_f32.powi(self.params.bits as i32 - 1);
         frame.map(|sample| (sample / step_size).round() * step_size)
     }

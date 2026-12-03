@@ -1,6 +1,7 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::opus_encoder::OpusEncoder;
 use crate::audio::dsp::chain::SignalProcessorStage;
+use crate::audio::dsp::frame::Frame;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::presets::{EffectEdit, PresetChange, SignalParameters};
 use crate::audio::processing::mixer::{AudioSource, Mixer, TrackCommand, TrackHandle};
@@ -135,7 +136,7 @@ impl AudioProcessor {
         !self.outgoing.is_empty()
     }
 
-    fn mix_frame(&mut self, input: [f32; 2]) -> [f32; 2] {
+    fn mix_frame(&mut self, input: Frame) -> Frame {
         let live = self.dsp_chain.process_frame(input);
         if self.outgoing.is_empty() {
             return live;
@@ -144,12 +145,10 @@ impl AudioProcessor {
         self.fade_elapsed_frames += 1;
         let progress = self.fade_progress();
         let live_gain = self.live_gain();
-        let mut mixed = [live[0] * live_gain, live[1] * live_gain];
+        let mut mixed = live * live_gain;
         for outgoing in &mut self.outgoing {
             let gain = outgoing.start_gain * (1.0 - progress);
-            let frame = outgoing.chain.process_frame(input);
-            mixed[0] += frame[0] * gain;
-            mixed[1] += frame[1] * gain;
+            mixed += outgoing.chain.process_frame(input) * gain;
         }
 
         if self.fade_elapsed_frames == self.fade_total_frames {
@@ -159,10 +158,10 @@ impl AudioProcessor {
         mixed
     }
 
-    pub fn process_next_chunk(&mut self) -> Vec<[f32; 2]> {
+    pub fn process_next_chunk(&mut self) -> Vec<Frame> {
         let start = Instant::now();
 
-        let mut buffer = vec![[0.0, 0.0]; FRAME_SIZE];
+        let mut buffer = vec![Frame::default(); FRAME_SIZE];
 
         self.mixer.drain_commands();
 

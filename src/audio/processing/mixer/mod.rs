@@ -1,4 +1,5 @@
 use crate::audio::SAMPLE_RATE;
+use crate::audio::dsp::frame::Frame;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -119,7 +120,7 @@ impl TrackHandle {
 }
 
 pub trait AudioSource: Send + Sync {
-    fn next_frame(&mut self) -> Option<[f32; 2]>;
+    fn next_frame(&mut self) -> Option<Frame>;
     fn seek(&mut self, position: Duration) -> anyhow::Result<()>;
     fn reset(&mut self);
 }
@@ -309,9 +310,9 @@ impl MixerTrack {
         }
     }
 
-    pub fn next_frame(&mut self) -> Option<[f32; 2]> {
+    pub fn next_frame(&mut self) -> Option<Frame> {
         if !self.active {
-            return Some([0.0, 0.0]);
+            return Some(Frame::default());
         }
 
         // Limit loop attempts to prevent infinite loops if reset keeps failing
@@ -322,7 +323,7 @@ impl MixerTrack {
             match self.source.next_frame() {
                 Some(frame) => {
                     self.played_frames.fetch_add(1, Ordering::Relaxed);
-                    return Some([frame[0] * self.amplitude, frame[1] * self.amplitude]);
+                    return Some(frame * self.amplitude);
                 }
                 None => {
                     if self.loops && reset_attempts < MAX_RESET_ATTEMPTS {
@@ -341,7 +342,7 @@ impl MixerTrack {
                         };
                         self.active = false;
                         self.end(reason);
-                        return Some([0.0, 0.0]);
+                        return Some(Frame::default());
                     }
                 }
             }
@@ -399,8 +400,8 @@ impl Mixer {
         }
     }
 
-    pub fn mix_next_frame(&mut self) -> [f32; 2] {
-        let mut mixed = [0.0, 0.0];
+    pub fn mix_next_frame(&mut self) -> Frame {
+        let mut mixed = Frame::default();
         let mut finished_tracks = Vec::new();
 
         for (handle, track) in self.tracks.iter_mut() {
@@ -416,8 +417,7 @@ impl Mixer {
             track.update_amplitude();
 
             if let Some(frame) = track.next_frame() {
-                mixed[0] += frame[0];
-                mixed[1] += frame[1];
+                mixed += frame;
             }
 
             if !track.active && !track.loops {
@@ -429,8 +429,7 @@ impl Mixer {
             self.tracks.remove(&handle);
         }
 
-        mixed[0] = mixed[0].clamp(-1.0, 1.0);
-        mixed[1] = mixed[1].clamp(-1.0, 1.0);
+        mixed = mixed.map(|sample| sample.clamp(-1.0, 1.0));
 
         mixed
     }

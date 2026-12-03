@@ -6,6 +6,7 @@ pub mod lowpass;
 pub mod noise;
 pub mod tremolo;
 
+use crate::audio::dsp::frame::Frame;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use bitcrush::{Bitcrush, BitcrushParams};
 use clip::{Clip, ClipParams};
@@ -80,7 +81,7 @@ macro_rules! effect_kinds {
         }
 
         impl FrameProcessor for AnyProcessor {
-            fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
+            fn process_frame(&mut self, frame: Frame) -> Frame {
                 match self {
                     $(Self::$kind(processor) => processor.process_frame(frame),)*
                 }

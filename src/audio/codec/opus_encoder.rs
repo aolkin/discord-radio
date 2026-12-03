@@ -1,4 +1,5 @@
 use crate::audio::SAMPLE_RATE;
+use crate::audio::dsp::frame::Frame;
 use opus::{Application, Bitrate, Channels, Encoder};
 use std::sync::Arc;
 
@@ -24,7 +25,7 @@ impl OpusEncoder {
 
     /// Encode a chunk of PCM frames to Opus
     /// Takes stereo f32 samples and returns an Opus packet
-    pub fn encode(&self, frames: &[[f32; 2]]) -> Result<Vec<u8>, opus::Error> {
+    pub fn encode(&self, frames: &[Frame]) -> Result<Vec<u8>, opus::Error> {
         if frames.len() != FRAME_SIZE {
             tracing::warn!(
                 "Opus encoder expected {} frames but got {}",
@@ -33,7 +34,6 @@ impl OpusEncoder {
             );
         }
 
-        // Convert [[f32; 2]] to interleaved Vec<f32> for opus encoding
         let mut interleaved = Vec::with_capacity(frames.len() * 2);
         for frame in frames {
             interleaved.push(frame[0]);
@@ -69,7 +69,7 @@ mod tests {
         for i in 0..FRAME_SIZE {
             let t = i as f32 / SAMPLE_RATE as f32;
             let sample = (2.0 * std::f32::consts::PI * 440.0 * t).sin() * 0.5;
-            frames.push([sample, sample]);
+            frames.push(Frame::new(sample, sample));
         }
 
         let result = encoder.encode(&frames);

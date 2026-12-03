@@ -1,10 +1,12 @@
+use crate::audio::dsp::frame::Frame;
 pub mod chain;
 pub mod effects;
 pub mod filter;
+pub mod frame;
 pub mod lfo;
 
 pub trait FrameProcessor {
-    fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2];
+    fn process_frame(&mut self, frame: Frame) -> Frame;
 }
 
 pub trait Configurable: Clone {

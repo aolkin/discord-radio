@@ -1,3 +1,4 @@
+use crate::audio::dsp::frame::Frame;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::helpers::perceptual_level_to_amplitude;
 use rand::{RngExt, rngs::SmallRng};
@@ -39,9 +40,9 @@ impl<Source: NoiseSource> Configurable for Noise<Source> {
 }
 
 impl<Source: NoiseSource> FrameProcessor for Noise<Source> {
-    fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
+    fn process_frame(&mut self, frame: Frame) -> Frame {
         let sample = self.source.next() * self.amplitude;
-        [frame[0] + sample, frame[1] + sample]
+        frame + Frame::new(sample, sample)
     }
 }
 
