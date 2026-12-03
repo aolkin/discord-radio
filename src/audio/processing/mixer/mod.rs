@@ -124,7 +124,7 @@ pub trait Seekable {
     fn reset(&mut self);
 }
 
-pub trait AudioSource: Send + Sync + Iterator<Item = Frame> + Seekable { }
+pub trait AudioSource: Send + Sync + Iterator<Item = Frame> + Seekable {}
 
 impl<T: Send + Sync + Iterator<Item = Frame> + Seekable> AudioSource for T {}
 

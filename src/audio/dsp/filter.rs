@@ -28,7 +28,7 @@ impl StereoFilter {
     }
 
     pub fn process_frame(&mut self, frame: Frame) -> Frame {
-        [ self.left.run(frame[0]), self.right.run(frame[1]) ].into()
+        [self.left.run(frame[0]), self.right.run(frame[1])].into()
     }
 }
 

@@ -196,7 +196,7 @@ impl Iterator for SymphoniaSource {
         } else if channels >= 2 {
             let left = samples[self.current_frame_idx * channels];
             let right = samples[self.current_frame_idx * channels + 1];
-            (left, right).into()
+            [left, right].into()
         } else {
             tracing::error!("Unexpected channel count: {}", channels);
             return None;
