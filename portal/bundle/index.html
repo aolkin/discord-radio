@@ -77,7 +77,7 @@
                             <span
                                 class="strip-state"
                                 x-show="guild.dj_state.progress"
-                                x-text="guild.dj_state.pool + ' · ' + guild.dj_state.progress?.played + ' / ' + guild.dj_state.progress?.total"
+                                x-text="guild.dj_state.playlist + ' · ' + guild.dj_state.progress?.played + ' / ' + guild.dj_state.progress?.total"
                             ></span>
                         </button>
                         <button
@@ -174,18 +174,18 @@
                                     ></span>
                                 </button>
                                 <div class="tree-children" x-show="isConfigExpanded(config)">
-                                    <template x-for="pool in djConfigPools[config] ?? []" :key="pool">
+                                    <template x-for="playlist in djConfigPlaylists[config] ?? []" :key="playlist">
                                         <button
                                             type="button"
                                             class="btn tree-item"
-                                            :class="isSelected('pools', pool) ? 'btn-primary' : 'btn-secondary'"
-                                            @click="openItem('pools', pool)"
+                                            :class="isSelected('playlists', playlist) ? 'btn-primary' : 'btn-secondary'"
+                                            @click="openItem('playlists', playlist)"
                                         >
-                                            <span x-text="pool"></span>
+                                            <span x-text="playlist"></span>
                                             <span
                                                 class="draft-dot"
                                                 title="Unsaved changes"
-                                                x-show="changeCount('pools', pool) > 0"
+                                                x-show="changeCount('playlists', playlist) > 0"
                                             ></span>
                                         </button>
                                     </template>
@@ -197,27 +197,27 @@
 
                     <div class="section">
                         <div class="section-title">
-                            Pools
-                            <button type="button" class="btn btn-text btn-sm" @click="openItem('pools', newItem)">
+                            Playlists
+                            <button type="button" class="btn btn-text btn-sm" @click="openItem('playlists', newItem)">
                                 + New
                             </button>
                         </div>
-                        <template x-for="pool in pools" :key="pool">
+                        <template x-for="playlist in playlists" :key="playlist">
                             <button
                                 type="button"
                                 class="btn tree-item"
-                                :class="isSelected('pools', pool) ? 'btn-primary' : 'btn-secondary'"
-                                @click="openItem('pools', pool)"
+                                :class="isSelected('playlists', playlist) ? 'btn-primary' : 'btn-secondary'"
+                                @click="openItem('playlists', playlist)"
                             >
-                                <span x-text="pool"></span>
+                                <span x-text="playlist"></span>
                                 <span
                                     class="draft-dot"
                                     title="Unsaved changes"
-                                    x-show="changeCount('pools', pool) > 0"
+                                    x-show="changeCount('playlists', playlist) > 0"
                                 ></span>
                             </button>
                         </template>
-                        <div class="empty-state" x-show="pools.length === 0">No pools</div>
+                        <div class="empty-state" x-show="playlists.length === 0">No playlists</div>
                     </div>
 
                     <div class="section">
@@ -269,8 +269,8 @@
                     <div class="card" x-show="!route.kind">
                         <div class="empty-state">Pick an item from the Edit list, or start a new one.</div>
                         <div class="row-gap-10 mt-8">
-                            <button type="button" class="btn btn-secondary" @click="openItem('pools', newItem)">
-                                New pool
+                            <button type="button" class="btn btn-secondary" @click="openItem('playlists', newItem)">
+                                New playlist
                             </button>
                             <button type="button" class="btn btn-secondary" @click="openItem('dj-configs', newItem)">
                                 New DJ config
@@ -923,20 +923,24 @@
                             </div>
 
                             <div class="modal-section">
-                                <div class="section-title">Pools</div>
-                                <div class="pool-grid-scroll" x-show="djConfigForm.pools.length > 0" x-scroll-fade>
-                                    <table class="pool-grid pool-grid-config">
+                                <div class="section-title">Playlists</div>
+                                <div
+                                    class="playlist-grid-scroll"
+                                    x-show="djConfigForm.playlists.length > 0"
+                                    x-scroll-fade
+                                >
+                                    <table class="playlist-grid playlist-grid-config">
                                         <colgroup>
-                                            <col class="pool-grid-col-pool">
-                                            <col class="pool-grid-col-mode">
-                                            <col class="pool-grid-col-mode">
+                                            <col class="playlist-grid-col-playlist">
+                                            <col class="playlist-grid-col-mode">
+                                            <col class="playlist-grid-col-mode">
                                             <col>
-                                            <col class="pool-grid-col-share">
-                                            <col class="pool-grid-col-remove">
+                                            <col class="playlist-grid-col-share">
+                                            <col class="playlist-grid-col-remove">
                                         </colgroup>
                                         <thead>
                                             <tr>
-                                                <th>Pool</th>
+                                                <th>Playlist</th>
                                                 <th>Playback</th>
                                                 <th>Order</th>
                                                 <th>Weight</th>
@@ -945,23 +949,23 @@
                                             </tr>
                                         </thead>
                                         <template
-                                            x-for="(reference, referenceIndex) in djConfigForm.pools"
+                                            x-for="(reference, referenceIndex) in djConfigForm.playlists"
                                             :key="referenceIndex"
                                         >
                                             <tbody>
                                                 <tr>
-                                                    <td data-label="Pool">
-                                                        <div class="pool-grid-cell">
+                                                    <td data-label="Playlist">
+                                                        <div class="playlist-grid-cell">
                                                             <select
                                                                 class="form-input"
-                                                                aria-label="Pool"
-                                                                x-model="reference.pool"
-                                                                :aria-invalid="reference.pool === ''"
+                                                                aria-label="Playlist"
+                                                                x-model="reference.playlist"
+                                                                :aria-invalid="reference.playlist === ''"
                                                                 required
                                                             >
-                                                                <option value="">Select a pool</option>
+                                                                <option value="">Select a playlist</option>
                                                                 <template
-                                                                    x-for="name in djConfigPoolOptions(reference)"
+                                                                    x-for="name in djConfigPlaylistOptions(reference)"
                                                                     :key="name"
                                                                 >
                                                                     <option :value="name" x-text="name"></option>
@@ -970,17 +974,17 @@
                                                             <!-- biome-ignore lint/a11y/useValidAnchor lint/a11y/useAriaPropsSupportedByRole: the href comes from :href -->
                                                             <a
                                                                 class="btn btn-icon"
-                                                                aria-label="Open pool"
-                                                                title="Open pool"
-                                                                :class="{ invisible: reference.pool === '' }"
-                                                                :href="'#/edit/pools/' + reference.pool"
+                                                                aria-label="Open playlist"
+                                                                title="Open playlist"
+                                                                :class="{ invisible: reference.playlist === '' }"
+                                                                :href="'#/edit/playlists/' + reference.playlist"
                                                             >
                                                                 ↗
                                                             </a>
                                                             <span
                                                                 class="field-was"
-                                                                x-show="isChanged('dj-configs', ['pools', referenceIndex, 'pool'])"
-                                                                x-text="'was ' + wasValue('dj-configs', ['pools', referenceIndex, 'pool'])"
+                                                                x-show="isChanged('dj-configs', ['playlists', referenceIndex, 'playlist'])"
+                                                                x-text="'was ' + wasValue('dj-configs', ['playlists', referenceIndex, 'playlist'])"
                                                             ></span>
                                                         </div>
                                                     </td>
@@ -997,8 +1001,8 @@
                                                             </select>
                                                             <span
                                                                 class="field-was"
-                                                                x-show="isChanged('dj-configs', ['pools', referenceIndex, field.key])"
-                                                                x-text="'was ' + wasValue('dj-configs', ['pools', referenceIndex, field.key])"
+                                                                x-show="isChanged('dj-configs', ['playlists', referenceIndex, field.key])"
+                                                                x-text="'was ' + wasValue('dj-configs', ['playlists', referenceIndex, field.key])"
                                                             ></span>
                                                         </td>
                                                     </template>
@@ -1020,27 +1024,27 @@
                                                                 max="100"
                                                                 step="0.1"
                                                                 aria-label="Share of picks"
-                                                                :value="weightShare(djConfigForm.pools, referenceIndex)"
-                                                                :disabled="weightMode(djConfigForm.pools, referenceIndex) === 'pin'"
-                                                                @input="slideWeight(djConfigForm.pools, referenceIndex, $event, djConfigWeightField.min)"
+                                                                :value="weightShare(djConfigForm.playlists, referenceIndex)"
+                                                                :disabled="weightMode(djConfigForm.playlists, referenceIndex) === 'pin'"
+                                                                @input="slideWeight(djConfigForm.playlists, referenceIndex, $event, djConfigWeightField.min)"
                                                                 @change="endWeightDrag()"
                                                             >
                                                             <div class="weight-modes">
                                                                 <button
                                                                     type="button"
                                                                     class="btn"
-                                                                    :class="weightMode(djConfigForm.pools, referenceIndex) === 'pin' ? 'btn-primary' : 'btn-secondary'"
-                                                                    :aria-pressed="weightMode(djConfigForm.pools, referenceIndex) === 'pin'"
-                                                                    @click="toggleWeightMode(djConfigForm.pools, referenceIndex, 'pin')"
+                                                                    :class="weightMode(djConfigForm.playlists, referenceIndex) === 'pin' ? 'btn-primary' : 'btn-secondary'"
+                                                                    :aria-pressed="weightMode(djConfigForm.playlists, referenceIndex) === 'pin'"
+                                                                    @click="toggleWeightMode(djConfigForm.playlists, referenceIndex, 'pin')"
                                                                 >
                                                                     Pin
                                                                 </button>
                                                                 <button
                                                                     type="button"
                                                                     class="btn"
-                                                                    :class="weightMode(djConfigForm.pools, referenceIndex) === 'alone' ? 'btn-primary' : 'btn-secondary'"
-                                                                    :aria-pressed="weightMode(djConfigForm.pools, referenceIndex) === 'alone'"
-                                                                    @click="toggleWeightMode(djConfigForm.pools, referenceIndex, 'alone')"
+                                                                    :class="weightMode(djConfigForm.playlists, referenceIndex) === 'alone' ? 'btn-primary' : 'btn-secondary'"
+                                                                    :aria-pressed="weightMode(djConfigForm.playlists, referenceIndex) === 'alone'"
+                                                                    @click="toggleWeightMode(djConfigForm.playlists, referenceIndex, 'alone')"
                                                                 >
                                                                     Alone
                                                                 </button>
@@ -1048,24 +1052,24 @@
                                                         </div>
                                                         <span
                                                             class="field-was"
-                                                            x-show="isChanged('dj-configs', ['pools', referenceIndex, 'weight'])"
-                                                            x-text="'was ' + wasValue('dj-configs', ['pools', referenceIndex, 'weight'])"
+                                                            x-show="isChanged('dj-configs', ['playlists', referenceIndex, 'weight'])"
+                                                            x-text="'was ' + wasValue('dj-configs', ['playlists', referenceIndex, 'weight'])"
                                                         ></span>
                                                     </td>
                                                     <td data-label="Share">
                                                         <div
-                                                            class="pool-grid-line"
-                                                            x-text="weightShareText(djConfigForm.pools, referenceIndex)"
+                                                            class="playlist-grid-line"
+                                                            x-text="weightShareText(djConfigForm.playlists, referenceIndex)"
                                                         ></div>
                                                     </td>
                                                     <td>
-                                                        <div class="pool-grid-line pool-grid-actions">
+                                                        <div class="playlist-grid-line playlist-grid-actions">
                                                             <button
                                                                 type="button"
                                                                 class="btn btn-icon"
-                                                                aria-label="Remove pool"
-                                                                title="Remove pool"
-                                                                @click="removeDjConfigPool(referenceIndex)"
+                                                                aria-label="Remove playlist"
+                                                                title="Remove playlist"
+                                                                @click="removeDjConfigPlaylist(referenceIndex)"
                                                             >
                                                                 ×
                                                             </button>
@@ -1076,43 +1080,43 @@
                                         </template>
                                     </table>
                                 </div>
-                                <div class="empty-state" x-show="djConfigForm.pools.length === 0">
-                                    No pools yet. Add one to start playing.
+                                <div class="empty-state" x-show="djConfigForm.playlists.length === 0">
+                                    No playlists yet. Add one to start playing.
                                 </div>
                                 <select
                                     class="form-input add-select"
-                                    aria-label="Add a pool"
-                                    @change="addDjConfigPool($event.target.value); $event.target.value = ''"
+                                    aria-label="Add a playlist"
+                                    @change="addDjConfigPlaylist($event.target.value); $event.target.value = ''"
                                 >
-                                    <option value="">+ Add a pool…</option>
-                                    <template x-for="name in djConfigUnusedPools()" :key="name">
+                                    <option value="">+ Add a playlist…</option>
+                                    <template x-for="name in djConfigUnusedPlaylists()" :key="name">
                                         <option :value="name" x-text="name"></option>
                                     </template>
-                                    <option :value="newItem">New pool…</option>
+                                    <option :value="newItem">New playlist…</option>
                                 </select>
                             </div>
 
                             <details
                                 class="modal-section disclosure"
-                                x-show="djConfigForm.pools.length > 0"
+                                x-show="djConfigForm.playlists.length > 0"
                                 @toggle="djConfigChancesOpen = $el.open"
                             >
                                 <summary>Chance of every entry</summary>
-                                <div x-effect="djConfigChancesOpen && loadDjConfigChancePools()">
-                                    <p class="pool-grid-note">
-                                        Pool share × entry share. A pool with unsaved changes uses them. The history
-                                        penalty is not modelled.
+                                <div x-effect="djConfigChancesOpen && loadDjConfigChancePlaylists()">
+                                    <p class="playlist-grid-note">
+                                        Playlist share × entry share. A playlist with unsaved changes uses them. The
+                                        history penalty is not modelled.
                                     </p>
-                                    <div class="pool-grid-scroll" x-scroll-fade>
-                                        <table class="pool-grid">
+                                    <div class="playlist-grid-scroll" x-scroll-fade>
+                                        <table class="playlist-grid">
                                             <colgroup>
-                                                <col class="pool-grid-col-pool">
+                                                <col class="playlist-grid-col-playlist">
                                                 <col>
-                                                <col class="pool-grid-col-share">
+                                                <col class="playlist-grid-col-share">
                                             </colgroup>
                                             <thead>
                                                 <tr>
-                                                    <th>Pool</th>
+                                                    <th>Playlist</th>
                                                     <th>Entry</th>
                                                     <th>Chance</th>
                                                 </tr>
@@ -1127,13 +1131,13 @@
                                                         :key="itemIndex"
                                                     >
                                                         <tr>
-                                                            <td x-text="group.pool"></td>
-                                                            <td class="pool-grid-name" x-text="item.name"></td>
+                                                            <td x-text="group.playlist"></td>
+                                                            <td class="playlist-grid-name" x-text="item.name"></td>
                                                             <td x-text="item.chance.toFixed(2) + '%'"></td>
                                                         </tr>
                                                     </template>
                                                     <tr x-show="!group.loaded">
-                                                        <td x-text="group.pool"></td>
+                                                        <td x-text="group.playlist"></td>
                                                         <td colspan="2">Loading...</td>
                                                     </tr>
                                                 </tbody>
@@ -1217,12 +1221,12 @@
 
                             <details
                                 class="modal-section disclosure"
-                                x-show="djConfigForm.pools.length > 0"
+                                x-show="djConfigForm.playlists.length > 0"
                                 x-init="$watch('route.name', () => ($el.open = djConfigDefaultsInvalid()))"
                                 x-effect="djConfigDefaultsInvalid() && ($el.open = true)"
                             >
                                 <summary>
-                                    Pool defaults
+                                    Playlist defaults
                                     <span
                                         class="disclosure-changes"
                                         x-show="djConfigDefaultsChangeCount() > 0"
@@ -1231,13 +1235,13 @@
                                     <span class="disclosure-error" x-show="djConfigDefaultsInvalid()">Needs a fix</span>
                                 </summary>
                                 <template
-                                    x-for="(reference, referenceIndex) in djConfigForm.pools"
+                                    x-for="(reference, referenceIndex) in djConfigForm.playlists"
                                     :key="referenceIndex"
                                 >
                                     <div class="disclosure-block">
                                         <div
                                             class="section-title"
-                                            x-text="reference.pool || 'Pool ' + (referenceIndex + 1)"
+                                            x-text="reference.playlist || 'Playlist ' + (referenceIndex + 1)"
                                         ></div>
                                         <template
                                             x-for="(block, blockIndex) in djConfigReferenceBlocks(reference, referenceIndex)"
@@ -1361,13 +1365,13 @@
                         </form>
                     </section>
 
-                    <section class="card" x-show="route.kind === 'pools' && !draftReviewing">
-                        <div class="pool-header">
+                    <section class="card" x-show="route.kind === 'playlists' && !draftReviewing">
+                        <div class="playlist-header">
                             <!-- biome-ignore lint/a11y/useHeadingContent: the heading text comes from x-text -->
-                            <h2 class="card-title" x-text="poolEditorIsNew ? 'New Pool' : 'Edit Pool'"></h2>
-                            <div class="pool-users" x-show="!poolEditorIsNew">
-                                <span class="pool-users-label">Used by</span>
-                                <template x-for="config in poolUsers(route.name)" :key="config">
+                            <h2 class="card-title" x-text="playlistEditorIsNew ? 'New Playlist' : 'Edit Playlist'"></h2>
+                            <div class="playlist-users" x-show="!playlistEditorIsNew">
+                                <span class="playlist-users-label">Used by</span>
+                                <template x-for="config in playlistUsers(route.name)" :key="config">
                                     <button
                                         type="button"
                                         class="btn btn-text btn-sm"
@@ -1375,80 +1379,97 @@
                                         x-text="config"
                                     ></button>
                                 </template>
-                                <span class="empty-state" x-show="poolUsers(route.name).length === 0"
+                                <span class="empty-state" x-show="playlistUsers(route.name).length === 0"
                                     >No DJ configs</span
                                 >
                             </div>
                         </div>
-                        <div class="loading" x-show="poolEditorLoading">Loading...</div>
-                        <form x-show="!poolEditorLoading && !draftReviewing" @submit.prevent="reviewDraft('pools')">
+                        <div class="loading" x-show="playlistEditorLoading">Loading...</div>
+                        <form
+                            x-show="!playlistEditorLoading && !draftReviewing"
+                            @submit.prevent="reviewDraft('playlists')"
+                        >
                             <button type="submit" hidden></button>
-                            <datalist id="pool-editor-preset-options">
+                            <datalist id="playlist-editor-preset-options">
                                 <template x-for="preset in presets" :key="preset">
                                     <option :value="preset"></option>
                                 </template>
                             </datalist>
                             <div class="modal-section">
                                 <div class="form-group">
-                                    <label class="form-label" for="pool-editor-name">Name</label>
+                                    <label class="form-label" for="playlist-editor-name">Name</label>
                                     <input
-                                        id="pool-editor-name"
+                                        id="playlist-editor-name"
                                         type="text"
                                         class="form-input"
-                                        x-model="poolForm.name"
-                                        :readonly="!poolEditorIsNew"
-                                        :aria-invalid="changeCount('pools', route.name) > 0 && nameInvalid('pools')"
+                                        x-model="playlistForm.name"
+                                        :readonly="!playlistEditorIsNew"
+                                        :aria-invalid="changeCount('playlists', route.name) > 0 && nameInvalid('playlists')"
                                         required
                                         pattern="[A-Za-z0-9_\-]+"
                                         title="Letters, digits, - and _ only"
                                     >
                                     <div
                                         class="hint"
-                                        x-show="poolEditorIsNew && poolCreateFor !== null"
-                                        x-text="'Applying adds this pool to ' + (poolCreateFor === newItem ? 'the new DJ config' : 'DJ config ' + poolCreateFor) + '.'"
+                                        x-show="playlistEditorIsNew && playlistCreateFor !== null"
+                                        x-text="'Applying adds this playlist to ' + (playlistCreateFor === newItem ? 'the new DJ config' : 'DJ config ' + playlistCreateFor) + '.'"
                                     ></div>
                                 </div>
                             </div>
 
                             <div class="modal-section">
-                                <div class="pool-toolbar" x-show="poolForm.entries.length > 0">
-                                    <div class="segmented pool-grid-modes" role="radiogroup" aria-label="Pool view">
+                                <div class="playlist-toolbar" x-show="playlistForm.entries.length > 0">
+                                    <div
+                                        class="segmented playlist-grid-modes"
+                                        role="radiogroup"
+                                        aria-label="Playlist view"
+                                    >
                                         <label class="segment">
-                                            <input type="radio" name="pool-mode" value="properties" x-model="poolMode">
+                                            <input
+                                                type="radio"
+                                                name="playlist-mode"
+                                                value="properties"
+                                                x-model="playlistMode"
+                                            >
                                             <span>Properties</span>
                                         </label>
                                         <label class="segment">
-                                            <input type="radio" name="pool-mode" value="weights" x-model="poolMode">
+                                            <input
+                                                type="radio"
+                                                name="playlist-mode"
+                                                value="weights"
+                                                x-model="playlistMode"
+                                            >
                                             <span>Weights</span>
                                         </label>
                                     </div>
-                                    <div class="pool-bulk">
+                                    <div class="playlist-bulk">
                                         <span
-                                            class="pool-bulk-count"
-                                            x-text="poolSelectedRows().length + ' selected'"
+                                            class="playlist-bulk-count"
+                                            x-text="playlistSelectedRows().length + ' selected'"
                                         ></span>
                                         <div class="button-group">
                                             <button
                                                 type="button"
                                                 class="btn btn-secondary"
-                                                :disabled="poolSelectedRows().length === 0"
-                                                @click="poolBulkDelete()"
+                                                :disabled="playlistSelectedRows().length === 0"
+                                                @click="playlistBulkDelete()"
                                             >
                                                 Delete
                                             </button>
                                             <button
                                                 type="button"
                                                 class="btn btn-secondary"
-                                                :disabled="poolSelectedRows().length === 0"
-                                                @click="poolBulkDuplicate()"
+                                                :disabled="playlistSelectedRows().length === 0"
+                                                @click="playlistBulkDuplicate()"
                                             >
                                                 Duplicate
                                             </button>
                                             <button
                                                 type="button"
                                                 class="btn btn-secondary"
-                                                :disabled="poolSelectedRows().length === 0"
-                                                @click="poolBulkEqualize()"
+                                                :disabled="playlistSelectedRows().length === 0"
+                                                @click="playlistBulkEqualize()"
                                             >
                                                 Equalize weights
                                             </button>
@@ -1457,62 +1478,67 @@
                                 </div>
                                 <div
                                     class="tall-bar-hint"
-                                    x-show="poolMode === 'weights' && poolForm.entries.length > 0"
+                                    x-show="playlistMode === 'weights' && playlistForm.entries.length > 0"
                                 >
                                     Drag a section up or down, or focus it and use the arrow keys (Shift for steps of
                                     5). Dragging stops at 1; type a weight to set 0.
                                 </div>
-                                <div class="tall-bar" x-show="poolMode === 'weights' && poolForm.entries.length > 0">
-                                    <template x-for="section in barSections(poolForm.entries)" :key="section.index">
+                                <div
+                                    class="tall-bar"
+                                    x-show="playlistMode === 'weights' && playlistForm.entries.length > 0"
+                                >
+                                    <template x-for="section in barSections(playlistForm.entries)" :key="section.index">
                                         <div
                                             class="tall-bar-section"
                                             tabindex="0"
                                             role="slider"
-                                            :aria-label="poolEntryName(section.row) + ': weight ' + section.row.weight + ', ' + weightShareText(poolForm.entries, section.index) + ' of picks'"
+                                            :aria-label="playlistEntryName(section.row) + ': weight ' + section.row.weight + ', ' + weightShareText(playlistForm.entries, section.index) + ' of picks'"
                                             :aria-valuenow="section.row.weight"
                                             aria-valuenow="1"
                                             aria-valuemin="1"
-                                            :style="{ width: weightShare(poolForm.entries, section.index) + '%' }"
+                                            :style="{ width: weightShare(playlistForm.entries, section.index) + '%' }"
                                             :class="['tall-bar-tone-' + (section.index % 5), { 'is-drag': isBarDrag(section.row) }]"
-                                            @pointerdown.prevent="startBarDrag(poolForm.entries, section.index, $event)"
-                                            @pointermove="moveBarDrag(poolForm.entries, section.index, $event)"
+                                            @pointerdown.prevent="startBarDrag(playlistForm.entries, section.index, $event)"
+                                            @pointermove="moveBarDrag(playlistForm.entries, section.index, $event)"
                                             @pointerup="endBarDrag()"
                                             @pointercancel="endBarDrag()"
-                                            @keydown="keyBar(poolForm.entries, section.index, $event)"
+                                            @keydown="keyBar(playlistForm.entries, section.index, $event)"
                                         >
-                                            <template x-if="weightShare(poolForm.entries, section.index) >= 8">
-                                                <span x-text="weightShareText(poolForm.entries, section.index)"></span>
+                                            <template x-if="weightShare(playlistForm.entries, section.index) >= 8">
+                                                <span
+                                                    x-text="weightShareText(playlistForm.entries, section.index)"
+                                                ></span>
                                             </template>
-                                            <template x-if="weightShare(poolForm.entries, section.index) >= 8">
+                                            <template x-if="weightShare(playlistForm.entries, section.index) >= 8">
                                                 <span x-text="'w ' + section.row.weight"></span>
                                             </template>
                                         </div>
                                     </template>
                                 </div>
                                 <div
-                                    class="pool-grid-scroll"
-                                    x-show="poolMode === 'properties' && poolForm.entries.length > 0"
+                                    class="playlist-grid-scroll"
+                                    x-show="playlistMode === 'properties' && playlistForm.entries.length > 0"
                                     x-scroll-fade
                                 >
-                                    <table class="pool-grid pool-grid-entries">
+                                    <table class="playlist-grid playlist-grid-entries">
                                         <colgroup>
-                                            <col class="pool-grid-col-check">
-                                            <col class="pool-grid-col-preset">
-                                            <col class="pool-grid-col-kind">
+                                            <col class="playlist-grid-col-check">
+                                            <col class="playlist-grid-col-preset">
+                                            <col class="playlist-grid-col-kind">
                                             <col>
-                                            <col class="pool-grid-col-length">
-                                            <col class="pool-grid-col-actions">
+                                            <col class="playlist-grid-col-length">
+                                            <col class="playlist-grid-col-actions">
                                         </colgroup>
                                         <thead>
                                             <tr>
                                                 <th>
-                                                    <div class="pool-grid-line">
+                                                    <div class="playlist-grid-line">
                                                         <input
                                                             type="checkbox"
                                                             aria-label="Select all entries"
-                                                            :checked="poolAllSelected()"
-                                                            :disabled="poolForm.entries.length === 0"
-                                                            @change="togglePoolSelectAll()"
+                                                            :checked="playlistAllSelected()"
+                                                            :disabled="playlistForm.entries.length === 0"
+                                                            @change="togglePlaylistSelectAll()"
                                                         >
                                                     </div>
                                                 </th>
@@ -1523,16 +1549,16 @@
                                                 <th></th>
                                             </tr>
                                         </thead>
-                                        <template x-for="(entry, index) in poolForm.entries" :key="index">
+                                        <template x-for="(entry, index) in playlistForm.entries" :key="index">
                                             <tbody>
                                                 <tr>
                                                     <td>
-                                                        <div class="pool-grid-line">
+                                                        <div class="playlist-grid-line">
                                                             <input
                                                                 type="checkbox"
                                                                 :aria-label="'Select entry ' + (index + 1)"
-                                                                :checked="poolSelected.some((row) => Alpine.raw(row) === Alpine.raw(entry))"
-                                                                @change="togglePoolSelected(entry)"
+                                                                :checked="playlistSelected.some((row) => Alpine.raw(row) === Alpine.raw(entry))"
+                                                                @change="togglePlaylistSelected(entry)"
                                                             >
                                                         </div>
                                                     </td>
@@ -1544,7 +1570,7 @@
                                                         >
                                                             <option value="">(not set)</option>
                                                             <template
-                                                                x-for="preset in poolPresetOptions(entry.signal_preset)"
+                                                                x-for="preset in playlistPresetOptions(entry.signal_preset)"
                                                                 :key="preset"
                                                             >
                                                                 <option :value="preset" x-text="preset"></option>
@@ -1552,22 +1578,22 @@
                                                         </select>
                                                         <span
                                                             class="field-was"
-                                                            x-show="isChanged('pools', ['entries', index, 'signal_preset'])"
-                                                            x-text="'was ' + wasValue('pools', ['entries', index, 'signal_preset'])"
+                                                            x-show="isChanged('playlists', ['entries', index, 'signal_preset'])"
+                                                            x-text="'was ' + wasValue('playlists', ['entries', index, 'signal_preset'])"
                                                         ></span>
                                                     </td>
                                                     <td data-label="Kind">
                                                         <div
-                                                            class="pool-grid-line"
-                                                            x-text="poolKinds[entry.kind].label"
+                                                            class="playlist-grid-line"
+                                                            x-text="playlistKinds[entry.kind].label"
                                                         ></div>
                                                     </td>
                                                     <td data-label="What">
                                                         <template
-                                                            x-for="field in poolColumn(entry, 'what')"
+                                                            x-for="field in playlistColumn(entry, 'what')"
                                                             :key="field.key"
                                                         >
-                                                            <div class="pool-grid-cell">
+                                                            <div class="playlist-grid-cell">
                                                                 <input
                                                                     type="text"
                                                                     class="form-input"
@@ -1582,26 +1608,28 @@
                                                                     aria-label="Pick file"
                                                                     title="Pick file"
                                                                     x-show="entry.kind === 'track'"
-                                                                    @click="pickPoolFile(entry)"
+                                                                    @click="pickPlaylistFile(entry)"
                                                                 >
                                                                     📁
                                                                 </button>
                                                                 <span
                                                                     class="field-was"
-                                                                    x-show="isChanged('pools', ['entries', index, field.key])"
-                                                                    x-text="'was ' + wasValue('pools', ['entries', index, field.key])"
+                                                                    x-show="isChanged('playlists', ['entries', index, field.key])"
+                                                                    x-text="'was ' + wasValue('playlists', ['entries', index, field.key])"
                                                                 ></span>
                                                             </div>
                                                         </template>
                                                     </td>
                                                     <td data-label="Length">
-                                                        <div class="pool-grid-cell">
+                                                        <div class="playlist-grid-cell">
                                                             <template
-                                                                x-for="(field, fieldIndex) in poolColumn(entry, 'length')"
+                                                                x-for="(field, fieldIndex) in playlistColumn(entry, 'length')"
                                                                 :key="field.key"
                                                             >
-                                                                <div class="pool-grid-range">
-                                                                    <span class="pool-grid-to" x-show="fieldIndex > 0"
+                                                                <div class="playlist-grid-range">
+                                                                    <span
+                                                                        class="playlist-grid-to"
+                                                                        x-show="fieldIndex > 0"
                                                                         >to</span
                                                                     >
                                                                     <input
@@ -1617,22 +1645,22 @@
                                                                     >
                                                                     <span
                                                                         class="field-was"
-                                                                        x-show="isChanged('pools', ['entries', index, field.key])"
-                                                                        x-text="'was ' + wasValue('pools', ['entries', index, field.key])"
+                                                                        x-show="isChanged('playlists', ['entries', index, field.key])"
+                                                                        x-text="'was ' + wasValue('playlists', ['entries', index, field.key])"
                                                                     ></span>
                                                                 </div>
                                                             </template>
                                                         </div>
                                                     </td>
                                                     <td>
-                                                        <div class="pool-grid-line pool-grid-actions">
+                                                        <div class="playlist-grid-line playlist-grid-actions">
                                                             <button
                                                                 type="button"
                                                                 class="btn btn-icon"
                                                                 aria-label="Move entry up"
                                                                 title="Move up"
                                                                 :disabled="index === 0"
-                                                                @click="movePoolEntry(index, -1)"
+                                                                @click="movePlaylistEntry(index, -1)"
                                                             >
                                                                 ↑
                                                             </button>
@@ -1641,37 +1669,37 @@
                                                                 class="btn btn-icon"
                                                                 aria-label="Move entry down"
                                                                 title="Move down"
-                                                                :disabled="index === poolForm.entries.length - 1"
-                                                                @click="movePoolEntry(index, 1)"
+                                                                :disabled="index === playlistForm.entries.length - 1"
+                                                                @click="movePlaylistEntry(index, 1)"
                                                             >
                                                                 ↓
                                                             </button>
                                                             <button
                                                                 type="button"
                                                                 class="btn btn-icon"
-                                                                :aria-expanded="poolExpanded[index] === true"
+                                                                :aria-expanded="playlistExpanded[index] === true"
                                                                 aria-label="Show more fields"
-                                                                @click="poolExpanded[index] = !poolExpanded[index]"
-                                                                x-text="poolExpanded[index] ? '▾' : '▸'"
+                                                                @click="playlistExpanded[index] = !playlistExpanded[index]"
+                                                                x-text="playlistExpanded[index] ? '▾' : '▸'"
                                                             ></button>
                                                             <button
                                                                 type="button"
                                                                 class="btn btn-icon"
                                                                 aria-label="Remove entry"
                                                                 title="Remove entry"
-                                                                @click="removePoolEntry(index)"
+                                                                @click="removePlaylistEntry(index)"
                                                             >
                                                                 ×
                                                             </button>
                                                         </div>
                                                     </td>
                                                 </tr>
-                                                <tr x-show="poolExpanded[index]">
+                                                <tr x-show="playlistExpanded[index]">
                                                     <td></td>
                                                     <td colspan="5">
                                                         <div class="form-row">
                                                             <template
-                                                                x-for="field in poolColumn(entry, 'expansion')"
+                                                                x-for="field in playlistColumn(entry, 'expansion')"
                                                                 :key="field.key"
                                                             >
                                                                 <div class="form-group">
@@ -1729,8 +1757,8 @@
                                                                     </label>
                                                                     <span
                                                                         class="field-was"
-                                                                        x-show="isChanged('pools', ['entries', index, field.key])"
-                                                                        x-text="'was ' + wasValue('pools', ['entries', index, field.key])"
+                                                                        x-show="isChanged('playlists', ['entries', index, field.key])"
+                                                                        x-text="'was ' + wasValue('playlists', ['entries', index, field.key])"
                                                                     ></span>
                                                                 </div>
                                                             </template>
@@ -1742,27 +1770,27 @@
                                     </table>
                                 </div>
                                 <div
-                                    class="pool-grid-scroll"
-                                    x-show="poolMode === 'weights' && poolForm.entries.length > 0"
+                                    class="playlist-grid-scroll"
+                                    x-show="playlistMode === 'weights' && playlistForm.entries.length > 0"
                                     x-scroll-fade
                                 >
-                                    <table class="pool-grid pool-grid-weights">
+                                    <table class="playlist-grid playlist-grid-weights">
                                         <colgroup>
-                                            <col class="pool-grid-col-check">
-                                            <col class="pool-grid-col-entry">
+                                            <col class="playlist-grid-col-check">
+                                            <col class="playlist-grid-col-entry">
                                             <col>
-                                            <col class="pool-grid-col-share">
+                                            <col class="playlist-grid-col-share">
                                         </colgroup>
                                         <thead>
                                             <tr>
                                                 <th>
-                                                    <div class="pool-grid-line">
+                                                    <div class="playlist-grid-line">
                                                         <input
                                                             type="checkbox"
                                                             aria-label="Select all entries"
-                                                            :checked="poolAllSelected()"
-                                                            :disabled="poolForm.entries.length === 0"
-                                                            @change="togglePoolSelectAll()"
+                                                            :checked="playlistAllSelected()"
+                                                            :disabled="playlistForm.entries.length === 0"
+                                                            @change="togglePlaylistSelectAll()"
                                                         >
                                                     </div>
                                                 </th>
@@ -1771,26 +1799,26 @@
                                                 <th>Share</th>
                                             </tr>
                                         </thead>
-                                        <template x-for="(entry, index) in poolForm.entries" :key="index">
+                                        <template x-for="(entry, index) in playlistForm.entries" :key="index">
                                             <tbody>
                                                 <tr>
                                                     <td>
-                                                        <div class="pool-grid-line">
+                                                        <div class="playlist-grid-line">
                                                             <input
                                                                 type="checkbox"
                                                                 :aria-label="'Select entry ' + (index + 1)"
-                                                                :checked="poolSelected.some((row) => Alpine.raw(row) === Alpine.raw(entry))"
-                                                                @change="togglePoolSelected(entry)"
+                                                                :checked="playlistSelected.some((row) => Alpine.raw(row) === Alpine.raw(entry))"
+                                                                @change="togglePlaylistSelected(entry)"
                                                             >
                                                         </div>
                                                     </td>
                                                     <td data-label="Entry">
-                                                        <div class="pool-grid-line pool-grid-name">
+                                                        <div class="playlist-grid-line playlist-grid-name">
                                                             <i
                                                                 class="tall-bar-swatch"
                                                                 :class="'tall-bar-tone-' + (index % 5)"
                                                             ></i>
-                                                            <span x-text="poolEntryName(entry)"></span>
+                                                            <span x-text="playlistEntryName(entry)"></span>
                                                         </div>
                                                     </td>
                                                     <td data-label="Weight">
@@ -1803,7 +1831,7 @@
                                                                 step="1"
                                                                 min="0"
                                                                 required
-                                                                :aria-invalid="fieldInvalid(poolWeightField, entry.weight)"
+                                                                :aria-invalid="fieldInvalid(playlistWeightField, entry.weight)"
                                                             >
                                                             <input
                                                                 type="range"
@@ -1811,27 +1839,27 @@
                                                                 max="100"
                                                                 step="0.1"
                                                                 aria-label="Share of picks"
-                                                                :value="weightShare(poolForm.entries, index)"
-                                                                :disabled="weightMode(poolForm.entries, index) === 'pin'"
-                                                                @input="slideWeight(poolForm.entries, index, $event)"
+                                                                :value="weightShare(playlistForm.entries, index)"
+                                                                :disabled="weightMode(playlistForm.entries, index) === 'pin'"
+                                                                @input="slideWeight(playlistForm.entries, index, $event)"
                                                                 @change="endWeightDrag()"
                                                             >
                                                             <div class="weight-modes">
                                                                 <button
                                                                     type="button"
                                                                     class="btn"
-                                                                    :class="weightMode(poolForm.entries, index) === 'pin' ? 'btn-primary' : 'btn-secondary'"
-                                                                    :aria-pressed="weightMode(poolForm.entries, index) === 'pin'"
-                                                                    @click="toggleWeightMode(poolForm.entries, index, 'pin')"
+                                                                    :class="weightMode(playlistForm.entries, index) === 'pin' ? 'btn-primary' : 'btn-secondary'"
+                                                                    :aria-pressed="weightMode(playlistForm.entries, index) === 'pin'"
+                                                                    @click="toggleWeightMode(playlistForm.entries, index, 'pin')"
                                                                 >
                                                                     Pin
                                                                 </button>
                                                                 <button
                                                                     type="button"
                                                                     class="btn"
-                                                                    :class="weightMode(poolForm.entries, index) === 'alone' ? 'btn-primary' : 'btn-secondary'"
-                                                                    :aria-pressed="weightMode(poolForm.entries, index) === 'alone'"
-                                                                    @click="toggleWeightMode(poolForm.entries, index, 'alone')"
+                                                                    :class="weightMode(playlistForm.entries, index) === 'alone' ? 'btn-primary' : 'btn-secondary'"
+                                                                    :aria-pressed="weightMode(playlistForm.entries, index) === 'alone'"
+                                                                    @click="toggleWeightMode(playlistForm.entries, index, 'alone')"
                                                                 >
                                                                     Alone
                                                                 </button>
@@ -1839,14 +1867,14 @@
                                                         </div>
                                                         <span
                                                             class="field-was"
-                                                            x-show="isChanged('pools', ['entries', index, 'weight'])"
-                                                            x-text="'was ' + wasValue('pools', ['entries', index, 'weight'])"
+                                                            x-show="isChanged('playlists', ['entries', index, 'weight'])"
+                                                            x-text="'was ' + wasValue('playlists', ['entries', index, 'weight'])"
                                                         ></span>
                                                     </td>
                                                     <td data-label="Share">
                                                         <div
-                                                            class="pool-grid-line"
-                                                            x-text="weightShareText(poolForm.entries, index)"
+                                                            class="playlist-grid-line"
+                                                            x-text="weightShareText(playlistForm.entries, index)"
                                                         ></div>
                                                     </td>
                                                 </tr>
@@ -1854,11 +1882,11 @@
                                         </template>
                                     </table>
                                 </div>
-                                <div class="empty-state" x-show="poolForm.entries.length === 0">
+                                <div class="empty-state" x-show="playlistForm.entries.length === 0">
                                     No entries yet. Add tracks from your audio files.
                                 </div>
                                 <div class="row-center-8">
-                                    <button type="button" class="btn btn-text btn-sm" @click="pickPoolFiles()">
+                                    <button type="button" class="btn btn-text btn-sm" @click="pickPlaylistFiles()">
                                         + Add tracks…
                                     </button>
                                     <div
@@ -1882,13 +1910,13 @@
                                             x-show="open"
                                             @click="open = false"
                                         >
-                                            <button type="button" role="menuitem" @click="addPoolEntry('tts')">
+                                            <button type="button" role="menuitem" @click="addPlaylistEntry('tts')">
                                                 TTS message
                                             </button>
-                                            <button type="button" role="menuitem" @click="addPoolEntry('noise')">
+                                            <button type="button" role="menuitem" @click="addPlaylistEntry('noise')">
                                                 Noise
                                             </button>
-                                            <button type="button" role="menuitem" @click="addPoolEntry('track')">
+                                            <button type="button" role="menuitem" @click="addPlaylistEntry('track')">
                                                 Track by path
                                             </button>
                                         </div>
@@ -1898,21 +1926,21 @@
 
                             <details
                                 class="modal-section disclosure"
-                                x-init="$watch('route.name', () => ($el.open = blocksInvalid(poolDefaultBlocks())))"
-                                x-effect="blocksInvalid(poolDefaultBlocks()) && ($el.open = true)"
+                                x-init="$watch('route.name', () => ($el.open = blocksInvalid(playlistDefaultBlocks())))"
+                                x-effect="blocksInvalid(playlistDefaultBlocks()) && ($el.open = true)"
                             >
                                 <summary>
                                     Defaults
                                     <span
                                         class="disclosure-changes"
-                                        x-show="sectionChangeCount('pools', ['segment_defaults']) > 0"
-                                        x-text="sectionChangeCount('pools', ['segment_defaults']) + ' unsaved'"
+                                        x-show="sectionChangeCount('playlists', ['segment_defaults']) > 0"
+                                        x-text="sectionChangeCount('playlists', ['segment_defaults']) + ' unsaved'"
                                     ></span>
-                                    <span class="disclosure-error" x-show="blocksInvalid(poolDefaultBlocks())">
+                                    <span class="disclosure-error" x-show="blocksInvalid(playlistDefaultBlocks())">
                                         Needs a fix
                                     </span>
                                 </summary>
-                                <template x-for="(block, blockIndex) in poolDefaultBlocks()" :key="blockIndex">
+                                <template x-for="(block, blockIndex) in playlistDefaultBlocks()" :key="blockIndex">
                                     <div class="disclosure-block">
                                         <div class="form-label" x-show="block.label" x-text="block.label"></div>
                                         <div class="form-row">
@@ -1938,7 +1966,7 @@
                                                                 type="text"
                                                                 class="form-input"
                                                                 x-model="block.row[field.key]"
-                                                                :list="field.preset ? 'pool-editor-preset-options' : null"
+                                                                :list="field.preset ? 'playlist-editor-preset-options' : null"
                                                                 :required="!field.optional"
                                                                 :aria-invalid="fieldInvalid(field, block.row[field.key])"
                                                                 :placeholder="field.optional ? 'Optional' : ''"
@@ -1964,8 +1992,8 @@
                                                     </label>
                                                     <span
                                                         class="field-was"
-                                                        x-show="isChanged('pools', block.path.concat(field.key))"
-                                                        x-text="'was ' + wasValue('pools', block.path.concat(field.key))"
+                                                        x-show="isChanged('playlists', block.path.concat(field.key))"
+                                                        x-text="'was ' + wasValue('playlists', block.path.concat(field.key))"
                                                     ></span>
                                                     <template x-if="field.type === 'strings'">
                                                         <div>
@@ -2010,16 +2038,16 @@
                                 <button
                                     type="button"
                                     class="btn btn-text btn-sm"
-                                    @click="togglePoolTtsConfig()"
-                                    x-text="poolForm.segment_defaults.tts_config ? 'Remove TTS Config' : '+ Add TTS Config'"
+                                    @click="togglePlaylistTtsConfig()"
+                                    x-text="playlistForm.segment_defaults.tts_config ? 'Remove TTS Config' : '+ Add TTS Config'"
                                 ></button>
                             </details>
                             <div
                                 class="hint hint-warning"
                                 role="status"
-                                x-effect="watchPoolTtsFolder()"
-                                x-show="poolTtsFolderWarning"
-                                x-text="poolTtsFolderWarning"
+                                x-effect="watchPlaylistTtsFolder()"
+                                x-show="playlistTtsFolderWarning"
+                                x-text="playlistTtsFolderWarning"
                             ></div>
                         </form>
                     </section>
@@ -2097,7 +2125,7 @@
                                     <div
                                         class="dj-details"
                                         x-show="guild.dj_state.progress"
-                                        x-text="'Pool ' + guild.dj_state.pool + ': ' + guild.dj_state.progress?.played + ' of ' + guild.dj_state.progress?.total + ' played'"
+                                        x-text="'Playlist ' + guild.dj_state.playlist + ': ' + guild.dj_state.progress?.played + ' of ' + guild.dj_state.progress?.total + ' played'"
                                     ></div>
                                 </div>
                                 <details
@@ -2197,31 +2225,31 @@
                                 <div class="section-title">Advance DJ State</div>
                                 <form @submit.prevent="advanceDJState()">
                                     <div class="form-group">
-                                        <label class="form-label" for="advance-pool">Pool (Optional)</label>
-                                        <select id="advance-pool" class="form-input" x-model="djAdvancePool">
+                                        <label class="form-label" for="advance-playlist">Playlist (Optional)</label>
+                                        <select id="advance-playlist" class="form-input" x-model="djAdvancePlaylist">
                                             <option value="">Any (default)</option>
-                                            <template x-if="(djConfigPools[guild.dj_config] ?? []).length > 0">
+                                            <template x-if="(djConfigPlaylists[guild.dj_config] ?? []).length > 0">
                                                 <optgroup label="In this config">
                                                     <template
-                                                        x-for="pool in djConfigPools[guild.dj_config]"
-                                                        :key="pool"
+                                                        x-for="playlist in djConfigPlaylists[guild.dj_config]"
+                                                        :key="playlist"
                                                     >
-                                                        <option :value="pool" x-text="pool"></option>
+                                                        <option :value="playlist" x-text="playlist"></option>
                                                     </template>
                                                 </optgroup>
                                             </template>
-                                            <optgroup label="Other pools">
+                                            <optgroup label="Other playlists">
                                                 <template
-                                                    x-for="pool in pools.filter((name) => !(djConfigPools[guild.dj_config] ?? []).includes(name))"
-                                                    :key="pool"
+                                                    x-for="playlist in playlists.filter((name) => !(djConfigPlaylists[guild.dj_config] ?? []).includes(name))"
+                                                    :key="playlist"
                                                 >
-                                                    <option :value="pool" x-text="pool"></option>
+                                                    <option :value="playlist" x-text="playlist"></option>
                                                 </template>
                                             </optgroup>
                                         </select>
                                         <small class="hint">
-                                            Leave as "Any" to advance to the next state, or pick any pool to take the
-                                            next segment from.
+                                            Leave as "Any" to advance to the next state, or pick any playlist to take
+                                            the next segment from.
                                         </small>
                                     </div>
                                     <button
@@ -2287,21 +2315,21 @@
                                         >
                                     </div>
                                     <div class="form-group">
-                                        <label class="form-label" for="tts-pool">Pool (Optional)</label>
-                                        <select id="tts-pool" class="form-input" x-model="ttsMessagePool">
-                                            <option value="">No pool</option>
-                                            <template x-for="pool in pools" :key="pool">
-                                                <option :value="pool" x-text="pool"></option>
+                                        <label class="form-label" for="tts-playlist">Playlist (Optional)</label>
+                                        <select id="tts-playlist" class="form-input" x-model="ttsMessagePlaylist">
+                                            <option value="">No playlist</option>
+                                            <template x-for="playlist in playlists" :key="playlist">
+                                                <option :value="playlist" x-text="playlist"></option>
                                             </template>
                                         </select>
                                         <small class="hint">
-                                            The pool's segment defaults set the loop count and announcements.
+                                            The playlist's segment defaults set the loop count and announcements.
                                         </small>
                                     </div>
                                     <div class="form-group">
                                         <label class="form-label" for="tts-encoding">Encoding (Optional)</label>
                                         <select id="tts-encoding" class="form-input" x-model="ttsMessageEncoding">
-                                            <option value="">Pool default</option>
+                                            <option value="">Playlist default</option>
                                             <template x-for="encoding in ttsEncodings" :key="encoding">
                                                 <option :value="encoding" x-text="encoding"></option>
                                             </template>
@@ -2330,7 +2358,7 @@
                                                 x-model.number="ttsMessageLoops"
                                                 min="0"
                                                 step="1"
-                                                placeholder="Pool default"
+                                                placeholder="Playlist default"
                                             >
                                         </div>
                                     </div>

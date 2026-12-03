@@ -18,7 +18,7 @@ export const guildTabs = [
 
 const editors = {
     'dj-configs': 'openDjConfigEditor',
-    pools: 'openPoolEditor',
+    playlists: 'openPlaylistEditor',
     'signal-presets': 'openPresetEditor',
 };
 
@@ -95,10 +95,10 @@ export function router() {
                 return;
             }
             if (previous.view !== 'edit') {
-                this.loadDjConfigPools();
+                this.loadDjConfigPlaylists();
             }
-            if (!this.isSelected('pools', newItem)) {
-                this.poolCreateFor = null;
+            if (!this.isSelected('playlists', newItem)) {
+                this.playlistCreateFor = null;
             }
             if (this.route.kind === 'files') {
                 this.openFileBrowserPage(this.route.name);
@@ -143,7 +143,7 @@ export function router() {
         isConfigExpanded(config) {
             return (
                 this.isSelected('dj-configs', config) ||
-                (this.route.kind === 'pools' && (this.djConfigPools[config] ?? []).includes(this.route.name))
+                (this.route.kind === 'playlists' && (this.djConfigPlaylists[config] ?? []).includes(this.route.name))
             );
         },
     };

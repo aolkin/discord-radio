@@ -66,11 +66,11 @@ const sameRow = (a, b) => Alpine.raw(a) === Alpine.raw(b);
 
 const isIn = (rows, entry) => rows.some((row) => sameRow(row, entry));
 
-export function poolToForm(name, pool) {
+export function playlistToForm(name, playlist) {
     return {
         name,
-        segment_defaults: segmentDefaultsFromServer(pool.segment_defaults),
-        entries: pool.entries.map((entry) => {
+        segment_defaults: segmentDefaultsFromServer(playlist.segment_defaults),
+        entries: playlist.entries.map((entry) => {
             const kind = Object.keys(kinds).find((kindName) => kinds[kindName].identifier in entry);
             return { kind, ...convertObject(kinds[kind].entryFields, entry, fieldFromServer) };
         }),
@@ -122,21 +122,21 @@ function formErrors(form) {
         : ['Give at least one entry a weight above 0'];
 }
 
-const poolEditor = registryEditor({
-    path: '/api/pools',
-    prefix: 'pool',
-    nameInput: 'pool-editor-name',
-    list: 'pools',
-    kind: 'pools',
-    label: 'pool',
-    toForm: poolToForm,
+const playlistEditor = registryEditor({
+    path: '/api/playlists',
+    prefix: 'playlist',
+    nameInput: 'playlist-editor-name',
+    list: 'playlists',
+    kind: 'playlists',
+    label: 'playlist',
+    toForm: playlistToForm,
     toBody,
     blankForm,
     blocks,
     formErrors,
     afterSave(created) {
         if (created) {
-            this.addCreatedPoolToDjConfig(created);
+            this.addCreatedPlaylistToDjConfig(created);
         }
     },
 });
@@ -161,32 +161,32 @@ function ttsFolderChecks(form) {
     return [...new Map(checks.map((check) => [`${check.encoding}\n${check.folder}`, check])).values()];
 }
 
-export function pools() {
+export function playlists() {
     let ttsFolderKey = null;
     let ttsFolderName = null;
     let ttsFolderTimer;
 
     return {
-        ...poolEditor.state(),
-        ...poolEditor.methods,
-        poolTtsFolderWarning: '',
-        poolMode: 'properties',
-        poolExpanded: {},
-        poolSelected: [],
-        poolKinds: kinds,
-        poolWeightField: weight,
+        ...playlistEditor.state(),
+        ...playlistEditor.methods,
+        playlistTtsFolderWarning: '',
+        playlistMode: 'properties',
+        playlistExpanded: {},
+        playlistSelected: [],
+        playlistKinds: kinds,
+        playlistWeightField: weight,
 
-        poolUsers(pool) {
-            return this.djConfigs.filter((config) => this.djConfigPools[config]?.includes(pool));
+        playlistUsers(playlist) {
+            return this.djConfigs.filter((config) => this.djConfigPlaylists[config]?.includes(playlist));
         },
 
-        togglePoolTtsConfig() {
-            toggleTtsConfig(this.poolForm.segment_defaults);
+        togglePlaylistTtsConfig() {
+            toggleTtsConfig(this.playlistForm.segment_defaults);
         },
 
-        watchPoolTtsFolder() {
-            const active = this.route.view === 'edit' && this.route.kind === 'pools' && usesTts(this.poolForm);
-            const checks = active ? ttsFolderChecks(this.poolForm) : [];
+        watchPlaylistTtsFolder() {
+            const active = this.route.view === 'edit' && this.route.kind === 'playlists' && usesTts(this.playlistForm);
+            const checks = active ? ttsFolderChecks(this.playlistForm) : [];
             const key = active ? `${this.route.name}\n${JSON.stringify(checks)}` : null;
             if (key === ttsFolderKey) {
                 return;
@@ -196,7 +196,7 @@ export function pools() {
             ttsFolderName = this.route.name;
             clearTimeout(ttsFolderTimer);
             if (key === null) {
-                this.poolTtsFolderWarning = '';
+                this.playlistTtsFolderWarning = '';
                 return;
             }
             ttsFolderTimer = setTimeout(
@@ -215,29 +215,29 @@ export function pools() {
                         }),
                     );
                     if (key === ttsFolderKey) {
-                        this.poolTtsFolderWarning = warnings.filter(Boolean).join(' ');
+                        this.playlistTtsFolderWarning = warnings.filter(Boolean).join(' ');
                     }
                 },
                 opened ? 0 : ttsFolderDebounceMs,
             );
         },
 
-        poolDefaultBlocks() {
-            return segmentDefaultsBlocks(this.poolForm.segment_defaults, ['segment_defaults']);
+        playlistDefaultBlocks() {
+            return segmentDefaultsBlocks(this.playlistForm.segment_defaults, ['segment_defaults']);
         },
 
-        poolColumn(entry, column) {
+        playlistColumn(entry, column) {
             const { entryFields } = kinds[entry.kind];
             return kinds[entry.kind][column].map((key) => entryFields.find((field) => field.key === key));
         },
 
-        poolPresetOptions(value) {
+        playlistPresetOptions(value) {
             return value === '' || this.presets.includes(value) ? this.presets : [...this.presets, value];
         },
 
-        poolEntryName: entryName,
+        playlistEntryName: entryName,
 
-        pickPoolFile(entry) {
+        pickPlaylistFile(entry) {
             this.openFileBrowser({
                 mode: 'file',
                 prefix: 'tracks/',
@@ -247,13 +247,13 @@ export function pools() {
             });
         },
 
-        pickPoolFiles() {
+        pickPlaylistFiles() {
             this.openFileBrowser({
                 mode: 'files',
                 prefix: 'tracks/',
                 onSelect: (keys) => {
                     for (const key of keys) {
-                        this.poolForm.entries.push({
+                        this.playlistForm.entries.push({
                             kind: 'track',
                             ...blankRow(kinds.track.entryFields),
                             filename: `s3://${key}`,
@@ -263,64 +263,67 @@ export function pools() {
             });
         },
 
-        addPoolEntry(kind) {
-            this.poolForm.entries.push({ kind, ...blankRow(kinds[kind].entryFields) });
-            this.focusWhenShown('.pool-grid-entries tbody:last-of-type .pool-grid-cell input');
+        addPlaylistEntry(kind) {
+            this.playlistForm.entries.push({ kind, ...blankRow(kinds[kind].entryFields) });
+            this.focusWhenShown('.playlist-grid-entries tbody:last-of-type .playlist-grid-cell input');
         },
 
-        movePoolEntry(index, offset) {
+        movePlaylistEntry(index, offset) {
             const target = index + offset;
-            if (target < 0 || target >= this.poolForm.entries.length) {
+            if (target < 0 || target >= this.playlistForm.entries.length) {
                 return;
             }
-            const [entry] = this.poolForm.entries.splice(index, 1);
-            this.poolForm.entries.splice(target, 0, entry);
-            this.poolExpanded = {};
+            const [entry] = this.playlistForm.entries.splice(index, 1);
+            this.playlistForm.entries.splice(target, 0, entry);
+            this.playlistExpanded = {};
         },
 
-        removePoolEntry(index) {
-            this.poolForm.entries.splice(index, 1);
-            this.poolExpanded = {};
+        removePlaylistEntry(index) {
+            this.playlistForm.entries.splice(index, 1);
+            this.playlistExpanded = {};
         },
 
-        poolSelectedRows() {
-            return this.poolForm.entries.filter((entry) => isIn(this.poolSelected, entry));
+        playlistSelectedRows() {
+            return this.playlistForm.entries.filter((entry) => isIn(this.playlistSelected, entry));
         },
 
-        poolAllSelected() {
-            return this.poolForm.entries.length > 0 && this.poolSelectedRows().length === this.poolForm.entries.length;
+        playlistAllSelected() {
+            return (
+                this.playlistForm.entries.length > 0 &&
+                this.playlistSelectedRows().length === this.playlistForm.entries.length
+            );
         },
 
-        togglePoolSelectAll() {
-            this.poolSelected = this.poolAllSelected() ? [] : [...this.poolForm.entries];
+        togglePlaylistSelectAll() {
+            this.playlistSelected = this.playlistAllSelected() ? [] : [...this.playlistForm.entries];
         },
 
-        togglePoolSelected(entry) {
-            this.poolSelected = isIn(this.poolSelected, entry)
-                ? this.poolSelected.filter((row) => !sameRow(row, entry))
-                : [...this.poolSelected, entry];
+        togglePlaylistSelected(entry) {
+            this.playlistSelected = isIn(this.playlistSelected, entry)
+                ? this.playlistSelected.filter((row) => !sameRow(row, entry))
+                : [...this.playlistSelected, entry];
         },
 
-        poolBulkDelete() {
-            const rows = this.poolSelectedRows();
+        playlistBulkDelete() {
+            const rows = this.playlistSelectedRows();
             if (!confirm(`Delete ${rows.length} selected ${rows.length === 1 ? 'entry' : 'entries'}?`)) {
                 return;
             }
-            this.poolForm.entries = this.poolForm.entries.filter((entry) => !isIn(rows, entry));
-            this.poolSelected = [];
-            this.poolExpanded = {};
+            this.playlistForm.entries = this.playlistForm.entries.filter((entry) => !isIn(rows, entry));
+            this.playlistSelected = [];
+            this.playlistExpanded = {};
         },
 
-        poolBulkDuplicate() {
-            const rows = this.poolSelectedRows();
-            this.poolForm.entries = this.poolForm.entries.flatMap((entry) =>
+        playlistBulkDuplicate() {
+            const rows = this.playlistSelectedRows();
+            this.playlistForm.entries = this.playlistForm.entries.flatMap((entry) =>
                 isIn(rows, entry) ? [entry, { ...Alpine.raw(entry) }] : [entry],
             );
-            this.poolExpanded = {};
+            this.playlistExpanded = {};
         },
 
-        poolBulkEqualize() {
-            const rows = this.poolSelectedRows();
+        playlistBulkEqualize() {
+            const rows = this.playlistSelectedRows();
             const total = rows.reduce((sum, row) => sum + (typeof row.weight === 'number' ? row.weight : 0), 0);
             const equal = Math.max(1, Math.round(total / rows.length));
             for (const row of rows) {
