@@ -1,12 +1,9 @@
 {
   "name": "detuned",
+  "sources": [
+    { "kind": "white_noise", "params": {}, "level": 0.333 }
+  ],
   "effects": [
-    {
-      "kind": "white_noise",
-      "params": {
-        "level": 0.333
-      }
-    },
     {
       "kind": "clip",
       "params": {

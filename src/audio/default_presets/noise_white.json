@@ -1,12 +1,9 @@
 {
   "name": "noise_white",
+  "sources": [
+    { "kind": "white_noise", "params": {}, "level": 0.566 }
+  ],
   "effects": [
-    {
-      "kind": "white_noise",
-      "params": {
-        "level": 0.566
-      }
-    },
     {
       "kind": "tremolo",
       "params": {

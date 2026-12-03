@@ -1,4 +1,5 @@
 use crate::audio::dsp::effects::EffectEntry;
+use crate::audio::dsp::sources::SourceEntry;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, garde_error};
 use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
@@ -8,6 +9,10 @@ use std::mem::discriminant;
 pub struct SignalParameters {
     #[garde(skip)]
     pub name: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[garde(dive)]
+    pub sources: Vec<SourceEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[garde(length(max = 16), dive)]
     pub effects: Vec<EffectEntry>,
 }
@@ -75,7 +80,7 @@ pub enum PresetChange {
 
 impl SignalParameters {
     pub fn updated(&self, edits: Vec<EffectEdit>) -> anyhow::Result<(Self, PresetChange)> {
-        let mut effects = self.effects.clone();
+        let mut edited = self.clone();
         let mut params = Some(Vec::new());
         for (position, edit) in edits.into_iter().enumerate() {
             match (&edit.op, &mut params) {
@@ -85,13 +90,9 @@ impl SignalParameters {
                 (EffectOp::SetParams(_), None) => {}
                 _ => params = None,
             }
-            edit.apply(&mut effects)
+            edit.apply(&mut edited.effects)
                 .with_context(|| format!("edit {position}"))?;
         }
-        let edited = Self {
-            name: self.name.clone(),
-            effects,
-        };
         edited.validate()?;
         let change = params
             .map(PresetChange::Params)
