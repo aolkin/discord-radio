@@ -7,6 +7,8 @@ use noise::{
     BrownNoiseState as BrownNoise, PinkNoiseState as PinkNoise, WhiteNoiseState as WhiteNoise,
 };
 use serde::{Deserialize, Serialize};
+use std::iter::Sum;
+use std::ops::{Deref, DerefMut};
 
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, garde::Validate)]
 pub struct SourceEntry {
@@ -17,11 +19,11 @@ pub struct SourceEntry {
     pub level: f32,
 }
 
-trait SampleGenerator {
+pub trait SampleGenerator {
     fn next(&mut self) -> f32;
 }
 
-trait FrameGenerator {
+pub trait FrameGenerator {
     fn next(&mut self) -> [f32; 2];
 }
 
@@ -47,12 +49,12 @@ kinds!(
 );
 
 #[derive(Clone)]
-pub struct SignalSourceStage {
+pub struct SignalSource {
     source: AnySource,
     amplitude: f32,
 }
 
-impl Configurable for SignalSourceStage {
+impl Configurable for SignalSource {
     type Params = SourceEntry;
 
     fn new(entry: &SourceEntry) -> Self {
@@ -68,27 +70,102 @@ impl Configurable for SignalSourceStage {
     }
 }
 
-impl FrameProcessor<()> for SignalSourceStage {
-    fn process_frame(&mut self, _: ()) -> [f32; 2] {
-        if self.amplitude == 0.0 {
-            return [0.0, 0.0];
-        }
+impl FrameGenerator for SignalSource {
+    fn next(&mut self) -> [f32; 2] {
         let [left, right] = self.source.process_frame(());
         [left * self.amplitude, right * self.amplitude]
     }
 }
 
-impl From<&SignalParameters> for Vec<SignalSourceStage> {
+impl From<&SignalParameters> for Vec<SignalSource> {
     fn from(value: &SignalParameters) -> Self {
-        value.sources.iter().map(SignalSourceStage::new).collect()
+        value.sources.iter().map(SignalSource::new).collect()
     }
 }
 
-impl FrameProcessor<()> for Vec<SignalSourceStage> {
-    fn process_frame(&mut self, _: ()) -> [f32; 2] {
-        self.iter_mut().fold([0.0, 0.0], |sum, stage| {
-            let [left, right] = stage.process_frame(());
-            [sum[0] + left, sum[1] + right]
+pub trait FrameSource {
+    fn next_frame(&mut self) -> Frame;
+}
+
+impl<T: FrameGenerator, C: DerefMut<Target = [T]>> FrameSource for C {
+    fn next_frame(&mut self) -> Frame {
+        self.iter_mut().render()
+    }
+}
+
+#[derive(Copy, Clone)]
+pub struct Frame([f32; 2]);
+
+impl Default for Frame {
+    fn default() -> Self {
+        Self([0.0, 0.0])
+    }
+}
+
+impl std::ops::Add for Frame {
+    type Output = Self;
+
+    fn add(self, rhs: Self) -> Self::Output {
+        Frame([self[0] + rhs[0], self[1] + rhs[1]])
+    }
+}
+
+impl std::ops::Add<[f32; 2]> for Frame {
+    type Output = Self;
+
+    fn add(self, rhs: [f32; 2]) -> Self::Output {
+        Frame([self[0] + rhs[0], self[1] + rhs[1]])
+    }
+}
+
+impl std::ops::Mul<f32> for Frame {
+    type Output = Self;
+
+    fn mul(self, rhs: f32) -> Self::Output {
+        Frame([self[0] * rhs, self[1] * rhs])
+    }
+}
+
+impl Deref for Frame {
+    type Target = [f32; 2];
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl From<[f32; 2]> for Frame {
+    fn from(value: [f32; 2]) -> Self {
+        Frame(value)
+    }
+}
+
+impl FrameGenerator for Frame {
+    fn next(&mut self) -> [f32; 2] {
+        self.0
+    }
+}
+
+impl FrameSource for Frame {
+    fn next_frame(&mut self) -> Self {
+        *self
+    }
+}
+
+trait FrameRenderer {
+    fn render(self) -> Frame;
+}
+
+impl<'a, T: FrameGenerator + 'a, I: Iterator<Item = &'a mut T>> FrameRenderer for I {
+    fn render(self) -> Frame {
+        self.fold(Frame::default(), |sum, source| sum + source.next())
+    }
+}
+
+impl<T: FrameSource> Sum<T> for Frame {
+    fn sum<I: Iterator<Item = T>>(iter: I) -> Frame {
+        iter.fold(Frame::default(), |sum, mut source| {
+            sum + source.next_frame()
         })
     }
 }

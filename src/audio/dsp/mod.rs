@@ -7,6 +7,7 @@ pub mod chain;
 pub mod effects;
 pub mod filter;
 pub mod lfo;
+pub mod scaled;
 pub mod sources;
 
 pub trait FrameProcessor<I = [f32; 2]> {

@@ -1,11 +1,11 @@
 use crate::audio::SAMPLE_RATE;
+use crate::audio::dsp::sources::FrameGenerator;
+use crate::audio::helpers::perceptual_level_to_amplitude;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
-
-use crate::audio::helpers::perceptual_level_to_amplitude;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TrackId(u64);
@@ -398,8 +398,10 @@ impl Mixer {
             track.apply_commands();
         }
     }
+}
 
-    pub fn mix_next_frame(&mut self) -> [f32; 2] {
+impl FrameGenerator for Mixer {
+    fn next(&mut self) -> [f32; 2] {
         let mut mixed = [0.0, 0.0];
         let mut finished_tracks = Vec::new();
 
