@@ -21,8 +21,8 @@ export function connection() {
             this.connect();
             this.loadGuildList();
             this.loadPresets();
-            this.loadPools();
-            this.loadDjConfigPools();
+            this.loadPlaylists();
+            this.loadDjConfigPlaylists();
             this.initRouter();
             // Update current time every 500ms for smooth progress bars
             setInterval(() => {
