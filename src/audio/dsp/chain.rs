@@ -40,14 +40,17 @@ impl FrameProcessor for SignalProcessorStage {
 
 impl From<&SignalParameters> for Vec<SignalProcessorStage> {
     fn from(value: &SignalParameters) -> Self {
-        value.effects.iter().map(SignalProcessorStage::new).collect()
+        value
+            .effects
+            .iter()
+            .map(SignalProcessorStage::new)
+            .collect()
     }
 }
 
 impl FrameProcessor for Vec<SignalProcessorStage> {
     fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
-        self
-            .iter_mut()
+        self.iter_mut()
             .fold(frame, |frame, stage| stage.process_frame(frame))
     }
 }

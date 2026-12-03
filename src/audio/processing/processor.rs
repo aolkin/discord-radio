@@ -85,10 +85,7 @@ impl AudioProcessor {
         for outgoing in &mut self.outgoing {
             outgoing.start_gain *= 1.0 - progress;
         }
-        let previous = std::mem::replace(
-            &mut self.dsp_chain,
-            (&to_preset).into(),
-        );
+        let previous = std::mem::replace(&mut self.dsp_chain, (&to_preset).into());
         self.outgoing.push(OutgoingChain {
             chain: previous,
             start_gain: self.live_gain(),
