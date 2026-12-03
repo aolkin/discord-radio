@@ -4,11 +4,7 @@ use std::ops::{Add, AddAssign, Deref, Mul};
 pub struct Frame([f32; 2]);
 
 impl Frame {
-    pub fn new(left: f32, right: f32) -> Self {
-        Self([left, right])
-    }
-
-    pub fn map(self, f: impl FnMut(f32) -> f32) -> Self {
+    pub fn map_samples(self, f: impl FnMut(f32) -> f32) -> Self {
         Self(self.0.map(f))
     }
 }
@@ -40,5 +36,17 @@ impl Deref for Frame {
 
     fn deref(&self) -> &Self::Target {
         &self.0
+    }
+}
+
+impl From<f32> for Frame {
+    fn from(value: f32) -> Self {
+        Self([value; 2])
+    }
+}
+
+impl From<[f32; 2]> for Frame {
+    fn from(value: [f32; 2]) -> Self {
+        Self(value)
     }
 }

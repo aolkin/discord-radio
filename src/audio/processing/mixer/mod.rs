@@ -119,11 +119,14 @@ impl TrackHandle {
     }
 }
 
-pub trait AudioSource: Send + Sync {
-    fn next_frame(&mut self) -> Option<Frame>;
+pub trait Seekable {
     fn seek(&mut self, position: Duration) -> anyhow::Result<()>;
     fn reset(&mut self);
 }
+
+pub trait AudioSource: Send + Sync + Iterator<Item = Frame> + Seekable { }
+
+impl<T: Send + Sync + Iterator<Item = Frame> + Seekable> AudioSource for T {}
 
 enum Keyframe {
     StartFade { target: f32, frames: u64 },
@@ -320,7 +323,7 @@ impl MixerTrack {
         let mut reset_attempts = 0;
 
         loop {
-            match self.source.next_frame() {
+            match self.source.next() {
                 Some(frame) => {
                     self.played_frames.fetch_add(1, Ordering::Relaxed);
                     return Some(frame * self.amplitude);
@@ -429,7 +432,7 @@ impl Mixer {
             self.tracks.remove(&handle);
         }
 
-        mixed = mixed.map(|sample| sample.clamp(-1.0, 1.0));
+        mixed = mixed.map_samples(|sample| sample.clamp(-1.0, 1.0));
 
         mixed
     }

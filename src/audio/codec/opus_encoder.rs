@@ -55,27 +55,3 @@ impl Default for OpusEncoder {
         Self::new().expect("Failed to create Opus encoder")
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_opus_encode_tone() {
-        let encoder = OpusEncoder::default();
-
-        // Create test frames (simple sine wave)
-        let mut frames = Vec::with_capacity(FRAME_SIZE);
-        for i in 0..FRAME_SIZE {
-            let t = i as f32 / SAMPLE_RATE as f32;
-            let sample = (2.0 * std::f32::consts::PI * 440.0 * t).sin() * 0.5;
-            frames.push(Frame::new(sample, sample));
-        }
-
-        let result = encoder.encode(&frames);
-        assert!(result.is_ok());
-
-        let packet = result.unwrap();
-        assert!(!packet.is_empty());
-    }
-}

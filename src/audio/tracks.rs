@@ -1,8 +1,6 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::decoder::SymphoniaSource;
-use crate::audio::processing::mixer::{
-    AudioSource, StopReason, TrackCallback, TrackCommand, TrackHandle, TrackId,
-};
+use crate::audio::processing::mixer::{AudioSource, Seekable, StopReason, TrackCallback, TrackCommand, TrackHandle, TrackId};
 use crate::audio::processing::processor::ProcessorRef;
 use crate::logging::guild_span;
 use crate::state::Data;

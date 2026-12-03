@@ -4,6 +4,7 @@ pub mod effects;
 pub mod filter;
 pub mod frame;
 pub mod lfo;
+pub mod source;
 
 pub trait FrameProcessor {
     fn process_frame(&mut self, frame: Frame) -> Frame;

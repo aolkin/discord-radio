@@ -42,7 +42,7 @@ impl<Source: NoiseSource> Configurable for Noise<Source> {
 impl<Source: NoiseSource> FrameProcessor for Noise<Source> {
     fn process_frame(&mut self, frame: Frame) -> Frame {
         let sample = self.source.next() * self.amplitude;
-        frame + Frame::new(sample, sample)
+        frame + sample.into()
     }
 }
 

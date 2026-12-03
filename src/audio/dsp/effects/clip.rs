@@ -29,7 +29,7 @@ impl Configurable for Clip {
 
 impl FrameProcessor for Clip {
     fn process_frame(&mut self, frame: Frame) -> Frame {
-        frame.map(|sample| soft_clip(sample * self.params.pregain, self.params.threshold))
+        frame.map_samples(|sample| soft_clip(sample * self.params.pregain, self.params.threshold))
     }
 }
 

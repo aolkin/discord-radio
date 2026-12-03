@@ -28,6 +28,6 @@ impl Configurable for Bitcrush {
 impl FrameProcessor for Bitcrush {
     fn process_frame(&mut self, frame: Frame) -> Frame {
         let step_size = 1.0 / 2.0_f32.powi(self.params.bits as i32 - 1);
-        frame.map(|sample| (sample / step_size).round() * step_size)
+        frame.map_samples(|sample| (sample / step_size).round() * step_size)
     }
 }

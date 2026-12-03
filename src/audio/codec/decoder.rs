@@ -1,5 +1,5 @@
 use crate::audio::dsp::frame::Frame;
-use crate::audio::processing::mixer::AudioSource;
+use crate::audio::processing::mixer::{AudioSource, Seekable};
 use anyhow::{Context, bail};
 use std::path::Path;
 use std::time::Duration;
@@ -162,8 +162,12 @@ impl SymphoniaSource {
             return Ok(true);
         }
     }
+}
 
-    fn get_next_source_frame(&mut self) -> Option<Frame> {
+impl Iterator for SymphoniaSource {
+    type Item = Frame;
+
+    fn next(&mut self) -> Option<Frame> {
         // Need to decode if we don't have a buffer or have consumed current buffer
         let needs_decode = self.current_frame_idx >= self.sample_buf.len() / self.channels;
 
@@ -188,11 +192,11 @@ impl SymphoniaSource {
 
         let frame = if channels == 1 {
             let mono = samples[self.current_frame_idx];
-            Frame::new(mono, mono)
+            mono.into()
         } else if channels >= 2 {
             let left = samples[self.current_frame_idx * channels];
             let right = samples[self.current_frame_idx * channels + 1];
-            Frame::new(left, right)
+            (left, right).into()
         } else {
             tracing::error!("Unexpected channel count: {}", channels);
             return None;
@@ -203,11 +207,7 @@ impl SymphoniaSource {
     }
 }
 
-impl AudioSource for SymphoniaSource {
-    fn next_frame(&mut self) -> Option<Frame> {
-        self.get_next_source_frame()
-    }
-
+impl Seekable for SymphoniaSource {
     fn seek(&mut self, position: Duration) -> anyhow::Result<()> {
         let time = Time::try_from_secs_f64(position.as_secs_f64())
             .context("Seek position out of range")?;
@@ -317,17 +317,17 @@ mod tests {
         let mut source = SymphoniaSource::from_file(&path, RATE).unwrap();
 
         let mut count = 0;
-        while source.next_frame().is_some() {
+        while source.next().is_some() {
             count += 1;
         }
         assert_eq!(count, frames);
 
         source.reset();
-        assert_eq!(source.next_frame(), Some(Frame::default()));
+        assert_eq!(source.next(), Some(Frame::default()));
 
         source.seek(Duration::from_millis(50)).unwrap();
         let mut remaining = 0;
-        while source.next_frame().is_some() {
+        while source.next().is_some() {
             remaining += 1;
         }
         assert!((frames - 2400..frames).contains(&remaining));
