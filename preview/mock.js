@@ -11,7 +11,7 @@
             'noise_brown',
             'noise_white',
         ],
-        pools: ['noise', 'tts', 'track'],
+        playlists: ['noise', 'tts', 'track'],
         'dj-configs': ['default', 'quiet'],
     };
     const defaultPresets = new Set(registries['signal-presets']);
@@ -357,7 +357,7 @@
             return ok();
         }),
         guildRoute('POST', 'dj/advance',({ body }) => {
-            setMode(modes.includes(body.pool) ? body.pool : nextMode(store.radio.mode));
+            setMode(modes.includes(body.playlist) ? body.playlist : nextMode(store.radio.mode));
             return ok();
         }),
         guildRoute('POST', 'dj/idle', ({ body }) => {
@@ -419,18 +419,18 @@
                 const folderUsed = (defaults) =>
                     Object.values(defaults?.tts_config?.audio_folders ?? {}).some(inFolder);
                 const references = [
-                    ...Object.values(store.registries.pools)
+                    ...Object.values(store.registries.playlists)
                         .filter(
-                            (pool) =>
-                                folderUsed(pool.segment_defaults) ||
-                                pool.entries.some(
+                            (playlist) =>
+                                folderUsed(playlist.segment_defaults) ||
+                                playlist.entries.some(
                                     (entry) => entry.filename === `s3://${key}` || inFolder(entry.audio_folder),
                                 ),
                         )
-                        .map((pool) => `pool "${pool.name}"`),
+                        .map((playlist) => `playlist "${playlist.name}"`),
                     ...Object.values(store.registries['dj-configs'])
                         .filter((config) =>
-                            Object.values(config.pools).some((pool) => folderUsed(pool.segment_defaults)),
+                            Object.values(config.playlists).some((playlist) => folderUsed(playlist.segment_defaults)),
                         )
                         .map((config) => `DJ config "${config.name}"`),
                 ];
