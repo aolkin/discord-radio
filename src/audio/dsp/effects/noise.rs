@@ -1,4 +1,4 @@
-use crate::audio::dsp::{Effect, FrameProcessor};
+use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::helpers::perceptual_level_to_amplitude;
 use rand::{RngExt, rngs::SmallRng};
 use serde::{Deserialize, Serialize};
@@ -23,7 +23,7 @@ pub type WhiteNoise = Noise<WhiteNoiseState>;
 pub type PinkNoise = Noise<PinkNoiseState>;
 pub type BrownNoise = Noise<BrownNoiseState>;
 
-impl<Source: NoiseSource> Effect for Noise<Source> {
+impl<Source: NoiseSource> Configurable for Noise<Source> {
     type Params = NoiseParams;
 
     fn new(params: &NoiseParams) -> Self {

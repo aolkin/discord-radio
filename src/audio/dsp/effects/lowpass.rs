@@ -1,5 +1,5 @@
 use crate::audio::dsp::filter::{FILTER_HZ, StereoFilter};
-use crate::audio::dsp::{Effect, FrameProcessor};
+use crate::audio::dsp::{Configurable, FrameProcessor};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
@@ -13,7 +13,7 @@ pub struct Lowpass {
     filter: StereoFilter,
 }
 
-impl Effect for Lowpass {
+impl Configurable for Lowpass {
     type Params = LowpassParams;
 
     fn new(params: &LowpassParams) -> Self {

@@ -1,4 +1,4 @@
-use crate::audio::dsp::{Effect, FrameProcessor};
+use crate::audio::dsp::{Configurable, FrameProcessor};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
@@ -12,7 +12,7 @@ pub struct Bitcrush {
     params: BitcrushParams,
 }
 
-impl Effect for Bitcrush {
+impl Configurable for Bitcrush {
     type Params = BitcrushParams;
 
     fn new(params: &BitcrushParams) -> Self {

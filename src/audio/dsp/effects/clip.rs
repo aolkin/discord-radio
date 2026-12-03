@@ -1,4 +1,4 @@
-use crate::audio::dsp::{Effect, FrameProcessor};
+use crate::audio::dsp::{Configurable, FrameProcessor};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
@@ -14,7 +14,7 @@ pub struct Clip {
     params: ClipParams,
 }
 
-impl Effect for Clip {
+impl Configurable for Clip {
     type Params = ClipParams;
 
     fn new(params: &ClipParams) -> Self {

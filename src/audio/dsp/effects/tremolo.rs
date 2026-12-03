@@ -1,5 +1,5 @@
 use crate::audio::dsp::lfo::LFO;
-use crate::audio::dsp::{Effect, FrameProcessor};
+use crate::audio::dsp::{Configurable, FrameProcessor};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
@@ -18,7 +18,7 @@ pub struct Tremolo {
     depth: f32,
 }
 
-impl Effect for Tremolo {
+impl Configurable for Tremolo {
     type Params = TremoloParams;
 
     fn new(params: &TremoloParams) -> Self {
