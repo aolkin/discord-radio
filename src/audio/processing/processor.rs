@@ -1,7 +1,7 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::opus_encoder::OpusEncoder;
-use crate::audio::dsp::FrameProcessor;
-use crate::audio::dsp::chain::RadioEffectChain;
+use crate::audio::dsp::chain::SignalProcessorStage;
+use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::presets::{EffectEdit, PresetChange, SignalParameters};
 use crate::audio::processing::mixer::{AudioSource, Mixer, TrackCommand, TrackHandle};
 use crate::logging::LogThrottle;
@@ -17,7 +17,7 @@ const WARN_INTERVAL: Duration = Duration::from_secs(5);
 const CHANNEL_CAPACITY: usize = 16; // Buffer up to 16 chunks (320ms at 20ms per chunk)
 
 struct OutgoingChain {
-    chain: RadioEffectChain,
+    chain: Vec<SignalProcessorStage>,
     start_gain: f32,
 }
 
@@ -25,7 +25,7 @@ pub type ProcessorRef = Arc<RwLock<AudioProcessor>>;
 
 pub struct AudioProcessor {
     mixer: Mixer,
-    dsp_chain: RadioEffectChain,
+    dsp_chain: Vec<SignalProcessorStage>,
     outgoing: Vec<OutgoingChain>,
     live_start_gain: f32,
     fade_total_frames: u32,
@@ -42,7 +42,7 @@ pub struct AudioProcessor {
 impl AudioProcessor {
     pub fn new(initial_preset: SignalParameters) -> Self {
         let mixer = Mixer::new();
-        let dsp_chain = RadioEffectChain::new(&initial_preset.effects);
+        let dsp_chain = (&initial_preset).into();
         let opus_encoder = OpusEncoder::default();
 
         Self {
@@ -85,10 +85,7 @@ impl AudioProcessor {
         for outgoing in &mut self.outgoing {
             outgoing.start_gain *= 1.0 - progress;
         }
-        let previous = std::mem::replace(
-            &mut self.dsp_chain,
-            RadioEffectChain::new(&to_preset.effects),
-        );
+        let previous = std::mem::replace(&mut self.dsp_chain, (&to_preset).into());
         self.outgoing.push(OutgoingChain {
             chain: previous,
             start_gain: self.live_gain(),
@@ -125,7 +122,7 @@ impl AudioProcessor {
             PresetChange::Structure => self.start_preset_transition(preset, LIVE_EDIT_FADE_MS),
             PresetChange::Params(updates) => {
                 for (index, params) in updates {
-                    self.dsp_chain.update(index, &params);
+                    self.dsp_chain[index].update(&params);
                 }
                 self.current_preset = preset;
             }

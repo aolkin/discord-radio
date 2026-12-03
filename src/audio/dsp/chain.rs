@@ -1,14 +1,17 @@
-use crate::audio::dsp::FrameProcessor;
 use crate::audio::dsp::effects::AnyProcessor;
 use crate::audio::dsp::effects::EffectEntry;
+use crate::audio::dsp::{Configurable, FrameProcessor};
+use crate::audio::presets::SignalParameters;
 
 #[derive(Clone)]
-struct Stage {
+pub struct SignalProcessorStage {
     processor: AnyProcessor,
     mix: f32,
 }
 
-impl Stage {
+impl Configurable for SignalProcessorStage {
+    type Params = EffectEntry;
+
     fn new(entry: &EffectEntry) -> Self {
         Self {
             processor: AnyProcessor::new(&entry.params),
@@ -20,7 +23,9 @@ impl Stage {
         self.processor.update(&entry.params);
         self.mix = entry.mix;
     }
+}
 
+impl FrameProcessor for SignalProcessorStage {
     fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
         let wet = self.processor.process_frame(frame);
         if self.mix == 1.0 {
@@ -33,27 +38,19 @@ impl Stage {
     }
 }
 
-#[derive(Clone)]
-pub struct RadioEffectChain {
-    stages: Vec<Stage>,
-}
-
-impl RadioEffectChain {
-    pub fn new(effects: &[EffectEntry]) -> Self {
-        Self {
-            stages: effects.iter().map(Stage::new).collect(),
-        }
-    }
-
-    pub fn update(&mut self, index: usize, entry: &EffectEntry) {
-        self.stages[index].update(entry);
+impl From<&SignalParameters> for Vec<SignalProcessorStage> {
+    fn from(value: &SignalParameters) -> Self {
+        value
+            .effects
+            .iter()
+            .map(SignalProcessorStage::new)
+            .collect()
     }
 }
 
-impl FrameProcessor for RadioEffectChain {
+impl FrameProcessor for Vec<SignalProcessorStage> {
     fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
-        self.stages
-            .iter_mut()
+        self.iter_mut()
             .fold(frame, |frame, stage| stage.process_frame(frame))
     }
 }
