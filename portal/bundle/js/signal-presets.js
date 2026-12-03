@@ -19,9 +19,9 @@ const presetEditor = registryEditor({
     list: 'presets',
     kind,
     label: 'signal preset',
-    toForm: (name, preset) => ({ name, effects: clone(preset.effects) }),
-    toBody: (form) => ({ effects: clone(form.effects) }),
-    blankForm: () => ({ name: '', effects: [] }),
+    toForm: (name, preset) => ({ name, sources: clone(preset.sources ?? []), effects: clone(preset.effects ?? []) }),
+    toBody: (form) => ({ sources: clone(form.sources), effects: clone(form.effects) }),
+    blankForm: () => ({ name: '', sources: [], effects: [] }),
 });
 
 export function signalPresets() {
@@ -43,7 +43,7 @@ export function signalPresets() {
         syncLive(effects) {
             const sent = {};
             for (const guild of this.presetChain().liveGuilds) {
-                const before = this.liveSent[guild.guild_id] ?? guild.signal_preset.parameters.effects;
+                const before = this.liveSent[guild.guild_id] ?? guild.signal_preset.parameters.effects ?? [];
                 const edits = liveEdits(before, effects);
                 const delivered = edits.length === 0 || this.sendLiveEdits(guild.guild_id, edits);
                 sent[guild.guild_id] = delivered ? clone(effects) : before;

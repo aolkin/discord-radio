@@ -1,6 +1,8 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::opus_encoder::OpusEncoder;
 use crate::audio::dsp::chain::SignalProcessorStage;
+use crate::audio::dsp::scaled::{Scalable, Scaled};
+use crate::audio::dsp::sources::{Frame, FrameGenerator, FrameSource, SignalSource};
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::presets::{EffectEdit, PresetChange, SignalParameters};
 use crate::audio::processing::mixer::{AudioSource, Mixer, TrackCommand, TrackHandle};
@@ -17,8 +19,25 @@ const WARN_INTERVAL: Duration = Duration::from_secs(5);
 const CHANNEL_CAPACITY: usize = 16; // Buffer up to 16 chunks (320ms at 20ms per chunk)
 
 struct OutgoingChain {
-    chain: Vec<SignalProcessorStage>,
+    processors: Vec<SignalProcessorStage>,
+    sources: Vec<SignalSource>,
     start_gain: f32,
+}
+
+impl OutgoingChain {
+    fn gain(&self, progress: f32) -> f32 {
+        self.start_gain * (1.0 - progress)
+    }
+
+    pub fn processors_at(&mut self, progress: f32) -> Scaled<'_, Vec<SignalProcessorStage>> {
+        let gain = self.gain(progress);
+        self.processors.scale(gain)
+    }
+
+    pub fn sources_at(&mut self, progress: f32) -> Scaled<'_, Vec<SignalSource>> {
+        let gain = self.gain(progress);
+        self.sources.scale(gain)
+    }
 }
 
 pub type ProcessorRef = Arc<RwLock<AudioProcessor>>;
@@ -26,6 +45,7 @@ pub type ProcessorRef = Arc<RwLock<AudioProcessor>>;
 pub struct AudioProcessor {
     mixer: Mixer,
     dsp_chain: Vec<SignalProcessorStage>,
+    sources: Vec<SignalSource>,
     outgoing: Vec<OutgoingChain>,
     live_start_gain: f32,
     fade_total_frames: u32,
@@ -48,6 +68,7 @@ impl AudioProcessor {
         Self {
             mixer,
             dsp_chain,
+            sources: (&initial_preset).into(),
             outgoing: Vec::new(),
             live_start_gain: 1.0,
             fade_total_frames: 1,
@@ -86,8 +107,10 @@ impl AudioProcessor {
             outgoing.start_gain *= 1.0 - progress;
         }
         let previous = std::mem::replace(&mut self.dsp_chain, (&to_preset).into());
+        let previous_sources = std::mem::replace(&mut self.sources, (&to_preset).into());
         self.outgoing.push(OutgoingChain {
-            chain: previous,
+            processors: previous,
+            sources: previous_sources,
             start_gain: self.live_gain(),
         });
         self.current_preset = to_preset;
@@ -135,22 +158,34 @@ impl AudioProcessor {
         !self.outgoing.is_empty()
     }
 
-    fn mix_frame(&mut self, input: [f32; 2]) -> [f32; 2] {
-        let live = self.dsp_chain.process_frame(input);
+    fn next_frame(&mut self) -> [f32; 2] {
+        let progress = self.fade_progress();
+        let live_gain = self.live_gain();
+
+        let mixed = self.mixer.next().into();
+        let live = self.sources.scale(live_gain).next_frame();
+        let outgoing: Frame = self
+            .outgoing
+            .iter_mut()
+            .map(|outgoing| outgoing.sources_at(progress))
+            .sum();
+        let input: Frame = [mixed, live, outgoing].into_iter().sum();
+
+        let live = self.dsp_chain.process_frame(*input);
         if self.outgoing.is_empty() {
             return live;
         }
+        let live: Frame = live.into();
 
         self.fade_elapsed_frames += 1;
-        let progress = self.fade_progress();
-        let live_gain = self.live_gain();
-        let mut mixed = [live[0] * live_gain, live[1] * live_gain];
-        for outgoing in &mut self.outgoing {
-            let gain = outgoing.start_gain * (1.0 - progress);
-            let frame = outgoing.chain.process_frame(input);
-            mixed[0] += frame[0] * gain;
-            mixed[1] += frame[1] * gain;
-        }
+
+        let mixed = live * live_gain;
+        let outgoing: Frame = self
+            .outgoing
+            .iter_mut()
+            .map(|outgoing| Frame::from(outgoing.processors_at(progress).process_frame(*input)))
+            .sum();
+        let mixed = *(mixed + outgoing);
 
         if self.fade_elapsed_frames == self.fade_total_frames {
             self.outgoing.clear();
@@ -167,8 +202,7 @@ impl AudioProcessor {
         self.mixer.drain_commands();
 
         for frame in buffer.iter_mut() {
-            let mixed = self.mixer.mix_next_frame();
-            *frame = self.mix_frame(mixed);
+            *frame = self.next_frame();
         }
 
         // Track total frames processed (stereo frames, not individual samples)

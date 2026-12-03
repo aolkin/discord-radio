@@ -2,6 +2,7 @@ use crate::audio::dsp::effects::AnyProcessor;
 use crate::audio::dsp::effects::EffectEntry;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::presets::SignalParameters;
+use std::ops::DerefMut;
 
 #[derive(Clone)]
 pub struct SignalProcessorStage {
@@ -48,7 +49,7 @@ impl From<&SignalParameters> for Vec<SignalProcessorStage> {
     }
 }
 
-impl FrameProcessor for Vec<SignalProcessorStage> {
+impl<T: FrameProcessor, C: DerefMut<Target = [T]>> FrameProcessor for C {
     fn process_frame(&mut self, frame: [f32; 2]) -> [f32; 2] {
         self.iter_mut()
             .fold(frame, |frame, stage| stage.process_frame(frame))
