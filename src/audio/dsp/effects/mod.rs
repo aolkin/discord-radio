@@ -6,7 +6,7 @@ pub mod lowpass;
 pub mod noise;
 pub mod tremolo;
 
-use crate::audio::dsp::{Effect, FrameProcessor};
+use crate::audio::dsp::{Configurable, FrameProcessor};
 use bitcrush::{Bitcrush, BitcrushParams};
 use clip::{Clip, ClipParams};
 use dropout::{Dropout, DropoutParams};

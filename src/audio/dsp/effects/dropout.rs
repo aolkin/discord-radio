@@ -1,5 +1,5 @@
 use crate::audio::SAMPLE_RATE;
-use crate::audio::dsp::{Effect, FrameProcessor};
+use crate::audio::dsp::{Configurable, FrameProcessor};
 use rand::{RngExt, rngs::SmallRng};
 use serde::{Deserialize, Serialize};
 
@@ -51,7 +51,7 @@ impl Dropout {
     }
 }
 
-impl Effect for Dropout {
+impl Configurable for Dropout {
     type Params = DropoutParams;
 
     fn new(params: &DropoutParams) -> Self {
