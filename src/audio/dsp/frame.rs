@@ -1,9 +1,13 @@
-use std::ops::{Add, AddAssign, Deref, Mul};
+use std::ops::{Add, AddAssign, Index, Mul};
 
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
 pub struct Frame([f32; 2]);
 
 impl Frame {
+    pub fn mono(sample: f32) -> Self {
+        Self([sample; 2])
+    }
+
     pub fn map_samples(self, f: impl FnMut(f32) -> f32) -> Self {
         Self(self.0.map(f))
     }
@@ -31,17 +35,11 @@ impl Mul<f32> for Frame {
     }
 }
 
-impl Deref for Frame {
-    type Target = [f32; 2];
+impl Index<usize> for Frame {
+    type Output = f32;
 
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl From<f32> for Frame {
-    fn from(value: f32) -> Self {
-        Self([value; 2])
+    fn index(&self, index: usize) -> &f32 {
+        &self.0[index]
     }
 }
 

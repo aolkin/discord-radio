@@ -1,5 +1,5 @@
 use crate::audio::dsp::frame::Frame;
-use crate::audio::processing::mixer::{AudioSource, Seekable};
+use crate::audio::processing::mixer::Seekable;
 use anyhow::{Context, bail};
 use std::path::Path;
 use std::time::Duration;
@@ -192,7 +192,7 @@ impl Iterator for SymphoniaSource {
 
         let frame = if channels == 1 {
             let mono = samples[self.current_frame_idx];
-            mono.into()
+            Frame::mono(mono)
         } else if channels >= 2 {
             let left = samples[self.current_frame_idx * channels];
             let right = samples[self.current_frame_idx * channels + 1];

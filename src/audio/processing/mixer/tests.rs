@@ -7,7 +7,7 @@ impl Iterator for Constant {
     type Item = Frame;
 
     fn next(&mut self) -> Option<Frame> {
-        Some(1.0.into())
+        Some(Frame::mono(1.0))
     }
 }
 
