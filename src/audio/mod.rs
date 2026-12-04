@@ -8,6 +8,7 @@ pub mod helpers;
 pub mod multitrack;
 pub mod presets;
 pub mod processor;
+pub mod ramp;
 pub mod sources;
 
 pub const SAMPLE_RATE: u32 = 48000;

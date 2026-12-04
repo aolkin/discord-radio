@@ -1,5 +1,6 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::frame::Frame;
+use crate::audio::ramp::Ramp;
 use crate::audio::sources::AudioSource;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -119,19 +120,10 @@ struct Stop {
     end: u64,
 }
 
-/// Moves a track's user volume linearly from `from` to `target` over
-/// `frames`, starting at played frame `start`.
-struct VolumeRamp {
-    from: f32,
-    to: f32,
-    start: u64,
-    end: u64,
-}
-
 impl Stop {
-    fn matches_ramp(&self, ramp: &Option<VolumeRamp>) -> bool {
+    fn matches_ramp(&self, ramp: &Option<Ramp>) -> bool {
         ramp.as_ref()
-            .is_some_and(|ramp| ramp.to == 0.0 && ramp.end == self.end)
+            .is_some_and(|ramp| ramp.target() == 0.0 && ramp.end() == self.end)
     }
 }
 
@@ -145,8 +137,8 @@ struct Automation {
     keyframes: BTreeMap<(u64, u64), Keyframe>,
     next_keyframe_id: u64,
     stop: Option<Stop>,
-    ramp: Option<VolumeRamp>,
     stop_triggers: Vec<TrackCallback<StopReason>>,
+    ramp: Option<Ramp>,
 }
 
 impl Automation {
@@ -214,12 +206,7 @@ impl Automation {
             match entry.remove() {
                 Keyframe::StartFade { target, frames } => {
                     if self.active_stop().is_none() {
-                        self.ramp = Some(VolumeRamp {
-                            from: self.volume,
-                            to: target,
-                            start: played_frames,
-                            end: played_frames + frames,
-                        });
+                        self.ramp = Some(Ramp::new(self.volume, target, played_frames, frames));
                     }
                 }
                 Keyframe::Trigger(callback) => {
@@ -230,25 +217,21 @@ impl Automation {
         if let Some(stop) = self.active_stop()
             && !stop.matches_ramp(&self.ramp)
         {
-            self.ramp = Some(VolumeRamp {
-                from: self.volume,
-                to: 0.0,
-                start: stop.start,
-                end: stop.end,
-            });
+            self.ramp = Some(Ramp::new(
+                self.volume,
+                0.0,
+                stop.start,
+                stop.end - stop.start,
+            ));
         }
     }
 
     fn update_amplitude(&mut self) {
         let played_frames = self.played_frames();
         if let Some(ramp) = &self.ramp {
-            if played_frames >= ramp.end {
-                self.volume = ramp.to;
+            self.volume = ramp.value_at(played_frames);
+            if ramp.is_done(played_frames) {
                 self.ramp = None;
-            } else {
-                let elapsed = played_frames.saturating_sub(ramp.start);
-                let progress = elapsed as f32 / (ramp.end - ramp.start) as f32;
-                self.volume = ramp.from + (ramp.to - ramp.from) * progress;
             }
             self.amplitude = perceptual_level_to_amplitude(self.volume);
         }
