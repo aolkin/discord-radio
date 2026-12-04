@@ -5,9 +5,9 @@ pub mod dsp;
 pub mod duration;
 pub mod frame;
 pub mod helpers;
+pub mod mixer;
 pub mod multitrack;
 pub mod presets;
-pub mod processing;
 pub mod processor;
 pub mod sources;
 

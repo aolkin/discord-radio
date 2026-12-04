@@ -3,9 +3,10 @@ use crate::audio::codec::opus_encoder::OpusEncoder;
 use crate::audio::dsp::chain::SignalProcessorStage;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::frame::Frame;
+use crate::audio::mixer::{self, clamp};
 use crate::audio::presets::{EffectEdit, PresetChange, SignalParameters};
-use crate::audio::processing::mixer::{Mixer, TrackCommand, TrackHandle, clamp};
 use crate::audio::sources::AudioSource;
+use crate::audio::sources::track::{Track, TrackCommand, TrackHandle};
 use crate::logging::LogThrottle;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -26,7 +27,7 @@ struct OutgoingChain {
 pub type ProcessorRef = Arc<RwLock<AudioProcessor>>;
 
 pub struct AudioProcessor {
-    mixer: Mixer,
+    tracks: Vec<Track>,
     dsp_chain: Vec<SignalProcessorStage>,
     outgoing: Vec<OutgoingChain>,
     live_start_gain: f32,
@@ -43,12 +44,11 @@ pub struct AudioProcessor {
 
 impl AudioProcessor {
     pub fn new(initial_preset: SignalParameters) -> Self {
-        let mixer = Mixer::new();
         let dsp_chain = (&initial_preset).into();
         let opus_encoder = OpusEncoder::default();
 
         Self {
-            mixer,
+            tracks: Vec::new(),
             dsp_chain,
             outgoing: Vec::new(),
             live_start_gain: 1.0,
@@ -70,7 +70,9 @@ impl AudioProcessor {
         volume: f32,
         commands: Vec<TrackCommand>,
     ) -> TrackHandle {
-        self.mixer.add_track(source, volume, commands)
+        let (track, handle) = Track::new(source, volume, commands);
+        self.tracks.push(track);
+        handle
     }
 
     pub fn stream_opus(&self) -> Receiver<Vec<u8>> {
@@ -164,10 +166,12 @@ impl AudioProcessor {
 
         let mut buffer = vec![Frame::default(); FRAME_SIZE];
 
-        self.mixer.drain_commands();
+        for track in &mut self.tracks {
+            track.apply_commands();
+        }
 
         for frame in buffer.iter_mut() {
-            let mixed = self.mixer.mix_next_frame();
+            let mixed = mixer::mix(&mut self.tracks);
             *frame = clamp(self.mix_frame(mixed));
         }
 

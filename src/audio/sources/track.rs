@@ -1,14 +1,11 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::frame::Frame;
 use crate::audio::sources::AudioSource;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::audio::helpers::perceptual_level_to_amplitude;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct TrackId(u64);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StopReason {
@@ -49,7 +46,7 @@ impl<T> TrackCallback<T> {
     }
 }
 
-/// An edit to a track, sent with [`TrackHandle::send`]. The mixer applies
+/// An edit to a track, sent with [`TrackHandle::send`]. The processor applies
 /// edits at the start of its next chunk, in the order they were sent.
 pub enum TrackCommand {
     /// * `volume` - User-facing volume (0.0-2.0). This is converted to amplitude using
@@ -65,7 +62,7 @@ pub enum TrackCommand {
     },
     SetLoops(bool),
     /// Sets the track's stop, replacing any earlier one. Once the track has
-    /// played for `at` (frames the mixer has output for it, across loops;
+    /// played for `at` (frames the processor has output for it, across loops;
     /// `None` means now), it ramps linearly to silence over `fade`, then
     /// stops, overwriting any in-progress volume ramp at the time.
     Stop {
@@ -73,7 +70,7 @@ pub enum TrackCommand {
         at: Option<Duration>,
     },
     /// Runs `callback` once the track has played for `at` (see [`Self::Stop`]).
-    /// It runs inside the mixer's render path while the processor lock is
+    /// It runs inside the processor's render path while the processor lock is
     /// held, so it must not block. It is dropped without running if the track
     /// ends first.
     AddTrigger {
@@ -81,17 +78,22 @@ pub enum TrackCommand {
         callback: TrackCallback<()>,
     },
     /// Runs the callback with the reason the track ends. It runs inside the
-    /// mixer's render path while the processor lock is held, so it must not
+    /// processor's render path while the processor lock is held, so it must not
     /// block. It is dropped without running if the track is lost without a
     /// reason.
     AddStopTrigger(TrackCallback<StopReason>),
 }
 
-/// A track added to the mixer.
+/// Sends edits to a track.
 #[derive(Clone, Debug)]
 pub struct TrackHandle {
-    pub id: TrackId,
     commands: mpsc::Sender<TrackCommand>,
+}
+
+impl PartialEq for TrackHandle {
+    fn eq(&self, other: &Self) -> bool {
+        self.commands.same_channel(&other.commands)
+    }
 }
 
 impl TrackHandle {
@@ -134,77 +136,37 @@ impl Stop {
     }
 }
 
-pub struct MixerTrack {
-    source: Box<dyn AudioSource>,
+struct Schedule {
     /// User-facing volume (0.0-2.0).
     volume: f32,
     amplitude: f32,
-    played_frames: u64,
     /// Keyed by the played frame at which the keyframe applies, then by the
     /// order the keyframes were added.
     keyframes: BTreeMap<(u64, u64), Keyframe>,
     next_keyframe_id: u64,
     stop: Option<Stop>,
     ramp: Option<VolumeRamp>,
-    loops: bool,
-    commands: mpsc::Receiver<TrackCommand>,
-    stop_triggers: Vec<TrackCallback<StopReason>>,
 }
 
-impl MixerTrack {
-    fn new(
-        source: Box<dyn AudioSource>,
-        volume: f32,
-        commands: mpsc::Receiver<TrackCommand>,
-    ) -> Self {
+impl Schedule {
+    fn new(volume: f32) -> Self {
         Self {
-            source,
             volume,
             amplitude: perceptual_level_to_amplitude(volume),
-            played_frames: 0,
             keyframes: BTreeMap::new(),
             next_keyframe_id: 0,
             stop: None,
             ramp: None,
-            loops: false,
-            commands,
-            stop_triggers: Vec::new(),
         }
     }
 
-    fn apply_commands(&mut self) {
-        while let Ok(command) = self.commands.try_recv() {
-            self.apply(command);
-        }
+    fn add_keyframe(&mut self, frame: u64, keyframe: Keyframe) {
+        self.keyframes
+            .insert((frame, self.next_keyframe_id), keyframe);
+        self.next_keyframe_id += 1;
     }
 
-    fn apply(&mut self, command: TrackCommand) {
-        let frames =
-            |duration: Duration| (duration.as_secs_f64() * f64::from(SAMPLE_RATE)).round() as u64;
-        match command {
-            TrackCommand::SetVolume { volume, fade, at } => self.add_keyframe(
-                self.start_frame(at.map(frames)),
-                Keyframe::StartFade {
-                    target: volume,
-                    frames: frames(fade),
-                },
-            ),
-            TrackCommand::SetLoops(loops) => self.loops = loops,
-            TrackCommand::Stop { fade, at } => self.stop(frames(fade), at.map(frames)),
-            TrackCommand::AddTrigger { at, callback } => {
-                self.add_keyframe(frames(at), Keyframe::Trigger(callback))
-            }
-            TrackCommand::AddStopTrigger(callback) => self.stop_triggers.push(callback),
-        }
-    }
-
-    fn start_frame(&self, at: Option<u64>) -> u64 {
-        let played_frames = self.played_frames;
-        at.map_or(played_frames, |at| at.max(played_frames))
-    }
-
-    fn stop(&mut self, fade: u64, at: Option<u64>) {
-        let start = self.start_frame(at);
+    fn set_stop(&mut self, start: u64, fade: u64) {
         let new_stop = Stop {
             start,
             end: start + fade,
@@ -218,34 +180,25 @@ impl MixerTrack {
         }
     }
 
-    /// Only the first call has an effect.
-    fn end(&mut self, reason: StopReason) {
-        for callback in self.stop_triggers.drain(..) {
-            callback.trigger(reason);
-        }
-    }
-
-    fn add_keyframe(&mut self, frame: u64, keyframe: Keyframe) {
-        self.keyframes
-            .insert((frame, self.next_keyframe_id), keyframe);
-        self.next_keyframe_id += 1;
-    }
-
-    fn active_stop(&self) -> Option<&Stop> {
+    fn active_stop(&self, played_frames: u64) -> Option<&Stop> {
         self.stop
             .as_ref()
-            .filter(|stop| self.played_frames >= stop.start)
+            .filter(|stop| played_frames >= stop.start)
+    }
+
+    fn stop_reached(&self, played_frames: u64) -> bool {
+        self.active_stop(played_frames)
+            .is_some_and(|stop| played_frames >= stop.end)
     }
 
     /// Skips `StartFade` keyframes while the stop's fade runs.
-    fn apply_due_keyframes(&mut self) {
-        let played_frames = self.played_frames;
+    fn apply_due_keyframes(&mut self, played_frames: u64) {
         while let Some(entry) = self.keyframes.first_entry()
             && entry.key().0 <= played_frames
         {
             match entry.remove() {
                 Keyframe::StartFade { target, frames } => {
-                    if self.active_stop().is_none() {
+                    if self.active_stop(played_frames).is_none() {
                         self.ramp = Some(VolumeRamp {
                             from: self.volume,
                             to: target,
@@ -259,7 +212,7 @@ impl MixerTrack {
                 }
             }
         }
-        if let Some(stop) = self.active_stop()
+        if let Some(stop) = self.active_stop(played_frames)
             && !stop.matches_ramp(&self.ramp)
         {
             self.ramp = Some(VolumeRamp {
@@ -271,8 +224,7 @@ impl MixerTrack {
         }
     }
 
-    fn update_amplitude(&mut self) {
-        let played_frames = self.played_frames;
+    fn update_amplitude(&mut self, played_frames: u64) {
         if let Some(ramp) = &self.ramp {
             if played_frames >= ramp.end {
                 self.volume = ramp.to;
@@ -287,19 +239,95 @@ impl MixerTrack {
     }
 }
 
-impl Iterator for MixerTrack {
+pub struct Track {
+    source: Box<dyn AudioSource>,
+    loops: bool,
+    played_frames: u64,
+    schedule: Schedule,
+    commands: mpsc::Receiver<TrackCommand>,
+    stop_triggers: Vec<TrackCallback<StopReason>>,
+}
+
+impl Track {
+    /// Applies `commands` in order before the track plays.
+    pub fn new(
+        source: Box<dyn AudioSource>,
+        volume: f32,
+        commands: Vec<TrackCommand>,
+    ) -> (Self, TrackHandle) {
+        let (commands_tx, commands_rx) = mpsc::channel(COMMAND_QUEUE_SIZE);
+        let mut track = Self {
+            source,
+            loops: false,
+            played_frames: 0,
+            schedule: Schedule::new(volume),
+            commands: commands_rx,
+            stop_triggers: Vec::new(),
+        };
+        for command in commands {
+            track.apply(command);
+        }
+        (
+            track,
+            TrackHandle {
+                commands: commands_tx,
+            },
+        )
+    }
+
+    /// Applies the edits sent through the track's [`TrackHandle`].
+    pub fn apply_commands(&mut self) {
+        while let Ok(command) = self.commands.try_recv() {
+            self.apply(command);
+        }
+    }
+
+    fn apply(&mut self, command: TrackCommand) {
+        let frames =
+            |duration: Duration| (duration.as_secs_f64() * f64::from(SAMPLE_RATE)).round() as u64;
+        match command {
+            TrackCommand::SetVolume { volume, fade, at } => self.schedule.add_keyframe(
+                self.start_frame(at.map(frames)),
+                Keyframe::StartFade {
+                    target: volume,
+                    frames: frames(fade),
+                },
+            ),
+            TrackCommand::SetLoops(loops) => self.loops = loops,
+            TrackCommand::Stop { fade, at } => {
+                let start = self.start_frame(at.map(frames));
+                self.schedule.set_stop(start, frames(fade));
+            }
+            TrackCommand::AddTrigger { at, callback } => self
+                .schedule
+                .add_keyframe(frames(at), Keyframe::Trigger(callback)),
+            TrackCommand::AddStopTrigger(callback) => self.stop_triggers.push(callback),
+        }
+    }
+
+    fn start_frame(&self, at: Option<u64>) -> u64 {
+        let played_frames = self.played_frames;
+        at.map_or(played_frames, |at| at.max(played_frames))
+    }
+
+    /// Only the first call has an effect.
+    fn end(&mut self, reason: StopReason) {
+        for callback in self.stop_triggers.drain(..) {
+            callback.trigger(reason);
+        }
+    }
+}
+
+impl Iterator for Track {
     type Item = Frame;
 
     fn next(&mut self) -> Option<Frame> {
-        self.apply_due_keyframes();
-        if self
-            .active_stop()
-            .is_some_and(|stop| self.played_frames >= stop.end)
-        {
+        self.schedule.apply_due_keyframes(self.played_frames);
+        if self.schedule.stop_reached(self.played_frames) {
             self.end(StopReason::Stopped);
             return None;
         }
-        self.update_amplitude();
+        self.schedule.update_amplitude(self.played_frames);
 
         const MAX_RESET_ATTEMPTS: u32 = 3;
         let mut reset_attempts = 0;
@@ -308,7 +336,7 @@ impl Iterator for MixerTrack {
             match self.source.next() {
                 Some(frame) => {
                     self.played_frames += 1;
-                    return Some(frame * self.amplitude);
+                    return Some(frame * self.schedule.amplitude);
                 }
                 None if self.loops && reset_attempts < MAX_RESET_ATTEMPTS => {
                     self.source.reset();
@@ -332,75 +360,10 @@ impl Iterator for MixerTrack {
     }
 }
 
-impl Drop for MixerTrack {
+impl Drop for Track {
     fn drop(&mut self) {
         self.end(StopReason::Dropped);
     }
-}
-
-pub struct Mixer {
-    tracks: HashMap<TrackId, MixerTrack>,
-    next_id: u64,
-}
-
-impl Mixer {
-    pub fn new() -> Self {
-        Self {
-            tracks: HashMap::new(),
-            next_id: 1,
-        }
-    }
-
-    /// Applies `commands` in order before the mixer plays the track.
-    pub fn add_track(
-        &mut self,
-        source: Box<dyn AudioSource>,
-        volume: f32,
-        commands: Vec<TrackCommand>,
-    ) -> TrackHandle {
-        let handle = TrackId(self.next_id);
-        self.next_id += 1;
-
-        let (commands_tx, commands_rx) = mpsc::channel(COMMAND_QUEUE_SIZE);
-        let mut track = MixerTrack::new(source, volume, commands_rx);
-        for command in commands {
-            track.apply(command);
-        }
-        self.tracks.insert(handle, track);
-        TrackHandle {
-            id: handle,
-            commands: commands_tx,
-        }
-    }
-
-    /// Applies the edits sent through each track's [`TrackHandle`].
-    pub fn drain_commands(&mut self) {
-        for track in self.tracks.values_mut() {
-            track.apply_commands();
-        }
-    }
-
-    pub fn mix_next_frame(&mut self) -> Frame {
-        let mut mixed = Frame::default();
-        let mut finished_tracks = Vec::new();
-
-        for (handle, track) in self.tracks.iter_mut() {
-            match track.next() {
-                Some(frame) => mixed += frame,
-                None => finished_tracks.push(*handle),
-            }
-        }
-
-        for handle in finished_tracks {
-            self.tracks.remove(&handle);
-        }
-
-        mixed
-    }
-}
-
-pub fn clamp(frame: Frame) -> Frame {
-    frame.map_samples(|sample| sample.clamp(-1.0, 1.0))
 }
 
 #[cfg(test)]
