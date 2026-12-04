@@ -1,4 +1,5 @@
 use super::*;
+use crate::audio::mixer;
 use crate::audio::sources::Seekable;
 use tokio::sync::oneshot;
 
@@ -23,26 +24,27 @@ fn frames(n: u64) -> Duration {
     Duration::from_secs_f64(n as f64 / f64::from(SAMPLE_RATE))
 }
 
-fn mixer_with_track() -> (Mixer, TrackHandle, oneshot::Receiver<StopReason>) {
-    let mut mixer = Mixer::new();
+fn playing_track() -> (Vec<Track>, TrackHandle, oneshot::Receiver<StopReason>) {
     let (callback, ended) = TrackCallback::oneshot();
-    let handle = mixer.add_track(
+    let (track, handle) = Track::new(
         Box::new(Constant),
         1.0,
         vec![TrackCommand::AddStopTrigger(callback)],
     );
-    (mixer, handle, ended)
+    (vec![track], handle, ended)
 }
 
-fn pull(mixer: &mut Mixer, frames: usize) -> Vec<f32> {
-    mixer.drain_commands();
-    (0..frames).map(|_| mixer.mix_next_frame()[0]).collect()
+fn pull(tracks: &mut Vec<Track>, frames: usize) -> Vec<f32> {
+    for track in tracks.iter_mut() {
+        track.apply_commands();
+    }
+    (0..frames).map(|_| mixer::mix(tracks)[0]).collect()
 }
 
 #[test]
 fn volume_ramp_started_late_ends_after_its_own_length() {
-    let (mut mixer, handle, _) = mixer_with_track();
-    pull(&mut mixer, 1000);
+    let (mut tracks, handle, _) = playing_track();
+    pull(&mut tracks, 1000);
     handle
         .send(TrackCommand::SetVolume {
             volume: 0.0,
@@ -50,57 +52,57 @@ fn volume_ramp_started_late_ends_after_its_own_length() {
             at: None,
         })
         .unwrap();
-    let ramp = pull(&mut mixer, 1000);
+    let ramp = pull(&mut tracks, 1000);
     assert!(ramp[500] > 0.0 && ramp[500] < 1.0);
-    assert_eq!(pull(&mut mixer, 1), [0.0]);
+    assert_eq!(pull(&mut tracks, 1), [0.0]);
 }
 
 #[test]
 fn stop_fades_then_removes_the_track() {
-    let (mut mixer, handle, mut ended) = mixer_with_track();
+    let (mut tracks, handle, mut ended) = playing_track();
     handle
         .send(TrackCommand::Stop {
             fade: frames(100),
             at: Some(frames(200)),
         })
         .unwrap();
-    let out = pull(&mut mixer, 300);
+    let out = pull(&mut tracks, 300);
     assert_eq!(out[150], 1.0);
     assert!(out[250] > 0.0 && out[250] < 1.0);
     assert!(ended.try_recv().is_err());
-    assert_eq!(pull(&mut mixer, 1), [0.0]);
+    assert_eq!(pull(&mut tracks, 1), [0.0]);
     assert_eq!(ended.try_recv(), Ok(StopReason::Stopped));
 
-    let (mut mixer, handle, mut ended) = mixer_with_track();
-    pull(&mut mixer, 500);
+    let (mut tracks, handle, mut ended) = playing_track();
+    pull(&mut tracks, 500);
     handle
         .send(TrackCommand::Stop {
             fade: frames(100),
             at: Some(frames(100)),
         })
         .unwrap();
-    let out = pull(&mut mixer, 100);
+    let out = pull(&mut tracks, 100);
     assert!(out[50] > 0.0 && out[50] < 1.0);
     assert!(ended.try_recv().is_err());
-    pull(&mut mixer, 1);
+    pull(&mut tracks, 1);
     assert!(ended.try_recv().is_ok());
 
-    let (mut mixer, handle, mut ended) = mixer_with_track();
-    pull(&mut mixer, 10);
+    let (mut tracks, handle, mut ended) = playing_track();
+    pull(&mut tracks, 10);
     handle
         .send(TrackCommand::Stop {
             fade: Duration::ZERO,
             at: None,
         })
         .unwrap();
-    assert_eq!(pull(&mut mixer, 1), [0.0]);
+    assert_eq!(pull(&mut tracks, 1), [0.0]);
     assert_eq!(ended.try_recv(), Ok(StopReason::Stopped));
     assert!(!handle.send(TrackCommand::SetLoops(true)).unwrap());
 }
 
 #[test]
 fn trigger_fires_at_its_frame_even_when_a_stop_lands_there() {
-    let (mut mixer, handle, _) = mixer_with_track();
+    let (mut tracks, handle, _) = playing_track();
     let (callback, mut fired) = TrackCallback::oneshot();
     handle
         .send(TrackCommand::AddTrigger {
@@ -108,12 +110,12 @@ fn trigger_fires_at_its_frame_even_when_a_stop_lands_there() {
             callback,
         })
         .unwrap();
-    pull(&mut mixer, 100);
+    pull(&mut tracks, 100);
     assert!(fired.try_recv().is_err());
-    pull(&mut mixer, 1);
+    pull(&mut tracks, 1);
     assert!(fired.try_recv().is_ok());
 
-    let (mut mixer, handle, mut ended) = mixer_with_track();
+    let (mut tracks, handle, mut ended) = playing_track();
     let (callback, mut fired) = TrackCallback::oneshot();
     handle
         .send(TrackCommand::AddTrigger {
@@ -127,7 +129,7 @@ fn trigger_fires_at_its_frame_even_when_a_stop_lands_there() {
             at: Some(frames(100)),
         })
         .unwrap();
-    pull(&mut mixer, 101);
+    pull(&mut tracks, 101);
     assert!(fired.try_recv().is_ok());
     assert_eq!(ended.try_recv(), Ok(StopReason::Stopped));
 }
