@@ -1,5 +1,5 @@
 use crate::activity::ActivityEntry;
-use crate::audio::dj::state_machine::{ChannelStatus, PoolProgress};
+use crate::audio::dj::state_machine::{ChannelStatus, PlaylistProgress};
 use crate::audio::dj::tiered::TieredValue;
 use crate::audio::presets::SignalParameters;
 use crate::audio::tracks::TrackSnapshot;
@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 pub struct DJStateInfo {
     pub segment_type: String,
     pub details: String,
-    pub pool: Option<String>,
-    pub progress: Option<PoolProgress>,
+    pub playlist: Option<String>,
+    pub progress: Option<PlaylistProgress>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -174,7 +174,7 @@ fn dj_state_to_info(
     DJStateInfo {
         segment_type: state.segment.typetag_name().to_string(),
         details,
-        pool: state.segment.pool.clone(),
-        progress: state.pool_progress(bot_state.dj_config_manager),
+        playlist: state.segment.playlist.clone(),
+        progress: state.playlist_progress(bot_state.dj_config_manager),
     }
 }

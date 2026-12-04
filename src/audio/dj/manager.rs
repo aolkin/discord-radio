@@ -34,11 +34,11 @@ pub enum DJCommand {
     Sync(oneshot::Sender<()>),
 }
 
-fn pool_exists(pool: &str, bot_state: &Data) -> garde::Result {
+fn playlist_exists(playlist: &str, bot_state: &Data) -> garde::Result {
     bot_state
         .dj_config_manager
-        .pools
-        .require(pool)
+        .playlists
+        .require(playlist)
         .map(drop)
         .map_err(|e| garde::Error::new(e.to_string()))
 }
@@ -56,12 +56,12 @@ fn preset_exists(preset: &str, bot_state: &Data) -> garde::Result {
 #[garde(allow_unvalidated)]
 #[garde(context(Data))]
 pub struct AdvanceDjStateRequest {
-    #[garde(inner(custom(pool_exists)))]
-    pub pool: Option<String>,
+    #[garde(inner(custom(playlist_exists)))]
+    pub playlist: Option<String>,
 }
 
-/// A TTS message for the DJ to play, with TTS defaults from the pool named
-/// `pool` when set. `volume`, `loops` and `encoding` replace the defaults when set.
+/// A TTS message for the DJ to play, with TTS defaults from the playlist named
+/// `playlist` when set. `volume`, `loops` and `encoding` replace the defaults when set.
 #[derive(Debug, Deserialize, garde::Validate)]
 #[garde(allow_unvalidated)]
 #[garde(context(Data))]
@@ -70,8 +70,8 @@ pub struct TtsMessageRequest {
     pub volume: Option<f32>,
     pub loops: Option<u32>,
     pub encoding: Option<TtsEncoding>,
-    #[garde(inner(custom(pool_exists)))]
-    pub pool: Option<String>,
+    #[garde(inner(custom(playlist_exists)))]
+    pub playlist: Option<String>,
 }
 
 /// A track for the DJ to play. `start_position` and `duration` are in seconds.

@@ -28,7 +28,7 @@ pub mod signal_presets;
 #[garde(allow_unvalidated)]
 pub struct DJConfig {
     pub name: String,
-    pub pools: BTreeMap<String, PoolConfig>,
+    pub playlists: BTreeMap<String, PlaylistConfig>,
     #[garde(dive)]
     pub signal_presets: SignalPresets,
     #[garde(dive)]
@@ -52,7 +52,7 @@ pub enum Playback {
 }
 
 #[derive(Deserialize, Serialize, Debug)]
-pub struct PoolConfig {
+pub struct PlaylistConfig {
     pub weight: NonZeroU32,
     #[serde(default)]
     pub playback: Playback,
@@ -63,17 +63,17 @@ pub struct PoolConfig {
 }
 
 #[derive(Debug, Clone)]
-pub struct ConfiguredPool {
+pub struct ConfiguredPlaylist {
     pub weight: u32,
     pub playback: Playback,
     pub order: Order,
     pub segment_defaults: SegmentDefaults,
-    pub file: Arc<Pool>,
+    pub file: Arc<Playlist>,
 }
 
 pub struct LoadedConfig {
     pub config: Arc<DJConfig>,
-    pub pools: Arc<[ConfiguredPool]>,
+    pub playlists: Arc<[ConfiguredPlaylist]>,
 }
 
 #[field_trait_impl(WeightedPool<ChannelStatusEntry>)]
@@ -85,13 +85,13 @@ pub struct ChannelStatuses {
 
 #[derive(Deserialize, Serialize, Debug, garde::Validate)]
 #[garde(allow_unvalidated)]
-pub struct Pool {
+pub struct Playlist {
     pub name: String,
     #[serde(default)]
     #[garde(dive)]
     pub segment_defaults: SegmentDefaults,
     #[garde(dive)]
-    pub entries: Entries<PoolEntry>,
+    pub entries: Entries<PlaylistEntry>,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, Default, garde::Validate)]
@@ -156,14 +156,14 @@ impl SegmentDefaults {
 }
 
 #[field_trait_impl]
-impl Weighted for ConfiguredPool {
+impl Weighted for ConfiguredPlaylist {
     fn identity(&self) -> Identity {
         Identity::of(&self.file.name)
     }
 }
 
-impl RegistryEntry for Pool {
-    const KIND: &'static str = "pool";
+impl RegistryEntry for Playlist {
+    const KIND: &'static str = "playlist";
 
     fn name(&self) -> &str {
         &self.name
@@ -178,20 +178,20 @@ impl RegistryEntry for Pool {
 #[derive(Deserialize, Serialize, Debug, Delegate, garde::Validate)]
 #[serde(untagged)]
 #[delegate(Weighted)]
-pub enum PoolEntry {
+pub enum PlaylistEntry {
     Track(#[garde(dive)] TrackEntry),
     Tts(#[garde(dive)] TtsMessageEntry),
     Noise(#[garde(dive)] NoiseEntry),
 }
 
-impl PoolEntry {
+impl PlaylistEntry {
     pub async fn segment(
         &self,
         segment_defaults: &SegmentDefaults,
         bot_state: &Data,
     ) -> Box<dyn Segment> {
         match self {
-            PoolEntry::Track(track) => Box::new(
+            PlaylistEntry::Track(track) => Box::new(
                 TrackSegment::from_entry(
                     track.clone(),
                     segment_defaults,
@@ -199,12 +199,14 @@ impl PoolEntry {
                 )
                 .await,
             ),
-            PoolEntry::Tts(message) => Box::new(TtsSegment::from_entry(
+            PlaylistEntry::Tts(message) => Box::new(TtsSegment::from_entry(
                 message.clone(),
                 segment_defaults,
                 bot_state,
             )),
-            PoolEntry::Noise(noise) => Box::new(NoiseSegment::from_entry(noise, segment_defaults)),
+            PlaylistEntry::Noise(noise) => {
+                Box::new(NoiseSegment::from_entry(noise, segment_defaults))
+            }
         }
     }
 }

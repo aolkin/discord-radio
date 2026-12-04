@@ -1,4 +1,4 @@
-use crate::audio::dj::config::{DJConfig, Pool};
+use crate::audio::dj::config::{DJConfig, Playlist};
 use crate::audio::presets::SignalParameters;
 use crate::state::Data;
 use crate::web::routes::registries;
@@ -130,7 +130,7 @@ pub async fn run_web_server(bot_state: Data, port: u16, bot_name: &str) -> anyho
         .nest("/api/guilds/{guild_id}", guild_routes)
         .merge(registries::routes::<SignalParameters>())
         .merge(registries::routes::<DJConfig>())
-        .merge(registries::routes::<Pool>())
+        .merge(registries::routes::<Playlist>())
         .route(
             "/api/files",
             get(routes::files::browse_files).delete(routes::files::delete_file),

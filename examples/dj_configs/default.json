@@ -1,6 +1,6 @@
 {
   "name": "default",
-  "pools": {
+  "playlists": {
     "hex": {
       "weight": 2
     },
