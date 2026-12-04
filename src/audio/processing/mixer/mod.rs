@@ -2,8 +2,6 @@ use crate::audio::SAMPLE_RATE;
 use crate::audio::frame::Frame;
 use crate::audio::sources::AudioSource;
 use std::collections::{BTreeMap, HashMap};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 
@@ -16,8 +14,6 @@ pub struct TrackId(u64);
 pub enum StopReason {
     /// A source played to its end.
     Completed,
-    /// Removed directly by `remove_track`, bypassing any stop.
-    Removed,
     /// Stopped at a requested time.
     Stopped,
     /// A looping source failed to restart.
@@ -95,7 +91,6 @@ pub enum TrackCommand {
 #[derive(Clone, Debug)]
 pub struct TrackHandle {
     pub id: TrackId,
-    played_frames: Arc<AtomicU64>,
     commands: mpsc::Sender<TrackCommand>,
 }
 
@@ -110,13 +105,6 @@ impl TrackHandle {
                 anyhow::bail!("Track command queue is full")
             }
         }
-    }
-
-    /// Total frames played, including loops.
-    pub fn elapsed(&self) -> Duration {
-        Duration::from_secs_f64(
-            self.played_frames.load(Ordering::Relaxed) as f64 / f64::from(SAMPLE_RATE),
-        )
     }
 }
 
@@ -147,19 +135,18 @@ impl Stop {
 }
 
 pub struct MixerTrack {
-    pub source: Box<dyn AudioSource>,
+    source: Box<dyn AudioSource>,
     /// User-facing volume (0.0-2.0).
     volume: f32,
     amplitude: f32,
-    played_frames: Arc<AtomicU64>,
+    played_frames: u64,
     /// Keyed by the played frame at which the keyframe applies, then by the
     /// order the keyframes were added.
     keyframes: BTreeMap<(u64, u64), Keyframe>,
     next_keyframe_id: u64,
     stop: Option<Stop>,
     ramp: Option<VolumeRamp>,
-    pub loops: bool,
-    pub active: bool,
+    loops: bool,
     commands: mpsc::Receiver<TrackCommand>,
     stop_triggers: Vec<TrackCallback<StopReason>>,
 }
@@ -168,20 +155,18 @@ impl MixerTrack {
     fn new(
         source: Box<dyn AudioSource>,
         volume: f32,
-        played_frames: Arc<AtomicU64>,
         commands: mpsc::Receiver<TrackCommand>,
     ) -> Self {
         Self {
             source,
             volume,
             amplitude: perceptual_level_to_amplitude(volume),
-            played_frames,
+            played_frames: 0,
             keyframes: BTreeMap::new(),
             next_keyframe_id: 0,
             stop: None,
             ramp: None,
             loops: false,
-            active: true,
             commands,
             stop_triggers: Vec::new(),
         }
@@ -213,12 +198,8 @@ impl MixerTrack {
         }
     }
 
-    fn played_frames(&self) -> u64 {
-        self.played_frames.load(Ordering::Relaxed)
-    }
-
     fn start_frame(&self, at: Option<u64>) -> u64 {
-        let played_frames = self.played_frames();
+        let played_frames = self.played_frames;
         at.map_or(played_frames, |at| at.max(played_frames))
     }
 
@@ -253,12 +234,12 @@ impl MixerTrack {
     fn active_stop(&self) -> Option<&Stop> {
         self.stop
             .as_ref()
-            .filter(|stop| self.played_frames() >= stop.start)
+            .filter(|stop| self.played_frames >= stop.start)
     }
 
     /// Skips `StartFade` keyframes while the stop's fade runs.
     fn apply_due_keyframes(&mut self) {
-        let played_frames = self.played_frames();
+        let played_frames = self.played_frames;
         while let Some(entry) = self.keyframes.first_entry()
             && entry.key().0 <= played_frames
         {
@@ -291,7 +272,7 @@ impl MixerTrack {
     }
 
     fn update_amplitude(&mut self) {
-        let played_frames = self.played_frames();
+        let played_frames = self.played_frames;
         if let Some(ramp) = &self.ramp {
             if played_frames >= ramp.end {
                 self.volume = ramp.to;
@@ -304,41 +285,47 @@ impl MixerTrack {
             self.amplitude = perceptual_level_to_amplitude(self.volume);
         }
     }
+}
 
-    pub fn next_frame(&mut self) -> Option<Frame> {
-        if !self.active {
-            return Some(Frame::default());
+impl Iterator for MixerTrack {
+    type Item = Frame;
+
+    fn next(&mut self) -> Option<Frame> {
+        self.apply_due_keyframes();
+        if self
+            .active_stop()
+            .is_some_and(|stop| self.played_frames >= stop.end)
+        {
+            self.end(StopReason::Stopped);
+            return None;
         }
+        self.update_amplitude();
 
-        // Limit loop attempts to prevent infinite loops if reset keeps failing
         const MAX_RESET_ATTEMPTS: u32 = 3;
         let mut reset_attempts = 0;
 
         loop {
             match self.source.next() {
                 Some(frame) => {
-                    self.played_frames.fetch_add(1, Ordering::Relaxed);
+                    self.played_frames += 1;
                     return Some(frame * self.amplitude);
                 }
+                None if self.loops && reset_attempts < MAX_RESET_ATTEMPTS => {
+                    self.source.reset();
+                    reset_attempts += 1;
+                }
                 None => {
-                    if self.loops && reset_attempts < MAX_RESET_ATTEMPTS {
-                        self.source.reset();
-                        reset_attempts += 1;
-                        // Continue loop to try getting a frame from the reset source
+                    let reason = if reset_attempts >= MAX_RESET_ATTEMPTS {
+                        tracing::error!(
+                            "Track failed to reset after {} attempts, stopping playback",
+                            MAX_RESET_ATTEMPTS
+                        );
+                        StopReason::FailedReset
                     } else {
-                        let reason = if reset_attempts >= MAX_RESET_ATTEMPTS {
-                            tracing::error!(
-                                "Track failed to reset after {} attempts, stopping playback",
-                                MAX_RESET_ATTEMPTS
-                            );
-                            StopReason::FailedReset
-                        } else {
-                            StopReason::Completed
-                        };
-                        self.active = false;
-                        self.end(reason);
-                        return Some(Frame::default());
-                    }
+                        StopReason::Completed
+                    };
+                    self.end(reason);
+                    return None;
                 }
             }
         }
@@ -375,15 +362,13 @@ impl Mixer {
         self.next_id += 1;
 
         let (commands_tx, commands_rx) = mpsc::channel(COMMAND_QUEUE_SIZE);
-        let played_frames = Arc::new(AtomicU64::new(0));
-        let mut track = MixerTrack::new(source, volume, played_frames.clone(), commands_rx);
+        let mut track = MixerTrack::new(source, volume, commands_rx);
         for command in commands {
             track.apply(command);
         }
         self.tracks.insert(handle, track);
         TrackHandle {
             id: handle,
-            played_frames,
             commands: commands_tx,
         }
     }
@@ -400,23 +385,9 @@ impl Mixer {
         let mut finished_tracks = Vec::new();
 
         for (handle, track) in self.tracks.iter_mut() {
-            track.apply_due_keyframes();
-            if track
-                .active_stop()
-                .is_some_and(|stop| track.played_frames() >= stop.end)
-            {
-                track.end(StopReason::Stopped);
-                finished_tracks.push(*handle);
-                continue;
-            }
-            track.update_amplitude();
-
-            if let Some(frame) = track.next_frame() {
-                mixed += frame;
-            }
-
-            if !track.active && !track.loops {
-                finished_tracks.push(*handle);
+            match track.next() {
+                Some(frame) => mixed += frame,
+                None => finished_tracks.push(*handle),
             }
         }
 
@@ -424,10 +395,12 @@ impl Mixer {
             self.tracks.remove(&handle);
         }
 
-        mixed = mixed.map_samples(|sample| sample.clamp(-1.0, 1.0));
-
         mixed
     }
+}
+
+pub fn clamp(frame: Frame) -> Frame {
+    frame.map_samples(|sample| sample.clamp(-1.0, 1.0))
 }
 
 #[cfg(test)]
