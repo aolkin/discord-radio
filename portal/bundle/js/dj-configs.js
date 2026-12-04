@@ -14,18 +14,22 @@ import {
     toggleTtsConfig,
     weight,
 } from './form-fields.js';
-import { poolToForm } from './pools.js';
+import { playlistToForm } from './playlists.js';
 import { newItem, registryEditor } from './registry-editor.js';
 import { shareOf } from './weights.js';
 
-const poolWeight = { ...weight, min: 1 };
+const playlistWeight = { ...weight, min: 1 };
 
-const poolModeFields = [
+const playlistModeFields = [
     { key: 'playback', label: 'Playback', type: 'select', options: ['single', 'all'], default: 'single' },
     { key: 'order', label: 'Order', type: 'select', options: ['weighted', 'sequential'], default: 'weighted' },
 ];
 
-const poolReferenceFields = [{ key: 'pool', label: 'Pool', type: 'text' }, poolWeight, ...poolModeFields];
+const playlistReferenceFields = [
+    { key: 'playlist', label: 'Playlist', type: 'text' },
+    playlistWeight,
+    ...playlistModeFields,
+];
 
 const rotations = [
     {
@@ -56,8 +60,8 @@ function convertRotations(source, convert) {
 function toForm(name, config) {
     return {
         name,
-        pools: Object.entries(config.pools).map(([pool, reference]) => ({
-            ...convertObject(poolReferenceFields, { pool, ...reference }, fieldFromServer),
+        playlists: Object.entries(config.playlists).map(([playlist, reference]) => ({
+            ...convertObject(playlistReferenceFields, { playlist, ...reference }, fieldFromServer),
             segment_defaults: segmentDefaultsFromServer(reference.segment_defaults),
         })),
         ...convertRotations(config, fieldFromServer),
@@ -66,10 +70,13 @@ function toForm(name, config) {
 
 function toBody(form) {
     return {
-        pools: Object.fromEntries(
-            form.pools.map((reference) => {
-                const { pool, ...settings } = convertObject(poolReferenceFields, reference, fieldToServer);
-                return [pool, { ...settings, segment_defaults: segmentDefaultsToServer(reference.segment_defaults) }];
+        playlists: Object.fromEntries(
+            form.playlists.map((reference) => {
+                const { playlist, ...settings } = convertObject(playlistReferenceFields, reference, fieldToServer);
+                return [
+                    playlist,
+                    { ...settings, segment_defaults: segmentDefaultsToServer(reference.segment_defaults) },
+                ];
             }),
         ),
         ...convertRotations(form, fieldToServer),
@@ -79,26 +86,31 @@ function toBody(form) {
 function blankForm() {
     return {
         name: '',
-        pools: [],
+        playlists: [],
         ...Object.fromEntries(rotations.map(({ key }) => [key, { entries: [] }])),
     };
 }
 
-function newReference(pool) {
-    return { ...blankRow(poolReferenceFields), pool, segment_defaults: blankSegmentDefaults() };
+function newReference(playlist) {
+    return { ...blankRow(playlistReferenceFields), playlist, segment_defaults: blankSegmentDefaults() };
 }
 
 function referenceBlocks(reference, index) {
-    return segmentDefaultsBlocks(reference.segment_defaults, ['pools', index, 'segment_defaults']);
+    return segmentDefaultsBlocks(reference.segment_defaults, ['playlists', index, 'segment_defaults']);
 }
 
 function blocks(form) {
     return [
-        ...form.pools.flatMap((reference, index) => [
-            { row: reference, fields: poolReferenceFields, title: `Pool ${reference.pool}`, path: ['pools', index] },
+        ...form.playlists.flatMap((reference, index) => [
+            {
+                row: reference,
+                fields: playlistReferenceFields,
+                title: `Playlist ${reference.playlist}`,
+                path: ['playlists', index],
+            },
             ...referenceBlocks(reference, index).map((block) => ({
                 ...block,
-                title: `Pool ${reference.pool}: ${block.label}`,
+                title: `Playlist ${reference.playlist}: ${block.label}`,
             })),
         ]),
         ...rotations.flatMap(({ key, label, entryFields }) =>
@@ -113,8 +125,8 @@ function blocks(form) {
 }
 
 function formErrors(form) {
-    const names = form.pools.map((reference) => reference.pool).filter((name) => name !== '');
-    return new Set(names).size === names.length ? [] : ['Each pool can appear only once'];
+    const names = form.playlists.map((reference) => reference.playlist).filter((name) => name !== '');
+    return new Set(names).size === names.length ? [] : ['Each playlist can appear only once'];
 }
 
 const djConfigEditor = registryEditor({
@@ -130,7 +142,7 @@ const djConfigEditor = registryEditor({
     blocks,
     formErrors,
     afterSave() {
-        return this.loadDjConfigPools();
+        return this.loadDjConfigPlaylists();
     },
 });
 
@@ -139,72 +151,75 @@ export function djConfigs() {
         ...djConfigEditor.state(),
         ...djConfigEditor.methods,
         djConfigRotations: rotations,
-        djConfigWeightField: poolWeight,
-        djConfigModeFields: poolModeFields,
-        djConfigPools: {},
-        djConfigSavedPools: {},
+        djConfigWeightField: playlistWeight,
+        djConfigModeFields: playlistModeFields,
+        djConfigPlaylists: {},
+        djConfigSavedPlaylists: {},
         djConfigChancesOpen: false,
-        poolCreateFor: null,
+        playlistCreateFor: null,
 
-        async loadDjConfigPools() {
+        async loadDjConfigPlaylists() {
             await this.loadDjConfigs();
             const entries = await Promise.all(
                 this.djConfigs.map(async (name) => {
                     try {
                         const response = await apiRequest(`/api/dj-configs/${encodeURIComponent(name)}`);
-                        return [name, Object.keys((await response.json()).pools)];
+                        return [name, Object.keys((await response.json()).playlists)];
                     } catch (error) {
                         console.error(`Failed to load DJ config ${name}:`, error);
                         return [name, []];
                     }
                 }),
             );
-            this.djConfigPools = Object.fromEntries(entries);
+            this.djConfigPlaylists = Object.fromEntries(entries);
         },
 
-        djConfigPoolOptions(reference) {
-            return this.pools.includes(reference.pool) || reference.pool === ''
-                ? this.pools
-                : [...this.pools, reference.pool];
+        djConfigPlaylistOptions(reference) {
+            return this.playlists.includes(reference.playlist) || reference.playlist === ''
+                ? this.playlists
+                : [...this.playlists, reference.playlist];
         },
 
-        async loadDjConfigChancePools() {
+        async loadDjConfigChancePlaylists() {
             const missing = [
                 ...new Set(
-                    this.djConfigForm.pools
-                        .map((reference) => reference.pool)
+                    this.djConfigForm.playlists
+                        .map((reference) => reference.playlist)
                         .filter(
-                            (name) => name !== '' && !this.drafts.pools[name] && !(name in this.djConfigSavedPools),
+                            (name) =>
+                                name !== '' && !this.drafts.playlists[name] && !(name in this.djConfigSavedPlaylists),
                         ),
                 ),
             ];
             await Promise.all(
                 missing.map(async (name) => {
                     try {
-                        const response = await apiRequest(`/api/pools/${encodeURIComponent(name)}`);
-                        this.djConfigSavedPools[name] = poolToForm(name, await response.json());
+                        const response = await apiRequest(`/api/playlists/${encodeURIComponent(name)}`);
+                        this.djConfigSavedPlaylists[name] = playlistToForm(name, await response.json());
                     } catch (error) {
-                        console.error(`Failed to load pool ${name}:`, error);
+                        console.error(`Failed to load playlist ${name}:`, error);
                     }
                 }),
             );
         },
 
         djConfigChances() {
-            return this.djConfigForm.pools
-                .map((reference, index) => ({ reference, share: this.weightShare(this.djConfigForm.pools, index) }))
-                .filter(({ reference }) => reference.pool !== '')
+            return this.djConfigForm.playlists
+                .map((reference, index) => ({ reference, share: this.weightShare(this.djConfigForm.playlists, index) }))
+                .filter(({ reference }) => reference.playlist !== '')
                 .map(({ reference, share }) => {
-                    const pool = this.drafts.pools[reference.pool]?.form ?? this.djConfigSavedPools[reference.pool];
+                    const playlist =
+                        this.drafts.playlists[reference.playlist]?.form ??
+                        this.djConfigSavedPlaylists[reference.playlist];
                     return {
-                        pool: reference.pool,
-                        loaded: pool !== undefined,
-                        entries: (pool?.entries ?? []).map((entry, entryIndex) => ({
-                            name: this.poolEntryName(entry),
+                        playlist: reference.playlist,
+                        loaded: playlist !== undefined,
+                        entries: (playlist?.entries ?? []).map((entry, entryIndex) => ({
+                            name: this.playlistEntryName(entry),
                             chance:
                                 (share *
                                     shareOf(
-                                        pool.entries.map((row) => row.weight),
+                                        playlist.entries.map((row) => row.weight),
                                         entryIndex,
                                     )) /
                                 100,
@@ -213,31 +228,31 @@ export function djConfigs() {
                 });
         },
 
-        removeDjConfigPool(index) {
-            this.djConfigForm.pools.splice(index, 1);
+        removeDjConfigPlaylist(index) {
+            this.djConfigForm.playlists.splice(index, 1);
         },
 
-        djConfigUnusedPools() {
-            const used = this.djConfigForm.pools.map((reference) => reference.pool);
-            return this.pools.filter((name) => !used.includes(name));
+        djConfigUnusedPlaylists() {
+            const used = this.djConfigForm.playlists.map((reference) => reference.playlist);
+            return this.playlists.filter((name) => !used.includes(name));
         },
 
-        addDjConfigPool(pool) {
-            if (pool === newItem) {
-                this.poolCreateFor = this.route.name;
-                this.openItem('pools', newItem);
+        addDjConfigPlaylist(playlist) {
+            if (playlist === newItem) {
+                this.playlistCreateFor = this.route.name;
+                this.openItem('playlists', newItem);
                 return;
             }
-            this.djConfigForm.pools.push(newReference(pool));
+            this.djConfigForm.playlists.push(newReference(playlist));
         },
 
-        addCreatedPoolToDjConfig(pool) {
-            const draft = this.drafts['dj-configs'][this.poolCreateFor];
+        addCreatedPlaylistToDjConfig(playlist) {
+            const draft = this.drafts['dj-configs'][this.playlistCreateFor];
             if (!draft) {
                 return;
             }
-            draft.form.pools.push(newReference(pool));
-            this.openItem('dj-configs', this.poolCreateFor);
+            draft.form.playlists.push(newReference(playlist));
+            this.openItem('dj-configs', this.playlistCreateFor);
         },
 
         djConfigReferenceBlocks(reference, index) {
@@ -245,16 +260,16 @@ export function djConfigs() {
         },
 
         djConfigDefaultsInvalid() {
-            return this.blocksInvalid(this.djConfigForm.pools.flatMap(referenceBlocks));
+            return this.blocksInvalid(this.djConfigForm.playlists.flatMap(referenceBlocks));
         },
 
         djConfigDefaultsChangeCount() {
-            const savedCount = this.openDraft('dj-configs')?.saved.pools.length ?? 0;
-            return this.djConfigForm.pools
+            const savedCount = this.openDraft('dj-configs')?.saved.playlists.length ?? 0;
+            return this.djConfigForm.playlists
                 .slice(0, savedCount)
                 .reduce(
                     (total, _reference, index) =>
-                        total + this.sectionChangeCount('dj-configs', ['pools', index, 'segment_defaults']),
+                        total + this.sectionChangeCount('dj-configs', ['playlists', index, 'segment_defaults']),
                     0,
                 );
         },

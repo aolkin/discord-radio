@@ -2,12 +2,12 @@ import { apiRequest, bodyOrStatus } from './api.js';
 import { ttsEncodings } from './form-fields.js';
 
 export const playForms = () => ({
-    djAdvancePool: '',
+    djAdvancePlaylist: '',
     djConfigSelection: '',
     idleSignalPreset: '',
     idleDuration: null,
     ttsMessageText: '',
-    ttsMessagePool: '',
+    ttsMessagePlaylist: '',
     ttsMessageEncoding: '',
     ttsMessageVolume: null,
     ttsMessageLoops: null,
@@ -155,7 +155,7 @@ export function dj() {
                 request: () =>
                     apiRequest(`/api/guilds/${this.route.name}/dj/advance`, {
                         method: 'POST',
-                        body: { pool: this.djAdvancePool || null },
+                        body: { playlist: this.djAdvancePlaylist || null },
                         errorMessage: bodyOrStatus,
                     }),
                 success: 'DJ state advanced successfully!',
@@ -204,8 +204,8 @@ export function dj() {
 
         async playTtsMessage() {
             const body = { message: this.ttsMessageText };
-            if (this.ttsMessagePool) {
-                body.pool = this.ttsMessagePool;
+            if (this.ttsMessagePlaylist) {
+                body.playlist = this.ttsMessagePlaylist;
             }
             if (this.ttsMessageEncoding) {
                 body.encoding = this.ttsMessageEncoding;

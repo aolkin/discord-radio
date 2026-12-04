@@ -9,7 +9,7 @@ import { editTree } from './js/edit-layout.js';
 import { fileBrowser, modals as fileBrowserModals } from './js/file-browser.js';
 import { logs } from './js/logs.js';
 import { modalMethods, modals } from './js/modal.js';
-import { pools } from './js/pools.js';
+import { playlists } from './js/playlists.js';
 import { drafts } from './js/registry-editor.js';
 import { router } from './js/router.js';
 import { actionMethods } from './js/run-action.js';
@@ -29,7 +29,7 @@ function botPortal() {
         ...dj(),
         ...tracks(),
         ...signalPresets(),
-        ...pools(),
+        ...playlists(),
         ...weightSliders(),
         ...djConfigs(),
         ...editTree(),

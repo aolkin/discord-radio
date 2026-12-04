@@ -767,7 +767,7 @@ fieldset.form-group {
     margin-bottom: var(--space-2);
 }
 
-.pool-users .empty-state {
+.playlist-users .empty-state {
     margin-bottom: 0;
 }
 
@@ -1020,12 +1020,12 @@ fieldset.form-group {
     text-decoration: none;
 }
 
-.pool-grid th {
+.playlist-grid th {
     font-size: var(--font-size-sm);
     color: var(--color-text-muted);
 }
 
-.pool-header {
+.playlist-header {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -1034,7 +1034,7 @@ fieldset.form-group {
     margin-bottom: var(--space-4);
 }
 
-.pool-users {
+.playlist-users {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -1043,7 +1043,7 @@ fieldset.form-group {
     font-size: var(--font-size-sm);
 }
 
-.pool-toolbar {
+.playlist-toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1052,42 +1052,42 @@ fieldset.form-group {
     margin-bottom: var(--space-4);
 }
 
-.pool-grid-modes {
+.playlist-grid-modes {
     width: fit-content;
 }
 
-.pool-bulk {
+.playlist-bulk {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
     align-items: center;
 }
 
-.pool-bulk .button-group {
+.playlist-bulk .button-group {
     margin-top: 0;
 }
 
-.pool-bulk-count {
+.playlist-bulk-count {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
 }
 
-.pool-grid-scroll {
+.playlist-grid-scroll {
     --fade-width: 40px;
     overflow-x: auto;
     margin-bottom: var(--space-4);
     -webkit-overflow-scrolling: touch;
 }
 
-.pool-grid-scroll.fade-start {
+.playlist-grid-scroll.fade-start {
     mask-image: linear-gradient(to right, transparent, #000 var(--fade-width));
 }
 
-.pool-grid-scroll.fade-end {
+.playlist-grid-scroll.fade-end {
     mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-width)), transparent);
 }
 
-.pool-grid-scroll.fade-start.fade-end {
+.playlist-grid-scroll.fade-start.fade-end {
     mask-image: linear-gradient(
         to right,
         transparent,
@@ -1097,124 +1097,124 @@ fieldset.form-group {
     );
 }
 
-.pool-grid {
+.playlist-grid {
     width: 100%;
     table-layout: fixed;
     border-collapse: collapse;
     font-size: 0.9rem;
 }
 
-.pool-grid-config {
+.playlist-grid-config {
     min-width: 800px;
 }
 
-.pool-grid-entries {
+.playlist-grid-entries {
     min-width: 720px;
 }
 
-.pool-grid-weights {
+.playlist-grid-weights {
     min-width: 560px;
 }
 
-.pool-grid-col-check {
+.playlist-grid-col-check {
     width: 2.75rem;
 }
 
-.pool-grid-col-pool {
+.playlist-grid-col-playlist {
     width: 20%;
 }
 
-.pool-grid-col-mode {
+.playlist-grid-col-mode {
     width: 8.5rem;
 }
 
-.pool-grid-col-preset {
+.playlist-grid-col-preset {
     width: 9rem;
 }
 
-.pool-grid-col-kind {
+.playlist-grid-col-kind {
     width: 6.5rem;
 }
 
-.pool-grid-col-length {
+.playlist-grid-col-length {
     width: 10rem;
 }
 
-.pool-grid-col-entry {
+.playlist-grid-col-entry {
     width: 30%;
 }
 
-.pool-grid-col-share {
+.playlist-grid-col-share {
     width: 4.5rem;
 }
 
-.pool-grid-col-remove {
+.playlist-grid-col-remove {
     width: calc(var(--control-height-sm) + 2 * var(--space-2));
 }
 
-.pool-grid-col-actions {
+.playlist-grid-col-actions {
     width: calc(4 * var(--control-height-sm) + 3 * var(--space-1) + 2 * var(--space-2));
 }
 
-.pool-grid th,
-.pool-grid td {
+.playlist-grid th,
+.playlist-grid td {
     padding: var(--space-2);
     text-align: left;
     vertical-align: top;
     border-bottom: 1px solid var(--color-divider);
 }
 
-.pool-grid input[type="checkbox"] {
+.playlist-grid input[type="checkbox"] {
     width: 18px;
     height: 18px;
 }
 
-.pool-grid .form-input {
+.playlist-grid .form-input {
     width: 100%;
     min-width: 0;
 }
 
-.pool-grid-line {
+.playlist-grid-line {
     display: flex;
     align-items: center;
     gap: var(--space-1);
     min-height: var(--control-height);
 }
 
-.pool-grid-cell {
+.playlist-grid-cell {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
 }
 
-.pool-grid-cell > * {
+.playlist-grid-cell > * {
     flex: 1;
     min-width: 0;
 }
 
-.pool-grid-cell > .btn-icon {
+.playlist-grid-cell > .btn-icon {
     flex: none;
 }
 
-.pool-grid-cell > .field-was,
-.pool-grid-range > .field-was {
+.playlist-grid-cell > .field-was,
+.playlist-grid-range > .field-was {
     flex-basis: 100%;
     margin-top: 0;
 }
 
-.pool-grid-range {
+.playlist-grid-range {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
 }
 
-.pool-grid-range > .form-input {
+.playlist-grid-range > .form-input {
     flex: 1;
 }
 
-.pool-grid-to {
+.playlist-grid-to {
     color: var(--color-text-muted);
 }
 
@@ -1264,17 +1264,17 @@ fieldset.form-group {
     margin-bottom: var(--space-4);
 }
 
-.pool-grid-actions {
+.playlist-grid-actions {
     justify-content: flex-end;
 }
 
-.pool-grid-note {
+.playlist-grid-note {
     margin: var(--space-4) 0;
     font-size: var(--font-size-sm);
     color: var(--color-text-muted);
 }
 
-.pool-grid-name {
+.playlist-grid-name {
     overflow-wrap: anywhere;
 }
 
@@ -1602,7 +1602,7 @@ fieldset.form-group {
     line-height: 1.25;
 }
 
-.pool-header .card-title {
+.playlist-header .card-title {
     margin-bottom: 0;
 }
 
@@ -1794,75 +1794,75 @@ fieldset.form-group {
         position: static;
     }
 
-    .pool-grid-config,
-    .pool-grid-entries,
-    .pool-grid-weights {
+    .playlist-grid-config,
+    .playlist-grid-entries,
+    .playlist-grid-weights {
         display: block;
         min-width: 0;
     }
 
-    .pool-grid-config colgroup,
-    .pool-grid-entries colgroup,
-    .pool-grid-weights colgroup,
-    .pool-grid-config thead,
-    .pool-grid-entries th:not(:first-child),
-    .pool-grid-weights th:not(:first-child) {
+    .playlist-grid-config colgroup,
+    .playlist-grid-entries colgroup,
+    .playlist-grid-weights colgroup,
+    .playlist-grid-config thead,
+    .playlist-grid-entries th:not(:first-child),
+    .playlist-grid-weights th:not(:first-child) {
         display: none;
     }
 
-    .pool-grid-config tbody,
-    .pool-grid-entries tbody,
-    .pool-grid-weights tbody {
+    .playlist-grid-config tbody,
+    .playlist-grid-entries tbody,
+    .playlist-grid-weights tbody {
         display: block;
         margin-bottom: var(--space-3);
         border: 1px solid var(--color-divider);
         border-radius: var(--radius-md);
     }
 
-    .pool-grid-config tr,
-    .pool-grid-entries tr,
-    .pool-grid-weights tr {
+    .playlist-grid-config tr,
+    .playlist-grid-entries tr,
+    .playlist-grid-weights tr {
         display: flex;
         flex-wrap: wrap;
         align-items: flex-start;
     }
 
-    .pool-grid-config tbody td,
-    .pool-grid-entries tbody td,
-    .pool-grid-weights tbody td {
+    .playlist-grid-config tbody td,
+    .playlist-grid-entries tbody td,
+    .playlist-grid-weights tbody td {
         flex: 1 1 100%;
         min-width: 0;
         border-bottom: 0;
     }
 
-    .pool-grid-config tbody td:nth-of-type(2),
-    .pool-grid-config tbody td:nth-of-type(3) {
+    .playlist-grid-config tbody td:nth-of-type(2),
+    .playlist-grid-config tbody td:nth-of-type(3) {
         flex: 1 1 40%;
     }
 
-    .pool-grid-config tbody td:nth-of-type(5) {
+    .playlist-grid-config tbody td:nth-of-type(5) {
         flex: 1 1 0;
     }
 
-    .pool-grid-config tbody td:last-child {
+    .playlist-grid-config tbody td:last-child {
         flex: 0 0 auto;
     }
 
-    .pool-grid-entries tbody td:first-child,
-    .pool-grid-weights tbody td:first-child {
+    .playlist-grid-entries tbody td:first-child,
+    .playlist-grid-weights tbody td:first-child {
         flex: 0 0 auto;
     }
 
-    .pool-grid-entries tbody td:nth-of-type(2),
-    .pool-grid-weights tbody td:nth-of-type(2) {
+    .playlist-grid-entries tbody td:nth-of-type(2),
+    .playlist-grid-weights tbody td:nth-of-type(2) {
         flex: 1 1 0;
     }
 
-    .pool-grid-entries tbody td:empty {
+    .playlist-grid-entries tbody td:empty {
         display: none;
     }
 
-    .pool-grid td[data-label]::before {
+    .playlist-grid td[data-label]::before {
         content: attr(data-label);
         display: block;
         margin-bottom: var(--space-1);
@@ -1871,7 +1871,7 @@ fieldset.form-group {
         color: var(--color-text-muted);
     }
 
-    .pool-grid td[data-label]:not(:has(> :not(template))) {
+    .playlist-grid td[data-label]:not(:has(> :not(template))) {
         display: none;
     }
 
