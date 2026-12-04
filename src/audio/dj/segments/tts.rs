@@ -7,8 +7,8 @@ use crate::audio::dj::segments::signals::{ChangedSignal, Completed, CompletedSig
 use crate::audio::dj::tts::{EncodedMessage, EncodedStep, TtsEncoding};
 use crate::audio::dj::weighted_choice::{Identity, Weighted};
 use crate::audio::processing::mixer::{TrackCallback, TrackCommand};
-use crate::audio::processing::processor::AudioProcessor;
-use crate::audio::tracks::open_track_source;
+use crate::audio::processor::AudioProcessor;
+use crate::audio::sources::file::open_track_source;
 use crate::bucket::{FileResolver, with_trailing_slash};
 use crate::state::BotState;
 use anyhow::Context;

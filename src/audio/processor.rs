@@ -1,10 +1,11 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::opus_encoder::OpusEncoder;
 use crate::audio::dsp::chain::SignalProcessorStage;
-use crate::audio::dsp::frame::Frame;
 use crate::audio::dsp::{Configurable, FrameProcessor};
+use crate::audio::frame::Frame;
 use crate::audio::presets::{EffectEdit, PresetChange, SignalParameters};
-use crate::audio::processing::mixer::{AudioSource, Mixer, TrackCommand, TrackHandle};
+use crate::audio::processing::mixer::{Mixer, TrackCommand, TrackHandle};
+use crate::audio::sources::AudioSource;
 use crate::logging::LogThrottle;
 use std::sync::Arc;
 use std::time::{Duration, Instant};

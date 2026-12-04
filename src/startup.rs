@@ -1,4 +1,4 @@
-use crate::audio::tracks::StartTrackArgs;
+use crate::audio::multitrack::StartTrackArgs;
 use crate::logging::guild_span;
 use crate::persistence::MultiTrackPlaybackState;
 use crate::state::Data;
