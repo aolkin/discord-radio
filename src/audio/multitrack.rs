@@ -1,9 +1,8 @@
-use crate::audio::SAMPLE_RATE;
-use crate::audio::codec::decoder::SymphoniaSource;
 use crate::audio::processing::mixer::{
-    AudioSource, Seekable, StopReason, TrackCallback, TrackCommand, TrackHandle, TrackId,
+    StopReason, TrackCallback, TrackCommand, TrackHandle, TrackId,
 };
-use crate::audio::processing::processor::ProcessorRef;
+use crate::audio::processor::ProcessorRef;
+use crate::audio::sources::file::open_track_source;
 use crate::logging::guild_span;
 use crate::state::Data;
 use anyhow::{Context, bail};
@@ -421,15 +420,4 @@ impl TrackManager {
             tracing::warn!("Failed to persist multitrack state: {e:#}");
         }
     }
-}
-
-pub fn open_track_source(
-    path: &str,
-    start_position: Option<Duration>,
-) -> anyhow::Result<Box<dyn AudioSource>> {
-    let mut source = SymphoniaSource::from_file(path, SAMPLE_RATE)?;
-    if let Some(pos) = start_position {
-        source.seek(pos)?;
-    }
-    Ok(Box::new(source))
 }

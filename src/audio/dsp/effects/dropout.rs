@@ -1,6 +1,6 @@
 use crate::audio::SAMPLE_RATE;
-use crate::audio::dsp::frame::Frame;
 use crate::audio::dsp::{Configurable, FrameProcessor};
+use crate::audio::frame::Frame;
 use rand::{RngExt, rngs::SmallRng};
 use serde::{Deserialize, Serialize};
 

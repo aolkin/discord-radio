@@ -1,8 +1,7 @@
-use crate::audio::dsp::frame::Frame;
+use crate::audio::frame::Frame;
 pub mod chain;
 pub mod effects;
 pub mod filter;
-pub mod frame;
 pub mod lfo;
 
 pub trait FrameProcessor {

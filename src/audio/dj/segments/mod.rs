@@ -10,7 +10,7 @@ pub use tts::{TtsMessageDefaults, TtsMessageEntry, TtsOverrides, TtsSegment};
 use crate::audio::dj::announcement::Announcement;
 use crate::audio::dj::signal_preset::SignalPresetPlayback;
 use crate::audio::processing::mixer::{TrackCommand, TrackHandle};
-use crate::audio::processing::processor::ProcessorRef;
+use crate::audio::processor::ProcessorRef;
 use crate::bucket::FileResolver;
 use crate::state::Data;
 use async_trait::async_trait;

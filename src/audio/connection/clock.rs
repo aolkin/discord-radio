@@ -1,4 +1,4 @@
-use crate::audio::processing::processor::ProcessorRef;
+use crate::audio::processor::ProcessorRef;
 use serenity::model::id::GuildId;
 use std::time::Duration;
 use tokio::task::JoinHandle;
