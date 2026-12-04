@@ -1,5 +1,5 @@
 use crate::audio::SAMPLE_RATE;
-use crate::audio::processing::processor::AudioProcessor;
+use crate::audio::processor::AudioProcessor;
 use crate::logging::LogThrottle;
 use async_trait::async_trait;
 use songbird::events::{Event, EventContext, EventHandler, TrackEvent};

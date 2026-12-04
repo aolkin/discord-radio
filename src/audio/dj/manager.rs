@@ -3,7 +3,7 @@ use crate::audio::dj::signal_preset::{SignalPresetPlayback, default_preset_fade}
 use crate::audio::dj::state_machine::{ChannelStatus, DJState, DJStateMachine};
 use crate::audio::dj::tiered::{ConfigurableTier, TimedValue};
 use crate::audio::dj::tts::TtsEncoding;
-use crate::audio::processing::processor::ProcessorRef;
+use crate::audio::processor::ProcessorRef;
 use crate::logging::guild_span;
 use crate::state::Data;
 use anyhow::{Context, bail};

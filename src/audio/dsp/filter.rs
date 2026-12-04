@@ -1,5 +1,5 @@
 use crate::audio::SAMPLE_RATE;
-use crate::audio::dsp::frame::Frame;
+use crate::audio::frame::Frame;
 use biquad::{Biquad, Coefficients, DirectForm1, ToHertz, Type};
 
 pub const FILTER_HZ: (f32, f32) = (20.0, 20000.0);

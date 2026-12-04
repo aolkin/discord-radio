@@ -1,4 +1,4 @@
-use crate::audio::tracks::{ChangeTrackStateError, ChangeTrackStateRequest};
+use crate::audio::multitrack::{ChangeTrackStateError, ChangeTrackStateRequest};
 use crate::state::Data;
 use crate::web::error::ApiError;
 use axum::Json as AxumJson;

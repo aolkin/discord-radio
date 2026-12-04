@@ -1,4 +1,4 @@
-use crate::audio::processing::processor::ProcessorRef;
+use crate::audio::processor::ProcessorRef;
 use crate::logging::guild_span;
 use anyhow::Context;
 use raw_adapter::ProcessedAudioAdapter;

@@ -1,5 +1,5 @@
-use crate::audio::dsp::frame::Frame;
 use crate::audio::dsp::{Configurable, FrameProcessor};
+use crate::audio::frame::Frame;
 use crate::audio::helpers::perceptual_level_to_amplitude;
 use rand::{RngExt, rngs::SmallRng};
 use serde::{Deserialize, Serialize};
