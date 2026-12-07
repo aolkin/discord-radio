@@ -1,5 +1,5 @@
 use crate::audio::SAMPLE_RATE;
-use crate::audio::codec::decoder::OpenedAudio;
+use crate::audio::codec::opened_audio::OpenedAudio;
 use crate::audio::frame::Frame;
 use crate::audio::sources::{AudioSource, Seekable};
 use anyhow::Context;
