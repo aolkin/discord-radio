@@ -5,31 +5,14 @@ use std::time::SystemTime;
 
 struct StubBackend {
     calls: Arc<AtomicUsize>,
-    list_calls: Arc<AtomicUsize>,
     payload: Vec<u8>,
-    remote_keys: Vec<String>,
 }
 
 impl StubBackend {
     fn new(calls: &Arc<AtomicUsize>) -> Arc<Self> {
         Arc::new(Self {
             calls: Arc::clone(calls),
-            list_calls: Arc::new(AtomicUsize::new(0)),
             payload: b"hello world".to_vec(),
-            remote_keys: Vec::new(),
-        })
-    }
-
-    fn with_remote_keys(keys: &[&str]) -> Arc<Self> {
-        Self::with_remote_keys_and_counter(keys, &Arc::new(AtomicUsize::new(0)))
-    }
-
-    fn with_remote_keys_and_counter(keys: &[&str], list_calls: &Arc<AtomicUsize>) -> Arc<Self> {
-        Arc::new(Self {
-            calls: Arc::new(AtomicUsize::new(0)),
-            list_calls: Arc::clone(list_calls),
-            payload: b"hello world".to_vec(),
-            remote_keys: keys.iter().map(|k| k.to_string()).collect(),
         })
     }
 }
@@ -43,16 +26,6 @@ impl ObjectBackend for StubBackend {
 
     async fn list_dir(&self, _prefix: &str) -> anyhow::Result<DirListing> {
         Ok(DirListing::default())
-    }
-
-    async fn list_keys(&self, prefix: &str) -> anyhow::Result<Vec<String>> {
-        self.list_calls.fetch_add(1, Ordering::SeqCst);
-        Ok(self
-            .remote_keys
-            .iter()
-            .filter(|key| key.starts_with(prefix))
-            .cloned()
-            .collect())
     }
 
     async fn upload(&self, _key: &str, _bytes: &[u8], _content_type: &str) -> anyhow::Result<()> {
@@ -80,10 +53,6 @@ impl ObjectBackend for FailingBackend {
         Err(anyhow::anyhow!("listing failed"))
     }
 
-    async fn list_keys(&self, _prefix: &str) -> anyhow::Result<Vec<String>> {
-        Err(anyhow::anyhow!("listing failed"))
-    }
-
     async fn upload(&self, key: &str, _bytes: &[u8], _content_type: &str) -> anyhow::Result<()> {
         Err(anyhow::anyhow!("upload failed: {key}"))
     }
@@ -107,10 +76,6 @@ impl ObjectBackend for NotFoundBackend {
 
     async fn list_dir(&self, _prefix: &str) -> anyhow::Result<DirListing> {
         Ok(DirListing::default())
-    }
-
-    async fn list_keys(&self, _prefix: &str) -> anyhow::Result<Vec<String>> {
-        Ok(Vec::new())
     }
 
     async fn upload(&self, _key: &str, _bytes: &[u8], _content_type: &str) -> anyhow::Result<()> {
@@ -300,38 +265,4 @@ async fn ensure_cached_distinguishes_a_missing_object_from_other_failures() {
     let err = cache.ensure_cached("tracks/missing.ogg").await.unwrap_err();
 
     assert!(err.is::<NotFound>());
-}
-
-#[tokio::test]
-async fn list_remote_filters_by_prefix() {
-    let dir = tempfile::tempdir().unwrap();
-    let backend = StubBackend::with_remote_keys(&["tracks/a.ogg", "tracks/b.ogg", "other/c.ogg"]);
-    let cache = bucket(dir.path().to_path_buf(), backend).await;
-
-    let mut keys = cache.list_remote("tracks/").await;
-    keys.sort();
-
-    assert_eq!(keys, ["tracks/a.ogg", "tracks/b.ogg"]);
-}
-
-#[tokio::test]
-async fn list_remote_reuses_a_cached_result_for_the_same_prefix() {
-    let dir = tempfile::tempdir().unwrap();
-    let list_calls = Arc::new(AtomicUsize::new(0));
-    let backend =
-        StubBackend::with_remote_keys_and_counter(&["tracks/a.ogg", "tracks/b.ogg"], &list_calls);
-    let cache = bucket(dir.path().to_path_buf(), backend).await;
-
-    cache.list_remote("tracks/").await;
-    cache.list_remote("tracks/").await;
-
-    assert_eq!(list_calls.load(Ordering::SeqCst), 1);
-}
-
-#[tokio::test]
-async fn list_remote_is_empty_when_listing_fails() {
-    let dir = tempfile::tempdir().unwrap();
-    let cache = bucket(dir.path().to_path_buf(), Arc::new(FailingBackend)).await;
-
-    assert!(cache.list_remote("tracks/").await.is_empty());
 }
