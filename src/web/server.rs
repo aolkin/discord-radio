@@ -144,7 +144,10 @@ pub async fn run_web_server(bot_state: Data, port: u16, bot_name: &str) -> anyho
             post(routes::files::upload_file)
                 .layer(DefaultBodyLimit::max(routes::files::MAX_UPLOAD_BYTES)),
         )
-        .route("/api/files/folders", post(routes::files::create_folder))
+        .route(
+            "/api/files/folders",
+            post(routes::files::create_folder).delete(routes::files::delete_folder),
+        )
         .route(
             "/api/activity/set",
             post(routes::activity::set_bot_activity),

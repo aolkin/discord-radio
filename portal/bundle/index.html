@@ -2841,6 +2841,17 @@
                             >
                                 Select
                             </button>
+                            <button
+                                type="button"
+                                class="file-browser-delete"
+                                x-show="fileBrowserKind()"
+                                title="Delete folder"
+                                :aria-label="'Delete ' + folder"
+                                :disabled="fileBrowser.deleting"
+                                @click="deleteFileBrowserFolder(folder)"
+                            >
+                                🗑&#xFE0F;
+                            </button>
                         </div>
                     </template>
                     <template x-for="file in fileBrowser.files" :key="file.key">

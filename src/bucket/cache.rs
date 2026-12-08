@@ -23,6 +23,12 @@ const RECENT_USE_GRACE: Duration = Duration::from_secs(5 * 60);
 #[error("object not found")]
 pub struct NotFound;
 
+/// Marks a folder deletion refused because the folder still holds objects or
+/// subfolders.
+#[derive(Debug, thiserror::Error)]
+#[error("folder is not empty")]
+pub struct NotEmpty;
+
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct DirListing {
     pub folders: Vec<String>,
@@ -48,6 +54,10 @@ pub(crate) trait ObjectBackend: Send + Sync {
     async fn upload(&self, key: &str, bytes: &[u8], content_type: &str) -> anyhow::Result<()>;
 
     async fn delete(&self, key: &str) -> anyhow::Result<()>;
+
+    /// Deletes the marker object of the folder `prefix`, failing with
+    /// `NotEmpty` if anything else sits under it.
+    async fn delete_dir(&self, prefix: &str) -> anyhow::Result<()>;
 
     async fn presign_get(&self, key: &str, expiry_secs: u32) -> anyhow::Result<String>;
 }
@@ -145,6 +155,35 @@ impl ObjectBackend for s3::Bucket {
         let status = response.status_code();
         if !(200..300).contains(&status) {
             bail!("unexpected status {status} deleting {key}");
+        }
+        Ok(())
+    }
+
+    async fn delete_dir(&self, prefix: &str) -> anyhow::Result<()> {
+        let (page, _) = self
+            .list_page(
+                prefix.to_string(),
+                Some("/".to_string()),
+                None,
+                None,
+                Some(2),
+            )
+            .await
+            .with_context(|| format!("listing {prefix}"))?;
+
+        let has_subfolder = page.common_prefixes.iter().flatten().next().is_some();
+        let has_object = page.contents.iter().any(|object| object.key != prefix);
+        if has_subfolder || has_object {
+            return Err(NotEmpty.into());
+        }
+
+        let response = self
+            .delete_object(prefix)
+            .await
+            .with_context(|| format!("deleting {prefix}"))?;
+        let status = response.status_code();
+        if !(200..300).contains(&status) {
+            bail!("unexpected status {status} deleting {prefix}");
         }
         Ok(())
     }

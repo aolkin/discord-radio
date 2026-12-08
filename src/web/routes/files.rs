@@ -184,6 +184,11 @@ pub async fn delete_file(
     Query(params): Query<DeleteFileParams>,
 ) -> Result<StatusCode, ApiError> {
     let key = params.key;
+    if key.ends_with('/') {
+        return Err(ApiError::bad_request(format!(
+            "Invalid key {key:?}; folders are deleted with the folder route"
+        )));
+    }
     let in_root = upload_root(&format!("{key}/")).is_some_and(|root| key.len() > root.len());
     if !in_root {
         return Err(ApiError::bad_request(format!(
@@ -241,4 +246,29 @@ pub async fn create_folder(
         .await
         .map_err(ApiError::object_store)?;
     Ok(AxumJson(FileKeyResponse { key }))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct DeleteFolderParams {
+    pub prefix: String,
+}
+
+pub async fn delete_folder(
+    State(bot_state): State<Data>,
+    Query(params): Query<DeleteFolderParams>,
+) -> Result<StatusCode, ApiError> {
+    let prefix = params.prefix;
+    let in_root = upload_root(&prefix).is_some_and(|root| prefix.len() > root.len());
+    if !in_root {
+        return Err(invalid_prefix(&prefix));
+    }
+
+    bot_state
+        .file_resolver
+        .backend()
+        .map_err(ApiError::object_store)?
+        .delete_dir(&prefix)
+        .await
+        .map_err(ApiError::object_store)?;
+    Ok(StatusCode::NO_CONTENT)
 }

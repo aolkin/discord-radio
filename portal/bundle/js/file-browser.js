@@ -153,6 +153,25 @@ export function fileBrowser() {
             }
         },
 
+        async deleteFileBrowserFolder(prefix) {
+            if (!confirm(`Delete folder ${prefix}?`)) {
+                return;
+            }
+            this.fileBrowser.deleting = true;
+            try {
+                await apiRequest(`/api/files/folders?prefix=${encodeURIComponent(prefix)}`, {
+                    method: 'DELETE',
+                    errorMessage: bodyOrStatus,
+                });
+                await this.loadFileBrowser(this.fileBrowser.prefix);
+            } catch (error) {
+                console.error('Failed to delete folder:', error);
+                this.showToast(`Failed to delete folder: ${error.message}`, 'error');
+            } finally {
+                this.fileBrowser.deleting = false;
+            }
+        },
+
         dropOnFileBrowser(event) {
             this.fileBrowser.dragging = false;
             const entries = Array.from(event.dataTransfer.items)
