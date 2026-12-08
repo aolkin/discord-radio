@@ -199,8 +199,7 @@ impl MixerTrack {
     }
 
     fn start_frame(&self, at: Option<u64>) -> u64 {
-        let played_frames = self.played_frames;
-        at.map_or(played_frames, |at| at.max(played_frames))
+        at.map_or(self.played_frames, |at| at.max(self.played_frames))
     }
 
     fn stop(&mut self, fade: u64, at: Option<u64>) {
@@ -239,9 +238,8 @@ impl MixerTrack {
 
     /// Skips `StartFade` keyframes while the stop's fade runs.
     fn apply_due_keyframes(&mut self) {
-        let played_frames = self.played_frames;
         while let Some(entry) = self.keyframes.first_entry()
-            && entry.key().0 <= played_frames
+            && entry.key().0 <= self.played_frames
         {
             match entry.remove() {
                 Keyframe::StartFade { target, frames } => {
@@ -249,8 +247,8 @@ impl MixerTrack {
                         self.ramp = Some(VolumeRamp {
                             from: self.volume,
                             to: target,
-                            start: played_frames,
-                            end: played_frames + frames,
+                            start: self.played_frames,
+                            end: self.played_frames + frames,
                         });
                     }
                 }
@@ -272,13 +270,12 @@ impl MixerTrack {
     }
 
     fn update_amplitude(&mut self) {
-        let played_frames = self.played_frames;
         if let Some(ramp) = &self.ramp {
-            if played_frames >= ramp.end {
+            if self.played_frames >= ramp.end {
                 self.volume = ramp.to;
                 self.ramp = None;
             } else {
-                let elapsed = played_frames.saturating_sub(ramp.start);
+                let elapsed = self.played_frames.saturating_sub(ramp.start);
                 let progress = elapsed as f32 / (ramp.end - ramp.start) as f32;
                 self.volume = ramp.from + (ramp.to - ramp.from) * progress;
             }
