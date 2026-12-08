@@ -1,4 +1,4 @@
-use crate::bucket::Bucket;
+use crate::bucket::{Bucket, with_trailing_slash};
 use anyhow::Context;
 use std::collections::HashSet;
 
@@ -48,8 +48,8 @@ impl FileResolver {
     }
 
     /// Filenames starting with `prefix`, from the content path and from object
-    /// storage when configured. Local directories end in `/`; object storage
-    /// keys carry the `s3://` prefix and cover every key under `prefix`.
+    /// storage when configured. Folders end in `/`; object storage entries
+    /// carry the `s3://` prefix.
     pub async fn list(&self, prefix: &str) -> Vec<String> {
         let (dir_part, name_part) = match prefix.rfind('/') {
             Some(pos) => prefix.split_at(pos + 1),
@@ -75,13 +75,36 @@ impl FileResolver {
 
         if let Ok(bucket) = self.bucket() {
             let key_prefix = prefix.strip_prefix("s3://").unwrap_or(prefix);
-            filenames.extend(
-                bucket
-                    .list_remote(key_prefix)
-                    .await
-                    .into_iter()
-                    .map(|key| format!("s3://{key}")),
-            );
+            let (key_dir, key_name) = match key_prefix.rfind('/') {
+                Some(pos) => key_prefix.split_at(pos + 1),
+                None => ("", key_prefix),
+            };
+            match bucket.list_dir(key_dir).await {
+                Ok(listing) => {
+                    let folders = listing
+                        .folders
+                        .into_iter()
+                        .filter(|folder| {
+                            folder
+                                .strip_prefix(key_dir)
+                                .is_some_and(|name| name.starts_with(key_name))
+                        })
+                        .map(|folder| format!("s3://{}", with_trailing_slash(&folder)));
+                    let files = listing
+                        .files
+                        .into_iter()
+                        .map(|file| file.key)
+                        .filter(|key| {
+                            key.strip_prefix(key_dir)
+                                .is_some_and(|name| name.starts_with(key_name))
+                        })
+                        .map(|key| format!("s3://{key}"));
+                    filenames.extend(folders.chain(files));
+                }
+                Err(e) => {
+                    tracing::warn!("Failed to list object storage under {key_dir:?}: {e:#}");
+                }
+            }
         }
         filenames
     }

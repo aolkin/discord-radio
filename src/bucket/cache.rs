@@ -11,18 +11,6 @@ use std::time::{Duration, SystemTime};
 /// record of what is on disk.
 const MAX_TRACKED_KEYS: u64 = 10_000;
 
-/// A dropdown only shows so many results anyway, so a cap this small still
-/// covers autocomplete while bounding how much of the bucket a single
-/// listing call can walk.
-const MAX_LISTED_KEYS: usize = 50;
-
-/// Long enough that repeated autocomplete calls for the same prefix don't
-/// re-hit object storage on every keystroke, short enough that a newly
-/// uploaded file shows up again soon after.
-const REMOTE_LISTING_TTL: Duration = Duration::from_secs(30);
-
-const MAX_TRACKED_LISTINGS: u64 = 1_000;
-
 const TEMP_SUFFIX: &str = ".tmp";
 
 const MAX_SWEEP_JITTER: f64 = 0.1;
@@ -54,8 +42,6 @@ pub struct ObjectInfo {
 pub(crate) trait ObjectBackend: Send + Sync {
     async fn download(&self, key: &str) -> anyhow::Result<Vec<u8>>;
 
-    async fn list_keys(&self, prefix: &str) -> anyhow::Result<Vec<String>>;
-
     /// Lists the single level directly under `prefix`.
     async fn list_dir(&self, prefix: &str) -> anyhow::Result<DirListing>;
 
@@ -83,43 +69,6 @@ impl ObjectBackend for s3::Bucket {
         }
 
         Ok(response.bytes().to_vec())
-    }
-
-    // TODO: this returns a flat list of every object key under `prefix`,
-    // which is hard to use once a prefix holds more than a handful of
-    // objects. A real implementation should list one directory level at a
-    // time instead, the way S3's `delimiter` parameter (passed to
-    // `list_page`) groups keys under a separator into "common prefixes"
-    // (folders) distinct from the objects directly in that folder.
-    async fn list_keys(&self, prefix: &str) -> anyhow::Result<Vec<String>> {
-        let mut keys = Vec::new();
-        let mut continuation_token = None;
-
-        loop {
-            let (page, _) = self
-                .list_page(
-                    prefix.to_string(),
-                    None,
-                    continuation_token,
-                    None,
-                    Some(MAX_LISTED_KEYS - keys.len()),
-                )
-                .await
-                .with_context(|| format!("listing {prefix}"))?;
-
-            keys.extend(page.contents.into_iter().map(|object| object.key));
-            if keys.len() >= MAX_LISTED_KEYS {
-                keys.truncate(MAX_LISTED_KEYS);
-                break;
-            }
-
-            continuation_token = page.next_continuation_token;
-            if continuation_token.is_none() {
-                break;
-            }
-        }
-
-        Ok(keys)
     }
 
     async fn list_dir(&self, prefix: &str) -> anyhow::Result<DirListing> {
@@ -216,8 +165,6 @@ pub struct Bucket {
     /// Seeded at construction from the files already in `cache_dir`.
     present: moka::future::Cache<String, ()>,
     locks: KeyLocks,
-    /// `list_remote` results, keyed by prefix.
-    remote_listings: moka::future::Cache<String, Vec<String>>,
     _sweeper: Option<Arc<SweepTask>>,
 }
 
@@ -281,10 +228,6 @@ impl Bucket {
             backend,
             present,
             locks,
-            remote_listings: moka::future::Cache::builder()
-                .max_capacity(MAX_TRACKED_LISTINGS)
-                .time_to_live(REMOTE_LISTING_TTL)
-                .build(),
             _sweeper: sweep_task,
         })
     }
@@ -363,7 +306,6 @@ impl Bucket {
         // deleting it here would race a concurrent `fill` that just renamed a
         // fresh copy into place.
         self.present.invalidate(key).await;
-        self.remote_listings.invalidate_all();
         Ok(())
     }
 
@@ -371,7 +313,6 @@ impl Bucket {
         let _guard = self.locks.lock(key).await;
         self.backend.delete(key).await?;
         self.present.invalidate(key).await;
-        self.remote_listings.invalidate_all();
         let cached = self.cached_path(key);
         if let Err(e) = tokio::fs::remove_file(&cached).await
             && e.kind() != std::io::ErrorKind::NotFound
@@ -392,18 +333,6 @@ impl Bucket {
     /// left out.
     pub async fn list_dir(&self, prefix: &str) -> anyhow::Result<DirListing> {
         self.backend.list_dir(prefix).await
-    }
-
-    /// Empty when the listing request fails. Cached per prefix for
-    /// [`REMOTE_LISTING_TTL`].
-    pub async fn list_remote(&self, prefix: &str) -> Vec<String> {
-        self.remote_listings
-            .try_get_with(prefix.to_string(), self.backend.list_keys(prefix))
-            .await
-            .unwrap_or_else(|e| {
-                tracing::warn!("Failed to list remote objects under {prefix:?}: {e:#}");
-                Vec::new()
-            })
     }
 }
 
