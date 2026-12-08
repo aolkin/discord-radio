@@ -1412,6 +1412,14 @@ fieldset.form-group {
     text-align: center;
 }
 
+.file-browser-thumbnail {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+}
+
 .file-browser-folder {
     display: flex;
     flex: 1;

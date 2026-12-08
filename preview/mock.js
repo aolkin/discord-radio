@@ -35,13 +35,14 @@
     const loadJson = async (path) => (await realFetch(`${fixtureBase}/${path}`)).json();
 
     const ready = (async () => {
-        const [guilds, channels, voiceChannels, botProfile, listing, ttsFolderCheck, memberLogs, djLogs, ...snapshots] =
+        const [guilds, channels, voiceChannels, botProfile, trackListing, imageListing, ttsFolderCheck, memberLogs, djLogs, ...snapshots] =
             await Promise.all([
                 loadJson('guilds.json'),
                 loadJson('channels.json'),
                 loadJson('voice-channels.json'),
                 loadJson('bot-profile.json'),
                 loadJson('files/tracks.json'),
+                loadJson('files/images.json'),
                 loadJson('tts-audio-folder.json'),
                 loadJson('logs/members.json'),
                 loadJson('logs/dj.json'),
@@ -55,10 +56,10 @@
         for (const guild of guilds.guilds) {
             store.botProfiles[guild.guild_id] = { ...botProfile };
         }
-        for (const file of listing.files) {
+        for (const file of [...trackListing.files, ...imageListing.files]) {
             store.files.set(file.key, file);
         }
-        for (const folder of listing.folders) {
+        for (const folder of [...trackListing.folders, ...imageListing.folders]) {
             store.folders.add(folder);
         }
         modes.forEach((mode, index) => {

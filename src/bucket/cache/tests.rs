@@ -62,6 +62,10 @@ impl ObjectBackend for StubBackend {
     async fn delete(&self, _key: &str) -> anyhow::Result<()> {
         Ok(())
     }
+
+    async fn presign_get(&self, key: &str, _expiry_secs: u32) -> anyhow::Result<String> {
+        Ok(format!("https://storage.test/{key}"))
+    }
 }
 
 struct FailingBackend;
@@ -87,6 +91,10 @@ impl ObjectBackend for FailingBackend {
     async fn delete(&self, key: &str) -> anyhow::Result<()> {
         Err(anyhow::anyhow!("delete failed: {key}"))
     }
+
+    async fn presign_get(&self, key: &str, _expiry_secs: u32) -> anyhow::Result<String> {
+        Err(anyhow::anyhow!("presign failed: {key}"))
+    }
 }
 
 struct NotFoundBackend;
@@ -111,6 +119,10 @@ impl ObjectBackend for NotFoundBackend {
 
     async fn delete(&self, _key: &str) -> anyhow::Result<()> {
         Ok(())
+    }
+
+    async fn presign_get(&self, key: &str, _expiry_secs: u32) -> anyhow::Result<String> {
+        Ok(format!("https://storage.test/{key}"))
     }
 }
 
