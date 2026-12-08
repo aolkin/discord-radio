@@ -28,6 +28,7 @@
         active: new Set(),
         voice: new Map(),
         tracks: new Map(),
+        live: new Map(),
     };
 
     const forcedMode = new URLSearchParams(window.location.search).get('dj');
@@ -199,6 +200,19 @@
                 name: radio.preset,
                 expected_name: radio.preset,
                 transitioning: false,
+                parameters: structuredClone(store.registries['signal-presets'][radio.preset]),
+            };
+        }
+        const live = store.live.get(guild.guild_id);
+        if (live) {
+            guild.signal_preset = {
+                ...guild.signal_preset,
+                name: live.name,
+                expected_name: live.name,
+                source: 'override',
+                remaining_seconds: null,
+                edited: true,
+                parameters: structuredClone(live),
             };
         }
         if (radio.channelStatus !== null) {
@@ -385,8 +399,11 @@
             store.radio.djConfig = body.config;
             return ok();
         }),
-        guildRoute('POST', 'dj/signal-preset', ({ body }) => {
-            store.radio.preset = body.preset ?? null;
+        guildRoute('POST', 'dj/signal-preset', ({ body }, guildId) => {
+            store.live.delete(guildId);
+            if (body.tier !== 'override' || body.preset) {
+                store.radio.preset = body.preset ?? null;
+            }
             return ok();
         }),
         guildRoute('POST', 'dj/announcement-channels', ({ body }) => {
@@ -511,7 +528,23 @@
             this.onmessage?.({ data: JSON.stringify(buildSnapshot()) });
         }
 
-        send() {}
+        send(message) {
+            const request = JSON.parse(message);
+            const guild = buildSnapshot().guilds.find((candidate) => candidate.guild_id === request.guild_id);
+            if (request.type === 'edit_live_signal' && guild) {
+                const parameters = structuredClone(guild.signal_preset.parameters);
+                for (const { op, index, ...effect } of request.edits) {
+                    if (op === 'remove') {
+                        parameters.effects.splice(index, 1);
+                    } else if (op === 'add') {
+                        parameters.effects.splice(index, 0, effect);
+                    } else {
+                        parameters.effects[index] = effect;
+                    }
+                }
+                store.live.set(guild.guild_id, parameters);
+            }
+        }
 
         close() {
             clearInterval(this.timer);
