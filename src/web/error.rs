@@ -1,4 +1,4 @@
-use crate::bucket::{NoBucket, NotFound};
+use crate::bucket::{NoBucket, NotEmpty, NotFound};
 use crate::state::GuildInactive;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -39,6 +39,8 @@ impl ApiError {
             StatusCode::SERVICE_UNAVAILABLE
         } else if error.is::<NotFound>() {
             StatusCode::NOT_FOUND
+        } else if error.is::<NotEmpty>() {
+            StatusCode::CONFLICT
         } else {
             StatusCode::BAD_GATEWAY
         };

@@ -36,6 +36,10 @@ impl ObjectBackend for StubBackend {
         Ok(())
     }
 
+    async fn delete_dir(&self, _prefix: &str) -> anyhow::Result<()> {
+        Ok(())
+    }
+
     async fn presign_get(&self, key: &str, _expiry_secs: u32) -> anyhow::Result<String> {
         Ok(format!("https://storage.test/{key}"))
     }
@@ -61,6 +65,10 @@ impl ObjectBackend for FailingBackend {
         Err(anyhow::anyhow!("delete failed: {key}"))
     }
 
+    async fn delete_dir(&self, prefix: &str) -> anyhow::Result<()> {
+        Err(anyhow::anyhow!("delete failed: {prefix}"))
+    }
+
     async fn presign_get(&self, key: &str, _expiry_secs: u32) -> anyhow::Result<String> {
         Err(anyhow::anyhow!("presign failed: {key}"))
     }
@@ -83,6 +91,10 @@ impl ObjectBackend for NotFoundBackend {
     }
 
     async fn delete(&self, _key: &str) -> anyhow::Result<()> {
+        Ok(())
+    }
+
+    async fn delete_dir(&self, _prefix: &str) -> anyhow::Result<()> {
         Ok(())
     }
 

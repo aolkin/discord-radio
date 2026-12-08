@@ -478,6 +478,23 @@
             },
         ],
         [
+            'DELETE',
+            /^\/api\/files\/folders$/,
+            (_match, { query }) => {
+                const prefix = query.get('prefix') ?? '';
+                if (!/^(tracks|images)\/[^/]+(\/[^/]+)*\/$/.test(prefix)) {
+                    return fail(400, `Invalid prefix "${prefix}"; it must be a folder under tracks/ or images/`);
+                }
+                const hasFile = [...store.files.keys()].some((key) => key.startsWith(prefix));
+                const hasSubfolder = [...store.folders].some((folder) => folder !== prefix && folder.startsWith(prefix));
+                if (hasFile || hasSubfolder) {
+                    return fail(409, 'folder is not empty');
+                }
+                store.folders.delete(prefix);
+                return new Response(null, { status: 204 });
+            },
+        ],
+        [
             'POST',
             /^\/api\/files\/folders$/,
             (_match, { body }) => {
