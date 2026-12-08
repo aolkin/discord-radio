@@ -1207,6 +1207,10 @@ fieldset.form-group {
     margin-top: 0;
 }
 
+.playlist-grid-cell > .playlist-grid-range {
+    min-width: 8rem;
+}
+
 .playlist-grid-range {
     display: flex;
     flex-wrap: wrap;
@@ -1216,6 +1220,7 @@ fieldset.form-group {
 
 .playlist-grid-range > .form-input {
     flex: 1;
+    min-width: 5rem;
 }
 
 .playlist-grid-to {
