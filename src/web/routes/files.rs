@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 const AUDIO_ROOT: &str = "tracks/";
 const IMAGE_ROOT: &str = "images/";
+const THUMBNAIL_URL_EXPIRY_SECS: u32 = 15 * 60;
 pub const MAX_UPLOAD_BYTES: usize = 100 * 1024 * 1024;
 
 /// The root that `prefix` sits under, if `prefix` is a valid folder to upload
@@ -45,24 +46,46 @@ pub struct BrowseFilesParams {
 pub struct BrowseFilesResponse {
     pub prefix: String,
     pub folders: Vec<String>,
-    pub files: Vec<ObjectInfo>,
+    pub files: Vec<BrowsedFile>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct BrowsedFile {
+    #[serde(flatten)]
+    pub info: ObjectInfo,
+    pub url: Option<String>,
 }
 
 pub async fn browse_files(
     State(bot_state): State<Data>,
     Query(params): Query<BrowseFilesParams>,
 ) -> Result<AxumJson<BrowseFilesResponse>, ApiError> {
-    let listing = bot_state
+    let bucket = bot_state
         .file_resolver
         .bucket()
-        .map_err(ApiError::object_store)?
+        .map_err(ApiError::object_store)?;
+    let listing = bucket
         .list_dir(&params.prefix)
         .await
         .map_err(ApiError::object_store)?;
+    let mut files = Vec::with_capacity(listing.files.len());
+    for info in listing.files {
+        let url = if info.key.starts_with(IMAGE_ROOT) {
+            Some(
+                bucket
+                    .presign_get(&info.key, THUMBNAIL_URL_EXPIRY_SECS)
+                    .await
+                    .map_err(ApiError::object_store)?,
+            )
+        } else {
+            None
+        };
+        files.push(BrowsedFile { info, url });
+    }
     Ok(AxumJson(BrowseFilesResponse {
         prefix: params.prefix,
         folders: listing.folders,
-        files: listing.files,
+        files,
     }))
 }
 

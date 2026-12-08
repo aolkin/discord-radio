@@ -3254,7 +3254,8 @@
                     </template>
                     <template x-for="file in fileBrowser.files" :key="file.key">
                         <div class="file-browser-row">
-                            <span class="file-browser-icon" aria-hidden="true">🎧</span>
+                            <img class="file-browser-thumbnail" x-show="file.url" :src="file.url" alt="" loading="lazy">
+                            <span class="file-browser-icon" x-show="!file.url" aria-hidden="true">🎧</span>
                             <div
                                 :class="{ 'file-browser-pickable': fileBrowser.open && fileBrowser.mode === 'files' }"
                                 @click="fileBrowser.open && fileBrowser.mode === 'files' && toggleFileBrowserPicked(file.key)"

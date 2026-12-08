@@ -51,6 +51,7 @@ fn preview_fixtures_round_trip() {
     fixture!(ChannelsResponse, "channels.json");
     fixture!(ChannelsResponse, "voice-channels.json");
     fixture!(BrowseFilesResponse, "files/tracks.json");
+    fixture!(BrowseFilesResponse, "files/images.json");
     fixture!(TtsFolderCheck, "tts-audio-folder.json");
     fixture!(BotSnapshot, "snapshots/playing-track.json");
     fixture!(BotSnapshot, "snapshots/playing-tts.json");

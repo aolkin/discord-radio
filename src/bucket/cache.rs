@@ -62,6 +62,8 @@ pub(crate) trait ObjectBackend: Send + Sync {
     async fn upload(&self, key: &str, bytes: &[u8], content_type: &str) -> anyhow::Result<()>;
 
     async fn delete(&self, key: &str) -> anyhow::Result<()>;
+
+    async fn presign_get(&self, key: &str, expiry_secs: u32) -> anyhow::Result<String>;
 }
 
 #[async_trait]
@@ -196,6 +198,12 @@ impl ObjectBackend for s3::Bucket {
             bail!("unexpected status {status} deleting {key}");
         }
         Ok(())
+    }
+
+    async fn presign_get(&self, key: &str, expiry_secs: u32) -> anyhow::Result<String> {
+        self.presign_get(key, expiry_secs, None)
+            .await
+            .with_context(|| format!("presigning {key}"))
     }
 }
 
@@ -371,6 +379,12 @@ impl Bucket {
             tracing::warn!("Failed to remove cached copy {cached:?}: {e:#}");
         }
         Ok(())
+    }
+
+    /// A URL that serves `key` to anyone holding it for `expiry_secs`. Needs no
+    /// request to object storage.
+    pub async fn presign_get(&self, key: &str, expiry_secs: u32) -> anyhow::Result<String> {
+        self.backend.presign_get(key, expiry_secs).await
     }
 
     /// The folders and files directly under `prefix`, listed live rather than
