@@ -292,12 +292,6 @@ impl Bucket {
             .with_context(|| format!("renaming {temp_dest:?} into place"))
     }
 
-    /// Downloads `key` and returns its bytes directly, without writing them
-    /// to local disk.
-    pub async fn fetch_bytes(&self, key: &str) -> anyhow::Result<Vec<u8>> {
-        self.backend.download(key).await
-    }
-
     /// Writes `bytes` to `key` in object storage, replacing any object already
     /// there, and forgets any cached copy of it.
     pub async fn upload(&self, key: &str, bytes: &[u8], content_type: &str) -> anyhow::Result<()> {
@@ -320,19 +314,6 @@ impl Bucket {
             tracing::warn!("Failed to remove cached copy {cached:?}: {e:#}");
         }
         Ok(())
-    }
-
-    /// A URL that serves `key` to anyone holding it for `expiry_secs`. Needs no
-    /// request to object storage.
-    pub async fn presign_get(&self, key: &str, expiry_secs: u32) -> anyhow::Result<String> {
-        self.backend.presign_get(key, expiry_secs).await
-    }
-
-    /// The folders and files directly under `prefix`, listed live rather than
-    /// from the cache. A zero-byte folder marker object at `prefix` itself is
-    /// left out.
-    pub async fn list_dir(&self, prefix: &str) -> anyhow::Result<DirListing> {
-        self.backend.list_dir(prefix).await
     }
 }
 

@@ -1,6 +1,8 @@
+use crate::bucket::cache::ObjectBackend;
 use crate::bucket::{Bucket, with_trailing_slash};
 use anyhow::Context;
 use std::collections::HashSet;
+use std::sync::Arc;
 
 /// Marks a failure as caused by no object storage bucket being configured.
 #[derive(Debug, thiserror::Error)]
@@ -15,14 +17,20 @@ pub struct NoBucket;
 #[derive(Clone)]
 pub struct FileResolver {
     content_path: String,
-    bucket: Option<Bucket>,
+    storage: Option<Storage>,
+}
+
+#[derive(Clone)]
+pub(crate) struct Storage {
+    pub cache: Bucket,
+    pub backend: Arc<dyn ObjectBackend>,
 }
 
 impl FileResolver {
-    pub fn new(content_path: String, bucket: Option<Bucket>) -> Self {
+    pub(crate) fn new(content_path: String, storage: Option<Storage>) -> Self {
         Self {
             content_path,
-            bucket,
+            storage,
         }
     }
 
@@ -31,7 +39,15 @@ impl FileResolver {
     }
 
     pub fn bucket(&self) -> anyhow::Result<&Bucket> {
-        self.bucket.as_ref().ok_or_else(|| NoBucket.into())
+        Ok(&self.storage()?.cache)
+    }
+
+    pub(crate) fn backend(&self) -> anyhow::Result<&dyn ObjectBackend> {
+        Ok(self.storage()?.backend.as_ref())
+    }
+
+    fn storage(&self) -> anyhow::Result<&Storage> {
+        self.storage.as_ref().ok_or_else(|| NoBucket.into())
     }
 
     pub async fn resolve(&self, filename: &str) -> anyhow::Result<String> {
@@ -73,13 +89,13 @@ impl FileResolver {
             }
         }
 
-        if let Ok(bucket) = self.bucket() {
+        if let Ok(backend) = self.backend() {
             let key_prefix = prefix.strip_prefix("s3://").unwrap_or(prefix);
             let (key_dir, key_name) = match key_prefix.rfind('/') {
                 Some(pos) => key_prefix.split_at(pos + 1),
                 None => ("", key_prefix),
             };
-            match bucket.list_dir(key_dir).await {
+            match backend.list_dir(key_dir).await {
                 Ok(listing) => {
                     let folders = listing
                         .folders
@@ -111,7 +127,7 @@ impl FileResolver {
 
     pub async fn list_files(&self, folder: &str) -> anyhow::Result<HashSet<String>> {
         if let Some(prefix) = folder.strip_prefix("s3://") {
-            let listing = self.bucket()?.list_dir(prefix).await?;
+            let listing = self.backend()?.list_dir(prefix).await?;
             return Ok(listing
                 .files
                 .into_iter()
@@ -139,7 +155,7 @@ impl FileResolver {
 
     pub async fn resolve_contents(&self, filename: &str) -> anyhow::Result<Vec<u8>> {
         if let Some(key) = filename.strip_prefix("s3://") {
-            self.bucket()?.fetch_bytes(key).await
+            self.backend()?.download(key).await
         } else {
             let path = format!("{}/{filename}", self.content_path);
             tokio::fs::read(&path)

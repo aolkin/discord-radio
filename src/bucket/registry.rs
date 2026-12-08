@@ -158,7 +158,7 @@ impl<T: RegistryEntry> JsonRegistry<T> {
             return Ok(entry);
         }
         let key = self.remote_key(name)?;
-        let bytes = self.file_resolver.bucket()?.fetch_bytes(&key).await?;
+        let bytes = self.file_resolver.backend()?.download(&key).await?;
         let entry = Arc::new(parse::<T>(&bytes, name).map_err(RegistryError::Parse)?);
         self.publish(name, entry.clone());
         Ok(entry)
