@@ -60,11 +60,11 @@ pub async fn browse_files(
     State(bot_state): State<Data>,
     Query(params): Query<BrowseFilesParams>,
 ) -> Result<AxumJson<BrowseFilesResponse>, ApiError> {
-    let bucket = bot_state
+    let backend = bot_state
         .file_resolver
-        .bucket()
+        .backend()
         .map_err(ApiError::object_store)?;
-    let listing = bucket
+    let listing = backend
         .list_dir(&params.prefix)
         .await
         .map_err(ApiError::object_store)?;
@@ -72,7 +72,7 @@ pub async fn browse_files(
     for info in listing.files {
         let url = if info.key.starts_with(IMAGE_ROOT) {
             Some(
-                bucket
+                backend
                     .presign_get(&info.key, THUMBNAIL_URL_EXPIRY_SECS)
                     .await
                     .map_err(ApiError::object_store)?,

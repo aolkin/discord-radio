@@ -158,7 +158,7 @@ async fn main() -> anyhow::Result<()> {
         None
     };
 
-    let bucket = bucket::init_from_env().map(Arc::from);
+    let bucket: Option<Arc<s3::Bucket>> = bucket::init_from_env().map(Arc::from);
     if bucket.is_some() {
         tracing::info!("Bucket client initialized");
     } else {
@@ -199,15 +199,20 @@ async fn main() -> anyhow::Result<()> {
         sweep_interval: Duration::from_secs(file_cache_sweep_interval_secs),
     };
 
-    let bucket = match bucket {
-        Some(bucket) => Some(
-            bucket::Bucket::new(file_cache_dir.clone(), bucket, file_cache_policy)
-                .await
-                .with_context(|| format!("Failed to create file cache at {file_cache_dir:?}"))?,
-        ),
+    let storage = match bucket {
+        Some(bucket) => Some(bucket::Storage {
+            cache: bucket::Bucket::new(
+                file_cache_dir.clone(),
+                Arc::clone(&bucket),
+                file_cache_policy,
+            )
+            .await
+            .with_context(|| format!("Failed to create file cache at {file_cache_dir:?}"))?,
+            backend: bucket,
+        }),
         None => None,
     };
-    let file_resolver = bucket::FileResolver::new(content_path, bucket);
+    let file_resolver = bucket::FileResolver::new(content_path, storage);
 
     let bot_user_id = anyhow::Context::context(
         http().get_current_user().await,

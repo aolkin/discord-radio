@@ -3,6 +3,7 @@ pub mod registry;
 pub mod resolve;
 
 pub use cache::{Bucket, EvictionPolicy, NotFound};
+pub(crate) use resolve::Storage;
 pub use resolve::{FileResolver, NoBucket};
 
 use s3::creds::Credentials;
