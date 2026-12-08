@@ -80,7 +80,9 @@ export function signalChainEditor(chain) {
                 this.undoStack = [];
                 this.redoStack = [];
             });
-            this.$watch('chain.draft?.form.effects', () => this.syncLive());
+            if (this.chain.live) {
+                this.$watch('chain.draft?.form.effects', () => this.syncLive());
+            }
         },
 
         syncLive() {
@@ -91,13 +93,6 @@ export function signalChainEditor(chain) {
             } else if (draft && this.errors().length === 0) {
                 this.chain.syncLive(withoutLocal(clone(draft.form.effects)));
             }
-        },
-
-        liveText() {
-            const guilds = this.chain.liveGuilds;
-            const names = guilds.map((guild) => this.chain.guildName(guild.guild_id)).join(', ');
-            const edited = guilds.some((guild) => guild.signal_preset.edited);
-            return `Playing live in ${names}. Changes are heard now${edited ? ' (edited since it started)' : ''}.`;
         },
 
         record() {
@@ -265,7 +260,7 @@ export function signalChainEditor(chain) {
         },
 
         primary() {
-            return this.chain.isNew ? this.save() : this.review();
+            return this.chain.isNew || !this.chain.reviews ? this.save() : this.review();
         },
 
         saveAsError() {

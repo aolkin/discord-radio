@@ -363,9 +363,8 @@ export function drafts() {
             this.draftReviewing = false;
         },
 
-        openSaveAs(kind) {
+        openSaveAs(kind, base = `${this.route.name}_copy`) {
             const taken = this[specs[kind].list];
-            const base = `${this.route.name}_copy`;
             let name = base;
             for (let count = 2; taken.includes(name); count++) {
                 name = `${base}${count}`;

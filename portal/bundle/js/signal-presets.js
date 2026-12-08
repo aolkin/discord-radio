@@ -1,4 +1,4 @@
-import { apiRequest } from './api.js';
+import { apiRequest, bodyOrStatus } from './api.js';
 import { newItem, registryEditor } from './registry-editor.js';
 import { clone, liveEdits } from './signal-chain.js';
 
@@ -7,6 +7,8 @@ export const signalPresetForms = () => ({
     signalPresetName: '',
     signalPresetFade: null,
     signalPresetDuration: null,
+    guildEditor: null,
+    liveSent: null,
 });
 
 const kind = 'signal-presets';
@@ -30,33 +32,128 @@ export function signalPresets() {
         ...presetEditor.methods,
         ...signalPresetForms(),
         signalPresetSaving: false,
-        liveSent: {},
 
-        resetLive() {
-            this.liveSent = {};
+        openGuildEditor(guild) {
+            const { name, effects } = guild.signal_preset.parameters;
+            const form = { name, effects: clone(effects) };
+            this.guildEditor = { saved: clone(form), form };
+            this.liveSent = null;
+            this.saveAsName = null;
         },
 
-        liveEditFailed(guildId) {
-            delete this.liveSent[guildId];
+        closeGuildEditor() {
+            this.guildEditor = null;
+            this.liveSent = null;
+            this.saveAsName = null;
+        },
+
+        resetLive() {
+            this.liveSent = null;
+        },
+
+        liveEditFailed() {
+            this.liveSent = null;
         },
 
         syncLive(effects) {
-            const sent = {};
-            for (const guild of this.presetChain().liveGuilds) {
-                const before = this.liveSent[guild.guild_id] ?? guild.signal_preset.parameters.effects;
-                const edits = liveEdits(before, effects);
-                const delivered = edits.length === 0 || this.sendLiveEdits(guild.guild_id, edits);
-                sent[guild.guild_id] = delivered ? clone(effects) : before;
+            const guild = this.currentGuild();
+            if (!guild) {
+                return;
             }
-            this.liveSent = sent;
+            const before = this.liveSent ?? guild.signal_preset.parameters.effects;
+            const edits = liveEdits(before, effects);
+            const delivered = edits.length === 0 || this.sendLiveEdits(guild.guild_id, edits);
+            this.liveSent = delivered ? clone(effects) : before;
+        },
+
+        async overwriteGuildPreset() {
+            const editor = this.guildEditor;
+            const name = editor.form.name;
+            if (!confirm(`Overwrite signal preset ${name} with these edits?`)) {
+                return;
+            }
+            await this.runAction({
+                saving: 'presetEditorSaving',
+                label: 'saving signal preset',
+                request: () =>
+                    apiRequest(`/api/signal-presets/${encodeURIComponent(name)}`, {
+                        method: 'PUT',
+                        body: { effects: clone(editor.form.effects) },
+                        errorMessage: bodyOrStatus,
+                    }),
+                onSuccess: () => {
+                    editor.saved = clone(editor.form);
+                },
+                success: `Signal preset ${name} saved`,
+                failure: 'Failed to save signal preset',
+            });
+        },
+
+        async saveGuildPresetAs() {
+            const editor = this.guildEditor;
+            const name = this.saveAsName;
+            await this.runAction({
+                saving: 'presetEditorSaving',
+                label: `saving signal preset as ${name}`,
+                request: () =>
+                    apiRequest(`/api/signal-presets/${encodeURIComponent(name)}`, {
+                        method: 'POST',
+                        body: { effects: clone(editor.form.effects) },
+                        errorMessage: bodyOrStatus,
+                    }),
+                onSuccess: async () => {
+                    editor.saved = clone(editor.form);
+                    this.saveAsName = null;
+                    await this.loadPresets();
+                },
+                success: `Signal preset saved as ${name}`,
+                failure: `Failed to save signal preset as ${name}`,
+            });
+        },
+
+        guildChain() {
+            const app = this;
+            return {
+                picker: false,
+                reviews: false,
+                live: true,
+                reviewing: false,
+                isNew: false,
+                get name() {
+                    return app.guildEditor?.form.name;
+                },
+                get draft() {
+                    return app.guildEditor ?? undefined;
+                },
+                get saving() {
+                    return app.presetEditorSaving;
+                },
+                get names() {
+                    return app.presets;
+                },
+                get saveAsName() {
+                    return app.saveAsName;
+                },
+                set saveAsName(value) {
+                    app.saveAsName = value;
+                },
+                syncLive: (effects) => app.syncLive(effects),
+                resetLive: () => app.resetLive(),
+                focusWhenShown: (selector) => app.focusWhenShown(selector),
+                openSaveAs: () => app.openSaveAs(kind, `${app.guildEditor.form.name}_copy`),
+                saveAsError: () => app.saveAsError(kind),
+                saveAs: () => app.saveGuildPresetAs(),
+                isDefault: (name) => app.isDefault(kind, name),
+                save: () => app.overwriteGuildPreset(),
+            };
         },
 
         presetChain() {
             const app = this;
             return {
-                get active() {
-                    return app.route.kind === kind;
-                },
+                picker: true,
+                reviews: true,
+                live: false,
                 get name() {
                     return app.route.name;
                 },
@@ -68,14 +165,6 @@ export function signalPresets() {
                 get isNew() {
                     return app.route.name === newItem;
                 },
-                get liveGuilds() {
-                    return app.route.kind === kind && app.route.name !== newItem
-                        ? app.guilds.filter((guild) => guild.signal_preset.name === app.route.name)
-                        : [];
-                },
-                syncLive: (effects) => app.syncLive(effects),
-                resetLive: () => app.resetLive(),
-                guildName: (guildId) => app.guildName(guildId),
                 get saving() {
                     return app.presetEditorSaving;
                 },
@@ -102,6 +191,20 @@ export function signalPresets() {
                 open: (name) => app.openItem(kind, name),
                 save: () => app.applyDraft(kind),
             };
+        },
+
+        async revertSignalPreset(guildId) {
+            await this.runAction({
+                saving: 'signalPresetSaving',
+                label: 'reverting signal preset',
+                request: () =>
+                    apiRequest(`/api/guilds/${guildId}/dj/signal-preset`, {
+                        method: 'POST',
+                        body: { tier: 'override', preset: null },
+                    }),
+                success: 'Signal preset reverted.',
+                failure: 'Failed to revert signal preset',
+            });
         },
 
         async changeSignalPreset() {
