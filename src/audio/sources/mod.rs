@@ -2,6 +2,7 @@ use crate::audio::frame::Frame;
 use std::time::Duration;
 
 pub mod file;
+pub mod track;
 
 pub trait Seekable {
     fn seek(&mut self, position: Duration) -> anyhow::Result<()>;
