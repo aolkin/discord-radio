@@ -1,4 +1,4 @@
-use crate::audio::processing::mixer::TrackCallback;
+use crate::audio::sources::track::TrackCallback;
 use futures_util::future::BoxFuture;
 use std::ops::Deref;
 use std::sync::Arc;

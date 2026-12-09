@@ -1,64 +1,64 @@
 use crate::audio::SAMPLE_RATE;
-use crate::audio::codec::opus_encoder::OpusEncoder;
+use crate::audio::codec::opus_encoder::OpusOutput;
 use crate::audio::dsp::chain::SignalProcessorStage;
-use crate::audio::dsp::frame::Frame;
 use crate::audio::dsp::{Configurable, FrameProcessor};
+use crate::audio::frame::Frame;
 use crate::audio::presets::{EffectEdit, PresetChange, SignalParameters};
-use crate::audio::processing::mixer::{AudioSource, Mixer, TrackCommand, TrackHandle};
+use crate::audio::ramp::Ramp;
+use crate::audio::sources::AudioSource;
+use crate::audio::sources::track::{Track, TrackCommand, TrackHandle};
 use crate::logging::LogThrottle;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
-use tokio::sync::broadcast::Receiver;
-use tokio::sync::{RwLock, broadcast};
+use tokio::sync::RwLock;
 
 const FRAME_SIZE: usize = 960; // 20ms at 48kHz
 
 const LIVE_EDIT_FADE_MS: f32 = 50.0;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
-const CHANNEL_CAPACITY: usize = 16; // Buffer up to 16 chunks (320ms at 20ms per chunk)
 
 struct OutgoingChain {
     chain: Vec<SignalProcessorStage>,
-    start_gain: f32,
+    ramp: Ramp,
 }
 
 pub type ProcessorRef = Arc<RwLock<AudioProcessor>>;
 
 pub struct AudioProcessor {
-    mixer: Mixer,
+    tracks: Vec<Track>,
     dsp_chain: Vec<SignalProcessorStage>,
     outgoing: Vec<OutgoingChain>,
-    live_start_gain: f32,
-    fade_total_frames: u32,
-    fade_elapsed_frames: u32,
+    live_ramp: Ramp,
+    clock: Arc<AtomicU64>,
     current_preset: SignalParameters,
     edited: bool,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
-    opus_encoder: OpusEncoder,
-    opus_stream: broadcast::Sender<Vec<u8>>,
-    encode_warnings: LogThrottle,
+    pub output: OpusOutput,
     slow_warnings: LogThrottle,
 }
 
 impl AudioProcessor {
     pub fn new(initial_preset: SignalParameters) -> Self {
-        let mixer = Mixer::new();
         let dsp_chain = (&initial_preset).into();
-        let opus_encoder = OpusEncoder::default();
+        let clock = Arc::new(AtomicU64::new(0));
 
         Self {
-            mixer,
+            tracks: Vec::new(),
             dsp_chain,
             outgoing: Vec::new(),
-            live_start_gain: 1.0,
-            fade_total_frames: 1,
-            fade_elapsed_frames: 1,
+            live_ramp: Ramp {
+                from: 1.0,
+                to: 1.0,
+                start: 0,
+                end: 0,
+                clock: clock.clone(),
+            },
+            clock,
             current_preset: initial_preset,
             edited: false,
             samples_processed: 0,
-            opus_encoder,
-            opus_stream: broadcast::channel(CHANNEL_CAPACITY).0,
-            encode_warnings: LogThrottle::new(WARN_INTERVAL),
+            output: OpusOutput::new(),
             slow_warnings: LogThrottle::new(WARN_INTERVAL),
         }
     }
@@ -69,41 +69,43 @@ impl AudioProcessor {
         volume: f32,
         commands: Vec<TrackCommand>,
     ) -> TrackHandle {
-        self.mixer.add_track(source, volume, commands)
-    }
-
-    pub fn stream_opus(&self) -> Receiver<Vec<u8>> {
-        self.opus_stream.subscribe()
-    }
-
-    pub fn listener_count(&self) -> usize {
-        self.opus_stream.receiver_count()
+        let (track, handle) = Track::new(source, volume, commands);
+        self.tracks.push(track);
+        handle
     }
 
     pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration_ms: f32) {
-        let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u32).max(1);
-        let progress = self.fade_progress();
+        let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u64).max(1);
+        let start = self.clock.load(Ordering::Relaxed);
         for outgoing in &mut self.outgoing {
-            outgoing.start_gain *= 1.0 - progress;
+            outgoing.ramp = Ramp {
+                from: outgoing.ramp.current_value(),
+                to: 0.0,
+                start,
+                end: start + fade_frames,
+                clock: self.clock.clone(),
+            };
         }
         let previous = std::mem::replace(&mut self.dsp_chain, (&to_preset).into());
         self.outgoing.push(OutgoingChain {
             chain: previous,
-            start_gain: self.live_gain(),
+            ramp: Ramp {
+                from: self.live_ramp.current_value(),
+                to: 0.0,
+                start,
+                end: start + fade_frames,
+                clock: self.clock.clone(),
+            },
         });
         self.current_preset = to_preset;
         self.edited = false;
-        self.live_start_gain = 0.0;
-        self.fade_total_frames = fade_frames;
-        self.fade_elapsed_frames = 0;
-    }
-
-    fn fade_progress(&self) -> f32 {
-        self.fade_elapsed_frames as f32 / self.fade_total_frames as f32
-    }
-
-    fn live_gain(&self) -> f32 {
-        self.live_start_gain + (1.0 - self.live_start_gain) * self.fade_progress()
+        self.live_ramp = Ramp {
+            from: 0.0,
+            to: 1.0,
+            start,
+            end: start + fade_frames,
+            clock: self.clock.clone(),
+        };
     }
 
     pub fn current_preset(&self) -> &SignalParameters {
@@ -142,19 +144,24 @@ impl AudioProcessor {
             return live;
         }
 
-        self.fade_elapsed_frames += 1;
-        let progress = self.fade_progress();
-        let live_gain = self.live_gain();
-        let mut mixed = live * live_gain;
+        self.clock.fetch_add(1, Ordering::Relaxed);
+        let mut mixed = live * self.live_ramp.current_value();
         for outgoing in &mut self.outgoing {
-            let gain = outgoing.start_gain * (1.0 - progress);
-            mixed += outgoing.chain.process_frame(input) * gain;
+            mixed += outgoing.chain.process_frame(input) * outgoing.ramp.current_value();
         }
+        self.outgoing.retain(|outgoing| !outgoing.ramp.is_done());
+        mixed
+    }
 
-        if self.fade_elapsed_frames == self.fade_total_frames {
-            self.outgoing.clear();
-            self.live_start_gain = 1.0;
-        }
+    fn mix_tracks(&mut self) -> Frame {
+        let mut mixed = Frame::default();
+        self.tracks.retain_mut(|track| match track.next() {
+            Some(frame) => {
+                mixed += frame;
+                true
+            }
+            None => false,
+        });
         mixed
     }
 
@@ -163,26 +170,22 @@ impl AudioProcessor {
 
         let mut buffer = vec![Frame::default(); FRAME_SIZE];
 
-        self.mixer.drain_commands();
+        for track in &mut self.tracks {
+            track.apply_commands();
+        }
 
         for frame in buffer.iter_mut() {
-            let mixed = self.mixer.mix_next_frame();
-            *frame = self.mix_frame(mixed);
+            let mixed = self.mix_tracks();
+            *frame = self
+                .mix_frame(mixed)
+                .map_samples(|sample| sample.clamp(-1.0, 1.0));
         }
 
         // Track total frames processed (stereo frames, not individual samples)
         self.samples_processed += FRAME_SIZE as u64;
 
         // Encode to Opus and broadcast to web clients
-        if self.opus_stream.receiver_count() > 0
-            && let Err(e) = self
-                .opus_encoder
-                .encode(&buffer)
-                .map(|packet| self.opus_stream.send(packet))
-            && let Some(suppressed) = self.encode_warnings.allow()
-        {
-            tracing::error!(suppressed, "Opus encoding error: {e:#}");
-        }
+        self.output.send(&buffer);
 
         // Check if generation is keeping up with real-time
         let elapsed = start.elapsed();

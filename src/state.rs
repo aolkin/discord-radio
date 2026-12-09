@@ -4,9 +4,9 @@ use crate::audio::dj::config::registry::DJConfigRegistry;
 use crate::audio::dj::manager::{DJCommand, DJManager};
 use crate::audio::dj::tts::TtsEncoding;
 use crate::audio::duration::DurationCache;
+use crate::audio::multitrack::TrackManager;
 use crate::audio::presets::SignalParameters;
-use crate::audio::processing::processor::{AudioProcessor, ProcessorRef};
-use crate::audio::tracks::TrackManager;
+use crate::audio::processor::{AudioProcessor, ProcessorRef};
 use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
@@ -149,12 +149,18 @@ impl BotState {
         let Some(radio) = self.radio(guild_id) else {
             return 0;
         };
-        radio.audio_processor.read().await.listener_count()
+        radio
+            .audio_processor
+            .read()
+            .await
+            .output
+            .stream
+            .receiver_count()
     }
 
     pub async fn opus_stream(&self, guild_id: GuildId) -> Option<Receiver<Vec<u8>>> {
         let audio_processor = self.radio(guild_id)?.audio_processor;
-        let receiver = audio_processor.read().await.stream_opus();
+        let receiver = audio_processor.read().await.output.stream.subscribe();
         Some(receiver)
     }
 
