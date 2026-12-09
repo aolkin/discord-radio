@@ -104,8 +104,6 @@ fn choose_index(weights: &[f32]) -> Option<usize> {
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct WeightedSelector {
     recent_history: VecDeque<Played>,
-    #[serde(default)]
-    shuffle_pass: Vec<Identity>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -201,22 +199,21 @@ impl WeightedSelector {
         if items.is_empty() {
             return None;
         }
-        self.trim(items.len());
 
         let identities: Vec<Identity> = items.iter().map(Weighted::identity).collect();
-        self.shuffle_pass.retain(|id| identities.contains(id));
-        let mut candidates = self.unpassed(&identities, None);
+        self.recent_history
+            .retain(|played| identities.contains(&played.identity));
+        let mut candidates = self.unplayed_indices(&identities);
         if candidates.is_empty() {
-            let last = self.shuffle_pass.last().copied();
-            self.shuffle_pass.clear();
-            candidates = self.unpassed(&identities, last);
+            let keep = self.recent_history.len().saturating_sub(1);
+            self.recent_history.drain(..keep);
+            candidates = self.unplayed_indices(&identities);
             if candidates.is_empty() {
-                candidates = self.unpassed(&identities, None);
+                candidates = (0..items.len()).collect();
             }
         }
 
         let index = candidates[choose_index(&vec![1.0; candidates.len()])?];
-        self.shuffle_pass.push(identities[index]);
         self.recent_history.push_back(Played {
             identity: identities[index],
             index,
@@ -224,15 +221,11 @@ impl WeightedSelector {
         Some(&items[index])
     }
 
-    fn unpassed(&self, identities: &[Identity], excluded: Option<Identity>) -> Vec<usize> {
+    fn unplayed_indices(&self, identities: &[Identity]) -> Vec<usize> {
         (0..identities.len())
-            .filter(|&index| {
-                let identity = identities[index];
-                Some(identity) != excluded && !self.shuffle_pass.contains(&identity)
-            })
+            .filter(|&index| self.unplayed_factor(identities[index]) > 0.0)
             .collect()
     }
-
     fn choose_sequential<'a, T: Weighted>(&mut self, items: &'a [T]) -> Option<&'a T> {
         if items.is_empty() {
             return None;
