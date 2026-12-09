@@ -96,9 +96,3 @@ impl OpusOutput {
         }
     }
 }
-
-impl Default for OpusOutput {
-    fn default() -> Self {
-        Self::new()
-    }
-}
