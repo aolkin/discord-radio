@@ -211,6 +211,7 @@ impl Automation {
                             to: target,
                             start: played_frames,
                             end: played_frames + frames,
+                            clock: self.played_frames.clone(),
                         });
                     }
                 }
@@ -227,15 +228,15 @@ impl Automation {
                 to: 0.0,
                 start: stop.start,
                 end: stop.end,
+                clock: self.played_frames.clone(),
             });
         }
     }
 
     fn update_amplitude(&mut self) {
-        let played_frames = self.played_frames();
         if let Some(ramp) = &self.ramp {
-            self.volume = ramp.value_at(played_frames);
-            if ramp.is_done(played_frames) {
+            self.volume = ramp.value_at();
+            if ramp.is_done() {
                 self.ramp = None;
             }
             self.amplitude = perceptual_level_to_amplitude(self.volume);

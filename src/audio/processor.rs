@@ -9,6 +9,7 @@ use crate::audio::sources::AudioSource;
 use crate::audio::sources::track::{Track, TrackCommand, TrackHandle};
 use crate::logging::LogThrottle;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::{RwLock, broadcast};
@@ -31,7 +32,7 @@ pub struct AudioProcessor {
     dsp_chain: Vec<SignalProcessorStage>,
     outgoing: Vec<OutgoingChain>,
     live_ramp: Ramp,
-    transition_frame: u64,
+    transition_frame: Arc<AtomicU64>,
     current_preset: SignalParameters,
     edited: bool,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
@@ -45,6 +46,7 @@ impl AudioProcessor {
     pub fn new(initial_preset: SignalParameters) -> Self {
         let dsp_chain = (&initial_preset).into();
         let opus_encoder = OpusEncoder::default();
+        let transition_frame = Arc::new(AtomicU64::new(0));
 
         Self {
             tracks: Vec::new(),
@@ -55,8 +57,9 @@ impl AudioProcessor {
                 to: 1.0,
                 start: 0,
                 end: 0,
+                clock: transition_frame.clone(),
             },
-            transition_frame: 0,
+            transition_frame,
             current_preset: initial_preset,
             edited: false,
             samples_processed: 0,
@@ -88,22 +91,25 @@ impl AudioProcessor {
 
     pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration_ms: f32) {
         let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u64).max(1);
+        let start = self.transition_frame.load(Ordering::Relaxed);
         for outgoing in &mut self.outgoing {
             outgoing.ramp = Ramp {
-                from: outgoing.ramp.value_at(self.transition_frame),
+                from: outgoing.ramp.value_at(),
                 to: 0.0,
-                start: self.transition_frame,
-                end: self.transition_frame + fade_frames,
+                start,
+                end: start + fade_frames,
+                clock: self.transition_frame.clone(),
             };
         }
         let previous = std::mem::replace(&mut self.dsp_chain, (&to_preset).into());
         self.outgoing.push(OutgoingChain {
             chain: previous,
             ramp: Ramp {
-                from: self.live_ramp.value_at(self.transition_frame),
+                from: self.live_ramp.value_at(),
                 to: 0.0,
-                start: self.transition_frame,
-                end: self.transition_frame + fade_frames,
+                start,
+                end: start + fade_frames,
+                clock: self.transition_frame.clone(),
             },
         });
         self.current_preset = to_preset;
@@ -111,8 +117,9 @@ impl AudioProcessor {
         self.live_ramp = Ramp {
             from: 0.0,
             to: 1.0,
-            start: self.transition_frame,
-            end: self.transition_frame + fade_frames,
+            start,
+            end: start + fade_frames,
+            clock: self.transition_frame.clone(),
         };
     }
 
@@ -152,14 +159,12 @@ impl AudioProcessor {
             return live;
         }
 
-        self.transition_frame += 1;
-        let mut mixed = live * self.live_ramp.value_at(self.transition_frame);
+        self.transition_frame.fetch_add(1, Ordering::Relaxed);
+        let mut mixed = live * self.live_ramp.value_at();
         for outgoing in &mut self.outgoing {
-            mixed +=
-                outgoing.chain.process_frame(input) * outgoing.ramp.value_at(self.transition_frame);
+            mixed += outgoing.chain.process_frame(input) * outgoing.ramp.value_at();
         }
-        self.outgoing
-            .retain(|outgoing| !outgoing.ramp.is_done(self.transition_frame));
+        self.outgoing.retain(|outgoing| !outgoing.ramp.is_done());
         mixed
     }
 
