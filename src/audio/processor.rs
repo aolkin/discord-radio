@@ -12,7 +12,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
-use tokio::sync::broadcast::Receiver;
 
 const FRAME_SIZE: usize = 960; // 20ms at 48kHz
 
@@ -35,7 +34,7 @@ pub struct AudioProcessor {
     current_preset: SignalParameters,
     edited: bool,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
-    output: OpusOutput,
+    pub output: OpusOutput,
     slow_warnings: LogThrottle,
 }
 
@@ -73,14 +72,6 @@ impl AudioProcessor {
         let (track, handle) = Track::new(source, volume, commands);
         self.tracks.push(track);
         handle
-    }
-
-    pub fn stream_opus(&self) -> Receiver<Vec<u8>> {
-        self.output.subscribe()
-    }
-
-    pub fn listener_count(&self) -> usize {
-        self.output.listener_count()
     }
 
     pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration_ms: f32) {
