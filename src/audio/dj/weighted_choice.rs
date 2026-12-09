@@ -116,8 +116,7 @@ impl WeightedSelector {
     pub fn choose<'a, T: Weighted>(&mut self, order: Order, items: &'a [T]) -> Option<&'a T> {
         match order {
             Order::Weighted => self.choose_weighted(items),
-            Order::Sequential => self.choose_sequential(items),
-            Order::Shuffle => self.choose_shuffle(items),
+            Order::Sequential | Order::Shuffle => self.choose_in_order(order, items, true),
         }
     }
 
@@ -156,31 +155,13 @@ impl WeightedSelector {
         order: Order,
         items: &'a [T],
     ) -> Option<&'a T> {
-        let index = match order {
-            Order::Weighted => self.choose_weighted_index(items, Self::unplayed_factor)?,
-            Order::Shuffle => {
-                let eligibility: Vec<f32> = items
-                    .iter()
-                    .map(|item| self.unplayed_factor(item.identity()))
-                    .collect();
-                let index = choose_index(&eligibility)?;
-                self.recent_history.push_back(Played {
-                    identity: items[index].identity(),
-                    index,
-                });
-                index
+        match order {
+            Order::Weighted => {
+                let index = self.choose_weighted_index(items, Self::unplayed_factor)?;
+                Some(&items[index])
             }
-            Order::Sequential => {
-                let index = self.last_index(items).map_or(0, |index| index + 1);
-                let item = items.get(index)?;
-                self.recent_history.push_back(Played {
-                    identity: item.identity(),
-                    index,
-                });
-                index
-            }
-        };
-        Some(&items[index])
+            Order::Sequential | Order::Shuffle => self.choose_in_order(order, items, false),
+        }
     }
 
     fn last_index<T: Weighted>(&self, items: &[T]) -> Option<usize> {
@@ -195,16 +176,14 @@ impl WeightedSelector {
         })
     }
 
-    fn choose_shuffle<'a, T: Weighted>(&mut self, items: &'a [T]) -> Option<&'a T> {
-        if items.is_empty() {
-            return None;
-        }
-
+    fn shuffle_index<T: Weighted>(&mut self, items: &[T], restart: bool) -> Option<usize> {
         let identities: Vec<Identity> = items.iter().map(Weighted::identity).collect();
-        self.recent_history
-            .retain(|played| identities.contains(&played.identity));
+        if restart {
+            self.recent_history
+                .retain(|played| identities.contains(&played.identity));
+        }
         let mut candidates = self.unplayed_indices(&identities);
-        if candidates.is_empty() {
+        if candidates.is_empty() && restart {
             let keep = self.recent_history.len().saturating_sub(1);
             self.recent_history.drain(..keep);
             candidates = self.unplayed_indices(&identities);
@@ -213,12 +192,8 @@ impl WeightedSelector {
             }
         }
 
-        let index = candidates[choose_index(&vec![1.0; candidates.len()])?];
-        self.recent_history.push_back(Played {
-            identity: identities[index],
-            index,
-        });
-        Some(&items[index])
+        let pick = choose_index(&vec![1.0; candidates.len()])?;
+        Some(candidates[pick])
     }
 
     fn unplayed_indices(&self, identities: &[Identity]) -> Vec<usize> {
@@ -226,15 +201,34 @@ impl WeightedSelector {
             .filter(|&index| self.unplayed_factor(identities[index]) > 0.0)
             .collect()
     }
-    fn choose_sequential<'a, T: Weighted>(&mut self, items: &'a [T]) -> Option<&'a T> {
+
+    fn sequential_index<T: Weighted>(&mut self, items: &[T], restart: bool) -> Option<usize> {
         if items.is_empty() {
             return None;
         }
-        self.trim(items.len());
+        if restart {
+            self.trim(items.len());
+        }
 
-        let index = self
-            .last_index(items)
-            .map_or(0, |index| (index + 1) % items.len());
+        let next = self.last_index(items).map_or(0, |index| index + 1);
+        if restart {
+            Some(next % items.len())
+        } else {
+            (next < items.len()).then_some(next)
+        }
+    }
+
+    fn choose_in_order<'a, T: Weighted>(
+        &mut self,
+        order: Order,
+        items: &'a [T],
+        restart: bool,
+    ) -> Option<&'a T> {
+        let index = match order {
+            Order::Shuffle => self.shuffle_index(items, restart)?,
+            Order::Sequential => self.sequential_index(items, restart)?,
+            Order::Weighted => return None,
+        };
         self.recent_history.push_back(Played {
             identity: items[index].identity(),
             index,
