@@ -10,13 +10,6 @@ export function hertz(value) {
     return value >= 1000 ? `${roundTo(value / 1000, 2)} kHz` : `${Math.round(value)} Hz`;
 }
 
-function levelDb(amount) {
-    if (!isNumber(amount) || amount <= 0) {
-        return null;
-    }
-    return amount < 1 ? -60 + 60 * amount : (amount - 1) * 18;
-}
-
 function dbText(db) {
     if (db === null) {
         return 'off';
@@ -61,32 +54,7 @@ const dropoutLength = (key, name, color) =>
         meaning: () => '',
     });
 
-const noiseKind = (color, name) => ({
-    kind: `${color}_noise`,
-    name,
-    description: `Adds ${color} noise under the music.`,
-    faders: true,
-    defaults: { level: 0.4 },
-    controls: [
-        control('level', 'Level', {
-            min: 0,
-            max: 2,
-            scale: 'linear',
-            low: 0,
-            high: 2,
-            decimals: 3,
-            unit: '',
-            color: '--chain-rose',
-            meaning: (value) => dbText(levelDb(value)),
-        }),
-    ],
-    readout: (params) => dbText(levelDb(params.level)),
-});
-
 export const kinds = [
-    noiseKind('white', 'White noise'),
-    noiseKind('pink', 'Pink noise'),
-    noiseKind('brown', 'Brown noise'),
     {
         kind: 'highpass',
         name: 'Low cut',
@@ -337,6 +305,19 @@ function controlError(spec, value) {
     return null;
 }
 
+export function sourceErrors(sources) {
+    return sources.flatMap((source, index) => {
+        const found = [];
+        if (!isNumber(source.level) || source.level < 0 || source.level > 2) {
+            found.push({
+                ids: [slot(`source-${index}`, 'level')],
+                text: `Source ${index + 1}: Level must be between 0 and 2.`,
+            });
+        }
+        return found;
+    });
+}
+
 export function formErrors(form) {
     const errors = form.effects.flatMap((effect, index) => {
         const { params } = effect;
@@ -352,7 +333,7 @@ export function formErrors(form) {
         }
         return found;
     });
-    return errors;
+    return [...sourceErrors(form.sources), ...errors];
 }
 
 export const isOff = (effect) => effect.restoreMix !== undefined;

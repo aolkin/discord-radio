@@ -239,7 +239,8 @@ export function signalChainEditor(chain) {
         },
 
         dirty() {
-            return JSON.stringify(this.form().effects) !== JSON.stringify(this.chain.draft.saved.effects);
+            const { form, saved } = this.chain.draft;
+            return JSON.stringify([form.sources, form.effects]) !== JSON.stringify([saved.sources, saved.effects]);
         },
 
         changes() {
@@ -248,6 +249,7 @@ export function signalChainEditor(chain) {
 
         discard() {
             this.record();
+            this.form().sources = clone(this.chain.draft.saved.sources);
             this.form().effects = clone(this.chain.draft.saved.effects);
             this.chain.reviewing = false;
         },
