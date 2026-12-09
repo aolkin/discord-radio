@@ -159,11 +159,11 @@ impl WeightedSelector {
         let index = match order {
             Order::Weighted => self.choose_weighted_index(items, Self::unplayed_factor)?,
             Order::Shuffle => {
-                let weights: Vec<f32> = items
+                let eligibility: Vec<f32> = items
                     .iter()
                     .map(|item| self.unplayed_factor(item.identity()))
                     .collect();
-                let index = choose_index(&weights)?;
+                let index = choose_index(&eligibility)?;
                 self.recent_history.push_back(Played {
                     identity: items[index].identity(),
                     index,
