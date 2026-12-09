@@ -4,7 +4,7 @@ use crate::logging::LogThrottle;
 use opus::{Application, Bitrate, Channels, Encoder};
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::broadcast::{self, Receiver};
+use tokio::sync::broadcast;
 
 const FRAME_SIZE: usize = 960; // 20ms at 48kHz
 const BITRATE: Bitrate = Bitrate::Bits(64000); // 64 kbps for good quality voice
@@ -63,7 +63,7 @@ impl Default for OpusEncoder {
 
 pub struct OpusOutput {
     encoder: OpusEncoder,
-    stream: broadcast::Sender<Vec<u8>>,
+    pub stream: broadcast::Sender<Vec<u8>>,
     encode_warnings: LogThrottle,
 }
 
@@ -74,14 +74,6 @@ impl OpusOutput {
             stream: broadcast::channel(CHANNEL_CAPACITY).0,
             encode_warnings: LogThrottle::new(WARN_INTERVAL),
         }
-    }
-
-    pub fn subscribe(&self) -> Receiver<Vec<u8>> {
-        self.stream.subscribe()
-    }
-
-    pub fn listener_count(&self) -> usize {
-        self.stream.receiver_count()
     }
 
     pub fn send(&mut self, chunk: &[Frame]) {

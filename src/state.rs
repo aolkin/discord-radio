@@ -149,12 +149,18 @@ impl BotState {
         let Some(radio) = self.radio(guild_id) else {
             return 0;
         };
-        radio.audio_processor.read().await.output.listener_count()
+        radio
+            .audio_processor
+            .read()
+            .await
+            .output
+            .stream
+            .receiver_count()
     }
 
     pub async fn opus_stream(&self, guild_id: GuildId) -> Option<Receiver<Vec<u8>>> {
         let audio_processor = self.radio(guild_id)?.audio_processor;
-        let receiver = audio_processor.read().await.output.subscribe();
+        let receiver = audio_processor.read().await.output.stream.subscribe();
         Some(receiver)
     }
 
