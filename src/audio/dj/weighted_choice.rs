@@ -209,19 +209,19 @@ impl WeightedSelector {
                 (next < items.len()).then_some(next)
             }
             Order::Shuffle => {
-                let unplayed: Vec<usize> = (0..items.len())
+                let mut candidates: Vec<usize> = (0..items.len())
                     .filter(|&index| self.unplayed_factor(items[index].identity()) > 0.0)
                     .collect();
-                let allowed: Vec<usize> = unplayed
-                    .iter()
-                    .copied()
-                    .filter(|&index| Some(items[index].identity()) != avoid)
-                    .collect();
-                let candidates = if allowed.is_empty() {
-                    unplayed
-                } else {
-                    allowed
-                };
+                if candidates.len() >= 2 {
+                    let allowed: Vec<usize> = candidates
+                        .iter()
+                        .copied()
+                        .filter(|&index| Some(items[index].identity()) != avoid)
+                        .collect();
+                    if !allowed.is_empty() {
+                        candidates = allowed;
+                    }
+                }
                 let pick = choose_index(&vec![1.0; candidates.len()])?;
                 Some(candidates[pick])
             }
