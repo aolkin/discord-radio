@@ -151,10 +151,16 @@ impl DJState {
         match playlist.playback {
             Playback::Single => {
                 self.playing_playlist = None;
-                self.entry_selectors
+                let selector = self
+                    .entry_selectors
                     .entry(playlist.file.name.clone())
-                    .or_default()
+                    .or_default();
+                selector
                     .choose(playlist.order, &playlist.file.entries)
+                    .or_else(|| {
+                        selector.reset();
+                        selector.choose(playlist.order, &playlist.file.entries)
+                    })
             }
             Playback::All => {
                 let playing = self
