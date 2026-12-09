@@ -32,7 +32,7 @@ pub struct AudioProcessor {
     dsp_chain: Vec<SignalProcessorStage>,
     outgoing: Vec<OutgoingChain>,
     live_ramp: Ramp,
-    transition_frame: Arc<AtomicU64>,
+    clock: Arc<AtomicU64>,
     current_preset: SignalParameters,
     edited: bool,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
@@ -46,7 +46,7 @@ impl AudioProcessor {
     pub fn new(initial_preset: SignalParameters) -> Self {
         let dsp_chain = (&initial_preset).into();
         let opus_encoder = OpusEncoder::default();
-        let transition_frame = Arc::new(AtomicU64::new(0));
+        let clock = Arc::new(AtomicU64::new(0));
 
         Self {
             tracks: Vec::new(),
@@ -57,9 +57,9 @@ impl AudioProcessor {
                 to: 1.0,
                 start: 0,
                 end: 0,
-                clock: transition_frame.clone(),
+                clock: clock.clone(),
             },
-            transition_frame,
+            clock,
             current_preset: initial_preset,
             edited: false,
             samples_processed: 0,
@@ -91,14 +91,14 @@ impl AudioProcessor {
 
     pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration_ms: f32) {
         let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u64).max(1);
-        let start = self.transition_frame.load(Ordering::Relaxed);
+        let start = self.clock.load(Ordering::Relaxed);
         for outgoing in &mut self.outgoing {
             outgoing.ramp = Ramp {
                 from: outgoing.ramp.current_value(),
                 to: 0.0,
                 start,
                 end: start + fade_frames,
-                clock: self.transition_frame.clone(),
+                clock: self.clock.clone(),
             };
         }
         let previous = std::mem::replace(&mut self.dsp_chain, (&to_preset).into());
@@ -109,7 +109,7 @@ impl AudioProcessor {
                 to: 0.0,
                 start,
                 end: start + fade_frames,
-                clock: self.transition_frame.clone(),
+                clock: self.clock.clone(),
             },
         });
         self.current_preset = to_preset;
@@ -119,7 +119,7 @@ impl AudioProcessor {
             to: 1.0,
             start,
             end: start + fade_frames,
-            clock: self.transition_frame.clone(),
+            clock: self.clock.clone(),
         };
     }
 
@@ -159,7 +159,7 @@ impl AudioProcessor {
             return live;
         }
 
-        self.transition_frame.fetch_add(1, Ordering::Relaxed);
+        self.clock.fetch_add(1, Ordering::Relaxed);
         let mut mixed = live * self.live_ramp.current_value();
         for outgoing in &mut self.outgoing {
             mixed += outgoing.chain.process_frame(input) * outgoing.ramp.current_value();
