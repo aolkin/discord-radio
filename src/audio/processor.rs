@@ -88,23 +88,22 @@ impl AudioProcessor {
 
     pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration_ms: f32) {
         let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u64).max(1);
-        let frame = self.fade_frame;
         for outgoing in &mut self.outgoing {
             outgoing.ramp = Ramp {
-                from: outgoing.ramp.value_at(frame),
+                from: outgoing.ramp.value_at(self.fade_frame),
                 to: 0.0,
-                start: 0,
-                end: fade_frames,
+                start: self.fade_frame,
+                end: self.fade_frame + fade_frames,
             };
         }
         let previous = std::mem::replace(&mut self.dsp_chain, (&to_preset).into());
         self.outgoing.push(OutgoingChain {
             chain: previous,
             ramp: Ramp {
-                from: self.live_ramp.value_at(frame),
+                from: self.live_ramp.value_at(self.fade_frame),
                 to: 0.0,
-                start: 0,
-                end: fade_frames,
+                start: self.fade_frame,
+                end: self.fade_frame + fade_frames,
             },
         });
         self.current_preset = to_preset;
@@ -112,10 +111,9 @@ impl AudioProcessor {
         self.live_ramp = Ramp {
             from: 0.0,
             to: 1.0,
-            start: 0,
-            end: fade_frames,
+            start: self.fade_frame,
+            end: self.fade_frame + fade_frames,
         };
-        self.fade_frame = 0;
     }
 
     pub fn current_preset(&self) -> &SignalParameters {
@@ -155,13 +153,12 @@ impl AudioProcessor {
         }
 
         self.fade_frame += 1;
-        let frame = self.fade_frame;
-        let mut mixed = live * self.live_ramp.value_at(frame);
+        let mut mixed = live * self.live_ramp.value_at(self.fade_frame);
         for outgoing in &mut self.outgoing {
-            mixed += outgoing.chain.process_frame(input) * outgoing.ramp.value_at(frame);
+            mixed += outgoing.chain.process_frame(input) * outgoing.ramp.value_at(self.fade_frame);
         }
         self.outgoing
-            .retain(|outgoing| !outgoing.ramp.is_done(frame));
+            .retain(|outgoing| !outgoing.ramp.is_done(self.fade_frame));
         mixed
     }
 
