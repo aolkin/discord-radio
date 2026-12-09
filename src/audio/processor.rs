@@ -4,10 +4,12 @@ use crate::audio::dsp::chain::SignalProcessorStage;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::frame::Frame;
 use crate::audio::presets::{EffectEdit, PresetChange, SignalParameters};
+use crate::audio::ramp::Ramp;
 use crate::audio::sources::AudioSource;
 use crate::audio::sources::track::{Track, TrackCommand, TrackHandle};
 use crate::logging::LogThrottle;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::{RwLock, broadcast};
@@ -20,7 +22,7 @@ const CHANNEL_CAPACITY: usize = 16; // Buffer up to 16 chunks (320ms at 20ms per
 
 struct OutgoingChain {
     chain: Vec<SignalProcessorStage>,
-    start_gain: f32,
+    ramp: Ramp,
 }
 
 pub type ProcessorRef = Arc<RwLock<AudioProcessor>>;
@@ -29,9 +31,8 @@ pub struct AudioProcessor {
     tracks: Vec<Track>,
     dsp_chain: Vec<SignalProcessorStage>,
     outgoing: Vec<OutgoingChain>,
-    live_start_gain: f32,
-    fade_total_frames: u32,
-    fade_elapsed_frames: u32,
+    live_ramp: Ramp,
+    clock: Arc<AtomicU64>,
     current_preset: SignalParameters,
     edited: bool,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
@@ -45,14 +46,20 @@ impl AudioProcessor {
     pub fn new(initial_preset: SignalParameters) -> Self {
         let dsp_chain = (&initial_preset).into();
         let opus_encoder = OpusEncoder::default();
+        let clock = Arc::new(AtomicU64::new(0));
 
         Self {
             tracks: Vec::new(),
             dsp_chain,
             outgoing: Vec::new(),
-            live_start_gain: 1.0,
-            fade_total_frames: 1,
-            fade_elapsed_frames: 1,
+            live_ramp: Ramp {
+                from: 1.0,
+                to: 1.0,
+                start: 0,
+                end: 0,
+                clock: clock.clone(),
+            },
+            clock,
             current_preset: initial_preset,
             edited: false,
             samples_processed: 0,
@@ -83,29 +90,37 @@ impl AudioProcessor {
     }
 
     pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration_ms: f32) {
-        let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u32).max(1);
-        let progress = self.fade_progress();
+        let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u64).max(1);
+        let start = self.clock.load(Ordering::Relaxed);
         for outgoing in &mut self.outgoing {
-            outgoing.start_gain *= 1.0 - progress;
+            outgoing.ramp = Ramp {
+                from: outgoing.ramp.current_value(),
+                to: 0.0,
+                start,
+                end: start + fade_frames,
+                clock: self.clock.clone(),
+            };
         }
         let previous = std::mem::replace(&mut self.dsp_chain, (&to_preset).into());
         self.outgoing.push(OutgoingChain {
             chain: previous,
-            start_gain: self.live_gain(),
+            ramp: Ramp {
+                from: self.live_ramp.current_value(),
+                to: 0.0,
+                start,
+                end: start + fade_frames,
+                clock: self.clock.clone(),
+            },
         });
         self.current_preset = to_preset;
         self.edited = false;
-        self.live_start_gain = 0.0;
-        self.fade_total_frames = fade_frames;
-        self.fade_elapsed_frames = 0;
-    }
-
-    fn fade_progress(&self) -> f32 {
-        self.fade_elapsed_frames as f32 / self.fade_total_frames as f32
-    }
-
-    fn live_gain(&self) -> f32 {
-        self.live_start_gain + (1.0 - self.live_start_gain) * self.fade_progress()
+        self.live_ramp = Ramp {
+            from: 0.0,
+            to: 1.0,
+            start,
+            end: start + fade_frames,
+            clock: self.clock.clone(),
+        };
     }
 
     pub fn current_preset(&self) -> &SignalParameters {
@@ -144,19 +159,12 @@ impl AudioProcessor {
             return live;
         }
 
-        self.fade_elapsed_frames += 1;
-        let progress = self.fade_progress();
-        let live_gain = self.live_gain();
-        let mut mixed = live * live_gain;
+        self.clock.fetch_add(1, Ordering::Relaxed);
+        let mut mixed = live * self.live_ramp.current_value();
         for outgoing in &mut self.outgoing {
-            let gain = outgoing.start_gain * (1.0 - progress);
-            mixed += outgoing.chain.process_frame(input) * gain;
+            mixed += outgoing.chain.process_frame(input) * outgoing.ramp.current_value();
         }
-
-        if self.fade_elapsed_frames == self.fade_total_frames {
-            self.outgoing.clear();
-            self.live_start_gain = 1.0;
-        }
+        self.outgoing.retain(|outgoing| !outgoing.ramp.is_done());
         mixed
     }
 
