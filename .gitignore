@@ -16,3 +16,5 @@
 
 .DS_Store
 /preview/dist/
+
+/node_modules/
