@@ -1,16 +1,15 @@
 use super::*;
 
 fn preset() -> SignalParameters {
-    serde_json::from_str(include_str!("../../default_presets/clear_signal.json")).unwrap()
+    serde_json::from_str(include_str!("../default_presets/clear_signal.json")).unwrap()
 }
 
 fn gain_total(processor: &AudioProcessor) -> f32 {
-    let progress = processor.fade_progress();
-    processor.live_gain()
+    processor.live_ramp.current_value()
         + processor
             .outgoing
             .iter()
-            .map(|o| o.start_gain * (1.0 - progress))
+            .map(|o| o.ramp.current_value())
             .sum::<f32>()
 }
 
@@ -35,5 +34,5 @@ fn overlapping_fades_keep_gains_summing_to_one_and_drop_finished_chains() {
     assert!(processor.is_transitioning());
     processor.mix_frame(Frame::default());
     assert!(!processor.is_transitioning());
-    assert_eq!(processor.live_gain(), 1.0);
+    assert_eq!(processor.live_ramp.current_value(), 1.0);
 }

@@ -1,9 +1,6 @@
-use crate::audio::SAMPLE_RATE;
-use crate::audio::codec::decoder::SymphoniaSource;
-use crate::audio::processing::mixer::{
-    AudioSource, Seekable, StopReason, TrackCallback, TrackCommand, TrackHandle, TrackId,
-};
-use crate::audio::processing::processor::ProcessorRef;
+use crate::audio::processor::ProcessorRef;
+use crate::audio::sources::file::open_track_source;
+use crate::audio::sources::track::{StopReason, TrackCallback, TrackCommand, TrackHandle};
 use crate::logging::guild_span;
 use crate::state::Data;
 use anyhow::{Context, bail};
@@ -30,7 +27,7 @@ pub struct TrackInfo {
     /// The raw filename or `s3://` key, not a resolved path — persisting the
     /// resolved form would break restoration after an object storage cache eviction.
     pub filename: String,
-    pub mixer_handle: TrackHandle,
+    pub handle: TrackHandle,
     pub volume: f32,
     pub loops: bool,
     pub start_time: SystemTime,
@@ -126,7 +123,7 @@ impl TrackManager {
         );
 
         let (ended_tx, ended) = TrackCallback::oneshot();
-        let mixer_handle = self.audio_processor.write().await.add_track(
+        let handle = self.audio_processor.write().await.add_track(
             source,
             0.0,
             vec![
@@ -142,7 +139,7 @@ impl TrackManager {
 
         let manager = Arc::downgrade(self);
         let name = args.name.clone();
-        let ended_track = mixer_handle.clone();
+        let ended_track = handle.clone();
         tokio::spawn(
             async move {
                 let reason = ended.await.unwrap_or_else(|e| {
@@ -151,7 +148,7 @@ impl TrackManager {
                 });
                 tracing::debug!("Track '{name}' left the mixer: {reason:?}");
                 if let Some(manager) = manager.upgrade() {
-                    manager.remove_handle(ended_track.id).await;
+                    manager.remove_handle(ended_track).await;
                 }
             }
             .instrument(guild_span!(root "track", self.guild_id)),
@@ -168,7 +165,7 @@ impl TrackManager {
         let track = TrackInfo {
             name: args.name.clone(),
             filename: args.filename.clone(),
-            mixer_handle,
+            handle,
             volume: args.volume,
             loops: args.loops,
             start_time,
@@ -284,7 +281,7 @@ impl TrackManager {
             at: None,
         };
         if !track_info
-            .mixer_handle
+            .handle
             .send(set_volume)
             .with_context(|| format!("Track '{name}'"))?
         {
@@ -317,7 +314,7 @@ impl TrackManager {
 
         let set_loops = TrackCommand::SetLoops(loops);
         if !track_info
-            .mixer_handle
+            .handle
             .send(set_loops)
             .with_context(|| format!("Track '{name}'"))?
         {
@@ -329,10 +326,10 @@ impl TrackManager {
         Ok(())
     }
 
-    async fn remove_handle(&self, handle: TrackId) {
+    async fn remove_handle(&self, handle: TrackHandle) {
         let mut tracks = self.tracks.lock().await;
         let info = tracks
-            .extract_if(|_k, info| info.mixer_handle.id == handle)
+            .extract_if(|_k, info| info.handle == handle)
             .map(|(_, info)| info)
             .next();
         if let Some(info) = info {
@@ -363,7 +360,7 @@ impl TrackManager {
             at: None,
         };
         if !track_info
-            .mixer_handle
+            .handle
             .send(stop)
             .with_context(|| format!("Track '{name}'"))?
         {
@@ -421,15 +418,4 @@ impl TrackManager {
             tracing::warn!("Failed to persist multitrack state: {e:#}");
         }
     }
-}
-
-pub fn open_track_source(
-    path: &str,
-    start_position: Option<Duration>,
-) -> anyhow::Result<Box<dyn AudioSource>> {
-    let mut source = SymphoniaSource::from_file(path, SAMPLE_RATE)?;
-    if let Some(pos) = start_position {
-        source.seek(pos)?;
-    }
-    Ok(Box::new(source))
 }

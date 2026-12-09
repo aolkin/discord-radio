@@ -1,4 +1,4 @@
-use crate::audio::codec::decoder::OpenedAudio;
+use crate::audio::codec::opened_audio::OpenedAudio;
 use anyhow::{Context, bail};
 use rubato::audioadapter_buffers::direct::{InterleavedSlice, SequentialSliceOfVecs};
 use rubato::{Fft, FixedSync, Indexing, Resampler};
