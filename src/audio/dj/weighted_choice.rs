@@ -104,6 +104,8 @@ fn choose_index(weights: &[f32]) -> Option<usize> {
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct WeightedSelector {
     recent_history: VecDeque<Played>,
+    #[serde(default)]
+    shuffle_pass: Vec<Identity>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -117,6 +119,7 @@ impl WeightedSelector {
         match order {
             Order::Weighted => self.choose_weighted(items),
             Order::Sequential => self.choose_sequential(items),
+            Order::Shuffle => self.choose_shuffle(items),
         }
     }
 
@@ -157,6 +160,18 @@ impl WeightedSelector {
     ) -> Option<&'a T> {
         let index = match order {
             Order::Weighted => self.choose_weighted_index(items, Self::unplayed_factor)?,
+            Order::Shuffle => {
+                let weights: Vec<f32> = items
+                    .iter()
+                    .map(|item| self.unplayed_factor(item.identity()))
+                    .collect();
+                let index = choose_index(&weights)?;
+                self.recent_history.push_back(Played {
+                    identity: items[index].identity(),
+                    index,
+                });
+                index
+            }
             Order::Sequential => {
                 let index = self.last_index(items).map_or(0, |index| index + 1);
                 let item = items.get(index)?;
@@ -180,6 +195,42 @@ impl WeightedSelector {
                     .position(|item| item.identity() == last.identity)
             }
         })
+    }
+
+    fn choose_shuffle<'a, T: Weighted>(&mut self, items: &'a [T]) -> Option<&'a T> {
+        if items.is_empty() {
+            return None;
+        }
+        self.trim(items.len());
+
+        let identities: Vec<Identity> = items.iter().map(Weighted::identity).collect();
+        self.shuffle_pass.retain(|id| identities.contains(id));
+        let mut candidates = self.unpassed(&identities, None);
+        if candidates.is_empty() {
+            let last = self.shuffle_pass.last().copied();
+            self.shuffle_pass.clear();
+            candidates = self.unpassed(&identities, last);
+            if candidates.is_empty() {
+                candidates = self.unpassed(&identities, None);
+            }
+        }
+
+        let index = candidates[choose_index(&vec![1.0; candidates.len()])?];
+        self.shuffle_pass.push(identities[index]);
+        self.recent_history.push_back(Played {
+            identity: identities[index],
+            index,
+        });
+        Some(&items[index])
+    }
+
+    fn unpassed(&self, identities: &[Identity], excluded: Option<Identity>) -> Vec<usize> {
+        (0..identities.len())
+            .filter(|&index| {
+                let identity = identities[index];
+                Some(identity) != excluded && !self.shuffle_pass.contains(&identity)
+            })
+            .collect()
     }
 
     fn choose_sequential<'a, T: Weighted>(&mut self, items: &'a [T]) -> Option<&'a T> {

@@ -6,7 +6,7 @@ A Discord bot that broadcasts an automated radio station into a voice channel. I
 
 - Broadcast an automated "radio station" into a Discord voice channel.
 - Shuffle across uploaded audio files with repeat avoidance.
-- Set each playlist's `playback` in the DJ config: `single` (default) plays one entry per pick, and `all` plays every entry once before the DJ picks another playlist. With `order: weighted`, `all` plays entries by weight, skipping those already played; with `order: sequential`, it plays them in file order and ignores weight.
+- Set each playlist's `playback` in the DJ config: `single` (default) plays one entry per pick, and `all` plays every entry once before the DJ picks another playlist. With `order: weighted`, `all` plays entries by weight, skipping those already played; with `order: sequential`, it plays them in file order and ignores weight; with `order: shuffle`, it plays them in random order and ignores weight.
 - Play messages as TTS: read-aloud voicing of their hexadecimal ASCII encoding, or as morse code.
 - Add static and signal processing to simulate an intermittent or weak connection.
 - Dynamically update the voice channel status based on the currently playing segment.
