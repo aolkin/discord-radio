@@ -123,7 +123,7 @@ struct Stop {
 impl Stop {
     fn matches_ramp(&self, ramp: &Option<Ramp>) -> bool {
         ramp.as_ref()
-            .is_some_and(|ramp| ramp.target() == 0.0 && ramp.end() == self.end)
+            .is_some_and(|ramp| ramp.to == 0.0 && ramp.end == self.end)
     }
 }
 
@@ -137,8 +137,8 @@ struct Automation {
     keyframes: BTreeMap<(u64, u64), Keyframe>,
     next_keyframe_id: u64,
     stop: Option<Stop>,
-    stop_triggers: Vec<TrackCallback<StopReason>>,
     ramp: Option<Ramp>,
+    stop_triggers: Vec<TrackCallback<StopReason>>,
 }
 
 impl Automation {
@@ -206,7 +206,12 @@ impl Automation {
             match entry.remove() {
                 Keyframe::StartFade { target, frames } => {
                     if self.active_stop().is_none() {
-                        self.ramp = Some(Ramp::new(self.volume, target, played_frames, frames));
+                        self.ramp = Some(Ramp {
+                            from: self.volume,
+                            to: target,
+                            start: played_frames,
+                            end: played_frames + frames,
+                        });
                     }
                 }
                 Keyframe::Trigger(callback) => {
@@ -217,12 +222,12 @@ impl Automation {
         if let Some(stop) = self.active_stop()
             && !stop.matches_ramp(&self.ramp)
         {
-            self.ramp = Some(Ramp::new(
-                self.volume,
-                0.0,
-                stop.start,
-                stop.end - stop.start,
-            ));
+            self.ramp = Some(Ramp {
+                from: self.volume,
+                to: 0.0,
+                start: stop.start,
+                end: stop.end,
+            });
         }
     }
 

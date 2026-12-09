@@ -50,7 +50,12 @@ impl AudioProcessor {
             tracks: Vec::new(),
             dsp_chain,
             outgoing: Vec::new(),
-            live_ramp: Ramp::new(1.0, 1.0, 0, 0),
+            live_ramp: Ramp {
+                from: 1.0,
+                to: 1.0,
+                start: 0,
+                end: 0,
+            },
             fade_frame: 0,
             current_preset: initial_preset,
             edited: false,
@@ -85,16 +90,31 @@ impl AudioProcessor {
         let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u64).max(1);
         let frame = self.fade_frame;
         for outgoing in &mut self.outgoing {
-            outgoing.ramp = Ramp::new(outgoing.ramp.value_at(frame), 0.0, 0, fade_frames);
+            outgoing.ramp = Ramp {
+                from: outgoing.ramp.value_at(frame),
+                to: 0.0,
+                start: 0,
+                end: fade_frames,
+            };
         }
         let previous = std::mem::replace(&mut self.dsp_chain, (&to_preset).into());
         self.outgoing.push(OutgoingChain {
             chain: previous,
-            ramp: Ramp::new(self.live_ramp.value_at(frame), 0.0, 0, fade_frames),
+            ramp: Ramp {
+                from: self.live_ramp.value_at(frame),
+                to: 0.0,
+                start: 0,
+                end: fade_frames,
+            },
         });
         self.current_preset = to_preset;
         self.edited = false;
-        self.live_ramp = Ramp::new(0.0, 1.0, 0, fade_frames);
+        self.live_ramp = Ramp {
+            from: 0.0,
+            to: 1.0,
+            start: 0,
+            end: fade_frames,
+        };
         self.fade_frame = 0;
     }
 
