@@ -2,6 +2,8 @@ use crate::audio::SAMPLE_RATE;
 use crate::audio::frame::Frame;
 use crate::audio::sources::AudioSource;
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 
@@ -139,7 +141,7 @@ pub struct MixerTrack {
     /// User-facing volume (0.0-2.0).
     volume: f32,
     amplitude: f32,
-    played_frames: u64,
+    played_frames: Arc<AtomicU64>,
     /// Keyed by the played frame at which the keyframe applies, then by the
     /// order the keyframes were added.
     keyframes: BTreeMap<(u64, u64), Keyframe>,
@@ -155,13 +157,14 @@ impl MixerTrack {
     fn new(
         source: Box<dyn AudioSource>,
         volume: f32,
+        played_frames: Arc<AtomicU64>,
         commands: mpsc::Receiver<TrackCommand>,
     ) -> Self {
         Self {
             source,
             volume,
             amplitude: perceptual_level_to_amplitude(volume),
-            played_frames: 0,
+            played_frames,
             keyframes: BTreeMap::new(),
             next_keyframe_id: 0,
             stop: None,
@@ -198,8 +201,13 @@ impl MixerTrack {
         }
     }
 
+    fn played_frames(&self) -> u64 {
+        self.played_frames.load(Ordering::Relaxed)
+    }
+
     fn start_frame(&self, at: Option<u64>) -> u64 {
-        at.map_or(self.played_frames, |at| at.max(self.played_frames))
+        let played_frames = self.played_frames();
+        at.map_or(played_frames, |at| at.max(played_frames))
     }
 
     fn stop(&mut self, fade: u64, at: Option<u64>) {
@@ -233,13 +241,14 @@ impl MixerTrack {
     fn active_stop(&self) -> Option<&Stop> {
         self.stop
             .as_ref()
-            .filter(|stop| self.played_frames >= stop.start)
+            .filter(|stop| self.played_frames() >= stop.start)
     }
 
     /// Skips `StartFade` keyframes while the stop's fade runs.
     fn apply_due_keyframes(&mut self) {
+        let played_frames = self.played_frames();
         while let Some(entry) = self.keyframes.first_entry()
-            && entry.key().0 <= self.played_frames
+            && entry.key().0 <= played_frames
         {
             match entry.remove() {
                 Keyframe::StartFade { target, frames } => {
@@ -247,8 +256,8 @@ impl MixerTrack {
                         self.ramp = Some(VolumeRamp {
                             from: self.volume,
                             to: target,
-                            start: self.played_frames,
-                            end: self.played_frames + frames,
+                            start: played_frames,
+                            end: played_frames + frames,
                         });
                     }
                 }
@@ -270,12 +279,13 @@ impl MixerTrack {
     }
 
     fn update_amplitude(&mut self) {
+        let played_frames = self.played_frames();
         if let Some(ramp) = &self.ramp {
-            if self.played_frames >= ramp.end {
+            if played_frames >= ramp.end {
                 self.volume = ramp.to;
                 self.ramp = None;
             } else {
-                let elapsed = self.played_frames.saturating_sub(ramp.start);
+                let elapsed = played_frames.saturating_sub(ramp.start);
                 let progress = elapsed as f32 / (ramp.end - ramp.start) as f32;
                 self.volume = ramp.from + (ramp.to - ramp.from) * progress;
             }
@@ -291,7 +301,7 @@ impl Iterator for MixerTrack {
         self.apply_due_keyframes();
         if self
             .active_stop()
-            .is_some_and(|stop| self.played_frames >= stop.end)
+            .is_some_and(|stop| self.played_frames() >= stop.end)
         {
             self.end(StopReason::Stopped);
             return None;
@@ -304,7 +314,7 @@ impl Iterator for MixerTrack {
         loop {
             match self.source.next() {
                 Some(frame) => {
-                    self.played_frames += 1;
+                    self.played_frames.fetch_add(1, Ordering::Relaxed);
                     return Some(frame * self.amplitude);
                 }
                 None if self.loops && reset_attempts < MAX_RESET_ATTEMPTS => {
@@ -359,7 +369,8 @@ impl Mixer {
         self.next_id += 1;
 
         let (commands_tx, commands_rx) = mpsc::channel(COMMAND_QUEUE_SIZE);
-        let mut track = MixerTrack::new(source, volume, commands_rx);
+        let played_frames = Arc::new(AtomicU64::new(0));
+        let mut track = MixerTrack::new(source, volume, played_frames, commands_rx);
         for command in commands {
             track.apply(command);
         }
