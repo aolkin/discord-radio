@@ -1,5 +1,5 @@
 use crate::audio::SAMPLE_RATE;
-use crate::audio::codec::opus_encoder::OpusEncoder;
+use crate::audio::codec::opus_encoder::OpusOutput;
 use crate::audio::dsp::chain::SignalProcessorStage;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::frame::Frame;
@@ -11,14 +11,12 @@ use crate::logging::LogThrottle;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
-use tokio::sync::broadcast::Receiver;
-use tokio::sync::{RwLock, broadcast};
+use tokio::sync::RwLock;
 
 const FRAME_SIZE: usize = 960; // 20ms at 48kHz
 
 const LIVE_EDIT_FADE_MS: f32 = 50.0;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
-const CHANNEL_CAPACITY: usize = 16; // Buffer up to 16 chunks (320ms at 20ms per chunk)
 
 struct OutgoingChain {
     chain: Vec<SignalProcessorStage>,
@@ -36,16 +34,13 @@ pub struct AudioProcessor {
     current_preset: SignalParameters,
     edited: bool,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
-    opus_encoder: OpusEncoder,
-    opus_stream: broadcast::Sender<Vec<u8>>,
-    encode_warnings: LogThrottle,
+    pub output: OpusOutput,
     slow_warnings: LogThrottle,
 }
 
 impl AudioProcessor {
     pub fn new(initial_preset: SignalParameters) -> Self {
         let dsp_chain = (&initial_preset).into();
-        let opus_encoder = OpusEncoder::default();
         let clock = Arc::new(AtomicU64::new(0));
 
         Self {
@@ -63,9 +58,7 @@ impl AudioProcessor {
             current_preset: initial_preset,
             edited: false,
             samples_processed: 0,
-            opus_encoder,
-            opus_stream: broadcast::channel(CHANNEL_CAPACITY).0,
-            encode_warnings: LogThrottle::new(WARN_INTERVAL),
+            output: OpusOutput::new(),
             slow_warnings: LogThrottle::new(WARN_INTERVAL),
         }
     }
@@ -79,14 +72,6 @@ impl AudioProcessor {
         let (track, handle) = Track::new(source, volume, commands);
         self.tracks.push(track);
         handle
-    }
-
-    pub fn stream_opus(&self) -> Receiver<Vec<u8>> {
-        self.opus_stream.subscribe()
-    }
-
-    pub fn listener_count(&self) -> usize {
-        self.opus_stream.receiver_count()
     }
 
     pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration_ms: f32) {
@@ -200,15 +185,7 @@ impl AudioProcessor {
         self.samples_processed += FRAME_SIZE as u64;
 
         // Encode to Opus and broadcast to web clients
-        if self.opus_stream.receiver_count() > 0
-            && let Err(e) = self
-                .opus_encoder
-                .encode(&buffer)
-                .map(|packet| self.opus_stream.send(packet))
-            && let Some(suppressed) = self.encode_warnings.allow()
-        {
-            tracing::error!(suppressed, "Opus encoding error: {e:#}");
-        }
+        self.output.send(&buffer);
 
         // Check if generation is keeping up with real-time
         let elapsed = start.elapsed();
