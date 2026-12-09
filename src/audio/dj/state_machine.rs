@@ -16,7 +16,7 @@ use crate::audio::dj::serde::{ShiftBack, deser_instant, ser_instant};
 use crate::audio::dj::signal_preset::SignalPresetPlayback;
 use crate::audio::dj::tiered::{TieredChange, TieredStateMachine, TieredValue, TimedValue};
 use crate::audio::dj::weighted_choice::WeightedSelector;
-use crate::audio::processing::processor::ProcessorRef;
+use crate::audio::processor::ProcessorRef;
 use crate::state::Data;
 use anyhow::Context;
 use serde::{Deserialize, Serialize};

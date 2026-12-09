@@ -1,4 +1,4 @@
-use crate::audio::codec::decoder::OpenedAudio;
+use crate::audio::codec::opened_audio::OpenedAudio;
 use crate::bucket::FileResolver;
 use std::collections::HashMap;
 use std::path::Path;

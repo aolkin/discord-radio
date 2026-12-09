@@ -1,5 +1,6 @@
 use crate::audio::SAMPLE_RATE;
-use crate::audio::dsp::frame::Frame;
+use crate::audio::frame::Frame;
+use crate::audio::sources::AudioSource;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -118,15 +119,6 @@ impl TrackHandle {
         )
     }
 }
-
-pub trait Seekable {
-    fn seek(&mut self, position: Duration) -> anyhow::Result<()>;
-    fn reset(&mut self);
-}
-
-pub trait AudioSource: Send + Sync + Iterator<Item = Frame> + Seekable {}
-
-impl<T: Send + Sync + Iterator<Item = Frame> + Seekable> AudioSource for T {}
 
 enum Keyframe {
     StartFade { target: f32, frames: u64 },

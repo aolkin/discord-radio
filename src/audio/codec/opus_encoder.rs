@@ -1,5 +1,5 @@
 use crate::audio::SAMPLE_RATE;
-use crate::audio::dsp::frame::Frame;
+use crate::audio::frame::Frame;
 use opus::{Application, Bitrate, Channels, Encoder};
 use std::sync::Arc;
 

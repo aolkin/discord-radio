@@ -7,7 +7,7 @@ use crate::audio::dj::segments::signals::{Completed, CompletedSignal};
 use crate::audio::dj::weighted_choice::{Identity, Weighted};
 use crate::audio::duration::DurationCache;
 use crate::audio::processing::mixer::TrackCommand;
-use crate::audio::tracks::open_track_source;
+use crate::audio::sources::file::open_track_source;
 use async_trait::async_trait;
 use field_trait::field_trait_impl;
 use rand::RngExt;

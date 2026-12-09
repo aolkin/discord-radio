@@ -1,3 +1,3 @@
 pub mod convert;
-pub mod decoder;
+pub mod opened_audio;
 pub mod opus_encoder;

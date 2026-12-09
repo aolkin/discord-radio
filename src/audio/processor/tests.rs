@@ -1,7 +1,7 @@
 use super::*;
 
 fn preset() -> SignalParameters {
-    serde_json::from_str(include_str!("../../default_presets/clear_signal.json")).unwrap()
+    serde_json::from_str(include_str!("../default_presets/clear_signal.json")).unwrap()
 }
 
 fn gain_total(processor: &AudioProcessor) -> f32 {

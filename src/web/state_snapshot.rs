@@ -1,8 +1,8 @@
 use crate::activity::ActivityEntry;
 use crate::audio::dj::state_machine::{ChannelStatus, PlaylistProgress};
 use crate::audio::dj::tiered::TieredValue;
+use crate::audio::multitrack::TrackSnapshot;
 use crate::audio::presets::SignalParameters;
-use crate::audio::tracks::TrackSnapshot;
 use crate::state::Data;
 use serde::{Deserialize, Serialize};
 
