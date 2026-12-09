@@ -4,7 +4,7 @@ use crate::audio::dsp::chain::SignalProcessorStage;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::frame::Frame;
 use crate::audio::presets::{EffectEdit, PresetChange, SignalParameters};
-use crate::audio::processing::mixer::{Mixer, TrackCommand, TrackHandle};
+use crate::audio::processing::mixer::{Mixer, TrackCommand, TrackHandle, clamp};
 use crate::audio::sources::AudioSource;
 use crate::logging::LogThrottle;
 use std::sync::Arc;
@@ -168,7 +168,7 @@ impl AudioProcessor {
 
         for frame in buffer.iter_mut() {
             let mixed = self.mixer.mix_next_frame();
-            *frame = self.mix_frame(mixed);
+            *frame = clamp(self.mix_frame(mixed));
         }
 
         // Track total frames processed (stereo frames, not individual samples)
