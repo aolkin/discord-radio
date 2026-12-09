@@ -1,6 +1,7 @@
 use ambassador::delegatable_trait;
 use field_trait::field_trait;
 use rand::RngExt;
+use rand::seq::IndexedRandom;
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::hash::{Hash, Hasher};
@@ -222,8 +223,7 @@ impl WeightedSelector {
                         candidates = allowed;
                     }
                 }
-                let pick = choose_index(&vec![1.0; candidates.len()])?;
-                Some(candidates[pick])
+                candidates.choose(&mut rand::rng()).copied()
             }
             Order::Weighted => None,
         }
