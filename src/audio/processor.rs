@@ -31,7 +31,7 @@ pub struct AudioProcessor {
     dsp_chain: Vec<SignalProcessorStage>,
     outgoing: Vec<OutgoingChain>,
     live_ramp: Ramp,
-    fade_frame: u64,
+    transition_frame: u64,
     current_preset: SignalParameters,
     edited: bool,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
@@ -56,7 +56,7 @@ impl AudioProcessor {
                 start: 0,
                 end: 0,
             },
-            fade_frame: 0,
+            transition_frame: 0,
             current_preset: initial_preset,
             edited: false,
             samples_processed: 0,
@@ -90,20 +90,20 @@ impl AudioProcessor {
         let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u64).max(1);
         for outgoing in &mut self.outgoing {
             outgoing.ramp = Ramp {
-                from: outgoing.ramp.value_at(self.fade_frame),
+                from: outgoing.ramp.value_at(self.transition_frame),
                 to: 0.0,
-                start: self.fade_frame,
-                end: self.fade_frame + fade_frames,
+                start: self.transition_frame,
+                end: self.transition_frame + fade_frames,
             };
         }
         let previous = std::mem::replace(&mut self.dsp_chain, (&to_preset).into());
         self.outgoing.push(OutgoingChain {
             chain: previous,
             ramp: Ramp {
-                from: self.live_ramp.value_at(self.fade_frame),
+                from: self.live_ramp.value_at(self.transition_frame),
                 to: 0.0,
-                start: self.fade_frame,
-                end: self.fade_frame + fade_frames,
+                start: self.transition_frame,
+                end: self.transition_frame + fade_frames,
             },
         });
         self.current_preset = to_preset;
@@ -111,8 +111,8 @@ impl AudioProcessor {
         self.live_ramp = Ramp {
             from: 0.0,
             to: 1.0,
-            start: self.fade_frame,
-            end: self.fade_frame + fade_frames,
+            start: self.transition_frame,
+            end: self.transition_frame + fade_frames,
         };
     }
 
@@ -152,13 +152,14 @@ impl AudioProcessor {
             return live;
         }
 
-        self.fade_frame += 1;
-        let mut mixed = live * self.live_ramp.value_at(self.fade_frame);
+        self.transition_frame += 1;
+        let mut mixed = live * self.live_ramp.value_at(self.transition_frame);
         for outgoing in &mut self.outgoing {
-            mixed += outgoing.chain.process_frame(input) * outgoing.ramp.value_at(self.fade_frame);
+            mixed +=
+                outgoing.chain.process_frame(input) * outgoing.ramp.value_at(self.transition_frame);
         }
         self.outgoing
-            .retain(|outgoing| !outgoing.ramp.is_done(self.fade_frame));
+            .retain(|outgoing| !outgoing.ramp.is_done(self.transition_frame));
         mixed
     }
 

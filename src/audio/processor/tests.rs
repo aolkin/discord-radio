@@ -5,7 +5,7 @@ fn preset() -> SignalParameters {
 }
 
 fn gain_total(processor: &AudioProcessor) -> f32 {
-    let frame = processor.fade_frame;
+    let frame = processor.transition_frame;
     processor.live_ramp.value_at(frame)
         + processor
             .outgoing
@@ -35,5 +35,8 @@ fn overlapping_fades_keep_gains_summing_to_one_and_drop_finished_chains() {
     assert!(processor.is_transitioning());
     processor.mix_frame(Frame::default());
     assert!(!processor.is_transitioning());
-    assert_eq!(processor.live_ramp.value_at(processor.fade_frame), 1.0);
+    assert_eq!(
+        processor.live_ramp.value_at(processor.transition_frame),
+        1.0
+    );
 }
