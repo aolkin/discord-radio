@@ -5,11 +5,11 @@ fn preset() -> SignalParameters {
 }
 
 fn gain_total(processor: &AudioProcessor) -> f32 {
-    processor.live_ramp.value_at()
+    processor.live_ramp.current_value()
         + processor
             .outgoing
             .iter()
-            .map(|o| o.ramp.value_at())
+            .map(|o| o.ramp.current_value())
             .sum::<f32>()
 }
 
@@ -34,5 +34,5 @@ fn overlapping_fades_keep_gains_summing_to_one_and_drop_finished_chains() {
     assert!(processor.is_transitioning());
     processor.mix_frame(Frame::default());
     assert!(!processor.is_transitioning());
-    assert_eq!(processor.live_ramp.value_at(), 1.0);
+    assert_eq!(processor.live_ramp.current_value(), 1.0);
 }

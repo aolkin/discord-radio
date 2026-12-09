@@ -94,7 +94,7 @@ impl AudioProcessor {
         let start = self.transition_frame.load(Ordering::Relaxed);
         for outgoing in &mut self.outgoing {
             outgoing.ramp = Ramp {
-                from: outgoing.ramp.value_at(),
+                from: outgoing.ramp.current_value(),
                 to: 0.0,
                 start,
                 end: start + fade_frames,
@@ -105,7 +105,7 @@ impl AudioProcessor {
         self.outgoing.push(OutgoingChain {
             chain: previous,
             ramp: Ramp {
-                from: self.live_ramp.value_at(),
+                from: self.live_ramp.current_value(),
                 to: 0.0,
                 start,
                 end: start + fade_frames,
@@ -160,9 +160,9 @@ impl AudioProcessor {
         }
 
         self.transition_frame.fetch_add(1, Ordering::Relaxed);
-        let mut mixed = live * self.live_ramp.value_at();
+        let mut mixed = live * self.live_ramp.current_value();
         for outgoing in &mut self.outgoing {
-            mixed += outgoing.chain.process_frame(input) * outgoing.ramp.value_at();
+            mixed += outgoing.chain.process_frame(input) * outgoing.ramp.current_value();
         }
         self.outgoing.retain(|outgoing| !outgoing.ramp.is_done());
         mixed

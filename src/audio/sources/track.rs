@@ -235,7 +235,7 @@ impl Automation {
 
     fn update_amplitude(&mut self) {
         if let Some(ramp) = &self.ramp {
-            self.volume = ramp.value_at();
+            self.volume = ramp.current_value();
             if ramp.is_done() {
                 self.ramp = None;
             }

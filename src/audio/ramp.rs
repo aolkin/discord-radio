@@ -10,7 +10,7 @@ pub struct Ramp {
 }
 
 impl Ramp {
-    pub fn value_at(&self) -> f32 {
+    pub fn current_value(&self) -> f32 {
         if self.start == self.end || self.is_done() {
             return self.to;
         }
