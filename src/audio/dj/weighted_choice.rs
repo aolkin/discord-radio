@@ -125,14 +125,21 @@ impl WeightedSelector {
         self.recent_history
             .retain(|played| items.iter().any(|item| item.identity() == played.identity));
         self.trim(items.len());
-        match (playback, order) {
-            (Playback::Single, Order::Weighted) => self.choose_weighted(items),
+        let index = match (playback, order) {
+            (Playback::Single, Order::Weighted) => self.choose_weighted_index(items, Self::penalty),
             (Playback::All, Order::Weighted) => {
-                let index = self.choose_weighted_index(items, Self::unplayed_factor)?;
-                Some(&items[index])
+                self.choose_weighted_index(items, Self::unplayed_factor)
             }
-            (_, Order::Sequential | Order::Shuffle) => self.choose_next(order, items),
-        }
+            (_, Order::Sequential) => self.choose_sequential(items),
+            (_, Order::Shuffle) => self.choose_shuffled(items),
+        };
+        index.map(|index| {
+            self.recent_history.push_back(Played {
+                identity: items[index].identity(),
+                index,
+            });
+            &items[index]
+        })
     }
 
     pub fn reset(&mut self) {
@@ -140,11 +147,6 @@ impl WeightedSelector {
             self.last_before_reset = Some(last.identity);
         }
         self.recent_history.clear();
-    }
-
-    fn choose_weighted<'a, T: Weighted>(&mut self, items: &'a [T]) -> Option<&'a T> {
-        let index = self.choose_weighted_index(items, Self::penalty)?;
-        Some(&items[index])
     }
 
     fn choose_weighted_index<T: Weighted>(
@@ -159,12 +161,7 @@ impl WeightedSelector {
             .map(|(item, &identity)| item.weight() as f32 * history_factor(self, identity))
             .collect();
 
-        let index = choose_index(&effective_weights)?;
-        self.recent_history.push_back(Played {
-            identity: identities[index],
-            index,
-        });
-        Some(index)
+        choose_index(&effective_weights)
     }
 
     pub fn played_count(&self) -> usize {
@@ -183,44 +180,31 @@ impl WeightedSelector {
         })
     }
 
-    fn choose_next<'a, T: Weighted>(&mut self, order: Order, items: &'a [T]) -> Option<&'a T> {
-        let index = self.next_index(order, items)?;
-        self.recent_history.push_back(Played {
-            identity: items[index].identity(),
-            index,
-        });
-        Some(&items[index])
+    fn choose_sequential<T: Weighted>(&mut self, items: &[T]) -> Option<usize> {
+        let next = self.last_index(items).map_or(0, |index| index + 1);
+        (next < items.len()).then_some(next)
     }
 
-    fn next_index<T: Weighted>(&self, order: Order, items: &[T]) -> Option<usize> {
+    fn choose_shuffled<T: Weighted>(&self, items: &[T]) -> Option<usize> {
         let avoid = self
             .recent_history
             .is_empty()
             .then_some(self.last_before_reset)
             .flatten();
-        match order {
-            Order::Sequential => {
-                let next = self.last_index(items).map_or(0, |index| index + 1);
-                (next < items.len()).then_some(next)
+        let mut candidates: Vec<usize> = (0..items.len())
+            .filter(|&index| self.unplayed_factor(items[index].identity()) > 0.0)
+            .collect();
+        if candidates.len() >= 2 {
+            let allowed: Vec<usize> = candidates
+                .iter()
+                .copied()
+                .filter(|&index| Some(items[index].identity()) != avoid)
+                .collect();
+            if !allowed.is_empty() {
+                candidates = allowed;
             }
-            Order::Shuffle => {
-                let mut candidates: Vec<usize> = (0..items.len())
-                    .filter(|&index| self.unplayed_factor(items[index].identity()) > 0.0)
-                    .collect();
-                if candidates.len() >= 2 {
-                    let allowed: Vec<usize> = candidates
-                        .iter()
-                        .copied()
-                        .filter(|&index| Some(items[index].identity()) != avoid)
-                        .collect();
-                    if !allowed.is_empty() {
-                        candidates = allowed;
-                    }
-                }
-                candidates.choose(&mut rand::rng()).copied()
-            }
-            Order::Weighted => None,
         }
+        candidates.choose(&mut rand::rng()).copied()
     }
 
     fn trim(&mut self, item_count: usize) {
