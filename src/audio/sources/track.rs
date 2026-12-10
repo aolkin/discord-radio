@@ -153,12 +153,8 @@ impl Automation {
             stop_triggers: Vec::new(),
         }
     }
-    fn played_frames(&self) -> u64 {
-        self.played_frames.get()
-    }
-
     fn start_frame(&self, at: Option<u64>) -> u64 {
-        let played_frames = self.played_frames();
+        let played_frames = self.played_frames.get();
         at.map_or(played_frames, |at| at.max(played_frames))
     }
 
@@ -193,12 +189,12 @@ impl Automation {
     fn active_stop(&self) -> Option<&Stop> {
         self.stop
             .as_ref()
-            .filter(|stop| self.played_frames() >= stop.start)
+            .filter(|stop| self.played_frames.get() >= stop.start)
     }
 
     /// Skips `StartFade` keyframes while the stop's fade runs.
     fn apply_due_keyframes(&mut self) {
-        let played_frames = self.played_frames();
+        let played_frames = self.played_frames.get();
         while let Some(entry) = self.keyframes.first_entry()
             && entry.key().0 <= played_frames
         {
@@ -246,7 +242,7 @@ impl Automation {
         self.apply_due_keyframes();
         if self
             .active_stop()
-            .is_some_and(|stop| self.played_frames() >= stop.end)
+            .is_some_and(|stop| self.played_frames.get() >= stop.end)
         {
             self.end(StopReason::Stopped);
             return None;
