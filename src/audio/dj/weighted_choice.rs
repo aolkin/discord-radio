@@ -116,6 +116,10 @@ struct Played {
 }
 
 impl WeightedSelector {
+    pub fn choose_weighted<'a, T: Weighted>(&mut self, items: &'a [T]) -> Option<&'a T> {
+        self.choose(Playback::Single, Order::Weighted, items)
+    }
+
     pub fn choose<'a, T: Weighted>(
         &mut self,
         playback: Playback,

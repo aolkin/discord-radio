@@ -480,11 +480,8 @@ impl DJStateMachine {
             Some(picked) => picked,
             None => {
                 state.playing_playlist = None;
-                let Some(playlist) = state.playlist_selector.choose(
-                    Playback::Single,
-                    Order::Weighted,
-                    &loaded.playlists,
-                ) else {
+                let Some(playlist) = state.playlist_selector.choose_weighted(&loaded.playlists)
+                else {
                     return Ok(NoiseSegment::from_entry(
                         &DEFAULT_NOISE_PERIOD,
                         &SegmentDefaults::default(),
