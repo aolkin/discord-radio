@@ -221,14 +221,44 @@ const mixControl = control('mix', 'Mix', {
     },
 });
 
+export const sourceKinds = [
+    { kind: 'white_noise', name: 'White noise' },
+    { kind: 'pink_noise', name: 'Pink noise' },
+    { kind: 'brown_noise', name: 'Brown noise' },
+];
+
+export const sourceName = (source) => sourceKinds.find((entry) => entry.kind === source.kind)?.name ?? source.kind;
+
+export const sourceLevel = control('level', 'Level', {
+    min: 0,
+    max: 2,
+    scale: 'linear',
+    low: 0,
+    high: 2,
+    decimals: 2,
+    unit: '',
+    color: '--chain-amber',
+    onSource: true,
+    meaning: (value) => (value <= 0 ? 'silent' : `${Math.round(value * 100)}% of full scale`),
+});
+
+export const newSource = (kind) => ({ kind, level: 0.5 });
+
 export const kindOf = (effect) => kinds.find((entry) => entry.kind === effect.kind);
 
 export const controlsOf = (effect) => [...kindOf(effect).controls, mixControl];
 
-export const readControl = (effect, spec) => (spec.onEffect ? (effect.mix ?? 1) : effect.params[spec.key]);
+export function readControl(effect, spec) {
+    if (spec.onSource) {
+        return effect.level;
+    }
+    return spec.onEffect ? (effect.mix ?? 1) : effect.params[spec.key];
+}
 
 export function writeControl(effect, spec, value) {
-    if (spec.onEffect) {
+    if (spec.onSource) {
+        effect.level = value;
+    } else if (spec.onEffect) {
         if (value === 1) {
             delete effect.mix;
         } else {
@@ -277,7 +307,7 @@ export function formatValue(spec, value) {
 }
 
 export function limitText(spec) {
-    return `${spec.onEffect ? '' : 'params.'}${spec.key} · server limit ${spec.min}–${spec.max}`;
+    return `${spec.onEffect || spec.onSource ? '' : 'params.'}${spec.key} · server limit ${spec.min}–${spec.max}`;
 }
 
 export function keepOrdered(params, spec, value) {
@@ -305,17 +335,26 @@ function controlError(spec, value) {
     return null;
 }
 
+export const sourceSlot = (index) => slot(`source-${index}`, 'level');
+
 export function sourceErrors(sources) {
     return sources.flatMap((source, index) => {
-        const found = [];
-        if (!isNumber(source.level) || source.level < 0 || source.level > 2) {
-            found.push({
-                ids: [slot(`source-${index}`, 'level')],
-                text: `Source ${index + 1}: Level must be between 0 and 2.`,
-            });
-        }
-        return found;
+        const text = controlError(sourceLevel, source.level);
+        return text === null ? [] : [{ ids: [sourceSlot(index)], text: `Source ${index + 1}: ${text}` }];
     });
+}
+
+export function describeSourceChanges(saved, current) {
+    const describe = (source) => (source ? `${sourceName(source)} ${formatValue(sourceLevel, source.level)}` : 'none');
+    const rows = [];
+    for (let index = 0; index < Math.max(saved.length, current.length); index++) {
+        const was = describe(saved[index]);
+        const now = describe(current[index]);
+        if (was !== now) {
+            rows.push({ label: `Source ${index + 1}`, was, now });
+        }
+    }
+    return rows.length > 0 ? [{ key: 'sources', status: 'changed', title: 'Sources', rows }] : [];
 }
 
 export function formErrors(form) {
