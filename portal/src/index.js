@@ -1,0 +1,52 @@
+import Alpine from 'alpinejs';
+import { activity, modals as activityModals } from './activity.js';
+import './audio-stream.js';
+import { botProfile, modals as botProfileModals } from './bot-profile.js';
+import { channels, modals as channelsModals } from './channels.js';
+import { connection } from './connection.js';
+import { dj } from './dj.js';
+import { djConfigs } from './dj-configs.js';
+import { editTree } from './edit-layout.js';
+import { fileBrowser, modals as fileBrowserModals } from './file-browser.js';
+import { logs } from './logs.js';
+import { modalMethods, modals } from './modal.js';
+import { playlists } from './playlists.js';
+import { drafts } from './registry-editor.js';
+import { router } from './router.js';
+import { actionMethods } from './run-action.js';
+import './signal-chain-editor.js';
+import { signalPresets } from './signal-presets.js';
+import { toasts } from './toasts.js';
+import { tracks } from './tracks.js';
+import { uploads } from './uploads.js';
+import { weightSliders } from './weights.js';
+
+Object.assign(modals, activityModals, botProfileModals, channelsModals, fileBrowserModals);
+
+function botPortal() {
+    return {
+        ...connection(),
+        ...router(),
+        ...dj(),
+        ...tracks(),
+        ...signalPresets(),
+        ...playlists(),
+        ...weightSliders(),
+        ...djConfigs(),
+        ...editTree(),
+        ...drafts(),
+        ...fileBrowser(),
+        ...uploads(),
+        ...botProfile(),
+        ...activity(),
+        ...channels(),
+        ...logs(),
+        ...toasts(),
+        ...actionMethods(),
+        ...modalMethods,
+    };
+}
+
+window.botPortal = botPortal;
+window.Alpine = Alpine;
+Alpine.start();

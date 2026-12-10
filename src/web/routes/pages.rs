@@ -5,19 +5,14 @@ use axum::response::{Html, IntoResponse};
 use rust_embed::RustEmbed;
 
 #[derive(RustEmbed)]
-#[folder = "portal/static/"]
-struct StaticFiles;
+#[folder = "portal/dist/"]
+#[allow_missing = true]
+struct PortalFiles;
 
-#[derive(RustEmbed)]
-#[folder = "$OUT_DIR/bundle"]
-struct BundleFiles;
-
-const BOT_NAME_PLACEHOLDER: &str = "{{BOT_NAME}}";
+const BOT_NAME_PLACEHOLDER: &str = "__BOT_NAME__";
 
 fn serve(path: &str) -> Result<impl IntoResponse + use<>, StatusCode> {
-    let file = BundleFiles::get(path)
-        .or_else(|| StaticFiles::get(path))
-        .ok_or(StatusCode::NOT_FOUND)?;
+    let file = PortalFiles::get(&format!("static/{path}")).ok_or(StatusCode::NOT_FOUND)?;
     let content_type = format!("{}; charset=utf-8", file.metadata.mimetype());
     Ok(([(CONTENT_TYPE, content_type)], file.data))
 }
@@ -31,7 +26,7 @@ fn escape_html(text: &str) -> String {
 }
 
 pub fn render_index(bot_name: &str) -> anyhow::Result<Html<String>> {
-    let file = BundleFiles::get("index.html")
+    let file = PortalFiles::get("index.html")
         .ok_or_else(|| anyhow::anyhow!("index.html is missing from the embedded files"))?;
     let html = std::str::from_utf8(&file.data)?;
     Ok(Html(

@@ -4,6 +4,8 @@ target/
 .claude/
 CLAUDE.md
 node_modules/
+portal/*
+!portal/dist/
 bot-state/
 bucket-cache/
 cache/

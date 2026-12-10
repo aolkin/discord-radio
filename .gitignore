@@ -15,6 +15,7 @@
 /content/
 
 .DS_Store
+/portal/dist/
 /preview/dist/
 
 /node_modules/
