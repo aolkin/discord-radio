@@ -127,11 +127,14 @@ impl WeightedSelector {
         self.trim(items.len());
         let index = match (playback, order) {
             (Playback::Single, Order::Weighted) => self.choose_weighted_index(items, Self::penalty),
-            (Playback::All, Order::Weighted) => {
-                self.choose_weighted_index(items, Self::unplayed_factor)
+            (Playback::Single, order) => {
+                let index = self.choose_unplayed(items, order);
+                index.or_else(|| {
+                    self.reset();
+                    self.choose_unplayed(items, order)
+                })
             }
-            (_, Order::Sequential) => self.choose_sequential(items),
-            (_, Order::Shuffle) => self.choose_shuffled(items),
+            (Playback::All, order) => self.choose_unplayed(items, order),
         };
         index.map(|index| {
             self.recent_history.push_back(Played {
@@ -143,7 +146,7 @@ impl WeightedSelector {
         })
     }
 
-    pub fn reset(&mut self) {
+    fn reset(&mut self) {
         if let Some(last) = self.recent_history.back() {
             self.last_before_reset = Some(last.identity);
         } else {
@@ -179,6 +182,14 @@ impl WeightedSelector {
                     .position(|item| item.identity() == last.identity)
             }
         })
+    }
+
+    fn choose_unplayed<T: Weighted>(&mut self, items: &[T], order: Order) -> Option<usize> {
+        match order {
+            Order::Weighted => self.choose_weighted_index(items, Self::unplayed_factor),
+            Order::Sequential => self.choose_sequential(items),
+            Order::Shuffle => self.choose_shuffled(items),
+        }
     }
 
     fn choose_sequential<T: Weighted>(&self, items: &[T]) -> Option<usize> {

@@ -172,12 +172,7 @@ impl DJState {
                 &mut self.playing_playlist.insert(playing).selector
             }
         };
-        let choice = selector.choose(playlist.playback, playlist.order, &playlist.file.entries);
-        if choice.is_none() && matches!(playlist.playback, Playback::Single) {
-            selector.reset();
-            return selector.choose(playlist.playback, playlist.order, &playlist.file.entries);
-        }
-        choice
+        selector.choose(playlist.playback, playlist.order, &playlist.file.entries)
     }
 
     pub fn shift_back(&mut self, by: Duration) {
