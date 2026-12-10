@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::{Debug, Formatter};
 use std::sync::{Arc, Mutex as StdMutex, OnceLock};
 use std::time::{Duration, Instant};
-use tokio::sync::broadcast::Receiver;
+use tokio::sync::broadcast::{self, Receiver};
 use tokio::sync::{Mutex, RwLock};
 
 pub type Data = &'static BotState;
@@ -32,6 +32,7 @@ pub struct GuildInactive(pub GuildId);
 #[derive(Clone)]
 pub struct GuildRadio {
     pub audio_processor: ProcessorRef,
+    opus_stream: broadcast::Sender<Vec<u8>>,
     pub track_manager: Arc<TrackManager>,
     pub dj_manager: Arc<DJManager>,
     audio_clock: Arc<StdMutex<Option<AudioClock>>>,
@@ -145,23 +146,15 @@ impl BotState {
             .insert(guild_id, Instant::now());
     }
 
-    pub async fn listener_count(&self, guild_id: GuildId) -> usize {
+    pub fn listener_count(&self, guild_id: GuildId) -> usize {
         let Some(radio) = self.radio(guild_id) else {
             return 0;
         };
-        radio
-            .audio_processor
-            .read()
-            .await
-            .output
-            .stream
-            .receiver_count()
+        radio.opus_stream.receiver_count()
     }
 
-    pub async fn opus_stream(&self, guild_id: GuildId) -> Option<Receiver<Vec<u8>>> {
-        let audio_processor = self.radio(guild_id)?.audio_processor;
-        let receiver = audio_processor.read().await.output.stream.subscribe();
-        Some(receiver)
+    pub fn opus_stream(&self, guild_id: GuildId) -> Option<Receiver<Vec<u8>>> {
+        Some(self.radio(guild_id)?.opus_stream.subscribe())
     }
 
     pub fn channel_name(&self, guild_id: GuildId, channel_id: ChannelId) -> Option<String> {
@@ -228,14 +221,15 @@ impl BotState {
         if let Some(radio) = self.radio(guild_id) {
             return Ok((radio, false));
         }
-        let audio_processor = Arc::new(RwLock::new(AudioProcessor::new(
-            self.preset_manager.default_preset(),
-        )));
+        let processor = AudioProcessor::new(self.preset_manager.default_preset());
+        let opus_stream = processor.output.stream.clone();
+        let audio_processor = Arc::new(RwLock::new(processor));
         let dj_manager = Arc::new(DJManager::new(guild_id, self, audio_processor.clone()));
         dj_manager.start().await.context("starting the DJ")?;
         let radio = GuildRadio {
             track_manager: Arc::new(TrackManager::new(guild_id, self, audio_processor.clone())),
             audio_processor,
+            opus_stream,
             dj_manager,
             audio_clock: Arc::default(),
         };
@@ -258,7 +252,7 @@ impl BotState {
         let _lifecycle = lifecycle.lock().await;
         if self.radio(guild_id).is_none()
             || self.get_voice_channel_id(guild_id).await.is_some()
-            || self.listener_count(guild_id).await > 0
+            || self.listener_count(guild_id) > 0
         {
             return;
         }
