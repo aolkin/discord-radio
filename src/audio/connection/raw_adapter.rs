@@ -6,7 +6,7 @@ use songbird::events::{Event, EventContext, EventHandler, TrackEvent};
 use songbird::input::RawAdapter;
 use songbird::input::core::io::MediaSource;
 use std::io::{Read, Seek, SeekFrom};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
 use tracing::Span;
@@ -33,10 +33,7 @@ impl ProcessedAudioAdapter {
     ) -> Arc<RwLock<AudioProcessor>> {
         let processor = self.processor.clone();
 
-        // Create audio reader that generates on-demand
-        // Use a std::sync::Mutex wrapper for the processor to allow sync access from Read::read()
-        let sync_processor = Arc::new(Mutex::new(processor.clone()));
-        let reader = AudioChannelReader::new(sync_processor, self.span.clone());
+        let reader = AudioChannelReader::new(processor.clone(), self.span.clone());
 
         // Create RawAdapter for Songbird (expects interleaved f32 PCM)
         let raw_input = RawAdapter::new(reader, SAMPLE_RATE, CHANNELS as u32);
@@ -74,7 +71,7 @@ impl EventHandler for TrackErrorLogger {
 
 /// Reader that generates PCM data on-demand when Songbird requests it
 struct AudioChannelReader {
-    processor: Arc<Mutex<Arc<RwLock<AudioProcessor>>>>,
+    processor: Arc<RwLock<AudioProcessor>>,
     buffer: Vec<u8>,
     position: usize,
     last_generation_time: Option<Instant>,
@@ -86,7 +83,7 @@ struct AudioChannelReader {
 }
 
 impl AudioChannelReader {
-    fn new(processor: Arc<Mutex<Arc<RwLock<AudioProcessor>>>>, span: Span) -> Self {
+    fn new(processor: Arc<RwLock<AudioProcessor>>, span: Span) -> Self {
         Self {
             processor,
             buffer: Vec::new(),
@@ -122,14 +119,10 @@ impl AudioChannelReader {
         }
         self.last_generation_time = Some(now);
 
-        let processor_guard = self.processor.lock().unwrap();
-        let processor_arc = processor_guard.clone();
-        drop(processor_guard);
-
         self.buffer.clear();
 
         let generation_start = Instant::now();
-        match processor_arc.try_write() {
+        match self.processor.try_write() {
             Ok(mut processor) => {
                 let frames = processor.process_next_chunk();
                 self.total_frames_generated += frames.len() as u64;
