@@ -8,7 +8,7 @@ use std::hash::{Hash, Hasher};
 use std::ops::Deref;
 use std::sync::Arc;
 
-use crate::audio::dj::config::Order;
+use crate::audio::dj::config::{Order, Playback};
 
 /// A weight an item contributes to weighted random selection.
 #[delegatable_trait]
@@ -101,6 +101,25 @@ fn choose_index(weights: &[f32]) -> Option<usize> {
     Some(idx)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Selection {
+    Weighted,
+    WeightedUnplayed,
+    Sequential,
+    Shuffle,
+}
+
+impl Selection {
+    pub fn of(playback: Playback, order: Order) -> Self {
+        match (playback, order) {
+            (Playback::Single, Order::Weighted) => Self::Weighted,
+            (Playback::All, Order::Weighted) => Self::WeightedUnplayed,
+            (_, Order::Sequential) => Self::Sequential,
+            (_, Order::Shuffle) => Self::Shuffle,
+        }
+    }
+}
+
 /// Both orders share one history, so switching order keeps the place.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct WeightedSelector {
@@ -116,10 +135,18 @@ struct Played {
 }
 
 impl WeightedSelector {
-    pub fn choose<'a, T: Weighted>(&mut self, order: Order, items: &'a [T]) -> Option<&'a T> {
-        match order {
-            Order::Weighted => self.choose_weighted(items),
-            Order::Sequential | Order::Shuffle => self.choose_next(order, items),
+    pub fn choose<'a, T: Weighted>(
+        &mut self,
+        selection: Selection,
+        items: &'a [T],
+    ) -> Option<&'a T> {
+        match selection {
+            Selection::Weighted => self.choose_weighted(items),
+            Selection::WeightedUnplayed => {
+                let index = self.choose_weighted_index(items, Self::unplayed_factor)?;
+                Some(&items[index])
+            }
+            Selection::Sequential | Selection::Shuffle => self.choose_next(selection, items),
         }
     }
 
@@ -160,20 +187,6 @@ impl WeightedSelector {
         self.recent_history.len()
     }
 
-    pub fn choose_unplayed<'a, T: Weighted>(
-        &mut self,
-        order: Order,
-        items: &'a [T],
-    ) -> Option<&'a T> {
-        match order {
-            Order::Weighted => {
-                let index = self.choose_weighted_index(items, Self::unplayed_factor)?;
-                Some(&items[index])
-            }
-            Order::Sequential | Order::Shuffle => self.choose_next(order, items),
-        }
-    }
-
     fn last_index<T: Weighted>(&self, items: &[T]) -> Option<usize> {
         self.recent_history.back().and_then(|last| {
             if items.get(last.index).map(Weighted::identity) == Some(last.identity) {
@@ -186,8 +199,12 @@ impl WeightedSelector {
         })
     }
 
-    fn choose_next<'a, T: Weighted>(&mut self, order: Order, items: &'a [T]) -> Option<&'a T> {
-        let index = self.next_index(order, items)?;
+    fn choose_next<'a, T: Weighted>(
+        &mut self,
+        selection: Selection,
+        items: &'a [T],
+    ) -> Option<&'a T> {
+        let index = self.next_index(selection, items)?;
         self.recent_history.push_back(Played {
             identity: items[index].identity(),
             index,
@@ -195,18 +212,18 @@ impl WeightedSelector {
         Some(&items[index])
     }
 
-    fn next_index<T: Weighted>(&self, order: Order, items: &[T]) -> Option<usize> {
+    fn next_index<T: Weighted>(&self, selection: Selection, items: &[T]) -> Option<usize> {
         let avoid = self
             .recent_history
             .is_empty()
             .then_some(self.last_before_reset)
             .flatten();
-        match order {
-            Order::Sequential => {
+        match selection {
+            Selection::Sequential => {
                 let next = self.last_index(items).map_or(0, |index| index + 1);
                 (next < items.len()).then_some(next)
             }
-            Order::Shuffle => {
+            Selection::Shuffle => {
                 let mut candidates: Vec<usize> = (0..items.len())
                     .filter(|&index| self.unplayed_factor(items[index].identity()) > 0.0)
                     .collect();
@@ -222,7 +239,7 @@ impl WeightedSelector {
                 }
                 candidates.choose(&mut rand::rng()).copied()
             }
-            Order::Weighted => None,
+            Selection::Weighted | Selection::WeightedUnplayed => None,
         }
     }
 

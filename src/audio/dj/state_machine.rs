@@ -15,7 +15,7 @@ use crate::audio::dj::segments::{Completed, Segment, TrackSegment, TtsOverrides,
 use crate::audio::dj::serde::{ShiftBack, deser_instant, ser_instant};
 use crate::audio::dj::signal_preset::SignalPresetPlayback;
 use crate::audio::dj::tiered::{TieredChange, TieredStateMachine, TieredValue, TimedValue};
-use crate::audio::dj::weighted_choice::WeightedSelector;
+use crate::audio::dj::weighted_choice::{Selection, WeightedSelector};
 use crate::audio::processor::ProcessorRef;
 use crate::state::Data;
 use anyhow::Context;
@@ -148,6 +148,7 @@ impl DJState {
     }
 
     fn pick_entry<'a>(&mut self, playlist: &'a ConfiguredPlaylist) -> Option<&'a PlaylistEntry> {
+        let selection = Selection::of(playlist.playback, playlist.order);
         match playlist.playback {
             Playback::Single => {
                 self.playing_playlist = None;
@@ -156,10 +157,10 @@ impl DJState {
                     .entry(playlist.file.name.clone())
                     .or_default();
                 selector
-                    .choose(playlist.order, &playlist.file.entries)
+                    .choose(selection, &playlist.file.entries)
                     .or_else(|| {
                         selector.reset();
-                        selector.choose(playlist.order, &playlist.file.entries)
+                        selector.choose(selection, &playlist.file.entries)
                     })
             }
             Playback::All => {
@@ -173,7 +174,7 @@ impl DJState {
                 self.playing_playlist
                     .insert(playing)
                     .selector
-                    .choose_unplayed(playlist.order, &playlist.file.entries)
+                    .choose(selection, &playlist.file.entries)
             }
         }
     }
@@ -485,7 +486,7 @@ impl DJStateMachine {
                 state.playing_playlist = None;
                 let Some(playlist) = state
                     .playlist_selector
-                    .choose(Order::Weighted, &loaded.playlists)
+                    .choose(Selection::Weighted, &loaded.playlists)
                 else {
                     return Ok(NoiseSegment::from_entry(
                         &DEFAULT_NOISE_PERIOD,
