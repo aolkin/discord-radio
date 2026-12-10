@@ -1,5 +1,5 @@
 use crate::audio::SAMPLE_RATE;
-use crate::audio::processor::AudioProcessor;
+use crate::audio::processor::{AudioProcessor, FRAME_SIZE};
 use crate::logging::LogThrottle;
 use async_trait::async_trait;
 use songbird::events::{Event, EventContext, EventHandler, TrackEvent};
@@ -13,10 +13,9 @@ use tracing::Span;
 
 const CHANNELS: u16 = 2;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
-const CHUNK_FRAMES: usize = 960;
-const CHUNK_DURATION_MS: f64 = CHUNK_FRAMES as f64 * 1000.0 / SAMPLE_RATE as f64;
+const CHUNK_DURATION_MS: f64 = FRAME_SIZE as f64 * 1000.0 / SAMPLE_RATE as f64;
 const FRAME_BYTES: usize = CHANNELS as usize * size_of::<f32>();
-const CHUNK_BYTES: usize = CHUNK_FRAMES * FRAME_BYTES;
+const CHUNK_BYTES: usize = FRAME_SIZE * FRAME_BYTES;
 
 pub struct ProcessedAudioAdapter {
     processor: Arc<RwLock<AudioProcessor>>,
@@ -29,13 +28,8 @@ impl ProcessedAudioAdapter {
         Self { processor, span }
     }
 
-    pub async fn start(
-        self,
-        call: Arc<tokio::sync::Mutex<songbird::Call>>,
-    ) -> Arc<RwLock<AudioProcessor>> {
-        let processor = self.processor.clone();
-
-        let reader = AudioChannelReader::new(processor.clone(), self.span.clone());
+    pub async fn start(self, call: Arc<tokio::sync::Mutex<songbird::Call>>) {
+        let reader = AudioChannelReader::new(self.processor, self.span.clone());
 
         // Create RawAdapter for Songbird (expects interleaved f32 PCM)
         let raw_input = RawAdapter::new(reader, SAMPLE_RATE, CHANNELS as u32);
@@ -49,8 +43,6 @@ impl ProcessedAudioAdapter {
                 TrackErrorLogger { span: self.span },
             );
         }
-
-        processor
     }
 }
 
@@ -79,8 +71,7 @@ struct AudioChannelReader {
     last_generation_time: Option<Instant>,
     total_frames_generated: u64,
     span: Span,
-    drift_warnings: LogThrottle,
-    slow_warnings: LogThrottle,
+    read_interval_warnings: LogThrottle,
     locked_warnings: LogThrottle,
 }
 
@@ -93,8 +84,7 @@ impl AudioChannelReader {
             last_generation_time: None,
             total_frames_generated: 0,
             span,
-            drift_warnings: LogThrottle::new(WARN_INTERVAL),
-            slow_warnings: LogThrottle::new(WARN_INTERVAL),
+            read_interval_warnings: LogThrottle::new(WARN_INTERVAL),
             locked_warnings: LogThrottle::new(WARN_INTERVAL),
         }
     }
@@ -103,25 +93,24 @@ impl AudioChannelReader {
         let now = Instant::now();
 
         if let Some(last_time) = self.last_generation_time {
-            let elapsed_ms = now.duration_since(last_time).as_secs_f64() * 1000.0;
-            let drift_ms = elapsed_ms - CHUNK_DURATION_MS;
+            let interval_ms = now.duration_since(last_time).as_secs_f64() * 1000.0;
+            let interval_error_ms = interval_ms - CHUNK_DURATION_MS;
 
-            if drift_ms.abs() > 10.0
-                && let Some(suppressed) = self.drift_warnings.allow()
+            if interval_error_ms.abs() > 10.0
+                && let Some(suppressed) = self.read_interval_warnings.allow()
             {
                 tracing::warn!(
                     suppressed,
-                    "Audio generation timing drift: {:.2}ms elapsed (expected {:.2}ms), drift: {:.2}ms, total_frames: {}",
-                    elapsed_ms,
+                    "Audio read interval off target: {:.2}ms between reads (expected {:.2}ms), error: {:.2}ms, total_frames: {}",
+                    interval_ms,
                     CHUNK_DURATION_MS,
-                    drift_ms,
+                    interval_error_ms,
                     self.total_frames_generated
                 );
             }
         }
         self.last_generation_time = Some(now);
 
-        let generation_start = Instant::now();
         match self.processor.try_write() {
             Ok(mut processor) => {
                 let frames = processor.process_next_chunk();
@@ -136,19 +125,6 @@ impl AudioChannelReader {
                 {
                     bytes[..4].copy_from_slice(&frame[0].to_le_bytes());
                     bytes[4..].copy_from_slice(&frame[1].to_le_bytes());
-                }
-
-                let generation_ms = generation_start.elapsed().as_secs_f64() * 1000.0;
-                if generation_ms > CHUNK_DURATION_MS
-                    && let Some(suppressed) = self.slow_warnings.allow()
-                {
-                    tracing::warn!(
-                        suppressed,
-                        "Audio generation too slow: took {:.2}ms to generate {:.2}ms of audio ({}% real-time)",
-                        generation_ms,
-                        CHUNK_DURATION_MS,
-                        (CHUNK_DURATION_MS / generation_ms * 100.0) as u32
-                    );
                 }
             }
             Err(_) => {
@@ -189,8 +165,10 @@ impl Read for AudioChannelReader {
 
 impl Seek for AudioChannelReader {
     fn seek(&mut self, _pos: SeekFrom) -> std::io::Result<u64> {
-        // Seeking not supported for live stream
-        Ok(0)
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "seeking is not supported",
+        ))
     }
 }
 
