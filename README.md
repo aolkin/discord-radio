@@ -27,8 +27,7 @@ sudo apt update && sudo apt install -y cmake libopus-dev pkg-config
 ## Build and run
 
 ```bash
-bun install
-bunx --bun vite build
+(cd portal && bun install && bunx --bun vite build)
 cargo build --release
 ./target/release/radio-bot <content_path>
 ```

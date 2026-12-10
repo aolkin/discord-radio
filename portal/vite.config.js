@@ -3,8 +3,8 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import handlebars from 'vite-plugin-handlebars';
 
-const portal = resolve(import.meta.dirname, 'portal');
-const preview = resolve(import.meta.dirname, 'preview');
+const portal = import.meta.dirname;
+const preview = resolve(portal, 'preview');
 
 function previewSite() {
     let outDir;
@@ -23,7 +23,7 @@ function previewSite() {
             const fixtures = resolve(outDir, 'preview/fixtures');
             cpSync(resolve(preview, 'mock.js'), resolve(outDir, 'preview/mock.js'));
             cpSync(resolve(preview, 'fixtures'), fixtures, { recursive: true });
-            cpSync(resolve(import.meta.dirname, 'src/audio/default_presets'), resolve(fixtures, 'signal-presets'), {
+            cpSync(resolve(portal, '../src/audio/default_presets'), resolve(fixtures, 'signal-presets'), {
                 recursive: true,
             });
         },
@@ -37,8 +37,5 @@ export default defineConfig(({ mode }) => ({
         emptyOutDir: true,
         assetsDir: 'static',
     },
-    plugins: [
-        handlebars({ partialDirectory: resolve(portal, 'components') }),
-        mode === 'preview' && previewSite(),
-    ],
+    plugins: [handlebars({ partialDirectory: resolve(portal, 'components') }), mode === 'preview' && previewSite()],
 }));

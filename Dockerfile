@@ -2,11 +2,10 @@ ARG BUN_VERSION=1.4.5
 
 FROM --platform=$BUILDPLATFORM oven/bun:${BUN_VERSION} AS web
 WORKDIR /src
-COPY package.json bun.lock ./
+COPY portal/package.json portal/bun.lock ./
 RUN --mount=type=cache,target=/root/.bun/install/cache \
     bun install --frozen-lockfile --backend=copyfile
-COPY vite.config.js vite.config.js
-COPY portal portal
+COPY portal ./
 RUN bunx --bun vite build
 
 FROM rust:1.100-bookworm AS build
@@ -27,7 +26,7 @@ ARG GITHUB_SHA=unknown
 COPY build.rs build.rs
 COPY src src
 COPY crates crates
-COPY --from=web /src/portal/dist portal/dist
+COPY --from=web /src/dist portal/dist
 RUN touch build.rs src/main.rs crates/field-trait/src/lib.rs \
     && cargo build --release --locked
 

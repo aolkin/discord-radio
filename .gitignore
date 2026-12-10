@@ -16,6 +16,6 @@
 
 .DS_Store
 /portal/dist/
-/preview/dist/
+/portal/preview/dist/
 
-/node_modules/
+/portal/node_modules/

@@ -16,7 +16,7 @@ fn main() {
     let release = env::var("PROFILE").is_ok_and(|profile| profile == "release");
     assert!(
         !release || index.exists(),
-        "{} is missing; run `bun install && bunx --bun vite build` before a release build",
+        "{} is missing; run `bun install && bunx --bun vite build` in portal/ before a release build",
         index.display()
     );
 }

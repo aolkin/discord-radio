@@ -3,8 +3,10 @@ target/
 .github/
 .claude/
 CLAUDE.md
-node_modules/
+portal/node_modules/
 portal/dist/
+portal/preview/
+portal/tests/
 bot-state/
 bucket-cache/
 cache/
