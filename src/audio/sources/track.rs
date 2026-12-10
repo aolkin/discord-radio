@@ -1,10 +1,9 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::frame::Frame;
+use crate::audio::frame_counter::FrameCounter;
 use crate::audio::ramp::Ramp;
 use crate::audio::sources::AudioSource;
 use std::collections::BTreeMap;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 
@@ -131,7 +130,7 @@ struct Automation {
     /// User-facing volume (0.0-2.0).
     volume: f32,
     amplitude: f32,
-    played_frames: Arc<AtomicU64>,
+    played_frames: FrameCounter,
     /// Keyed by the played frame at which the keyframe applies, then by the
     /// order the keyframes were added.
     keyframes: BTreeMap<(u64, u64), Keyframe>,
@@ -146,7 +145,7 @@ impl Automation {
         Self {
             volume,
             amplitude: perceptual_level_to_amplitude(volume),
-            played_frames: Arc::new(AtomicU64::new(0)),
+            played_frames: FrameCounter::new(),
             keyframes: BTreeMap::new(),
             next_keyframe_id: 0,
             stop: None,
@@ -155,7 +154,7 @@ impl Automation {
         }
     }
     fn played_frames(&self) -> u64 {
-        self.played_frames.load(Ordering::Relaxed)
+        self.played_frames.get()
     }
 
     fn start_frame(&self, at: Option<u64>) -> u64 {
@@ -253,7 +252,7 @@ impl Automation {
             return None;
         }
         self.update_amplitude();
-        self.played_frames.fetch_add(1, Ordering::Relaxed);
+        self.played_frames.advance();
         Some(self.amplitude)
     }
 }
