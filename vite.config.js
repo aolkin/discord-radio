@@ -1,27 +1,10 @@
-import { cpSync, readFileSync } from 'node:fs';
+import { cpSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import handlebars from 'vite-plugin-handlebars';
 
 const portal = resolve(import.meta.dirname, 'portal');
 const preview = resolve(import.meta.dirname, 'preview');
-
-function inlineThemeScript() {
-    const tag = '<script src="/src/theme.js"></script>';
-    return {
-        name: 'inline-theme-script',
-        transformIndexHtml: {
-            order: 'pre',
-            handler(html) {
-                if (!html.includes(tag)) {
-                    throw new Error(`index.html does not contain ${tag}`);
-                }
-                const script = readFileSync(resolve(portal, 'src/theme.js'), 'utf8');
-                return html.replace(tag, () => `<script>\n${script}</script>`);
-            },
-        },
-    };
-}
 
 function previewSite() {
     let outDir;
@@ -56,7 +39,6 @@ export default defineConfig(({ mode }) => ({
     },
     plugins: [
         handlebars({ partialDirectory: resolve(portal, 'components') }),
-        inlineThemeScript(),
         mode === 'preview' && previewSite(),
     ],
 }));
