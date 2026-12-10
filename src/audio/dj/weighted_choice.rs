@@ -105,8 +105,8 @@ fn choose_index(weights: &[f32]) -> Option<usize> {
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct WeightedSelector {
     recent_history: VecDeque<Played>,
-    #[serde(default)]
-    previous_pass_last: Option<Identity>,
+    #[serde(default, alias = "previous_pass_last")]
+    last_before_reset: Option<Identity>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -125,7 +125,7 @@ impl WeightedSelector {
 
     pub fn reset(&mut self) {
         if let Some(last) = self.recent_history.back() {
-            self.previous_pass_last = Some(last.identity);
+            self.last_before_reset = Some(last.identity);
         }
         self.recent_history.clear();
     }
@@ -199,7 +199,7 @@ impl WeightedSelector {
         let avoid = self
             .recent_history
             .is_empty()
-            .then_some(self.previous_pass_last)
+            .then_some(self.last_before_reset)
             .flatten();
         match order {
             Order::Sequential => {
