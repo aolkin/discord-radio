@@ -122,6 +122,9 @@ impl WeightedSelector {
         order: Order,
         items: &'a [T],
     ) -> Option<&'a T> {
+        self.recent_history
+            .retain(|played| items.iter().any(|item| item.identity() == played.identity));
+        self.trim(items.len());
         match (playback, order) {
             (Playback::Single, Order::Weighted) => self.choose_weighted(items),
             (Playback::All, Order::Weighted) => {
@@ -140,7 +143,6 @@ impl WeightedSelector {
     }
 
     fn choose_weighted<'a, T: Weighted>(&mut self, items: &'a [T]) -> Option<&'a T> {
-        self.trim(items.len());
         let index = self.choose_weighted_index(items, Self::penalty)?;
         Some(&items[index])
     }
