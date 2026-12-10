@@ -155,7 +155,6 @@ pub async fn audio_stream(
 ) -> Result<Response, ApiError> {
     let receiver = bot_state
         .opus_stream(guild_id)
-        .await
         .ok_or_else(|| ApiError::not_found(format!("No audio stream for guild {guild_id}")))?;
 
     // Create the streaming response with Ogg-wrapped Opus packets
