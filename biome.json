@@ -5,7 +5,7 @@
       "portal/**/*.js",
       "portal/**/*.css",
       "portal/**/*.html",
-      "!portal/static/alpine.min.js"
+      "!portal/dist"
     ]
   },
   "formatter": {

@@ -1,0 +1,44 @@
+<header>
+    <div class="header-left">
+        <h1>
+            <a href="#/live" class="title-link"
+                ><span class="icon glyph-note" aria-hidden="true">🎵</span>__BOT_NAME__</a
+            >
+        </h1>
+        <div class="version-info" x-show="version">
+            Version: <span x-text="version"></span> • Commit:
+            <span x-text="commitHash ? commitHash.substring(0, 7) : 'unknown'"></span>
+        </div>
+    </div>
+    <button
+        type="button"
+        class="btn edit-tree-toggle"
+        :class="route.view === 'edit' ? 'btn-primary' : 'btn-secondary'"
+        x-ref="editTreeToggle"
+        aria-controls="edit-tree"
+        :aria-expanded="treeOpen"
+        @click="openTree()"
+    >
+        <span aria-hidden="true">☰</span>
+        Edit
+    </button>
+    <button type="button" class="activity-display" title="Edit bot activity" @click="openModal('activity')">
+        <span
+            class="activity-icon"
+            :class="{ 'glyph-note': getActivityIcon(currentActivity.activity_type) === '🎵' }"
+            x-text="getActivityIcon(currentActivity.activity_type)"
+        ></span>
+        <span class="activity-info">
+            <span class="activity-type" x-show="currentActivity.status" x-text="currentActivity.activity_type"></span>
+            <span class="activity-status" x-text="currentActivity.status || 'Set activity'"></span>
+        </span>
+        <span class="activity-edit" aria-hidden="true">✎</span>
+    </button>
+    <div class="header-status">
+        <button type="button" class="btn btn-icon" id="themeSwitch"></button>
+        <div class="status-indicator">
+            <span class="status-dot" :class="{ 'disconnected': !connected }"></span>
+            <span x-text="statusText"></span>
+        </div>
+    </div>
+</header>

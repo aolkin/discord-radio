@@ -44,6 +44,7 @@ jobs:
               - biome.json
               - package.json
               - bun.lock
+              - vite.config.js
               - tests/frontend/**
               - .github/workflows/bot.yml
             image:
@@ -111,7 +112,7 @@ jobs:
   frontend:
     name: Check Frontend Code
     needs: changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.frontend == 'true'
+    if: github.event_name != 'pull_request' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.image == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
 
@@ -141,9 +142,19 @@ jobs:
       - name: Run frontend tests
         run: bun test tests/frontend
 
+      - name: Build portal
+        run: bunx --bun vite build
+
+      - name: Upload portal build
+        uses: actions/upload-artifact@v7
+        with:
+          name: portal-dist
+          path: portal/dist
+          if-no-files-found: error
+
   image:
     name: Build Container Image
-    needs: changes
+    needs: [changes, frontend]
     if: github.event_name != 'pull_request' || needs.changes.outputs.image == 'true'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
@@ -154,6 +165,12 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+
+      - name: Download portal build
+        uses: actions/download-artifact@v8
+        with:
+          name: portal-dist
+          path: portal/dist
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4.4.1
