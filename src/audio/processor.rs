@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
 
-const FRAME_SIZE: usize = 960; // 20ms at 48kHz
+pub const FRAME_SIZE: usize = 960; // 20ms at 48kHz
 
 const LIVE_EDIT_FADE_MS: f32 = 50.0;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
