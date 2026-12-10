@@ -41,6 +41,7 @@ pub enum Order {
     #[default]
     Weighted,
     Sequential,
+    Shuffle,
 }
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq)]

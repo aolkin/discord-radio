@@ -1,4 +1,3 @@
-use crate::audio::dj::config::Order;
 use crate::audio::dj::segments::Completed;
 use crate::audio::dj::serde::{ShiftBack, deser_instant, ser_instant};
 use crate::audio::dj::weighted_choice::{Weighted, WeightedPool, WeightedSelector};
@@ -179,7 +178,7 @@ where
                 self.state.background_value = match self
                     .state
                     .background_rotation
-                    .choose(Order::Weighted, &self.entries)
+                    .choose_weighted(&self.entries)
                 {
                     Some(entry) => entry.into(),
                     None => (&E::default()).into(),

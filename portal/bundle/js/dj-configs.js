@@ -22,7 +22,13 @@ const playlistWeight = { ...weight, min: 1 };
 
 const playlistModeFields = [
     { key: 'playback', label: 'Playback', type: 'select', options: ['single', 'all'], default: 'single' },
-    { key: 'order', label: 'Order', type: 'select', options: ['weighted', 'sequential'], default: 'weighted' },
+    {
+        key: 'order',
+        label: 'Order',
+        type: 'select',
+        options: ['weighted', 'sequential', 'shuffle'],
+        default: 'weighted',
+    },
 ];
 
 const playlistReferenceFields = [

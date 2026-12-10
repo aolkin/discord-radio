@@ -1,13 +1,14 @@
 use ambassador::delegatable_trait;
 use field_trait::field_trait;
 use rand::RngExt;
+use rand::seq::IndexedRandom;
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::hash::{Hash, Hasher};
 use std::ops::Deref;
 use std::sync::Arc;
 
-use crate::audio::dj::config::Order;
+use crate::audio::dj::config::{Order, Playback};
 
 /// A weight an item contributes to weighted random selection.
 #[delegatable_trait]
@@ -104,6 +105,8 @@ fn choose_index(weights: &[f32]) -> Option<usize> {
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct WeightedSelector {
     recent_history: VecDeque<Played>,
+    #[serde(default)]
+    last_before_reset: Option<Identity>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -113,17 +116,47 @@ struct Played {
 }
 
 impl WeightedSelector {
-    pub fn choose<'a, T: Weighted>(&mut self, order: Order, items: &'a [T]) -> Option<&'a T> {
-        match order {
-            Order::Weighted => self.choose_weighted(items),
-            Order::Sequential => self.choose_sequential(items),
-        }
+    pub fn choose_weighted<'a, T: Weighted>(&mut self, items: &'a [T]) -> Option<&'a T> {
+        self.choose(Playback::Single, Order::Weighted, items)
     }
 
-    fn choose_weighted<'a, T: Weighted>(&mut self, items: &'a [T]) -> Option<&'a T> {
+    pub fn choose<'a, T: Weighted>(
+        &mut self,
+        playback: Playback,
+        order: Order,
+        items: &'a [T],
+    ) -> Option<&'a T> {
+        self.recent_history
+            .retain(|played| items.iter().any(|item| item.identity() == played.identity));
         self.trim(items.len());
-        let index = self.choose_weighted_index(items, Self::penalty)?;
-        Some(&items[index])
+        let index = match (playback, order) {
+            (Playback::Single, Order::Weighted) => self.choose_weighted_index(items, Self::penalty),
+            (Playback::Single, order) => {
+                let index = self.choose_unplayed(items, order);
+                index.or_else(|| {
+                    self.reset();
+                    self.choose_unplayed(items, order)
+                })
+            }
+            (Playback::All, order) => self.choose_unplayed(items, order),
+        };
+        index.map(|index| {
+            self.recent_history.push_back(Played {
+                identity: items[index].identity(),
+                index,
+            });
+            self.last_before_reset = None;
+            &items[index]
+        })
+    }
+
+    fn reset(&mut self) {
+        if let Some(last) = self.recent_history.back() {
+            self.last_before_reset = Some(last.identity);
+        } else {
+            self.last_before_reset = None;
+        }
+        self.recent_history.clear();
     }
 
     fn choose_weighted_index<T: Weighted>(
@@ -131,43 +164,16 @@ impl WeightedSelector {
         items: &[T],
         history_factor: fn(&Self, Identity) -> f32,
     ) -> Option<usize> {
-        let identities: Vec<Identity> = items.iter().map(Weighted::identity).collect();
         let effective_weights: Vec<f32> = items
             .iter()
-            .zip(&identities)
-            .map(|(item, &identity)| item.weight() as f32 * history_factor(self, identity))
+            .map(|item| item.weight() as f32 * history_factor(self, item.identity()))
             .collect();
 
-        let index = choose_index(&effective_weights)?;
-        self.recent_history.push_back(Played {
-            identity: identities[index],
-            index,
-        });
-        Some(index)
+        choose_index(&effective_weights)
     }
 
     pub fn played_count(&self) -> usize {
         self.recent_history.len()
-    }
-
-    pub fn choose_unplayed<'a, T: Weighted>(
-        &mut self,
-        order: Order,
-        items: &'a [T],
-    ) -> Option<&'a T> {
-        let index = match order {
-            Order::Weighted => self.choose_weighted_index(items, Self::unplayed_factor)?,
-            Order::Sequential => {
-                let index = self.last_index(items).map_or(0, |index| index + 1);
-                let item = items.get(index)?;
-                self.recent_history.push_back(Played {
-                    identity: item.identity(),
-                    index,
-                });
-                index
-            }
-        };
-        Some(&items[index])
     }
 
     fn last_index<T: Weighted>(&self, items: &[T]) -> Option<usize> {
@@ -182,20 +188,32 @@ impl WeightedSelector {
         })
     }
 
-    fn choose_sequential<'a, T: Weighted>(&mut self, items: &'a [T]) -> Option<&'a T> {
-        if items.is_empty() {
-            return None;
+    fn choose_unplayed<T: Weighted>(&mut self, items: &[T], order: Order) -> Option<usize> {
+        match order {
+            Order::Weighted => self.choose_weighted_index(items, Self::unplayed_factor),
+            Order::Sequential => self.choose_sequential(items),
+            Order::Shuffle => self.choose_shuffled(items),
         }
-        self.trim(items.len());
+    }
 
-        let index = self
-            .last_index(items)
-            .map_or(0, |index| (index + 1) % items.len());
-        self.recent_history.push_back(Played {
-            identity: items[index].identity(),
-            index,
-        });
-        Some(&items[index])
+    fn choose_sequential<T: Weighted>(&self, items: &[T]) -> Option<usize> {
+        let next = self.last_index(items).map_or(0, |index| index + 1);
+        (next < items.len()).then_some(next)
+    }
+
+    fn choose_shuffled<T: Weighted>(&self, items: &[T]) -> Option<usize> {
+        let avoid_last = if items.len() < 2 {
+            None
+        } else {
+            self.last_before_reset
+        };
+        let candidates: Vec<usize> = (0..items.len())
+            .filter(|&index| {
+                let identity = items[index].identity();
+                !(avoid_last.is_some_and(|last| last == identity) || self.has_played(identity))
+            })
+            .collect();
+        candidates.choose(&mut rand::rng()).copied()
     }
 
     fn trim(&mut self, item_count: usize) {
@@ -203,16 +221,14 @@ impl WeightedSelector {
         self.recent_history.drain(..excess);
     }
 
-    fn unplayed_factor(&self, identity: Identity) -> f32 {
-        if self
-            .recent_history
+    fn has_played(&self, identity: Identity) -> bool {
+        self.recent_history
             .iter()
             .any(|recent| recent.identity == identity)
-        {
-            0.0
-        } else {
-            1.0
-        }
+    }
+
+    fn unplayed_factor(&self, identity: Identity) -> f32 {
+        if self.has_played(identity) { 0.0 } else { 1.0 }
     }
 
     fn penalty(&self, identity: Identity) -> f32 {
