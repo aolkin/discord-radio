@@ -105,7 +105,7 @@ fn choose_index(weights: &[f32]) -> Option<usize> {
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct WeightedSelector {
     recent_history: VecDeque<Played>,
-    #[serde(default, alias = "previous_pass_last")]
+    #[serde(default)]
     last_before_reset: Option<Identity>,
 }
 
@@ -138,6 +138,7 @@ impl WeightedSelector {
                 identity: items[index].identity(),
                 index,
             });
+            self.last_before_reset = None;
             &items[index]
         })
     }
@@ -145,6 +146,8 @@ impl WeightedSelector {
     pub fn reset(&mut self) {
         if let Some(last) = self.recent_history.back() {
             self.last_before_reset = Some(last.identity);
+        } else {
+            self.last_before_reset = None;
         }
         self.recent_history.clear();
     }
@@ -154,11 +157,9 @@ impl WeightedSelector {
         items: &[T],
         history_factor: fn(&Self, Identity) -> f32,
     ) -> Option<usize> {
-        let identities: Vec<Identity> = items.iter().map(Weighted::identity).collect();
         let effective_weights: Vec<f32> = items
             .iter()
-            .zip(&identities)
-            .map(|(item, &identity)| item.weight() as f32 * history_factor(self, identity))
+            .map(|item| item.weight() as f32 * history_factor(self, item.identity()))
             .collect();
 
         choose_index(&effective_weights)
@@ -180,30 +181,23 @@ impl WeightedSelector {
         })
     }
 
-    fn choose_sequential<T: Weighted>(&mut self, items: &[T]) -> Option<usize> {
+    fn choose_sequential<T: Weighted>(&self, items: &[T]) -> Option<usize> {
         let next = self.last_index(items).map_or(0, |index| index + 1);
         (next < items.len()).then_some(next)
     }
 
     fn choose_shuffled<T: Weighted>(&self, items: &[T]) -> Option<usize> {
-        let avoid = self
-            .recent_history
-            .is_empty()
-            .then_some(self.last_before_reset)
-            .flatten();
-        let mut candidates: Vec<usize> = (0..items.len())
-            .filter(|&index| self.unplayed_factor(items[index].identity()) > 0.0)
+        let avoid_last = if items.len() < 2 {
+            None
+        } else {
+            self.last_before_reset
+        };
+        let candidates: Vec<usize> = (0..items.len())
+            .filter(|&index| {
+                let identity = items[index].identity();
+                !(avoid_last.is_some_and(|last| last == identity) || self.has_played(identity))
+            })
             .collect();
-        if candidates.len() >= 2 {
-            let allowed: Vec<usize> = candidates
-                .iter()
-                .copied()
-                .filter(|&index| Some(items[index].identity()) != avoid)
-                .collect();
-            if !allowed.is_empty() {
-                candidates = allowed;
-            }
-        }
         candidates.choose(&mut rand::rng()).copied()
     }
 
@@ -212,16 +206,14 @@ impl WeightedSelector {
         self.recent_history.drain(..excess);
     }
 
-    fn unplayed_factor(&self, identity: Identity) -> f32 {
-        if self
-            .recent_history
+    fn has_played(&self, identity: Identity) -> bool {
+        self.recent_history
             .iter()
             .any(|recent| recent.identity == identity)
-        {
-            0.0
-        } else {
-            1.0
-        }
+    }
+
+    fn unplayed_factor(&self, identity: Identity) -> f32 {
+        if self.has_played(identity) { 0.0 } else { 1.0 }
     }
 
     fn penalty(&self, identity: Identity) -> f32 {
