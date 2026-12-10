@@ -4,13 +4,13 @@ use crate::audio::dsp::chain::SignalProcessorStage;
 use crate::audio::dsp::sources::SignalSourceStage;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::frame::Frame;
+use crate::audio::frame_counter::FrameCounter;
 use crate::audio::presets::{EffectEdit, PresetChange, SignalParameters};
 use crate::audio::ramp::Ramp;
 use crate::audio::sources::AudioSource;
 use crate::audio::sources::track::{Track, TrackCommand, TrackHandle};
 use crate::logging::LogThrottle;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
 
@@ -33,7 +33,7 @@ pub struct AudioProcessor {
     sources: Vec<SignalSourceStage>,
     outgoing: Vec<OutgoingChain>,
     live_ramp: Ramp,
-    clock: Arc<AtomicU64>,
+    clock: FrameCounter,
     current_preset: SignalParameters,
     edited: bool,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
@@ -44,7 +44,7 @@ pub struct AudioProcessor {
 impl AudioProcessor {
     pub fn new(initial_preset: SignalParameters) -> Self {
         let dsp_chain = (&initial_preset).into();
-        let clock = Arc::new(AtomicU64::new(0));
+        let clock = FrameCounter::new();
 
         Self {
             tracks: Vec::new(),
@@ -80,7 +80,7 @@ impl AudioProcessor {
 
     pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration_ms: f32) {
         let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u64).max(1);
-        let start = self.clock.load(Ordering::Relaxed);
+        let start = self.clock.get();
         for outgoing in &mut self.outgoing {
             outgoing.ramp = Ramp {
                 from: outgoing.ramp.current_value(),
@@ -150,7 +150,7 @@ impl AudioProcessor {
             return live;
         }
 
-        self.clock.fetch_add(1, Ordering::Relaxed);
+        self.clock.advance();
         let mut mixed = live * self.live_ramp.current_value();
         for outgoing in &mut self.outgoing {
             mixed += outgoing.chain.process_frame(input) * outgoing.ramp.current_value();
