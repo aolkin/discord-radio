@@ -3139,6 +3139,92 @@
                             Expand all
                         </button>
                     </div>
+                    <section class="chain-sources" x-show="!chain.reviewing && !chain.live" aria-label="Sources">
+                        <template x-for="(source, index) in form().sources" :key="index">
+                            <div class="chain-source">
+                                <small class="chain-source-number" x-text="index + 1"></small>
+                                <select
+                                    :aria-label="'Source ' + (index + 1) + ' kind'"
+                                    :value="source.kind"
+                                    @change="setSourceKind(source, $event.target.value)"
+                                >
+                                    <template x-for="entry in sourceKinds" :key="entry.kind">
+                                        <option
+                                            :value="entry.kind"
+                                            :selected="entry.kind === source.kind"
+                                            x-text="entry.name"
+                                        ></option>
+                                    </template>
+                                </select>
+                                <div
+                                    class="chain-control"
+                                    :class="hot === 'source-' + index + '.level' && 'hot'"
+                                    :style="'--chain-color: var(' + sourceLevel.color + ')'"
+                                >
+                                    <div
+                                        role="slider"
+                                        tabindex="0"
+                                        class="chain-knob"
+                                        :aria-label="'Source ' + (index + 1) + ' level'"
+                                        :aria-valuemin="sourceLevel.min"
+                                        :aria-valuemax="sourceLevel.max"
+                                        aria-valuenow="0"
+                                        :aria-valuenow="value(source, sourceLevel) ?? sourceLevel.min"
+                                        :aria-valuetext="valueText(source, sourceLevel)"
+                                        @pointerdown="startDrag($event, source, 'source-' + index, sourceLevel)"
+                                        @pointermove="moveDrag($event)"
+                                        @pointerup="endDrag()"
+                                        @pointercancel="endDrag()"
+                                        @wheel.prevent="wheel($event, source, sourceLevel)"
+                                        @keydown="sliderKey($event, source, 'source-' + index, sourceLevel)"
+                                    >
+                                        <svg
+                                            class="chain-dial"
+                                            viewBox="0 0 60 60"
+                                            aria-hidden="true"
+                                            x-html="knobSvg(source, sourceLevel)"
+                                        ></svg>
+                                    </div>
+                                    <span class="chain-control-name" x-text="sourceLevel.name"></span>
+                                    <button
+                                        type="button"
+                                        class="chain-value"
+                                        :class="isBad('source-' + index, sourceLevel) && 'bad'"
+                                        x-show="typing !== sourceSlot(index)"
+                                        :aria-label="'Type a value for source ' + (index + 1) + ' level'"
+                                        @click="startTyping(source, 'source-' + index, sourceLevel)"
+                                        x-text="formatValue(sourceLevel, value(source, sourceLevel))"
+                                    ></button>
+                                    <template x-if="typing === sourceSlot(index)">
+                                        <input
+                                            class="chain-type"
+                                            type="text"
+                                            inputmode="decimal"
+                                            x-init="$nextTick(() => $el.select())"
+                                            :aria-label="'Source ' + (index + 1) + ' level value'"
+                                            x-model="typed"
+                                            @keydown.enter.prevent="finishTyping(source, 'source-' + index, sourceLevel, true)"
+                                            @keydown.escape="finishTyping(source, 'source-' + index, sourceLevel, false)"
+                                            @blur="finishTyping(source, 'source-' + index, sourceLevel, true)"
+                                        >
+                                    </template>
+                                    <span class="chain-meaning" x-text="meaning(source, sourceLevel)"></span>
+                                </div>
+                                <button
+                                    type="button"
+                                    class="btn chain-button"
+                                    :aria-label="'Remove source ' + (index + 1)"
+                                    :title="'Remove source ' + (index + 1)"
+                                    @click="removeSource(index)"
+                                >
+                                    Remove
+                                </button>
+                            </div>
+                        </template>
+                        <div class="chain-group chain-add">
+                            <button type="button" class="btn chain-button" @click="addSource()">Add source</button>
+                        </div>
+                    </section>
                     <div class="chain-rack" x-show="!chain.reviewing">
                         <div class="chain-cable">music in</div>
                         <template x-for="(effect, index) in form().effects" :key="index">

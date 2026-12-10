@@ -2344,6 +2344,35 @@ fieldset.form-group {
     margin-left: 26px;
 }
 
+.chain-sources {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border: 1px solid var(--chain-edge);
+    border-radius: var(--radius-md);
+    background: var(--chain-rack);
+}
+
+.chain-source {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: center;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--chain-edge);
+    border-radius: var(--radius-md);
+    background: var(--chain-panel);
+}
+
+.chain-source-number {
+    color: var(--color-text-faint);
+}
+
+.chain-sources .chain-add {
+    margin-left: 0;
+}
+
 .chain-add select {
     padding: 2px var(--space-1);
     border: 0;
