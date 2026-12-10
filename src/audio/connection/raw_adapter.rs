@@ -15,6 +15,8 @@ const CHANNELS: u16 = 2;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
 const CHUNK_FRAMES: usize = 960;
 const CHUNK_DURATION_MS: f64 = CHUNK_FRAMES as f64 * 1000.0 / SAMPLE_RATE as f64;
+const FRAME_BYTES: usize = CHANNELS as usize * size_of::<f32>();
+const CHUNK_BYTES: usize = CHUNK_FRAMES * FRAME_BYTES;
 
 pub struct ProcessedAudioAdapter {
     processor: Arc<RwLock<AudioProcessor>>,
@@ -72,7 +74,7 @@ impl EventHandler for TrackErrorLogger {
 /// Reader that generates PCM data on-demand when Songbird requests it
 struct AudioChannelReader {
     processor: Arc<RwLock<AudioProcessor>>,
-    buffer: Vec<u8>,
+    buffer: Box<[u8]>,
     position: usize,
     last_generation_time: Option<Instant>,
     total_frames_generated: u64,
@@ -86,8 +88,8 @@ impl AudioChannelReader {
     fn new(processor: Arc<RwLock<AudioProcessor>>, span: Span) -> Self {
         Self {
             processor,
-            buffer: Vec::new(),
-            position: 0,
+            buffer: vec![0; CHUNK_BYTES].into_boxed_slice(),
+            position: CHUNK_BYTES,
             last_generation_time: None,
             total_frames_generated: 0,
             span,
@@ -119,17 +121,21 @@ impl AudioChannelReader {
         }
         self.last_generation_time = Some(now);
 
-        self.buffer.clear();
-
         let generation_start = Instant::now();
         match self.processor.try_write() {
             Ok(mut processor) => {
                 let frames = processor.process_next_chunk();
                 self.total_frames_generated += frames.len() as u64;
 
-                for frame in frames {
-                    self.buffer.extend_from_slice(&frame[0].to_le_bytes());
-                    self.buffer.extend_from_slice(&frame[1].to_le_bytes());
+                for (bytes, frame) in self
+                    .buffer
+                    .as_chunks_mut::<FRAME_BYTES>()
+                    .0
+                    .iter_mut()
+                    .zip(frames)
+                {
+                    bytes[..4].copy_from_slice(&frame[0].to_le_bytes());
+                    bytes[4..].copy_from_slice(&frame[1].to_le_bytes());
                 }
 
                 let generation_ms = generation_start.elapsed().as_secs_f64() * 1000.0;
@@ -153,10 +159,7 @@ impl AudioChannelReader {
                         CHUNK_DURATION_MS
                     );
                 }
-                for _ in 0..CHUNK_FRAMES {
-                    self.buffer.extend_from_slice(&0.0f32.to_le_bytes());
-                    self.buffer.extend_from_slice(&0.0f32.to_le_bytes());
-                }
+                self.buffer.fill(0);
             }
         }
 
