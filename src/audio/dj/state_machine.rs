@@ -103,6 +103,15 @@ pub struct PlayingPlaylist {
     pub selector: WeightedSelector,
 }
 
+impl From<String> for PlayingPlaylist {
+    fn from(playlist: String) -> Self {
+        Self {
+            playlist,
+            selector: WeightedSelector::default(),
+        }
+    }
+}
+
 impl Default for DJState {
     fn default() -> Self {
         Self {
@@ -148,35 +157,27 @@ impl DJState {
     }
 
     fn pick_entry<'a>(&mut self, playlist: &'a ConfiguredPlaylist) -> Option<&'a PlaylistEntry> {
-        match playlist.playback {
+        let selector = match playlist.playback {
             Playback::Single => {
                 self.playing_playlist = None;
-                let selector = self
-                    .entry_selectors
+                self.entry_selectors
                     .entry(playlist.file.name.clone())
-                    .or_default();
-                selector
-                    .choose(playlist.playback, playlist.order, &playlist.file.entries)
-                    .or_else(|| {
-                        selector.reset();
-                        selector.choose(playlist.playback, playlist.order, &playlist.file.entries)
-                    })
+                    .or_default()
             }
             Playback::All => {
                 let playing = self
                     .playing_playlist
                     .take_if(|playing| playing.playlist == playlist.file.name)
-                    .unwrap_or_else(|| PlayingPlaylist {
-                        playlist: playlist.file.name.clone(),
-                        selector: WeightedSelector::default(),
-                    });
-                self.playing_playlist.insert(playing).selector.choose(
-                    playlist.playback,
-                    playlist.order,
-                    &playlist.file.entries,
-                )
+                    .unwrap_or_else(|| PlayingPlaylist::from(playlist.file.name.clone()));
+                &mut self.playing_playlist.insert(playing).selector
             }
+        };
+        let choice = selector.choose(playlist.playback, playlist.order, &playlist.file.entries);
+        if choice.is_none() && matches!(playlist.playback, Playback::Single) {
+            selector.reset();
+            return selector.choose(playlist.playback, playlist.order, &playlist.file.entries);
         }
+        choice
     }
 
     pub fn shift_back(&mut self, by: Duration) {
