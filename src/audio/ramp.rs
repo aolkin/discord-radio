@@ -1,12 +1,11 @@
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use crate::audio::frame_counter::FrameCounter;
 
 pub struct Ramp {
     pub from: f32,
     pub to: f32,
     pub start: u64,
     pub end: u64,
-    pub clock: Arc<AtomicU64>,
+    pub clock: FrameCounter,
 }
 
 impl Ramp {
@@ -14,15 +13,12 @@ impl Ramp {
         if self.start == self.end || self.is_done() {
             return self.to;
         }
-        let elapsed = self
-            .clock
-            .load(Ordering::Relaxed)
-            .saturating_sub(self.start);
+        let elapsed = self.clock.get().saturating_sub(self.start);
         let progress = elapsed as f32 / (self.end - self.start) as f32;
         self.from + (self.to - self.from) * progress
     }
 
     pub fn is_done(&self) -> bool {
-        self.clock.load(Ordering::Relaxed) >= self.end
+        self.clock.get() >= self.end
     }
 }

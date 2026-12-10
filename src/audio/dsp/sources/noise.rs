@@ -1,50 +1,5 @@
-use crate::audio::dsp::{Configurable, FrameProcessor};
-use crate::audio::frame::Frame;
-use crate::audio::helpers::perceptual_level_to_amplitude;
+use crate::audio::dsp::sources::SampleGenerator;
 use rand::{RngExt, rngs::SmallRng};
-use serde::{Deserialize, Serialize};
-
-#[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
-pub struct NoiseParams {
-    #[garde(range(min = 0.0, max = 2.0))]
-    pub level: f32,
-}
-
-pub trait NoiseSource: Clone + Default {
-    fn next(&mut self) -> f32;
-}
-
-#[derive(Clone)]
-pub struct Noise<Source> {
-    source: Source,
-    amplitude: f32,
-}
-
-pub type WhiteNoise = Noise<WhiteNoiseState>;
-pub type PinkNoise = Noise<PinkNoiseState>;
-pub type BrownNoise = Noise<BrownNoiseState>;
-
-impl<Source: NoiseSource> Configurable for Noise<Source> {
-    type Params = NoiseParams;
-
-    fn new(params: &NoiseParams) -> Self {
-        Self {
-            source: Source::default(),
-            amplitude: perceptual_level_to_amplitude(params.level),
-        }
-    }
-
-    fn update(&mut self, params: &NoiseParams) {
-        self.amplitude = perceptual_level_to_amplitude(params.level);
-    }
-}
-
-impl<Source: NoiseSource> FrameProcessor for Noise<Source> {
-    fn process_frame(&mut self, frame: Frame) -> Frame {
-        let sample = self.source.next() * self.amplitude;
-        frame + Frame::mono(sample)
-    }
-}
 
 #[derive(Clone)]
 pub struct WhiteNoiseState {
@@ -59,7 +14,7 @@ impl Default for WhiteNoiseState {
     }
 }
 
-impl NoiseSource for WhiteNoiseState {
+impl SampleGenerator for WhiteNoiseState {
     fn next(&mut self) -> f32 {
         self.rng.random::<f32>() * 2.0 - 1.0
     }
@@ -82,7 +37,7 @@ impl Default for PinkNoiseState {
     }
 }
 
-impl NoiseSource for PinkNoiseState {
+impl SampleGenerator for PinkNoiseState {
     fn next(&mut self) -> f32 {
         let mut pink = 0.0;
 
@@ -114,7 +69,7 @@ impl Default for BrownNoiseState {
     }
 }
 
-impl NoiseSource for BrownNoiseState {
+impl SampleGenerator for BrownNoiseState {
     fn next(&mut self) -> f32 {
         let white = self.rng.random::<f32>() * 2.0 - 1.0;
         self.last_value = (self.last_value + white * 0.02).clamp(-1.0, 1.0);

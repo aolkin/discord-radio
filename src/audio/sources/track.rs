@@ -1,10 +1,9 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::frame::Frame;
+use crate::audio::frame_counter::FrameCounter;
 use crate::audio::ramp::Ramp;
 use crate::audio::sources::AudioSource;
 use std::collections::BTreeMap;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 
@@ -131,7 +130,7 @@ struct Automation {
     /// User-facing volume (0.0-2.0).
     volume: f32,
     amplitude: f32,
-    played_frames: Arc<AtomicU64>,
+    played_frames: FrameCounter,
     /// Keyed by the played frame at which the keyframe applies, then by the
     /// order the keyframes were added.
     keyframes: BTreeMap<(u64, u64), Keyframe>,
@@ -146,7 +145,7 @@ impl Automation {
         Self {
             volume,
             amplitude: perceptual_level_to_amplitude(volume),
-            played_frames: Arc::new(AtomicU64::new(0)),
+            played_frames: FrameCounter::new(),
             keyframes: BTreeMap::new(),
             next_keyframe_id: 0,
             stop: None,
@@ -154,12 +153,8 @@ impl Automation {
             stop_triggers: Vec::new(),
         }
     }
-    fn played_frames(&self) -> u64 {
-        self.played_frames.load(Ordering::Relaxed)
-    }
-
     fn start_frame(&self, at: Option<u64>) -> u64 {
-        let played_frames = self.played_frames();
+        let played_frames = self.played_frames.get();
         at.map_or(played_frames, |at| at.max(played_frames))
     }
 
@@ -194,12 +189,12 @@ impl Automation {
     fn active_stop(&self) -> Option<&Stop> {
         self.stop
             .as_ref()
-            .filter(|stop| self.played_frames() >= stop.start)
+            .filter(|stop| self.played_frames.get() >= stop.start)
     }
 
     /// Skips `StartFade` keyframes while the stop's fade runs.
     fn apply_due_keyframes(&mut self) {
-        let played_frames = self.played_frames();
+        let played_frames = self.played_frames.get();
         while let Some(entry) = self.keyframes.first_entry()
             && entry.key().0 <= played_frames
         {
@@ -247,13 +242,13 @@ impl Automation {
         self.apply_due_keyframes();
         if self
             .active_stop()
-            .is_some_and(|stop| self.played_frames() >= stop.end)
+            .is_some_and(|stop| self.played_frames.get() >= stop.end)
         {
             self.end(StopReason::Stopped);
             return None;
         }
         self.update_amplitude();
-        self.played_frames.fetch_add(1, Ordering::Relaxed);
+        self.played_frames.advance();
         Some(self.amplitude)
     }
 }

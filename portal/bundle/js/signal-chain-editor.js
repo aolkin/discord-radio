@@ -3,6 +3,7 @@ import {
     clone,
     controlsOf,
     describeChanges,
+    describeSourceChanges,
     formatValue,
     formErrors,
     fromPosition,
@@ -14,10 +15,15 @@ import {
     limitText,
     maxEffects,
     newEffect,
+    newSource,
     offErrors,
     readControl,
     roundTo,
     slot,
+    sourceKinds,
+    sourceLevel,
+    sourceName,
+    sourceSlot,
     toPosition,
     withoutLocal,
     writeControl,
@@ -95,15 +101,19 @@ export function signalChainEditor(chain) {
             }
         },
 
+        snapshot() {
+            return JSON.stringify([this.form().sources, this.form().effects]);
+        },
+
         record() {
-            this.undoStack.push(JSON.stringify(this.form().effects));
+            this.undoStack.push(this.snapshot());
             this.redoStack = [];
         },
 
         restore(from, to) {
             if (from.length > 0) {
-                to.push(JSON.stringify(this.form().effects));
-                this.form().effects = JSON.parse(from.pop());
+                to.push(this.snapshot());
+                [this.form().sources, this.form().effects] = JSON.parse(from.pop());
                 this.typing = null;
             }
         },
@@ -143,10 +153,32 @@ export function signalChainEditor(chain) {
         controlsOf,
 
         isFader(effect, spec) {
-            return kindOf(effect).faders === true && !spec.onEffect;
+            return !spec.onSource && kindOf(effect).faders === true && !spec.onEffect;
         },
 
         slot,
+        sourceKinds,
+        sourceLevel,
+        sourceName,
+        sourceSlot,
+
+        addSource() {
+            this.record();
+            this.form().sources.push(newSource(sourceKinds[0].kind));
+        },
+
+        removeSource(index) {
+            this.record();
+            this.typing = null;
+            this.form().sources.splice(index, 1);
+        },
+
+        setSourceKind(source, kind) {
+            if (source.kind !== kind) {
+                this.record();
+                source.kind = kind;
+            }
+        },
 
         value(effect, spec) {
             return readControl(effect, spec);
@@ -239,15 +271,21 @@ export function signalChainEditor(chain) {
         },
 
         dirty() {
-            return JSON.stringify(this.form().effects) !== JSON.stringify(this.chain.draft.saved.effects);
+            const { form, saved } = this.chain.draft;
+            return JSON.stringify([form.sources, form.effects]) !== JSON.stringify([saved.sources, saved.effects]);
         },
 
         changes() {
-            return describeChanges(this.chain.draft.saved.effects, this.form().effects);
+            const { saved } = this.chain.draft;
+            return [
+                ...describeSourceChanges(saved.sources, this.form().sources),
+                ...describeChanges(saved.effects, this.form().effects),
+            ];
         },
 
         discard() {
             this.record();
+            this.form().sources = clone(this.chain.draft.saved.sources);
             this.form().effects = clone(this.chain.draft.saved.effects);
             this.chain.reviewing = false;
         },

@@ -4,6 +4,7 @@ pub mod dj;
 pub mod dsp;
 pub mod duration;
 pub mod frame;
+pub mod frame_counter;
 pub mod helpers;
 pub mod multitrack;
 pub mod presets;
