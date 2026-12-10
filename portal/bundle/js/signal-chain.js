@@ -242,7 +242,7 @@ export const sourceLevel = control('level', 'Level', {
     meaning: (value) => (value <= 0 ? 'silent' : `${Math.round(value * 100)}% of full scale`),
 });
 
-export const newSource = (kind) => ({ kind, level: 0.5 });
+export const newSource = (kind) => ({ kind, level: 0.5, params: {} });
 
 export const kindOf = (effect) => kinds.find((entry) => entry.kind === effect.kind);
 
