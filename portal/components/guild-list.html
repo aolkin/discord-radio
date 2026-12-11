@@ -1,0 +1,16 @@
+<div class="guild-list" x-show="route.view === 'live' && !route.name && guildList.length > 0">
+    <div class="section-title" x-show="inactiveGuilds().length > 0">Inactive guilds</div>
+    <template x-for="guild in inactiveGuilds()" :key="guild.guild_id">
+        <div class="guild-list-row">
+            <div class="guild-id" x-text="guild.name"></div>
+            <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                :disabled="guildToggling"
+                @click="loadGuild(guild.guild_id)"
+            >
+                Load
+            </button>
+        </div>
+    </template>
+</div>

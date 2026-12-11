@@ -1,0 +1,14 @@
+<div class="toast-stack">
+    <template x-for="toast in toasts" :key="toast.id">
+        <div
+            class="toast"
+            :class="toast.type === 'error' ? 'error-message' : 'success-message'"
+            :role="toast.type === 'error' ? 'alert' : 'status'"
+        >
+            <span class="toast-text" x-text="toast.text"></span>
+            <button type="button" class="toast-close" aria-label="Dismiss" @click="dismissToast(toast.id)">
+                &times;
+            </button>
+        </div>
+    </template>
+</div>

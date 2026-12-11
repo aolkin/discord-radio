@@ -1,0 +1,55 @@
+<aside class="upload-widget" x-show="uploadQueue.items.length > 0" aria-label="Uploads">
+    <div class="upload-widget-header">
+        <div class="upload-widget-title" role="status" x-text="uploadsSummary()"></div>
+        <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            :disabled="!uploadsFinished()"
+            @click="dismissFinishedUploads()"
+        >
+            Dismiss finished
+        </button>
+    </div>
+    <progress max="100" :value="uploadsOverallPercent()"></progress>
+    <div class="upload-widget-list">
+        <template x-for="item in uploadQueue.items" :key="item.id">
+            <div class="upload-widget-item">
+                <div class="upload-widget-item-row">
+                    <div class="file-browser-row-name" x-text="item.path"></div>
+                    <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        x-show="item.status === 'error' && item.retryable"
+                        @click="retryUpload(item)"
+                    >
+                        Retry
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        x-show="item.status === 'done' || item.status === 'error'"
+                        aria-label="Dismiss"
+                        @click="dismissUpload(item)"
+                    >
+                        &times;
+                    </button>
+                </div>
+                <progress
+                    max="100"
+                    :value="item.progress"
+                    x-show="item.status === 'uploading' && item.type === 'file'"
+                ></progress>
+                <div class="file-browser-row-meta" x-show="item.status === 'queued'">Waiting</div>
+                <div class="file-browser-row-meta" x-show="item.status === 'uploading' && item.type === 'folder'">
+                    Creating folder
+                </div>
+                <div
+                    class="file-browser-row-meta"
+                    x-show="item.status === 'done'"
+                    x-text="item.type === 'folder' ? 'Folder created' : 'Uploaded as ' + item.detail"
+                ></div>
+                <div class="error-message" x-show="item.status === 'error'" x-text="item.detail"></div>
+            </div>
+        </template>
+    </div>
+</aside>

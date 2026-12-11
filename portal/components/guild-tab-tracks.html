@@ -1,0 +1,151 @@
+<div class="guild-content" x-show="route.tab === 'tracks'">
+    <div class="section">
+        <div class="section-title">Audio Tracks</div>
+        <div class="track-details" x-show="!guild.tracks || guild.tracks.length === 0">No tracks are playing.</div>
+        <template x-for="track in guild.tracks" :key="track.name">
+            <div class="track-item">
+                <div class="grow">
+                    <div class="track-name" x-text="track.name"></div>
+                    <div class="track-details">
+                        <span x-text="track.filename.split('/').pop()"></span>
+                    </div>
+                    <template x-if="track.duration && !track.loops">
+                        <div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" :style="'width: ' + getTrackProgress(track) + '%'"></div>
+                            </div>
+                            <div class="progress-time" x-text="getTrackTimeDisplay(track)"></div>
+                        </div>
+                    </template>
+                    <div class="track-details">
+                        <span class="icon" aria-hidden="true" x-text="track.loops ? '🔁' : '▶️'"></span>
+                        <span x-text="track.loops ? 'Looping' : 'Once'"></span>
+                        • <span class="icon" aria-hidden="true">🔊</span>
+                        <div class="volume-bar volume-bar-inline">
+                            <div class="volume-fill" :style="'width: ' + (track.volume * 100) + '%'"></div>
+                        </div>
+                        <span x-text="Math.round(track.volume * 100) + '%'"></span>
+                    </div>
+                </div>
+            </div>
+        </template>
+    </div>
+
+    <div class="section">
+        <div class="section-title">Start, Update or Stop a Track</div>
+        <form @submit.prevent="changeTrackState()">
+            <fieldset class="form-group">
+                <legend class="form-label">Action</legend>
+                <div class="segmented">
+                    <label class="segment">
+                        <input type="radio" name="track-mode" value="start" x-model="trackMode">
+                        <span>Start</span>
+                    </label>
+                    <label class="segment">
+                        <input
+                            type="radio"
+                            name="track-mode"
+                            value="update"
+                            x-model="trackMode"
+                            :disabled="!guild.tracks?.length"
+                        >
+                        <span>Update</span>
+                    </label>
+                    <label class="segment">
+                        <input
+                            type="radio"
+                            name="track-mode"
+                            value="stop"
+                            x-model="trackMode"
+                            :disabled="!guild.tracks?.length"
+                        >
+                        <span>Stop</span>
+                    </label>
+                </div>
+            </fieldset>
+            <template x-if="trackMode === 'start'">
+                <div class="form-row" x-init="trackName = ''">
+                    <div class="form-group">
+                        <label class="form-label" for="track-state-file">Audio File</label>
+                        <button
+                            id="track-state-file"
+                            type="button"
+                            class="form-input file-pick"
+                            :class="{ 'file-pick-empty': !trackFilename }"
+                            @click="pickTrackFile('trackFilename')"
+                        >
+                            <span x-text="trackFilename ? trackFileLabel(trackFilename) : 'Choose a file...'"></span>
+                            <span aria-hidden="true">📁</span>
+                        </button>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="track-state-name">Track Name</label>
+                        <input
+                            id="track-state-name"
+                            type="text"
+                            class="form-input"
+                            x-model="trackName"
+                            :placeholder="fileStem(trackFilename) || 'Named after the file'"
+                        >
+                    </div>
+                </div>
+            </template>
+            <template x-if="trackMode !== 'start'">
+                <div class="form-group" x-effect="followPlayingTracks(guild.tracks)">
+                    <label class="form-label" for="track-state-name">Track</label>
+                    <select id="track-state-name" class="form-input" x-model="trackName" required>
+                        <template x-for="track in guild.tracks" :key="track.name">
+                            <option
+                                :value="track.name"
+                                x-text="track.name + ' (' + track.filename.split('/').pop() + ')'"
+                            ></option>
+                        </template>
+                    </select>
+                </div>
+            </template>
+            <template x-if="trackMode !== 'stop'">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="track-state-volume">Volume</label>
+                        <input
+                            id="track-state-volume"
+                            type="number"
+                            class="form-input"
+                            x-model.number="trackVolume"
+                            min="0"
+                            max="2"
+                            step="0.1"
+                            placeholder="0.0-2.0"
+                        >
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="track-state-loop">Loop</label>
+                        <select id="track-state-loop" class="form-input" x-model="trackLoops">
+                            <option value="" x-text="trackMode === 'start' ? 'Yes (default)' : 'Unchanged'"></option>
+                            <option value="true">Yes</option>
+                            <option value="false">No</option>
+                        </select>
+                    </div>
+                </div>
+            </template>
+            <div class="form-group">
+                <label class="form-label" for="track-state-fade">Fade Time (seconds)</label>
+                <input
+                    id="track-state-fade"
+                    type="number"
+                    class="form-input"
+                    x-model.number="trackFadeTime"
+                    min="0"
+                    step="0.1"
+                    placeholder="1.0"
+                >
+            </div>
+            <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="trackSaving || (trackMode === 'start' && !trackFilename)"
+                x-text="trackSaving ? 'Saving...' : { start: 'Start Track', update: 'Update Track', stop: 'Stop Track' }[trackMode]"
+            ></button>
+        </form>
+    </div>
+</div>

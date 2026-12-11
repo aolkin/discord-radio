@@ -1,0 +1,62 @@
+<div class="guild-strip" x-show="guilds.length > 0">
+    <template x-for="guild in guilds" :key="guild.guild_id">
+        <div
+            class="strip-card"
+            :class="{ selected: route.view === 'live' && route.name === guild.guild_id }"
+            x-data="{ open: false }"
+            @click.outside="open = false"
+            @keydown.escape="open = false"
+        >
+            <button type="button" class="strip-open" @click="openGuild(guild.guild_id)">
+                <span class="strip-name" x-text="guildName(guild.guild_id)"></span>
+                <span class="strip-state" x-text="guild.dj_state.segment_type"></span>
+                <span
+                    class="strip-state"
+                    x-show="guild.dj_state.progress"
+                    x-text="guild.dj_state.playlist + ' · ' + guild.dj_state.progress?.played + ' / ' + guild.dj_state.progress?.total"
+                ></span>
+            </button>
+            <button
+                type="button"
+                class="strip-menu-toggle"
+                aria-label="Guild actions"
+                aria-haspopup="menu"
+                :aria-expanded="open"
+                @click="open = !open"
+            >
+                ⋯
+            </button>
+            <div class="strip-menu" role="menu" x-show="open" @click="open = false">
+                <button type="button" role="menuitem" @click="openGuild(guild.guild_id)">Open guild</button>
+                <button type="button" role="menuitem" @click="openChannelMessageModal(guild.guild_id)">
+                    Send message
+                </button>
+                <button type="button" role="menuitem" @click="openGuild(guild.guild_id, 'play')">
+                    Advance DJ state
+                </button>
+                <button
+                    type="button"
+                    role="menuitem"
+                    :disabled="!guild.dj_config"
+                    @click="openItem('dj-configs', guild.dj_config)"
+                >
+                    Open DJ config
+                </button>
+                <button type="button" role="menuitem" @click="unloadGuild(guild.guild_id)">Unload</button>
+            </div>
+        </div>
+    </template>
+    <div class="strip-load" x-show="inactiveGuilds().length > 0">
+        <select
+            class="form-input strip-load-select"
+            aria-label="Load an inactive guild"
+            :disabled="guildToggling"
+            @change="loadGuild($event.target.value, true); $event.target.value = ''"
+        >
+            <option value="" selected>Load a guild…</option>
+            <template x-for="guild in inactiveGuilds()" :key="guild.guild_id">
+                <option :value="guild.guild_id" x-text="guild.name"></option>
+            </template>
+        </select>
+    </div>
+</div>

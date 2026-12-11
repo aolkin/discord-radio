@@ -1,0 +1,5 @@
+<section class="card chain-card" x-show="route.kind === 'signal-presets'" x-data="signalChainEditor(presetChain())">
+    <!-- biome-ignore lint/a11y/useHeadingContent: the heading text comes from x-text -->
+    <h2 class="card-title" x-text="chain.isNew ? 'New Signal Preset' : 'Edit Signal Preset'"></h2>
+    <div x-include="#signal-chain-editor"></div>
+</section>

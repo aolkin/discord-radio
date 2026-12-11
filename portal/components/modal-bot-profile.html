@@ -1,0 +1,14 @@
+<template
+    x-modal
+    data-modal="botProfile"
+    data-title="Bot Profile"
+    data-message="botProfileMessage"
+    data-loading="botProfileLoading"
+    data-submit="saveBotProfile()"
+    data-saving="botProfileSaving"
+    data-submit-label="Save"
+    data-busy-label="Saving..."
+    data-escape-unless="fileBrowser.open"
+>
+    <div x-include="#bot-profile-fields"></div>
+</template>

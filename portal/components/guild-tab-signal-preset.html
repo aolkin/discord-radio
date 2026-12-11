@@ -1,0 +1,84 @@
+<div class="guild-content" x-show="route.tab === 'signal-preset'">
+    <div class="section">
+        <div class="section-title">Signal Preset</div>
+        <form @submit.prevent="changeSignalPreset()">
+            <fieldset class="form-group">
+                <legend class="form-label">Setting</legend>
+                <div class="segmented">
+                    <label class="segment">
+                        <input type="radio" name="signal-preset-setting" value="manual" x-model="signalPresetSetting">
+                        <span>Background</span>
+                    </label>
+                    <label class="segment">
+                        <input type="radio" name="signal-preset-setting" value="override" x-model="signalPresetSetting">
+                        <span>Override</span>
+                    </label>
+                </div>
+                <small
+                    class="hint"
+                    x-text="signalPresetSetting === 'override' ? 'Beats everything.' : 'Replaces the rotation.'"
+                ></small>
+            </fieldset>
+            <div class="form-group">
+                <label class="form-label" for="signal-preset-preset">Preset</label>
+                <select id="signal-preset-preset" class="form-input" x-model="signalPresetName">
+                    <option value="">None (clear)</option>
+                    <template x-for="preset in presets" :key="preset">
+                        <option :value="preset" x-text="preset"></option>
+                    </template>
+                </select>
+            </div>
+            <div class="form-group" x-show="signalPresetName">
+                <label class="form-label" for="signal-preset-fade">Fade Duration (seconds)</label>
+                <input
+                    id="signal-preset-fade"
+                    type="number"
+                    class="form-input"
+                    x-model.number="signalPresetFade"
+                    min="0"
+                    step="0.1"
+                    :placeholder="signalPresetSetting === 'override' ? '2.0' : 'default'"
+                >
+            </div>
+            <div class="form-group" x-show="signalPresetName">
+                <label class="form-label" for="signal-preset-duration">Duration (seconds)</label>
+                <input
+                    id="signal-preset-duration"
+                    type="number"
+                    class="form-input"
+                    x-model.number="signalPresetDuration"
+                    min="0"
+                    step="1"
+                    placeholder="Until cleared"
+                >
+            </div>
+            <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="signalPresetSaving"
+                x-text="signalPresetSaving ? 'Applying...' : 'Apply Preset'"
+            ></button>
+        </form>
+    </div>
+
+    <div class="section guild-content-wide">
+        <div class="section-title">Live Signal Editor</div>
+        <template x-if="!guildEditor">
+            <button type="button" class="btn btn-secondary" @click="openGuildEditor(guild)">Edit live signal</button>
+        </template>
+        <template x-if="guildEditor">
+            <div class="chain-card" x-data="signalChainEditor(guildChain())">
+                <div class="row-center-8">
+                    <span class="chain-live grow">
+                        Edits are heard now in
+                        <span x-text="guildName(guild.guild_id)"></span>.
+                    </span>
+                    <button type="button" class="btn btn-secondary btn-sm" @click="closeGuildEditor()">
+                        Close editor
+                    </button>
+                </div>
+                <div class="mt-8" x-include="#signal-chain-editor"></div>
+            </div>
+        </template>
+    </div>
+</div>

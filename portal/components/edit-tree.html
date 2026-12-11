@@ -1,0 +1,130 @@
+<div class="edit-tree-layer" :class="{ 'tree-open': treeOpen }" @keydown.escape.window="closeTree()">
+    <div class="edit-tree-backdrop" @click="closeTree()"></div>
+    <nav
+        id="edit-tree"
+        class="card edit-tree"
+        aria-label="Edit"
+        x-ref="editTree"
+        @click="treeClick($event)"
+        @keydown="treeKeydown($event)"
+    >
+        <div class="edit-tree-head">
+            <span>Edit</span>
+            <button type="button" class="btn btn-icon" aria-label="Close" @click="closeTree()">&times;</button>
+        </div>
+        <div class="section">
+            <button
+                type="button"
+                class="btn tree-item"
+                :class="route.view === 'live' ? 'btn-primary' : 'btn-secondary'"
+                @click="navigate('#/live')"
+            >
+                Overview
+            </button>
+        </div>
+        <div class="section">
+            <div class="section-title">
+                DJ Configs
+                <button type="button" class="btn btn-text btn-sm" @click="openItem('dj-configs', newItem)">
+                    + New
+                </button>
+            </div>
+            <template x-for="config in djConfigs" :key="config">
+                <div>
+                    <button
+                        type="button"
+                        class="btn tree-item"
+                        :class="isSelected('dj-configs', config) ? 'btn-primary' : 'btn-secondary'"
+                        @click="openItem('dj-configs', config)"
+                    >
+                        <span x-text="config"></span>
+                        <span
+                            class="draft-dot"
+                            title="Unsaved changes"
+                            x-show="changeCount('dj-configs', config) > 0"
+                        ></span>
+                    </button>
+                    <div class="tree-children" x-show="isConfigExpanded(config)">
+                        <template x-for="playlist in djConfigPlaylists[config] ?? []" :key="playlist">
+                            <button
+                                type="button"
+                                class="btn tree-item"
+                                :class="isSelected('playlists', playlist) ? 'btn-primary' : 'btn-secondary'"
+                                @click="openItem('playlists', playlist)"
+                            >
+                                <span x-text="playlist"></span>
+                                <span
+                                    class="draft-dot"
+                                    title="Unsaved changes"
+                                    x-show="changeCount('playlists', playlist) > 0"
+                                ></span>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+            </template>
+            <div class="empty-state" x-show="djConfigs.length === 0">No DJ configs</div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">
+                Playlists
+                <button type="button" class="btn btn-text btn-sm" @click="openItem('playlists', newItem)">+ New</button>
+            </div>
+            <template x-for="playlist in playlists" :key="playlist">
+                <button
+                    type="button"
+                    class="btn tree-item"
+                    :class="isSelected('playlists', playlist) ? 'btn-primary' : 'btn-secondary'"
+                    @click="openItem('playlists', playlist)"
+                >
+                    <span x-text="playlist"></span>
+                    <span
+                        class="draft-dot"
+                        title="Unsaved changes"
+                        x-show="changeCount('playlists', playlist) > 0"
+                    ></span>
+                </button>
+            </template>
+            <div class="empty-state" x-show="playlists.length === 0">No playlists</div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">
+                Signal Presets
+                <button type="button" class="btn btn-text btn-sm" @click="openItem('signal-presets', newItem)">
+                    + New
+                </button>
+            </div>
+            <template x-for="preset in presets" :key="preset">
+                <button
+                    type="button"
+                    class="btn tree-item"
+                    :class="isSelected('signal-presets', preset) ? 'btn-primary' : 'btn-secondary'"
+                    @click="openItem('signal-presets', preset)"
+                >
+                    <span x-text="preset"></span>
+                    <span class="default-tag" x-show="isDefault('signal-presets', preset)">Default</span>
+                    <span
+                        class="draft-dot"
+                        title="Unsaved changes"
+                        x-show="changeCount('signal-presets', preset) > 0"
+                    ></span>
+                </button>
+            </template>
+            <div class="empty-state" x-show="presets.length === 0">No signal presets</div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">Files</div>
+            <button
+                type="button"
+                class="btn tree-item"
+                :class="route.kind === 'files' ? 'btn-primary' : 'btn-secondary'"
+                @click="openItem('files', '')"
+            >
+                Browse Files
+            </button>
+        </div>
+    </nav>
+</div>

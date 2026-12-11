@@ -1,0 +1,44 @@
+<div class="guild-content" x-show="route.tab === 'announcements'">
+    <div class="section">
+        <div class="section-title">Announcement Channels</div>
+        <div class="loading" x-show="announcementLoading">Loading...</div>
+        <div x-show="!announcementLoading">
+            <template x-for="channel in announcementChannelsOf(route.name)" :key="channel.channel_id">
+                <div class="info-item">
+                    <div class="grow track-name" x-text="'#' + (channel.name || channel.channel_id)"></div>
+                    <button
+                        type="button"
+                        class="btn btn-icon"
+                        :aria-label="'Remove #' + (channel.name || channel.channel_id)"
+                        title="Remove"
+                        :disabled="announcementSaving"
+                        @click="removeAnnouncementChannel(channel.channel_id)"
+                    >
+                        ×
+                    </button>
+                </div>
+            </template>
+            <div class="hint" x-show="!announcementChannelsOf(route.name).length">
+                No announcement channels. Announcements are off.
+            </div>
+            <form class="form-group mt-12" @submit.prevent="addAnnouncementChannel()">
+                <label class="form-label" for="announcement-channel-select">Add a channel</label>
+                <div class="row-center-8">
+                    <select id="announcement-channel-select" class="form-input" x-model="announcementSelection">
+                        <option value="">Choose a channel</option>
+                        <template x-for="channel in availableAnnouncementOptions()" :key="channel.channel_id">
+                            <option :value="channel.channel_id" x-text="'#' + channel.name"></option>
+                        </template>
+                    </select>
+                    <button
+                        type="submit"
+                        class="btn btn-secondary btn-sm"
+                        :disabled="announcementSaving || !announcementSelection"
+                    >
+                        Add
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

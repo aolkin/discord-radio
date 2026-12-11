@@ -1,0 +1,110 @@
+<div class="guild-content guild-content-columns" x-show="route.tab === 'status'">
+    <div class="section">
+        <div class="section-title">DJ State</div>
+        <div class="dj-state">
+            <div class="dj-type" x-text="guild.dj_state.segment_type"></div>
+            <div class="dj-details" x-text="guild.dj_state.details"></div>
+            <div
+                class="dj-details"
+                x-show="guild.dj_state.progress"
+                x-text="'Playlist ' + guild.dj_state.playlist + ': ' + guild.dj_state.progress?.played + ' of ' + guild.dj_state.progress?.total + ' played'"
+            ></div>
+        </div>
+        <details class="disclosure mt-12" @toggle="$el.open && (djConfigSelection = guild.dj_config)">
+            <summary x-text="'DJ config: ' + guild.dj_config"></summary>
+            <form class="row-center-8" @submit.prevent="configureDJ()">
+                <select class="form-input" aria-label="DJ config" x-model="djConfigSelection">
+                    <template
+                        x-for="config in djConfigs.includes(guild.dj_config) ? djConfigs : [guild.dj_config, ...djConfigs]"
+                        :key="config"
+                    >
+                        <option :value="config" x-text="config"></option>
+                    </template>
+                </select>
+                <button
+                    type="submit"
+                    class="btn btn-secondary btn-sm"
+                    :disabled="djConfigSaving || !djConfigSelection"
+                    x-text="djConfigSaving ? 'Switching...' : 'Switch config'"
+                ></button>
+            </form>
+        </details>
+    </div>
+
+    <div class="section">
+        <div class="section-title">Signal Preset</div>
+        <div class="info-item">
+            <div class="grow">
+                <div class="track-name">
+                    <span x-text="guild.signal_preset.name"></span>
+                    <span class="default-tag" x-show="guild.signal_preset.edited">Edited</span>
+                </div>
+                <div
+                    class="track-details"
+                    x-text="'Source: ' + guild.signal_preset.source + (tierRemaining(guild.signal_preset) === null ? '' : ', ' + formatTime(tierRemaining(guild.signal_preset)) + ' left')"
+                ></div>
+                <div
+                    class="track-details"
+                    :class="{ 'preset-mismatch': !guild.signal_preset.transitioning && guild.signal_preset.expected_name !== guild.signal_preset.name }"
+                    x-text="'DJ expects: ' + guild.signal_preset.expected_name"
+                ></div>
+            </div>
+            <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                x-show="guild.signal_preset.edited"
+                :disabled="signalPresetSaving"
+                @click="revertSignalPreset(guild.guild_id)"
+            >
+                Revert
+            </button>
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">Voice Channel Status</div>
+        <div class="info-item">
+            <div class="grow">
+                <div
+                    class="track-name"
+                    x-text="guild.channel_status.status === null ? 'Unmanaged (left as it is)' : (guild.channel_status.status || 'Cleared')"
+                ></div>
+                <div
+                    class="track-details"
+                    x-text="'Source: ' + guild.channel_status.source + (tierRemaining(guild.channel_status) === null ? '' : ', ' + formatTime(tierRemaining(guild.channel_status)) + ' left')"
+                ></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">Announcement Channels</div>
+        <div class="info-item">
+            <div class="grow">
+                <div
+                    class="track-name"
+                    x-text="guild.announcement_channels.length ? guild.announcement_channels.map((c) => '#' + (c.name || c.channel_id)).join(', ') : 'None (announcements are off)'"
+                ></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">Live Audio Stream</div>
+        <div class="info-item">
+            <div class="grow">
+                <!-- biome-ignore lint/a11y/useMediaCaption: live stream, no caption track exists -->
+                <audio
+                    class="w-full mt-8"
+                    x-audio-stream
+                    :src="'/api/guilds/' + guild.guild_id + '/audio-stream'"
+                    controls
+                    preload="none"
+                >
+                    Your browser does not support the audio element.
+                </audio>
+                <div class="track-details mt-8 text-center">🎧 Listen to bot's audio output in real-time</div>
+            </div>
+        </div>
+    </div>
+</div>

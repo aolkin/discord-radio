@@ -1,0 +1,15 @@
+<template id="voice-channel-join">
+    <div class="loading" x-show="voiceChannelLoading">Loading...</div>
+    <form class="form-group" x-show="!voiceChannelLoading" @submit.prevent="joinVoiceChannel()">
+        <label class="form-label" for="voice-channel-select">Join a voice channel</label>
+        <select id="voice-channel-select" class="form-input" x-model="voiceChannelSelection">
+            <option value="">Choose a voice channel</option>
+            <template x-for="channel in voiceChannelOptions" :key="channel.channel_id">
+                <option :value="channel.channel_id" x-text="channel.name"></option>
+            </template>
+        </select>
+        <button type="submit" class="btn btn-primary mt-12" :disabled="voiceChannelSaving || !voiceChannelSelection">
+            Join Channel
+        </button>
+    </form>
+</template>

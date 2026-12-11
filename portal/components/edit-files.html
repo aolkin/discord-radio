@@ -1,0 +1,5 @@
+<section class="card" x-show="route.kind === 'files'">
+    <!-- biome-ignore lint/a11y/useHeadingContent: the heading text comes from x-text -->
+    <h2 class="card-title" x-text="fileBrowserKind() ? fileBrowserKind().noun + 's' : 'Files'"></h2>
+    <div x-include="#file-browser-list"></div>
+</section>

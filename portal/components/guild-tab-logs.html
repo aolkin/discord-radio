@@ -1,0 +1,86 @@
+<div class="guild-content" x-show="route.tab === 'logs'">
+    <div class="section">
+        <div class="section-title">Activity Logs</div>
+        <nav class="guild-tabs">
+            <template x-for="type in logTypes" :key="type.id">
+                <!-- biome-ignore lint/a11y/useValidAnchor: the href is set by :href -->
+                <!-- biome-ignore lint/a11y/useAnchorContent: the label is set by x-text -->
+                <a
+                    class="guild-tab"
+                    :class="{ active: route.logType === type.id }"
+                    :href="'#/live/' + guild.guild_id + '/logs/' + type.id"
+                    ><span class="icon" aria-hidden="true" x-text="type.icon"></span
+                    ><span x-text="type.label"></span></a
+                >
+            </template>
+        </nav>
+        <div class="log-header">
+            <div>
+                <strong>Entries:</strong> <span x-text="logResult?.entries.length ?? 0"></span>
+                <template x-if="logResult?.entries.length">
+                    <span
+                        class="log-offsets"
+                        x-text="`Offset: ${logResult.start_offset} - ${logResult.end_offset} / ${logResult.file_size} bytes`"
+                    ></span>
+                </template>
+            </div>
+            <label>
+                <input
+                    type="number"
+                    class="form-input log-limit"
+                    min="10"
+                    max="500"
+                    x-model.number="logLimit"
+                    @change="loadLatestLogs()"
+                >
+                entries
+            </label>
+        </div>
+        <div class="loading" x-show="logLoading">Loading logs...</div>
+        <div class="error-message" x-show="logError" x-text="logError"></div>
+        <div class="empty-state" x-show="!logLoading && !logError && logResult && logResult.entries.length === 0">
+            No log entries found
+        </div>
+        <div class="log-list">
+            <template x-for="entry in logResult?.entries ?? []" :key="entry.start_offset">
+                <div class="log-entry" :class="route.logType">
+                    <div class="log-time" x-text="logTime(entry.content)"></div>
+                    <div class="log-content">
+                        <span
+                            class="icon"
+                            :class="{ 'glyph-note': logIcon(entry.content) === '🎵' }"
+                            aria-hidden="true"
+                            x-text="logIcon(entry.content)"
+                        ></span>
+                        <span
+                            x-text="route.logType === 'dj' ? djLogTitle(entry.content) : memberLogTitle(entry.content)"
+                        ></span>
+                    </div>
+                    <div
+                        class="log-detail"
+                        x-text="route.logType === 'dj' ? djLogDetail(entry.content) : memberLogDetail(entry.content)"
+                    ></div>
+                </div>
+            </template>
+        </div>
+        <div class="button-group" x-show="logResult?.entries.length">
+            <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                :disabled="!logResult?.has_previous"
+                @click="loadPreviousLogs()"
+            >
+                ← Previous
+            </button>
+            <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                :disabled="!logResult?.has_next"
+                @click="loadNextLogs()"
+            >
+                Next →
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" @click="loadLatestLogs()">Latest</button>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,52 @@
+<!-- Activity Management Modal -->
+<template x-modal data-modal="activity" data-title="Manage Bot Activity">
+    <!-- Current Activity Section -->
+    <div class="modal-section">
+        <div class="section-title">Current Activity</div>
+        <template x-if="currentActivity.status">
+            <div class="info-item info-item-accent">
+                <div class="grow">
+                    <div class="activity-icon-large" x-text="getActivityIcon(currentActivity.activity_type)"></div>
+                    <div class="activity-type-small" x-text="currentActivity.activity_type"></div>
+                    <div class="activity-status-large" x-text="currentActivity.status"></div>
+                </div>
+            </div>
+        </template>
+        <template x-if="!currentActivity.status">
+            <div class="empty-state">No activity set</div>
+        </template>
+    </div>
+
+    <!-- Set Activity Form -->
+    <div class="modal-section">
+        <div class="section-title">Set New Activity</div>
+        <form @submit.prevent="setActivity()">
+            <div class="form-group">
+                <label class="form-label" for="activity-type">Activity Type</label>
+                <select id="activity-type" class="form-input" x-model="newActivityType" required>
+                    <option value="playing">🎮 Playing</option>
+                    <option value="listening">🎵 Listening</option>
+                    <option value="streaming">📡 Streaming</option>
+                    <option value="custom">✨ Custom</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="activity-status">Status Text</label>
+                <input
+                    id="activity-status"
+                    type="text"
+                    class="form-input"
+                    x-model="newActivityStatus"
+                    placeholder="Enter activity status..."
+                    required
+                >
+            </div>
+            <div class="button-group">
+                <button type="button" class="btn btn-secondary" @click="closeModal('activity')">Cancel</button>
+                <button type="submit" class="btn btn-primary" :disabled="activitySaving">
+                    <span x-text="activitySaving ? 'Setting...' : 'Set Activity'"></span>
+                </button>
+            </div>
+        </form>
+    </div>
+</template>

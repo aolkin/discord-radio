@@ -1,0 +1,10 @@
+<div class="card" x-show="!route.kind">
+    <div class="empty-state">Pick an item from the Edit list, or start a new one.</div>
+    <div class="row-gap-10 mt-8">
+        <button type="button" class="btn btn-secondary" @click="openItem('playlists', newItem)">New playlist</button>
+        <button type="button" class="btn btn-secondary" @click="openItem('dj-configs', newItem)">New DJ config</button>
+        <button type="button" class="btn btn-secondary" @click="openItem('signal-presets', newItem)">
+            New signal preset
+        </button>
+    </div>
+</div>
