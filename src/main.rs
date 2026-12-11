@@ -237,8 +237,8 @@ async fn main() -> anyhow::Result<()> {
             .await;
 
     let tts_audio_folders = [
-        (TtsEncoding::Hex, "HEX_AUDIO_FOLDER", "audio/hex/"),
-        (TtsEncoding::Morse, "MORSE_AUDIO_FOLDER", "audio/morse/"),
+        (TtsEncoding::Hex, "HEX_AUDIO_FOLDER", "tts/hex/"),
+        (TtsEncoding::Morse, "MORSE_AUDIO_FOLDER", "tts/morse/"),
     ]
     .into_iter()
     .map(|(encoding, variable, default)| {
