@@ -250,7 +250,8 @@ async fn main() -> anyhow::Result<()> {
     })
     .collect();
 
-    let songbird = songbird::Songbird::serenity();
+    let songbird =
+        songbird::Songbird::serenity_from_config(songbird::Config::default().use_softclip(false));
     let data: Data = Box::leak(Box::new(BotState::new(
         file_resolver,
         tts_audio_folders,
