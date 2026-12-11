@@ -9,12 +9,7 @@
         <div class="loading" x-show="botProfileLoading">Loading...</div>
         <form x-show="!botProfileLoading" @submit.prevent="saveBotProfile()">
             <div x-include="#bot-profile-fields"></div>
-            <button
-                type="submit"
-                class="btn btn-primary"
-                :disabled="botProfileSaving"
-                x-text="botProfileSaving ? 'Saving...' : 'Save'"
-            ></button>
+            {{> submit-button saving="botProfileSaving" busy="Saving..." label="Save"}}
         </form>
     </div>
 </div>

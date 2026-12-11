@@ -30,14 +30,8 @@
         <div class="modal-section">
             <div class="playlist-toolbar" x-show="playlistForm.entries.length > 0">
                 <div class="segmented playlist-grid-modes" role="radiogroup" aria-label="Playlist view">
-                    <label class="segment">
-                        <input type="radio" name="playlist-mode" value="properties" x-model="playlistMode">
-                        <span>Properties</span>
-                    </label>
-                    <label class="segment">
-                        <input type="radio" name="playlist-mode" value="weights" x-model="playlistMode">
-                        <span>Weights</span>
-                    </label>
+                    {{> segment name="playlist-mode" value="properties" model="playlistMode" label="Properties"}} {{>
+                    segment name="playlist-mode" value="weights" model="playlistMode" label="Weights"}}
                 </div>
                 <div class="playlist-bulk">
                     <span class="playlist-bulk-count" x-text="playlistSelectedRows().length + ' selected'"></span>
