@@ -21,12 +21,8 @@
                         <option :value="config" x-text="config"></option>
                     </template>
                 </select>
-                <button
-                    type="submit"
-                    class="btn btn-secondary btn-sm"
-                    :disabled="djConfigSaving || !djConfigSelection"
-                    x-text="djConfigSaving ? 'Switching...' : 'Switch config'"
-                ></button>
+                {{> submit-button cls="btn-secondary btn-sm" saving="djConfigSaving" extra="!djConfigSelection"
+                busy="Switching..." label="Switch config"}}
             </form>
         </details>
     </div>

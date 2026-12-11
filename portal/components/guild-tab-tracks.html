@@ -37,30 +37,10 @@
             <fieldset class="form-group">
                 <legend class="form-label">Action</legend>
                 <div class="segmented">
-                    <label class="segment">
-                        <input type="radio" name="track-mode" value="start" x-model="trackMode">
-                        <span>Start</span>
-                    </label>
-                    <label class="segment">
-                        <input
-                            type="radio"
-                            name="track-mode"
-                            value="update"
-                            x-model="trackMode"
-                            :disabled="!guild.tracks?.length"
-                        >
-                        <span>Update</span>
-                    </label>
-                    <label class="segment">
-                        <input
-                            type="radio"
-                            name="track-mode"
-                            value="stop"
-                            x-model="trackMode"
-                            :disabled="!guild.tracks?.length"
-                        >
-                        <span>Stop</span>
-                    </label>
+                    {{> segment name="track-mode" value="start" model="trackMode" label="Start"}} {{> segment-disabled
+                    name="track-mode" value="update" model="trackMode" label="Update" disabled="!guild.tracks?.length"}}
+                    {{> segment-disabled name="track-mode" value="stop" model="trackMode" label="Stop"
+                    disabled="!guild.tracks?.length"}}
                 </div>
             </fieldset>
             <template x-if="trackMode === 'start'">
@@ -105,41 +85,16 @@
             </template>
             <template x-if="trackMode !== 'stop'">
                 <div class="form-row">
-                    <div class="form-group">
-                        <label class="form-label" for="track-state-volume">Volume</label>
-                        <input
-                            id="track-state-volume"
-                            type="number"
-                            class="form-input"
-                            x-model.number="trackVolume"
-                            min="0"
-                            max="2"
-                            step="0.1"
-                            placeholder="0.0-2.0"
-                        >
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label" for="track-state-loop">Loop</label>
-                        <select id="track-state-loop" class="form-input" x-model="trackLoops">
-                            <option value="" x-text="trackMode === 'start' ? 'Yes (default)' : 'Unchanged'"></option>
-                            <option value="true">Yes</option>
-                            <option value="false">No</option>
-                        </select>
-                    </div>
+                    {{> volume-field id="track-state-volume" model="trackVolume" placeholder="0.0-2.0"}} {{#>
+                    select-field id="track-state-loop" label="Loop" model="trackLoops"}}
+                    <option value="" x-text="trackMode === 'start' ? 'Yes (default)' : 'Unchanged'"></option>
+                    <option value="true">Yes</option>
+                    <option value="false">No</option>
+                    {{/select-field}}
                 </div>
             </template>
-            <div class="form-group">
-                <label class="form-label" for="track-state-fade">Fade Time (seconds)</label>
-                <input
-                    id="track-state-fade"
-                    type="number"
-                    class="form-input"
-                    x-model.number="trackFadeTime"
-                    min="0"
-                    step="0.1"
-                    placeholder="1.0"
-                >
-            </div>
+            {{> number-field id="track-state-fade" label="Fade Time (seconds)" model="trackFadeTime" step="0.1"
+            placeholder="1.0"}}
             <button
                 type="submit"
                 class="btn btn-primary"

@@ -5,29 +5,21 @@
             <fieldset class="form-group">
                 <legend class="form-label">Setting</legend>
                 <div class="segmented">
-                    <label class="segment">
-                        <input type="radio" name="signal-preset-setting" value="manual" x-model="signalPresetSetting">
-                        <span>Background</span>
-                    </label>
-                    <label class="segment">
-                        <input type="radio" name="signal-preset-setting" value="override" x-model="signalPresetSetting">
-                        <span>Override</span>
-                    </label>
+                    {{> segment name="signal-preset-setting" value="manual" model="signalPresetSetting"
+                    label="Background"}} {{> segment name="signal-preset-setting" value="override"
+                    model="signalPresetSetting" label="Override"}}
                 </div>
                 <small
                     class="hint"
                     x-text="signalPresetSetting === 'override' ? 'Beats everything.' : 'Replaces the rotation.'"
                 ></small>
             </fieldset>
-            <div class="form-group">
-                <label class="form-label" for="signal-preset-preset">Preset</label>
-                <select id="signal-preset-preset" class="form-input" x-model="signalPresetName">
-                    <option value="">None (clear)</option>
-                    <template x-for="preset in presets" :key="preset">
-                        <option :value="preset" x-text="preset"></option>
-                    </template>
-                </select>
-            </div>
+            {{#> select-field id="signal-preset-preset" label="Preset" model="signalPresetName"}}
+            <option value="">None (clear)</option>
+            <template x-for="preset in presets" :key="preset">
+                <option :value="preset" x-text="preset"></option>
+            </template>
+            {{/select-field}}
             <div class="form-group" x-show="signalPresetName">
                 <label class="form-label" for="signal-preset-fade">Fade Duration (seconds)</label>
                 <input
@@ -52,12 +44,7 @@
                     placeholder="Until cleared"
                 >
             </div>
-            <button
-                type="submit"
-                class="btn btn-primary"
-                :disabled="signalPresetSaving"
-                x-text="signalPresetSaving ? 'Applying...' : 'Apply Preset'"
-            ></button>
+            {{> submit-button saving="signalPresetSaving" busy="Applying..." label="Apply Preset"}}
         </form>
     </div>
 

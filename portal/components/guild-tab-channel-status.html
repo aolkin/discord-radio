@@ -5,33 +5,10 @@
             <fieldset class="form-group">
                 <legend class="form-label">Setting</legend>
                 <div class="segmented">
-                    <label class="segment">
-                        <input
-                            type="radio"
-                            name="channel-status-setting"
-                            value="background"
-                            x-model="channelStatusSetting"
-                        >
-                        <span>Background</span>
-                    </label>
-                    <label class="segment">
-                        <input
-                            type="radio"
-                            name="channel-status-setting"
-                            value="override"
-                            x-model="channelStatusSetting"
-                        >
-                        <span>Override</span>
-                    </label>
-                    <label class="segment">
-                        <input
-                            type="radio"
-                            name="channel-status-setting"
-                            value="unmanaged"
-                            x-model="channelStatusSetting"
-                        >
-                        <span>Unmanaged</span>
-                    </label>
+                    {{> segment name="channel-status-setting" value="background" model="channelStatusSetting"
+                    label="Background"}} {{> segment name="channel-status-setting" value="override"
+                    model="channelStatusSetting" label="Override"}} {{> segment name="channel-status-setting"
+                    value="unmanaged" model="channelStatusSetting" label="Unmanaged"}}
                 </div>
                 <small
                     class="hint"
@@ -60,12 +37,7 @@
                     placeholder="Until cleared"
                 >
             </div>
-            <button
-                type="submit"
-                class="btn btn-primary"
-                :disabled="channelStatusSaving"
-                x-text="channelStatusSaving ? 'Applying...' : 'Apply Channel Status'"
-            ></button>
+            {{> submit-button saving="channelStatusSaving" busy="Applying..." label="Apply Channel Status"}}
         </form>
     </div>
 </div>
