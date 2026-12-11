@@ -1,0 +1,24 @@
+<template
+    x-modal
+    data-modal="fileBrowser"
+    data-overlay-class="file-browser-overlay"
+    data-title-expression="fileBrowser.mode === 'folder' ? 'Select Folder' : 'Select ' + fileBrowserKind().noun + (fileBrowser.mode === 'files' ? 's' : '')"
+>
+    <div x-include="#file-browser-list"></div>
+
+    <div class="button-group" x-show="fileBrowser.mode === 'files'">
+        <button
+            type="button"
+            class="btn btn-primary"
+            :disabled="fileBrowser.picked.length === 0"
+            @click="selectFileBrowserEntry(fileBrowser.picked)"
+            x-text="'Add ' + fileBrowser.picked.length + (fileBrowser.picked.length === 1 ? ' file' : ' files')"
+        ></button>
+    </div>
+
+    <div class="button-group" x-show="fileBrowser.mode === 'folder'">
+        <button type="button" class="btn btn-primary" @click="selectFileBrowserEntry(fileBrowser.prefix)">
+            Select This Folder
+        </button>
+    </div>
+</template>

@@ -1,0 +1,434 @@
+<section class="card" x-show="route.kind === 'dj-configs' && !draftReviewing">
+    <!-- biome-ignore lint/a11y/useHeadingContent: the heading text comes from x-text -->
+    <h2 class="card-title" x-text="djConfigEditorIsNew ? 'New DJ Config' : 'Edit DJ Config'"></h2>
+    <div class="loading" x-show="djConfigEditorLoading">Loading...</div>
+    <form x-show="!djConfigEditorLoading && !draftReviewing" @submit.prevent="reviewDraft('dj-configs')">
+        <button type="submit" hidden></button>
+        <datalist id="dj-config-preset-options">
+            <template x-for="preset in presets" :key="preset">
+                <option :value="preset"></option>
+            </template>
+        </datalist>
+        <div class="modal-section">
+            <div class="form-group">
+                <label class="form-label" for="dj-config-editor-name">Name</label>
+                <input
+                    id="dj-config-editor-name"
+                    type="text"
+                    class="form-input"
+                    x-model="djConfigForm.name"
+                    :readonly="!djConfigEditorIsNew"
+                    :aria-invalid="changeCount('dj-configs', route.name) > 0 && nameInvalid('dj-configs')"
+                    required
+                    pattern="[A-Za-z0-9_\-]+"
+                    title="Letters, digits, - and _ only"
+                >
+            </div>
+        </div>
+
+        <div class="modal-section">
+            <div class="section-title">Playlists</div>
+            <div class="playlist-grid-scroll" x-show="djConfigForm.playlists.length > 0" x-scroll-fade>
+                <table class="playlist-grid playlist-grid-config">
+                    <colgroup>
+                        <col class="playlist-grid-col-playlist">
+                        <col class="playlist-grid-col-mode">
+                        <col class="playlist-grid-col-mode">
+                        <col>
+                        <col class="playlist-grid-col-share">
+                        <col class="playlist-grid-col-remove">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th>Playlist</th>
+                            <th>Playback</th>
+                            <th>Order</th>
+                            <th>Weight</th>
+                            <th>Share</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <template x-for="(reference, referenceIndex) in djConfigForm.playlists" :key="referenceIndex">
+                        <tbody>
+                            <tr>
+                                <td data-label="Playlist">
+                                    <div class="playlist-grid-cell">
+                                        <select
+                                            class="form-input"
+                                            aria-label="Playlist"
+                                            x-model="reference.playlist"
+                                            :aria-invalid="reference.playlist === ''"
+                                            required
+                                        >
+                                            <option value="">Select a playlist</option>
+                                            <template x-for="name in djConfigPlaylistOptions(reference)" :key="name">
+                                                <option :value="name" x-text="name"></option>
+                                            </template>
+                                        </select>
+                                        <!-- biome-ignore lint/a11y/useValidAnchor lint/a11y/useAriaPropsSupportedByRole: the href comes from :href -->
+                                        <a
+                                            class="btn btn-icon"
+                                            aria-label="Open playlist"
+                                            title="Open playlist"
+                                            :class="{ invisible: reference.playlist === '' }"
+                                            :href="'#/edit/playlists/' + reference.playlist"
+                                        >
+                                            ↗
+                                        </a>
+                                        <span
+                                            class="field-was"
+                                            x-show="isChanged('dj-configs', ['playlists', referenceIndex, 'playlist'])"
+                                            x-text="'was ' + wasValue('dj-configs', ['playlists', referenceIndex, 'playlist'])"
+                                        ></span>
+                                    </div>
+                                </td>
+                                <template x-for="field in djConfigModeFields" :key="field.key">
+                                    <td :data-label="field.label">
+                                        <select
+                                            class="form-input"
+                                            :aria-label="field.label"
+                                            x-model="reference[field.key]"
+                                        >
+                                            <template x-for="option in field.options" :key="option">
+                                                <option :value="option" x-text="option"></option>
+                                            </template>
+                                        </select>
+                                        <span
+                                            class="field-was"
+                                            x-show="isChanged('dj-configs', ['playlists', referenceIndex, field.key])"
+                                            x-text="'was ' + wasValue('dj-configs', ['playlists', referenceIndex, field.key])"
+                                        ></span>
+                                    </td>
+                                </template>
+                                <td data-label="Weight">
+                                    <div class="weight-control">
+                                        <input
+                                            type="number"
+                                            class="form-input"
+                                            aria-label="Weight"
+                                            x-model.number="reference.weight"
+                                            step="1"
+                                            min="1"
+                                            required
+                                            :aria-invalid="fieldInvalid(djConfigWeightField, reference.weight)"
+                                        >
+                                        <input
+                                            type="range"
+                                            min="0"
+                                            max="100"
+                                            step="0.1"
+                                            aria-label="Share of picks"
+                                            :value="weightShare(djConfigForm.playlists, referenceIndex)"
+                                            :disabled="weightMode(djConfigForm.playlists, referenceIndex) === 'pin'"
+                                            @input="slideWeight(djConfigForm.playlists, referenceIndex, $event, djConfigWeightField.min)"
+                                            @change="endWeightDrag()"
+                                        >
+                                        <div class="weight-modes">
+                                            <button
+                                                type="button"
+                                                class="btn"
+                                                :class="weightMode(djConfigForm.playlists, referenceIndex) === 'pin' ? 'btn-primary' : 'btn-secondary'"
+                                                :aria-pressed="weightMode(djConfigForm.playlists, referenceIndex) === 'pin'"
+                                                @click="toggleWeightMode(djConfigForm.playlists, referenceIndex, 'pin')"
+                                            >
+                                                Pin
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="btn"
+                                                :class="weightMode(djConfigForm.playlists, referenceIndex) === 'alone' ? 'btn-primary' : 'btn-secondary'"
+                                                :aria-pressed="weightMode(djConfigForm.playlists, referenceIndex) === 'alone'"
+                                                @click="toggleWeightMode(djConfigForm.playlists, referenceIndex, 'alone')"
+                                            >
+                                                Alone
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <span
+                                        class="field-was"
+                                        x-show="isChanged('dj-configs', ['playlists', referenceIndex, 'weight'])"
+                                        x-text="'was ' + wasValue('dj-configs', ['playlists', referenceIndex, 'weight'])"
+                                    ></span>
+                                </td>
+                                <td data-label="Share">
+                                    <div
+                                        class="playlist-grid-line"
+                                        x-text="weightShareText(djConfigForm.playlists, referenceIndex)"
+                                    ></div>
+                                </td>
+                                <td>
+                                    <div class="playlist-grid-line playlist-grid-actions">
+                                        <button
+                                            type="button"
+                                            class="btn btn-icon"
+                                            aria-label="Remove playlist"
+                                            title="Remove playlist"
+                                            @click="removeDjConfigPlaylist(referenceIndex)"
+                                        >
+                                            ×
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </template>
+                </table>
+            </div>
+            <div class="empty-state" x-show="djConfigForm.playlists.length === 0">
+                No playlists yet. Add one to start playing.
+            </div>
+            <select
+                class="form-input add-select"
+                aria-label="Add a playlist"
+                @change="addDjConfigPlaylist($event.target.value); $event.target.value = ''"
+            >
+                <option value="">+ Add a playlist…</option>
+                <template x-for="name in djConfigUnusedPlaylists()" :key="name">
+                    <option :value="name" x-text="name"></option>
+                </template>
+                <option :value="newItem">New playlist…</option>
+            </select>
+        </div>
+
+        <details
+            class="modal-section disclosure"
+            x-show="djConfigForm.playlists.length > 0"
+            @toggle="djConfigChancesOpen = $el.open"
+        >
+            <summary>Chance of every entry</summary>
+            <div x-effect="djConfigChancesOpen && loadDjConfigChancePlaylists()">
+                <p class="playlist-grid-note">
+                    Playlist share × entry share. A playlist with unsaved changes uses them. The history penalty is not
+                    modelled.
+                </p>
+                <div class="playlist-grid-scroll" x-scroll-fade>
+                    <table class="playlist-grid">
+                        <colgroup>
+                            <col class="playlist-grid-col-playlist">
+                            <col>
+                            <col class="playlist-grid-col-share">
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th>Playlist</th>
+                                <th>Entry</th>
+                                <th>Chance</th>
+                            </tr>
+                        </thead>
+                        <template x-for="(group, groupIndex) in djConfigChances()" :key="groupIndex">
+                            <tbody>
+                                <template x-for="(item, itemIndex) in group.entries" :key="itemIndex">
+                                    <tr>
+                                        <td x-text="group.playlist"></td>
+                                        <td class="playlist-grid-name" x-text="item.name"></td>
+                                        <td x-text="item.chance.toFixed(2) + '%'"></td>
+                                    </tr>
+                                </template>
+                                <tr x-show="!group.loaded">
+                                    <td x-text="group.playlist"></td>
+                                    <td colspan="2">Loading...</td>
+                                </tr>
+                            </tbody>
+                        </template>
+                    </table>
+                </div>
+            </div>
+        </details>
+
+        <template x-for="rotation in djConfigRotations" :key="rotation.key">
+            <details
+                class="modal-section disclosure"
+                :data-rotation="rotation.key"
+                x-init="$watch('route.name', () => ($el.open = false))"
+                x-effect="djConfigForm[rotation.key].entries.length > 0 && ($el.open = true)"
+            >
+                <summary x-text="rotation.label"></summary>
+                <template x-for="(row, index) in djConfigForm[rotation.key].entries" :key="index">
+                    <div class="list-row">
+                        <div class="form-row">
+                            <template x-for="field in rotation.entryFields" :key="field.key">
+                                <div class="form-group">
+                                    <!-- biome-ignore lint/a11y/noLabelWithoutControl: the input is rendered by a template inside the label -->
+                                    <label class="form-label">
+                                        <span x-text="field.label"></span>
+                                        <template x-if="field.type === 'number'">
+                                            <input
+                                                type="number"
+                                                class="form-input"
+                                                x-model.number="row[field.key]"
+                                                :step="field.step"
+                                                :min="field.min"
+                                                :max="field.max"
+                                                :required="!field.optional"
+                                                :aria-invalid="fieldInvalid(field, row[field.key])"
+                                                :placeholder="field.optional ? 'Optional' : ''"
+                                            >
+                                        </template>
+                                        <template x-if="field.type === 'text'">
+                                            <input
+                                                type="text"
+                                                class="form-input"
+                                                x-model="row[field.key]"
+                                                :list="field.preset ? 'dj-config-preset-options' : null"
+                                                :required="!field.optional"
+                                                :aria-invalid="fieldInvalid(field, row[field.key])"
+                                                :placeholder="field.optional ? 'Optional' : ''"
+                                            >
+                                        </template>
+                                    </label>
+                                    <span
+                                        class="field-was"
+                                        x-show="isChanged('dj-configs', [rotation.key, 'entries', index, field.key])"
+                                        x-text="'was ' + wasValue('dj-configs', [rotation.key, 'entries', index, field.key])"
+                                    ></span>
+                                </div>
+                            </template>
+                        </div>
+                        <button
+                            type="button"
+                            class="btn btn-icon"
+                            aria-label="Remove entry"
+                            title="Remove entry"
+                            @click="djConfigForm[rotation.key].entries.splice(index, 1)"
+                        >
+                            ×
+                        </button>
+                    </div>
+                </template>
+                <div class="empty-state" x-show="djConfigForm[rotation.key].entries.length === 0">No entries</div>
+                <button
+                    type="button"
+                    class="btn btn-text btn-sm"
+                    @click="addDjConfigRotationEntry(rotation)"
+                    x-text="rotation.addLabel"
+                ></button>
+            </details>
+        </template>
+
+        <details
+            class="modal-section disclosure"
+            x-show="djConfigForm.playlists.length > 0"
+            x-init="$watch('route.name', () => ($el.open = djConfigDefaultsInvalid()))"
+            x-effect="djConfigDefaultsInvalid() && ($el.open = true)"
+        >
+            <summary>
+                Playlist defaults
+                <span
+                    class="disclosure-changes"
+                    x-show="djConfigDefaultsChangeCount() > 0"
+                    x-text="djConfigDefaultsChangeCount() + ' unsaved'"
+                ></span>
+                <span class="disclosure-error" x-show="djConfigDefaultsInvalid()">Needs a fix</span>
+            </summary>
+            <template x-for="(reference, referenceIndex) in djConfigForm.playlists" :key="referenceIndex">
+                <div class="disclosure-block">
+                    <div class="section-title" x-text="reference.playlist || 'Playlist ' + (referenceIndex + 1)"></div>
+                    <template
+                        x-for="(block, blockIndex) in djConfigReferenceBlocks(reference, referenceIndex)"
+                        :key="blockIndex"
+                    >
+                        <div>
+                            <div class="form-label" x-show="block.label" x-text="block.label"></div>
+                            <div class="form-row">
+                                <template x-for="field in block.fields" :key="field.key">
+                                    <div class="form-group">
+                                        <label class="form-label">
+                                            <span x-text="field.label"></span>
+                                            <template x-if="field.type === 'number'">
+                                                <input
+                                                    type="number"
+                                                    class="form-input"
+                                                    x-model.number="block.row[field.key]"
+                                                    :step="field.step"
+                                                    :min="field.min"
+                                                    :max="field.max"
+                                                    :required="!field.optional"
+                                                    :aria-invalid="fieldInvalid(field, block.row[field.key])"
+                                                    :placeholder="field.optional ? 'Optional' : ''"
+                                                >
+                                            </template>
+                                            <template x-if="field.type === 'text'">
+                                                <input
+                                                    type="text"
+                                                    class="form-input"
+                                                    x-model="block.row[field.key]"
+                                                    :list="field.preset ? 'dj-config-preset-options' : null"
+                                                    :required="!field.optional"
+                                                    :aria-invalid="fieldInvalid(field, block.row[field.key])"
+                                                    :placeholder="field.optional ? 'Optional' : ''"
+                                                >
+                                            </template>
+                                            <template x-if="field.type === 'select'">
+                                                <select class="form-input" x-model="block.row[field.key]">
+                                                    <template x-if="field.optional">
+                                                        <option value="">Default</option>
+                                                    </template>
+                                                    <template x-for="option in field.options" :key="option">
+                                                        <option :value="option" x-text="option"></option>
+                                                    </template>
+                                                </select>
+                                            </template>
+                                            <template x-if="field.type === 'bool'">
+                                                <select class="form-input" x-model="block.row[field.key]">
+                                                    <option value="">Default</option>
+                                                    <option value="true">Yes</option>
+                                                    <option value="false">No</option>
+                                                </select>
+                                            </template>
+                                        </label>
+                                        <span
+                                            class="field-was"
+                                            x-show="isChanged('dj-configs', block.path.concat(field.key))"
+                                            x-text="'was ' + wasValue('dj-configs', block.path.concat(field.key))"
+                                        ></span>
+                                        <template x-if="field.type === 'strings'">
+                                            <div>
+                                                <template
+                                                    x-for="(value, valueIndex) in block.row[field.key]"
+                                                    :key="valueIndex"
+                                                >
+                                                    <div class="row-center-8 mt-8">
+                                                        <input
+                                                            type="text"
+                                                            class="form-input"
+                                                            :aria-label="field.label"
+                                                            x-model="block.row[field.key][valueIndex]"
+                                                            :aria-invalid="block.row[field.key][valueIndex] === ''"
+                                                            required
+                                                        >
+                                                        <button
+                                                            type="button"
+                                                            class="btn btn-icon"
+                                                            aria-label="Remove"
+                                                            title="Remove"
+                                                            @click="block.row[field.key].splice(valueIndex, 1)"
+                                                        >
+                                                            ×
+                                                        </button>
+                                                    </div>
+                                                </template>
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-text btn-sm"
+                                                    @click="block.row[field.key].push('')"
+                                                >
+                                                    + Add
+                                                </button>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                    <button
+                        type="button"
+                        class="btn btn-text btn-sm"
+                        @click="toggleDjConfigReferenceTtsConfig(reference)"
+                        x-text="reference.segment_defaults.tts_config ? 'Remove TTS Config' : '+ Add TTS Config'"
+                    ></button>
+                </div>
+            </template>
+        </details>
+    </form>
+</section>

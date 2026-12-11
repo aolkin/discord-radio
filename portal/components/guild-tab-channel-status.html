@@ -1,0 +1,71 @@
+<div class="guild-content" x-show="route.tab === 'channel-status'">
+    <div class="section">
+        <div class="section-title">Voice Channel Status</div>
+        <form @submit.prevent="changeChannelStatus()">
+            <fieldset class="form-group">
+                <legend class="form-label">Setting</legend>
+                <div class="segmented">
+                    <label class="segment">
+                        <input
+                            type="radio"
+                            name="channel-status-setting"
+                            value="background"
+                            x-model="channelStatusSetting"
+                        >
+                        <span>Background</span>
+                    </label>
+                    <label class="segment">
+                        <input
+                            type="radio"
+                            name="channel-status-setting"
+                            value="override"
+                            x-model="channelStatusSetting"
+                        >
+                        <span>Override</span>
+                    </label>
+                    <label class="segment">
+                        <input
+                            type="radio"
+                            name="channel-status-setting"
+                            value="unmanaged"
+                            x-model="channelStatusSetting"
+                        >
+                        <span>Unmanaged</span>
+                    </label>
+                </div>
+                <small
+                    class="hint"
+                    x-text="{ background: 'Replaces the rotation.', override: 'A fixed status that beats everything.', unmanaged: 'Leaves the channel status as it is. Beats everything.' }[channelStatusSetting]"
+                ></small>
+            </fieldset>
+            <div class="form-group" x-show="channelStatusSetting !== 'unmanaged'">
+                <label class="form-label" for="channel-status-text">Status</label>
+                <input
+                    id="channel-status-text"
+                    type="text"
+                    class="form-input"
+                    x-model="channelStatusText"
+                    placeholder="Leave blank to clear"
+                >
+            </div>
+            <div class="form-group" x-show="channelStatusSetting === 'unmanaged' || channelStatusText">
+                <label class="form-label" for="channel-status-duration">Duration (seconds)</label>
+                <input
+                    id="channel-status-duration"
+                    type="number"
+                    class="form-input"
+                    x-model.number="channelStatusDuration"
+                    min="0"
+                    step="1"
+                    placeholder="Until cleared"
+                >
+            </div>
+            <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="channelStatusSaving"
+                x-text="channelStatusSaving ? 'Applying...' : 'Apply Channel Status'"
+            ></button>
+        </form>
+    </div>
+</div>

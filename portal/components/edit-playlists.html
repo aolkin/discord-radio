@@ -1,0 +1,606 @@
+<section class="card" x-show="route.kind === 'playlists' && !draftReviewing">
+    <div class="playlist-header">
+        <!-- biome-ignore lint/a11y/useHeadingContent: the heading text comes from x-text -->
+        <h2 class="card-title" x-text="playlistEditorIsNew ? 'New Playlist' : 'Edit Playlist'"></h2>
+        <div class="playlist-users" x-show="!playlistEditorIsNew">
+            <span class="playlist-users-label">Used by</span>
+            <template x-for="config in playlistUsers(route.name)" :key="config">
+                <button
+                    type="button"
+                    class="btn btn-text btn-sm"
+                    @click="openItem('dj-configs', config)"
+                    x-text="config"
+                ></button>
+            </template>
+            <span class="empty-state" x-show="playlistUsers(route.name).length === 0">No DJ configs</span>
+        </div>
+    </div>
+    <div class="loading" x-show="playlistEditorLoading">Loading...</div>
+    <form x-show="!playlistEditorLoading && !draftReviewing" @submit.prevent="reviewDraft('playlists')">
+        <button type="submit" hidden></button>
+        <datalist id="playlist-editor-preset-options">
+            <template x-for="preset in presets" :key="preset">
+                <option :value="preset"></option>
+            </template>
+        </datalist>
+        <div class="modal-section">
+            <div class="form-group">
+                <label class="form-label" for="playlist-editor-name">Name</label>
+                <input
+                    id="playlist-editor-name"
+                    type="text"
+                    class="form-input"
+                    x-model="playlistForm.name"
+                    :readonly="!playlistEditorIsNew"
+                    :aria-invalid="changeCount('playlists', route.name) > 0 && nameInvalid('playlists')"
+                    required
+                    pattern="[A-Za-z0-9_\-]+"
+                    title="Letters, digits, - and _ only"
+                >
+                <div
+                    class="hint"
+                    x-show="playlistEditorIsNew && playlistCreateFor !== null"
+                    x-text="'Applying adds this playlist to ' + (playlistCreateFor === newItem ? 'the new DJ config' : 'DJ config ' + playlistCreateFor) + '.'"
+                ></div>
+            </div>
+        </div>
+
+        <div class="modal-section">
+            <div class="playlist-toolbar" x-show="playlistForm.entries.length > 0">
+                <div class="segmented playlist-grid-modes" role="radiogroup" aria-label="Playlist view">
+                    <label class="segment">
+                        <input type="radio" name="playlist-mode" value="properties" x-model="playlistMode">
+                        <span>Properties</span>
+                    </label>
+                    <label class="segment">
+                        <input type="radio" name="playlist-mode" value="weights" x-model="playlistMode">
+                        <span>Weights</span>
+                    </label>
+                </div>
+                <div class="playlist-bulk">
+                    <span class="playlist-bulk-count" x-text="playlistSelectedRows().length + ' selected'"></span>
+                    <div class="button-group">
+                        <button
+                            type="button"
+                            class="btn btn-secondary"
+                            :disabled="playlistSelectedRows().length === 0"
+                            @click="playlistBulkDelete()"
+                        >
+                            Delete
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-secondary"
+                            :disabled="playlistSelectedRows().length === 0"
+                            @click="playlistBulkDuplicate()"
+                        >
+                            Duplicate
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-secondary"
+                            :disabled="playlistSelectedRows().length === 0"
+                            @click="playlistBulkEqualize()"
+                        >
+                            Equalize weights
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="tall-bar-hint" x-show="playlistMode === 'weights' && playlistForm.entries.length > 0">
+                Drag a section up or down, or focus it and use the arrow keys (Shift for steps of 5). Dragging stops at
+                1; type a weight to set 0.
+            </div>
+            <div class="tall-bar" x-show="playlistMode === 'weights' && playlistForm.entries.length > 0">
+                <template x-for="section in barSections(playlistForm.entries)" :key="section.index">
+                    <div
+                        class="tall-bar-section"
+                        tabindex="0"
+                        role="slider"
+                        :aria-label="playlistEntryName(section.row) + ': weight ' + section.row.weight + ', ' + weightShareText(playlistForm.entries, section.index) + ' of picks'"
+                        :aria-valuenow="section.row.weight"
+                        aria-valuenow="1"
+                        aria-valuemin="1"
+                        :style="{ width: weightShare(playlistForm.entries, section.index) + '%' }"
+                        :class="['tall-bar-tone-' + (section.index % 5), { 'is-drag': isBarDrag(section.row) }]"
+                        @pointerdown.prevent="startBarDrag(playlistForm.entries, section.index, $event)"
+                        @pointermove="moveBarDrag(playlistForm.entries, section.index, $event)"
+                        @pointerup="endBarDrag()"
+                        @pointercancel="endBarDrag()"
+                        @keydown="keyBar(playlistForm.entries, section.index, $event)"
+                    >
+                        <template x-if="weightShare(playlistForm.entries, section.index) >= 8">
+                            <span x-text="weightShareText(playlistForm.entries, section.index)"></span>
+                        </template>
+                        <template x-if="weightShare(playlistForm.entries, section.index) >= 8">
+                            <span x-text="'w ' + section.row.weight"></span>
+                        </template>
+                    </div>
+                </template>
+            </div>
+            <div
+                class="playlist-grid-scroll"
+                x-show="playlistMode === 'properties' && playlistForm.entries.length > 0"
+                x-scroll-fade
+            >
+                <table class="playlist-grid playlist-grid-entries">
+                    <colgroup>
+                        <col class="playlist-grid-col-check">
+                        <col class="playlist-grid-col-preset">
+                        <col class="playlist-grid-col-kind">
+                        <col>
+                        <col class="playlist-grid-col-length">
+                        <col class="playlist-grid-col-actions">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th>
+                                <div class="playlist-grid-line">
+                                    <input
+                                        type="checkbox"
+                                        aria-label="Select all entries"
+                                        :checked="playlistAllSelected()"
+                                        :disabled="playlistForm.entries.length === 0"
+                                        @change="togglePlaylistSelectAll()"
+                                    >
+                                </div>
+                            </th>
+                            <th>Signal Preset</th>
+                            <th>Kind</th>
+                            <th>What</th>
+                            <th>Length</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <template x-for="(entry, index) in playlistForm.entries" :key="index">
+                        <tbody>
+                            <tr>
+                                <td>
+                                    <div class="playlist-grid-line">
+                                        <input
+                                            type="checkbox"
+                                            :aria-label="'Select entry ' + (index + 1)"
+                                            :checked="playlistSelected.some((row) => Alpine.raw(row) === Alpine.raw(entry))"
+                                            @change="togglePlaylistSelected(entry)"
+                                        >
+                                    </div>
+                                </td>
+                                <td data-label="Signal Preset">
+                                    <select class="form-input" aria-label="Signal Preset" x-model="entry.signal_preset">
+                                        <option value="">(not set)</option>
+                                        <template
+                                            x-for="preset in playlistPresetOptions(entry.signal_preset)"
+                                            :key="preset"
+                                        >
+                                            <option :value="preset" x-text="preset"></option>
+                                        </template>
+                                    </select>
+                                    <span
+                                        class="field-was"
+                                        x-show="isChanged('playlists', ['entries', index, 'signal_preset'])"
+                                        x-text="'was ' + wasValue('playlists', ['entries', index, 'signal_preset'])"
+                                    ></span>
+                                </td>
+                                <td data-label="Kind">
+                                    <div class="playlist-grid-line" x-text="playlistKinds[entry.kind].label"></div>
+                                </td>
+                                <td data-label="What">
+                                    <template x-for="field in playlistColumn(entry, 'what')" :key="field.key">
+                                        <div class="playlist-grid-cell">
+                                            <input
+                                                type="text"
+                                                class="form-input"
+                                                :aria-label="field.label"
+                                                x-model="entry[field.key]"
+                                                :aria-invalid="fieldInvalid(field, entry[field.key])"
+                                                required
+                                            >
+                                            <button
+                                                type="button"
+                                                class="btn btn-icon"
+                                                aria-label="Pick file"
+                                                title="Pick file"
+                                                x-show="entry.kind === 'track'"
+                                                @click="pickPlaylistFile(entry)"
+                                            >
+                                                📁
+                                            </button>
+                                            <span
+                                                class="field-was"
+                                                x-show="isChanged('playlists', ['entries', index, field.key])"
+                                                x-text="'was ' + wasValue('playlists', ['entries', index, field.key])"
+                                            ></span>
+                                        </div>
+                                    </template>
+                                </td>
+                                <td data-label="Length">
+                                    <div class="playlist-grid-cell">
+                                        <template
+                                            x-for="(field, fieldIndex) in playlistColumn(entry, 'length')"
+                                            :key="field.key"
+                                        >
+                                            <div class="playlist-grid-range">
+                                                <span class="playlist-grid-to" x-show="fieldIndex > 0">to</span>
+                                                <input
+                                                    type="number"
+                                                    class="form-input"
+                                                    :aria-label="field.label"
+                                                    x-model.number="entry[field.key]"
+                                                    :step="field.step"
+                                                    :min="field.min"
+                                                    :required="!field.optional"
+                                                    :aria-invalid="fieldInvalid(field, entry[field.key])"
+                                                    :placeholder="field.placeholder ?? (fieldIndex === 0 ? 'Min' : 'Max')"
+                                                >
+                                                <span
+                                                    class="field-was"
+                                                    x-show="isChanged('playlists', ['entries', index, field.key])"
+                                                    x-text="'was ' + wasValue('playlists', ['entries', index, field.key])"
+                                                ></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="playlist-grid-line playlist-grid-actions">
+                                        <button
+                                            type="button"
+                                            class="btn btn-icon"
+                                            aria-label="Move entry up"
+                                            title="Move up"
+                                            :disabled="index === 0"
+                                            @click="movePlaylistEntry(index, -1)"
+                                        >
+                                            ↑
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="btn btn-icon"
+                                            aria-label="Move entry down"
+                                            title="Move down"
+                                            :disabled="index === playlistForm.entries.length - 1"
+                                            @click="movePlaylistEntry(index, 1)"
+                                        >
+                                            ↓
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="btn btn-icon"
+                                            :aria-expanded="playlistExpanded[index] === true"
+                                            aria-label="Show more fields"
+                                            @click="playlistExpanded[index] = !playlistExpanded[index]"
+                                            x-text="playlistExpanded[index] ? '▾' : '▸'"
+                                        ></button>
+                                        <button
+                                            type="button"
+                                            class="btn btn-icon"
+                                            aria-label="Remove entry"
+                                            title="Remove entry"
+                                            @click="removePlaylistEntry(index)"
+                                        >
+                                            ×
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr x-show="playlistExpanded[index]">
+                                <td></td>
+                                <td colspan="5">
+                                    <div class="form-row">
+                                        <template x-for="field in playlistColumn(entry, 'expansion')" :key="field.key">
+                                            <div class="form-group">
+                                                <label class="form-label">
+                                                    <span x-text="field.label"></span>
+                                                    <template x-if="field.type === 'number'">
+                                                        <input
+                                                            type="number"
+                                                            class="form-input"
+                                                            x-model.number="entry[field.key]"
+                                                            :step="field.step"
+                                                            :min="field.min"
+                                                            :max="field.max"
+                                                            :aria-invalid="fieldInvalid(field, entry[field.key])"
+                                                            placeholder="Optional"
+                                                        >
+                                                    </template>
+                                                    <template x-if="field.type === 'text'">
+                                                        <input
+                                                            type="text"
+                                                            class="form-input"
+                                                            x-model="entry[field.key]"
+                                                            placeholder="Optional"
+                                                        >
+                                                    </template>
+                                                    <template x-if="field.type === 'select'">
+                                                        <select class="form-input" x-model="entry[field.key]">
+                                                            <template x-if="field.optional">
+                                                                <option value="">Default</option>
+                                                            </template>
+                                                            <template x-for="option in field.options" :key="option">
+                                                                <option :value="option" x-text="option"></option>
+                                                            </template>
+                                                        </select>
+                                                    </template>
+                                                    <template x-if="field.type === 'bool'">
+                                                        <select class="form-input" x-model="entry[field.key]">
+                                                            <option value="">Default</option>
+                                                            <option value="true">Yes</option>
+                                                            <option value="false">No</option>
+                                                        </select>
+                                                    </template>
+                                                </label>
+                                                <span
+                                                    class="field-was"
+                                                    x-show="isChanged('playlists', ['entries', index, field.key])"
+                                                    x-text="'was ' + wasValue('playlists', ['entries', index, field.key])"
+                                                ></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </template>
+                </table>
+            </div>
+            <div
+                class="playlist-grid-scroll"
+                x-show="playlistMode === 'weights' && playlistForm.entries.length > 0"
+                x-scroll-fade
+            >
+                <table class="playlist-grid playlist-grid-weights">
+                    <colgroup>
+                        <col class="playlist-grid-col-check">
+                        <col class="playlist-grid-col-entry">
+                        <col>
+                        <col class="playlist-grid-col-share">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th>
+                                <div class="playlist-grid-line">
+                                    <input
+                                        type="checkbox"
+                                        aria-label="Select all entries"
+                                        :checked="playlistAllSelected()"
+                                        :disabled="playlistForm.entries.length === 0"
+                                        @change="togglePlaylistSelectAll()"
+                                    >
+                                </div>
+                            </th>
+                            <th>Entry</th>
+                            <th>Weight</th>
+                            <th>Share</th>
+                        </tr>
+                    </thead>
+                    <template x-for="(entry, index) in playlistForm.entries" :key="index">
+                        <tbody>
+                            <tr>
+                                <td>
+                                    <div class="playlist-grid-line">
+                                        <input
+                                            type="checkbox"
+                                            :aria-label="'Select entry ' + (index + 1)"
+                                            :checked="playlistSelected.some((row) => Alpine.raw(row) === Alpine.raw(entry))"
+                                            @change="togglePlaylistSelected(entry)"
+                                        >
+                                    </div>
+                                </td>
+                                <td data-label="Entry">
+                                    <div class="playlist-grid-line playlist-grid-name">
+                                        <i class="tall-bar-swatch" :class="'tall-bar-tone-' + (index % 5)"></i>
+                                        <span x-text="playlistEntryName(entry)"></span>
+                                    </div>
+                                </td>
+                                <td data-label="Weight">
+                                    <div class="weight-control">
+                                        <input
+                                            type="number"
+                                            class="form-input"
+                                            aria-label="Weight"
+                                            x-model.number="entry.weight"
+                                            step="1"
+                                            min="0"
+                                            required
+                                            :aria-invalid="fieldInvalid(playlistWeightField, entry.weight)"
+                                        >
+                                        <input
+                                            type="range"
+                                            min="0"
+                                            max="100"
+                                            step="0.1"
+                                            aria-label="Share of picks"
+                                            :value="weightShare(playlistForm.entries, index)"
+                                            :disabled="weightMode(playlistForm.entries, index) === 'pin'"
+                                            @input="slideWeight(playlistForm.entries, index, $event)"
+                                            @change="endWeightDrag()"
+                                        >
+                                        <div class="weight-modes">
+                                            <button
+                                                type="button"
+                                                class="btn"
+                                                :class="weightMode(playlistForm.entries, index) === 'pin' ? 'btn-primary' : 'btn-secondary'"
+                                                :aria-pressed="weightMode(playlistForm.entries, index) === 'pin'"
+                                                @click="toggleWeightMode(playlistForm.entries, index, 'pin')"
+                                            >
+                                                Pin
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="btn"
+                                                :class="weightMode(playlistForm.entries, index) === 'alone' ? 'btn-primary' : 'btn-secondary'"
+                                                :aria-pressed="weightMode(playlistForm.entries, index) === 'alone'"
+                                                @click="toggleWeightMode(playlistForm.entries, index, 'alone')"
+                                            >
+                                                Alone
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <span
+                                        class="field-was"
+                                        x-show="isChanged('playlists', ['entries', index, 'weight'])"
+                                        x-text="'was ' + wasValue('playlists', ['entries', index, 'weight'])"
+                                    ></span>
+                                </td>
+                                <td data-label="Share">
+                                    <div
+                                        class="playlist-grid-line"
+                                        x-text="weightShareText(playlistForm.entries, index)"
+                                    ></div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </template>
+                </table>
+            </div>
+            <div class="empty-state" x-show="playlistForm.entries.length === 0">
+                No entries yet. Add tracks from your audio files.
+            </div>
+            <div class="row-center-8">
+                <button type="button" class="btn btn-text btn-sm" @click="pickPlaylistFiles()">+ Add tracks…</button>
+                <div
+                    class="menu-anchor"
+                    x-data="{ open: false }"
+                    @click.outside="open = false"
+                    @keydown.escape="open = false"
+                >
+                    <button
+                        type="button"
+                        class="btn btn-text btn-sm"
+                        aria-haspopup="menu"
+                        :aria-expanded="open"
+                        @click="open = !open"
+                    >
+                        Other entry ▾
+                    </button>
+                    <div class="strip-menu menu-start menu-up" role="menu" x-show="open" @click="open = false">
+                        <button type="button" role="menuitem" @click="addPlaylistEntry('tts')">TTS message</button>
+                        <button type="button" role="menuitem" @click="addPlaylistEntry('noise')">Noise</button>
+                        <button type="button" role="menuitem" @click="addPlaylistEntry('track')">Track by path</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <details
+            class="modal-section disclosure"
+            x-init="$watch('route.name', () => ($el.open = blocksInvalid(playlistDefaultBlocks())))"
+            x-effect="blocksInvalid(playlistDefaultBlocks()) && ($el.open = true)"
+        >
+            <summary>
+                Defaults
+                <span
+                    class="disclosure-changes"
+                    x-show="sectionChangeCount('playlists', ['segment_defaults']) > 0"
+                    x-text="sectionChangeCount('playlists', ['segment_defaults']) + ' unsaved'"
+                ></span>
+                <span class="disclosure-error" x-show="blocksInvalid(playlistDefaultBlocks())"> Needs a fix </span>
+            </summary>
+            <template x-for="(block, blockIndex) in playlistDefaultBlocks()" :key="blockIndex">
+                <div class="disclosure-block">
+                    <div class="form-label" x-show="block.label" x-text="block.label"></div>
+                    <div class="form-row">
+                        <template x-for="field in block.fields" :key="field.key">
+                            <div class="form-group">
+                                <label class="form-label">
+                                    <span x-text="field.label"></span>
+                                    <template x-if="field.type === 'number'">
+                                        <input
+                                            type="number"
+                                            class="form-input"
+                                            x-model.number="block.row[field.key]"
+                                            :step="field.step"
+                                            :min="field.min"
+                                            :max="field.max"
+                                            :required="!field.optional"
+                                            :aria-invalid="fieldInvalid(field, block.row[field.key])"
+                                            :placeholder="field.optional ? 'Optional' : ''"
+                                        >
+                                    </template>
+                                    <template x-if="field.type === 'text'">
+                                        <input
+                                            type="text"
+                                            class="form-input"
+                                            x-model="block.row[field.key]"
+                                            :list="field.preset ? 'playlist-editor-preset-options' : null"
+                                            :required="!field.optional"
+                                            :aria-invalid="fieldInvalid(field, block.row[field.key])"
+                                            :placeholder="field.optional ? 'Optional' : ''"
+                                        >
+                                    </template>
+                                    <template x-if="field.type === 'select'">
+                                        <select class="form-input" x-model="block.row[field.key]">
+                                            <template x-if="field.optional">
+                                                <option value="">Default</option>
+                                            </template>
+                                            <template x-for="option in field.options" :key="option">
+                                                <option :value="option" x-text="option"></option>
+                                            </template>
+                                        </select>
+                                    </template>
+                                    <template x-if="field.type === 'bool'">
+                                        <select class="form-input" x-model="block.row[field.key]">
+                                            <option value="">Default</option>
+                                            <option value="true">Yes</option>
+                                            <option value="false">No</option>
+                                        </select>
+                                    </template>
+                                </label>
+                                <span
+                                    class="field-was"
+                                    x-show="isChanged('playlists', block.path.concat(field.key))"
+                                    x-text="'was ' + wasValue('playlists', block.path.concat(field.key))"
+                                ></span>
+                                <template x-if="field.type === 'strings'">
+                                    <div>
+                                        <template x-for="(value, valueIndex) in block.row[field.key]" :key="valueIndex">
+                                            <div class="row-center-8 mt-8">
+                                                <input
+                                                    type="text"
+                                                    class="form-input"
+                                                    :aria-label="field.label"
+                                                    x-model="block.row[field.key][valueIndex]"
+                                                    :aria-invalid="block.row[field.key][valueIndex] === ''"
+                                                    required
+                                                >
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-icon"
+                                                    aria-label="Remove"
+                                                    title="Remove"
+                                                    @click="block.row[field.key].splice(valueIndex, 1)"
+                                                >
+                                                    ×
+                                                </button>
+                                            </div>
+                                        </template>
+                                        <button
+                                            type="button"
+                                            class="btn btn-text btn-sm"
+                                            @click="block.row[field.key].push('')"
+                                        >
+                                            + Add
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </template>
+            <button
+                type="button"
+                class="btn btn-text btn-sm"
+                @click="togglePlaylistTtsConfig()"
+                x-text="playlistForm.segment_defaults.tts_config ? 'Remove TTS Config' : '+ Add TTS Config'"
+            ></button>
+        </details>
+        <div
+            class="hint hint-warning"
+            role="status"
+            x-effect="watchPlaylistTtsFolder()"
+            x-show="playlistTtsFolderWarning"
+            x-text="playlistTtsFolderWarning"
+        ></div>
+    </form>
+</section>

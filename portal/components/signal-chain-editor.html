@@ -1,0 +1,475 @@
+<template id="signal-chain-editor">
+    <div class="loading" x-show="!chain.draft">Loading...</div>
+    <template x-if="chain.draft">
+        <div class="chain-editor" @keydown="historyKey($event)">
+            <div class="chain-head">
+                <div class="chain-row">
+                    <div class="chain-group chain-name" x-show="chain.picker && !chain.isNew">
+                        <button type="button" class="btn chain-button" aria-label="Previous preset" @click="step(-1)">
+                            ◀
+                        </button>
+                        <select aria-label="Preset" @change="chain.open($event.target.value)">
+                            <template x-for="name in chain.names" :key="name">
+                                <option
+                                    :value="name"
+                                    :selected="name === chain.name"
+                                    x-text="name + (chain.isDefault(name) ? ' · Default' : '')"
+                                ></option>
+                            </template>
+                        </select>
+                        <span class="default-tag" x-show="chain.isDefault(chain.name)">Default</span>
+                        <button type="button" class="btn chain-button" aria-label="Next preset" @click="step(1)">
+                            ▶
+                        </button>
+                    </div>
+                    <div class="chain-group chain-name" x-show="chain.isNew">
+                        <label class="chain-label" for="chain-new-name">Name</label>
+                        <input
+                            id="chain-new-name"
+                            type="text"
+                            class="form-input"
+                            autocomplete="off"
+                            spellcheck="false"
+                            x-model="form().name"
+                            :aria-invalid="form().name !== '' && nameError() !== ''"
+                            title="Letters, digits, - and _ only"
+                        >
+                    </div>
+                    <span class="chain-spacer"></span>
+                    <div class="chain-group">
+                        <button
+                            type="button"
+                            class="btn chain-button"
+                            :disabled="undoStack.length === 0"
+                            @click="undo()"
+                        >
+                            Undo
+                        </button>
+                        <button
+                            type="button"
+                            class="btn chain-button"
+                            :disabled="redoStack.length === 0"
+                            @click="redo()"
+                        >
+                            Redo
+                        </button>
+                    </div>
+                    <div class="chain-group">
+                        <button
+                            type="button"
+                            class="btn chain-button"
+                            x-show="!chain.isNew"
+                            :disabled="chain.saving || saveBlocked()"
+                            @click="openSaveAs()"
+                        >
+                            Save as…
+                        </button>
+                        <button
+                            type="button"
+                            class="btn chain-button"
+                            :disabled="saveDisabled()"
+                            :title="!chain.isNew && chain.isDefault(chain.name) ? 'Default presets cannot be overwritten. Use Save as.' : ''"
+                            @click="primary()"
+                            x-text="chain.isNew ? (chain.saving ? 'Creating...' : 'Create') : (chain.reviews ? 'Review changes' : 'Overwrite preset')"
+                        ></button>
+                    </div>
+                </div>
+                <div class="chain-status">
+                    <span
+                        :class="dirty() && 'chain-dirty'"
+                        x-show="!chain.isNew"
+                        x-text="dirty() ? 'Unsaved changes' : 'No unsaved changes'"
+                    ></span>
+                    <button
+                        type="button"
+                        class="btn btn-text btn-sm"
+                        x-show="!chain.isNew && dirty()"
+                        @click="discard()"
+                    >
+                        Discard changes
+                    </button>
+                    <span x-show="chain.isNew && nameError() !== ''" x-text="nameError()"></span>
+                    <span x-show="!chain.isNew && chain.isDefault(chain.name)">
+                        Default presets cannot be overwritten.
+                    </span>
+                </div>
+                <form
+                    class="chain-save-as"
+                    x-show="chain.saveAsName !== null"
+                    @submit.prevent="saveAs()"
+                    @keydown.escape="chain.saveAsName = null"
+                >
+                    <label class="chain-label" for="save-as-name">Save as</label>
+                    <input
+                        id="save-as-name"
+                        type="text"
+                        class="form-input"
+                        autocomplete="off"
+                        spellcheck="false"
+                        x-model="chain.saveAsName"
+                        :aria-invalid="saveAsError() !== ''"
+                        title="Letters, digits, - and _ only"
+                    >
+                    <button type="button" class="btn btn-secondary" @click="chain.saveAsName = null">Cancel</button>
+                    <button type="submit" class="btn btn-primary" :disabled="saveAsError() !== '' || chain.saving">
+                        Save copy
+                    </button>
+                </form>
+                <div
+                    class="hint hint-warning"
+                    role="status"
+                    x-show="chain.saveAsName !== null && saveAsError() !== ''"
+                    x-text="saveAsError()"
+                ></div>
+                <template x-for="(error, errorIndex) in errors()" :key="errorIndex">
+                    <div class="error-message" x-text="error.text"></div>
+                </template>
+                <template x-for="(error, errorIndex) in powerErrors()" :key="'power' + errorIndex">
+                    <div class="error-message" role="alert" x-text="error.text"></div>
+                </template>
+            </div>
+
+            <section class="review" x-show="chain.reviewing" @keydown.escape="chain.reviewing = false">
+                <div
+                    class="review-title"
+                    x-text="changes().length === 1 ? '1 change' : changes().length + ' changes'"
+                ></div>
+                <div class="hint">Nothing is saved yet.</div>
+                <template x-for="group in changes()" :key="group.key">
+                    <div class="review-group">
+                        <div class="review-group-head">
+                            <span class="review-group-title" x-text="group.title"></span>
+                            <span
+                                class="review-badge"
+                                :class="'review-badge-' + group.status"
+                                x-text="group.status.charAt(0).toUpperCase() + group.status.slice(1)"
+                            ></span>
+                        </div>
+                        <template x-for="row in group.rows" :key="row.label">
+                            <div class="review-row">
+                                <span class="review-label" x-text="row.label"></span>
+                                <span class="review-values">
+                                    <del class="review-was" x-text="row.was"></del>
+                                    <span class="review-arrow" aria-hidden="true">→</span>
+                                    <ins class="review-now" x-text="row.now"></ins>
+                                </span>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+                <div class="row-gap-10">
+                    <button type="button" class="btn btn-secondary" @click="chain.reviewing = false">
+                        Keep editing
+                    </button>
+                    <button
+                        id="chain-apply"
+                        type="button"
+                        class="btn btn-primary"
+                        :disabled="saveDisabled()"
+                        @click="save()"
+                        x-text="chain.saving ? 'Applying...' : 'Apply changes'"
+                    ></button>
+                </div>
+            </section>
+            <div class="chain-group chain-fold" x-show="!chain.reviewing">
+                <button type="button" class="btn chain-button" @click="setAllCollapsed(true)">Collapse all</button>
+                <button type="button" class="btn chain-button" @click="setAllCollapsed(false)">Expand all</button>
+            </div>
+            <section class="chain-sources" x-show="!chain.reviewing && !chain.live" aria-label="Sources">
+                <template x-for="(source, index) in form().sources" :key="index">
+                    <div class="chain-source">
+                        <small class="chain-source-number" x-text="index + 1"></small>
+                        <select
+                            :aria-label="'Source ' + (index + 1) + ' kind'"
+                            :value="source.kind"
+                            @change="setSourceKind(source, $event.target.value)"
+                        >
+                            <template x-for="entry in sourceKinds" :key="entry.kind">
+                                <option
+                                    :value="entry.kind"
+                                    :selected="entry.kind === source.kind"
+                                    x-text="entry.name"
+                                ></option>
+                            </template>
+                        </select>
+                        <div
+                            class="chain-control"
+                            :class="hot === 'source-' + index + '.level' && 'hot'"
+                            :style="'--chain-color: var(' + sourceLevel.color + ')'"
+                        >
+                            <div
+                                role="slider"
+                                tabindex="0"
+                                class="chain-knob"
+                                :aria-label="'Source ' + (index + 1) + ' level'"
+                                :aria-valuemin="sourceLevel.min"
+                                :aria-valuemax="sourceLevel.max"
+                                aria-valuenow="0"
+                                :aria-valuenow="value(source, sourceLevel) ?? sourceLevel.min"
+                                :aria-valuetext="valueText(source, sourceLevel)"
+                                @pointerdown="startDrag($event, source, 'source-' + index, sourceLevel)"
+                                @pointermove="moveDrag($event)"
+                                @pointerup="endDrag()"
+                                @pointercancel="endDrag()"
+                                @wheel.prevent="wheel($event, source, sourceLevel)"
+                                @keydown="sliderKey($event, source, 'source-' + index, sourceLevel)"
+                            >
+                                <svg
+                                    class="chain-dial"
+                                    viewBox="0 0 60 60"
+                                    aria-hidden="true"
+                                    x-html="knobSvg(source, sourceLevel)"
+                                ></svg>
+                            </div>
+                            <span class="chain-control-name" x-text="sourceLevel.name"></span>
+                            <button
+                                type="button"
+                                class="chain-value"
+                                :class="isBad('source-' + index, sourceLevel) && 'bad'"
+                                x-show="typing !== sourceSlot(index)"
+                                :aria-label="'Type a value for source ' + (index + 1) + ' level'"
+                                @click="startTyping(source, 'source-' + index, sourceLevel)"
+                                x-text="formatValue(sourceLevel, value(source, sourceLevel))"
+                            ></button>
+                            <template x-if="typing === sourceSlot(index)">
+                                <input
+                                    class="chain-type"
+                                    type="text"
+                                    inputmode="decimal"
+                                    x-init="$nextTick(() => $el.select())"
+                                    :aria-label="'Source ' + (index + 1) + ' level value'"
+                                    x-model="typed"
+                                    @keydown.enter.prevent="finishTyping(source, 'source-' + index, sourceLevel, true)"
+                                    @keydown.escape="finishTyping(source, 'source-' + index, sourceLevel, false)"
+                                    @blur="finishTyping(source, 'source-' + index, sourceLevel, true)"
+                                >
+                            </template>
+                            <span class="chain-meaning" x-text="meaning(source, sourceLevel)"></span>
+                        </div>
+                        <button
+                            type="button"
+                            class="btn chain-button"
+                            :aria-label="'Remove source ' + (index + 1)"
+                            :title="'Remove source ' + (index + 1)"
+                            @click="removeSource(index)"
+                        >
+                            Remove
+                        </button>
+                    </div>
+                </template>
+                <div class="chain-group chain-add">
+                    <button type="button" class="btn chain-button" @click="addSource()">Add source</button>
+                </div>
+            </section>
+            <div class="chain-rack" x-show="!chain.reviewing">
+                <div class="chain-cable">music in</div>
+                <template x-for="(effect, index) in form().effects" :key="index">
+                    <div>
+                        <section class="chain-module">
+                            <div class="chain-module-head">
+                                <div class="chain-module-title">
+                                    <span class="chain-module-name">
+                                        <small x-text="index + 1"></small>
+                                        <span x-text="kindOf(effect).name"></span>
+                                    </span>
+                                    <span class="chain-module-description" x-text="kindOf(effect).description"></span>
+                                </div>
+                                <span class="chain-readout" x-text="kindOf(effect).readout(effect.params)"></span>
+                                <div class="chain-module-actions">
+                                    <button
+                                        type="button"
+                                        class="chain-remove"
+                                        :aria-expanded="!isCollapsed(index)"
+                                        :aria-label="(isCollapsed(index) ? 'Expand ' : 'Collapse ') + label(effect, index)"
+                                        :title="(isCollapsed(index) ? 'Expand ' : 'Collapse ') + label(effect, index)"
+                                        @click="toggleCollapsed(index)"
+                                    >
+                                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                                            <path :d="isCollapsed(index) ? 'M6 4l4 4-4 4' : 'M4 6l4 4 4-4'" />
+                                        </svg>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="chain-remove chain-power"
+                                        :class="isOff(effect) && 'chain-power-off'"
+                                        :aria-pressed="!isOff(effect)"
+                                        :aria-label="'Power ' + label(effect, index)"
+                                        :title="isOff(effect) ? 'Switch ' + label(effect, index) + ' on' : 'Switch ' + label(effect, index) + ' off'"
+                                        @click="togglePower(effect)"
+                                    >
+                                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                                            <path d="M8 2v6M4.5 4.5a5 5 0 1 0 7 0" />
+                                        </svg>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="chain-remove"
+                                        :disabled="index === 0"
+                                        :aria-label="'Move ' + label(effect, index) + ' up'"
+                                        :title="'Move ' + label(effect, index) + ' up'"
+                                        @click="move(index, -1)"
+                                    >
+                                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                                            <path d="M4 10l4-4 4 4" />
+                                        </svg>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="chain-remove"
+                                        :disabled="index === form().effects.length - 1"
+                                        :aria-label="'Move ' + label(effect, index) + ' down'"
+                                        :title="'Move ' + label(effect, index) + ' down'"
+                                        @click="move(index, 1)"
+                                    >
+                                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                                            <path d="M4 6l4 4 4-4" />
+                                        </svg>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="chain-remove"
+                                        :aria-label="'Remove ' + label(effect, index)"
+                                        :title="'Remove ' + label(effect, index)"
+                                        @click="remove(index)"
+                                    >
+                                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                                            <path d="M4 4l8 8M12 4l-8 8" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="chain-module-body" x-show="!isCollapsed(index)">
+                                <template x-if="displays[effect.kind]">
+                                    <div class="chain-display">
+                                        <svg
+                                            class="chain-screen"
+                                            role="img"
+                                            aria-label="Effect display"
+                                            x-bind:view-box.camel="'0 0 320 ' + displays[effect.kind].height"
+                                            :aria-label="displays[effect.kind].label"
+                                            x-html="displaySvg(effect, index)"
+                                            @pointerdown="startHandleDrag($event, effect, index)"
+                                            @pointermove="moveDrag($event)"
+                                            @pointerup="endDrag()"
+                                            @pointercancel="endDrag()"
+                                        ></svg>
+                                        <span
+                                            class="chain-note"
+                                            x-show="displays[effect.kind].note(effect.params)"
+                                            x-text="displays[effect.kind].note(effect.params)"
+                                        ></span>
+                                    </div>
+                                </template>
+                                <div class="chain-controls" :class="kindOf(effect).faders && 'chain-faders'">
+                                    <template x-for="spec in controlsOf(effect)" :key="effect.kind + spec.key">
+                                        <div
+                                            class="chain-control"
+                                            :class="hot === slot(index, spec.key) && 'hot'"
+                                            :style="'--chain-color: var(' + spec.color + ')'"
+                                        >
+                                            <div
+                                                role="slider"
+                                                tabindex="0"
+                                                :class="isFader(effect, spec) ? 'chain-fader' : 'chain-knob'"
+                                                :aria-label="label(effect, index) + ' ' + spec.name"
+                                                :aria-orientation="isFader(effect, spec) ? 'vertical' : null"
+                                                :aria-valuemin="spec.min"
+                                                :aria-valuemax="spec.max"
+                                                aria-valuenow="0"
+                                                :aria-valuenow="value(effect, spec) ?? spec.min"
+                                                :aria-valuetext="valueText(effect, spec)"
+                                                @pointerdown="startDrag($event, effect, index, spec)"
+                                                @pointermove="moveDrag($event)"
+                                                @pointerup="endDrag()"
+                                                @pointercancel="endDrag()"
+                                                @wheel.prevent="wheel($event, effect, spec)"
+                                                @dblclick="resetToSaved(effect, index, spec)"
+                                                @keydown="sliderKey($event, effect, index, spec)"
+                                            >
+                                                <template x-if="!isFader(effect, spec)">
+                                                    <svg
+                                                        class="chain-dial"
+                                                        viewBox="0 0 60 60"
+                                                        aria-hidden="true"
+                                                        x-html="knobSvg(effect, spec)"
+                                                    ></svg>
+                                                </template>
+                                                <template x-if="isFader(effect, spec)">
+                                                    <div class="chain-fader-parts">
+                                                        <div
+                                                            class="chain-fader-fill"
+                                                            :style="'height: calc((100% - 12px) * ' + toPosition(spec, value(effect, spec)) + ')'"
+                                                        ></div>
+                                                        <div
+                                                            class="chain-fader-cap"
+                                                            :style="'bottom: ' + faderOffset(spec, value(effect, spec))"
+                                                        ></div>
+                                                        <template x-for="[level, label] in faderTicks" :key="label">
+                                                            <span
+                                                                class="chain-fader-tick"
+                                                                :style="'bottom: ' + faderOffset(spec, level)"
+                                                                x-text="label"
+                                                            ></span>
+                                                        </template>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                            <span
+                                                class="chain-control-name"
+                                                :title="limitText(spec)"
+                                                x-text="spec.name"
+                                            ></span>
+                                            <button
+                                                type="button"
+                                                class="chain-value"
+                                                :class="isBad(index, spec) && 'bad'"
+                                                x-show="typing !== slot(index, spec.key)"
+                                                :aria-label="'Type a value for ' + label(effect, index) + ' ' + spec.name"
+                                                @click="startTyping(effect, index, spec)"
+                                                x-text="formatValue(spec, value(effect, spec))"
+                                            ></button>
+                                            <template x-if="typing === slot(index, spec.key)">
+                                                <input
+                                                    class="chain-type"
+                                                    type="text"
+                                                    inputmode="decimal"
+                                                    x-init="$nextTick(() => $el.select())"
+                                                    :aria-label="label(effect, index) + ' ' + spec.name + ' value'"
+                                                    x-model="typed"
+                                                    @keydown.enter.prevent="finishTyping(effect, index, spec, true)"
+                                                    @keydown.escape="finishTyping(effect, index, spec, false)"
+                                                    @blur="finishTyping(effect, index, spec, true)"
+                                                >
+                                            </template>
+                                            <span class="chain-meaning" x-text="meaning(effect, spec)"></span>
+                                        </div>
+                                    </template>
+                                    <span class="chain-note" x-show="kindOf(effect).faders">
+                                        The fader shows the level in dB; 0 dB is full scale.
+                                    </span>
+                                </div>
+                            </div>
+                        </section>
+                        <div class="chain-cable" x-text="kindOf(effect).faders ? 'music + noise' : ''"></div>
+                    </div>
+                </template>
+                <div class="chain-group chain-add">
+                    <select aria-label="Effect kind" x-model="addKind">
+                        <template x-for="entry in kinds" :key="entry.kind">
+                            <option :value="entry.kind" x-text="entry.name"></option>
+                        </template>
+                    </select>
+                    <button
+                        type="button"
+                        class="btn chain-button"
+                        :disabled="!canAdd()"
+                        :title="canAdd() ? '' : 'A preset holds at most ' + maxEffects + ' effects.'"
+                        @click="add()"
+                    >
+                        Add effect
+                    </button>
+                </div>
+            </div>
+        </div>
+    </template>
+</template>

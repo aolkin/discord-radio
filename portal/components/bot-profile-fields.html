@@ -1,0 +1,32 @@
+<template id="bot-profile-fields">
+    <div class="form-group">
+        <label class="form-label" for="bot-profile-nick">Nickname</label>
+        <input
+            id="bot-profile-nick"
+            type="text"
+            class="form-input"
+            x-model="botProfileForm.nick"
+            maxlength="32"
+            placeholder="Empty uses the bot's username"
+        >
+    </div>
+    <template x-for="field in ['avatar', 'banner']" :key="field">
+        <div class="form-group">
+            <!-- biome-ignore lint/a11y/noLabelWithoutControl: labels an image and a button, not a single control -->
+            <label class="form-label" x-text="field === 'avatar' ? 'Avatar' : 'Banner'"></label>
+            <div class="track-details" x-show="!botProfileCurrent[field + '_url']">Not set for this server</div>
+            <!-- biome-ignore lint/a11y/useAltText: an alt attribute changes how a failed image renders -->
+            <img
+                :src="botProfileCurrent[field + '_url']"
+                x-show="botProfileCurrent[field + '_url']"
+                :class="field === 'avatar' ? 'bot-profile-avatar' : 'bot-profile-banner'"
+            >
+            <div class="row-center-8 mt-8">
+                <button type="button" class="btn btn-secondary" @click="pickBotProfileImage(field)">
+                    Choose Image
+                </button>
+                <span class="track-details" x-text="botProfileForm[field] || 'Unchanged'"></span>
+            </div>
+        </div>
+    </template>
+</template>

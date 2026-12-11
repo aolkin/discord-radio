@@ -1,0 +1,29 @@
+<template x-if="route.kind && route.kind !== 'files' && route.kind !== 'signal-presets' && draftReviewing">
+    <section class="card review">
+        <template x-for="group in reviewGroups(route.kind)" :key="group.key">
+            <div class="review-group">
+                <div class="review-group-head" x-show="group.title || group.status !== 'changed'">
+                    <span class="review-group-title" x-text="group.title"></span>
+                    <span
+                        class="review-badge"
+                        :class="'review-badge-' + group.status"
+                        x-show="group.status !== 'changed'"
+                        x-text="group.status === 'added' ? 'Added' : 'Removed'"
+                    ></span>
+                </div>
+                <template x-for="row in group.rows" :key="row.label">
+                    <div class="review-row">
+                        <span class="review-label" x-text="row.label"></span>
+                        <span class="review-values">
+                            <del class="review-was" x-show="row.was !== null" x-text="row.was"></del>
+                            <span class="review-arrow" aria-hidden="true" x-show="row.was !== null && row.now !== null"
+                                >→</span
+                            >
+                            <ins class="review-now" x-show="row.now !== null" x-text="row.now"></ins>
+                        </span>
+                    </div>
+                </template>
+            </div>
+        </template>
+    </section>
+</template>

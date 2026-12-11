@@ -1,0 +1,20 @@
+<div class="guild-content" x-show="route.tab === 'bot-profile'">
+    <div class="section">
+        <div class="section-title">Bot Profile</div>
+        <div
+            x-show="botProfileMessage.text"
+            :class="botProfileMessage.type === 'error' ? 'error-message' : 'success-message'"
+            x-text="botProfileMessage.text"
+        ></div>
+        <div class="loading" x-show="botProfileLoading">Loading...</div>
+        <form x-show="!botProfileLoading" @submit.prevent="saveBotProfile()">
+            <div x-include="#bot-profile-fields"></div>
+            <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="botProfileSaving"
+                x-text="botProfileSaving ? 'Saving...' : 'Save'"
+            ></button>
+        </form>
+    </div>
+</div>

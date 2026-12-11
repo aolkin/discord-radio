@@ -1,0 +1,140 @@
+<template id="file-browser-list">
+    <div
+        class="file-browser-dropzone"
+        :class="{ dragging: fileBrowser.dragging }"
+        @dragover.prevent="$event.dataTransfer.types.includes('Files') && (fileBrowser.dragging = true)"
+        @dragleave="$el.contains($event.relatedTarget) || (fileBrowser.dragging = false)"
+        @drop.prevent="dropOnFileBrowser($event)"
+    >
+        <div class="file-browser-crumbs">
+            <button
+                type="button"
+                class="btn btn-secondary"
+                :disabled="fileBrowserCrumbs().length < (fileBrowser.open ? 2 : 1)"
+                @click="browseFileBrowser(fileBrowserCrumbs().at(-2)?.prefix ?? '')"
+            >
+                &uarr; Up
+            </button>
+            <button type="button" class="btn btn-secondary" x-show="!fileBrowser.open" @click="browseFileBrowser('')">
+                Root
+            </button>
+            <template x-for="(crumb, index) in fileBrowserCrumbs()" :key="crumb.prefix">
+                <span>
+                    <span x-show="!fileBrowser.open || index > 0">/</span>
+                    <button
+                        type="button"
+                        class="btn btn-secondary"
+                        @click="browseFileBrowser(crumb.prefix)"
+                        x-text="crumb.name"
+                    ></button>
+                </span>
+            </template>
+        </div>
+
+        <div class="loading" x-show="fileBrowser.loading">Loading...</div>
+
+        <div x-show="!fileBrowser.loading">
+            <template x-for="folder in fileBrowser.folders" :key="folder">
+                <div class="file-browser-row">
+                    <button type="button" class="file-browser-folder" @click="browseFileBrowser(folder)">
+                        <span class="file-browser-icon" aria-hidden="true">📁</span>
+                        <span class="file-browser-row-name" x-text="folder.slice(fileBrowser.prefix.length)"></span>
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-primary file-browser-select"
+                        x-show="fileBrowser.open && fileBrowser.mode === 'folder'"
+                        @click="selectFileBrowserEntry(folder)"
+                    >
+                        Select
+                    </button>
+                    <button
+                        type="button"
+                        class="file-browser-delete"
+                        x-show="fileBrowserKind()"
+                        title="Delete folder"
+                        :aria-label="'Delete ' + folder"
+                        :disabled="fileBrowser.deleting"
+                        @click="deleteFileBrowserFolder(folder)"
+                    >
+                        🗑&#xFE0F;
+                    </button>
+                </div>
+            </template>
+            <template x-for="file in fileBrowser.files" :key="file.key">
+                <div class="file-browser-row">
+                    <img class="file-browser-thumbnail" x-show="file.url" :src="file.url" alt="" loading="lazy">
+                    <span class="file-browser-icon" x-show="!file.url" aria-hidden="true">🎧</span>
+                    <div
+                        :class="{ 'file-browser-pickable': fileBrowser.open && fileBrowser.mode === 'files' }"
+                        @click="fileBrowser.open && fileBrowser.mode === 'files' && toggleFileBrowserPicked(file.key)"
+                    >
+                        <div class="file-browser-row-name" x-text="file.key.slice(fileBrowser.prefix.length)"></div>
+                        <div
+                            class="file-browser-row-meta"
+                            x-text="file.key + ' · ' + formatBytes(file.size) + ' · ' + formatDate(file.last_modified)"
+                        ></div>
+                    </div>
+                    <button
+                        type="button"
+                        class="btn btn-primary file-browser-select"
+                        x-show="fileBrowser.open && fileBrowser.mode === 'file'"
+                        @click="selectFileBrowserEntry(file.key)"
+                    >
+                        Select
+                    </button>
+                    <input
+                        type="checkbox"
+                        x-show="fileBrowser.open && fileBrowser.mode === 'files'"
+                        :aria-label="'Pick ' + file.key"
+                        :checked="fileBrowser.picked.includes(file.key)"
+                        @change="toggleFileBrowserPicked(file.key)"
+                    >
+                    <button
+                        type="button"
+                        class="file-browser-delete"
+                        x-show="fileBrowserKind()"
+                        title="Delete file"
+                        :aria-label="'Delete ' + file.key"
+                        :disabled="fileBrowser.deleting"
+                        @click="deleteFileBrowserFile(file.key)"
+                    >
+                        🗑&#xFE0F;
+                    </button>
+                </div>
+            </template>
+            <div class="empty-state" x-show="fileBrowser.folders.length === 0 && fileBrowser.files.length === 0">
+                This folder is empty
+            </div>
+        </div>
+
+        <form class="file-browser-new-folder" x-show="fileBrowserKind()" @submit.prevent="createFileBrowserFolder()">
+            <input
+                type="text"
+                class="form-input"
+                placeholder="New folder name"
+                x-model="fileBrowser.newFolderName"
+                required
+                pattern="[A-Za-z0-9_\-]+"
+                title="Letters, digits, - and _ only"
+            >
+            <button type="submit" class="btn btn-secondary" :disabled="fileBrowser.creatingFolder">
+                <span x-text="fileBrowser.creatingFolder ? 'Creating...' : 'New Folder'"></span>
+            </button>
+        </form>
+
+        <!-- biome-ignore lint/a11y/noLabelWithoutControl: the file input is nested and the text comes from x-text -->
+        <label class="file-browser-drop" x-show="fileBrowserKind()">
+            <span
+                x-text="'Drop files or folders here or click to choose files (' + fileBrowserKind().hint + ')'"
+            ></span>
+            <input
+                class="hidden"
+                type="file"
+                multiple
+                :accept="fileBrowserKind().accept"
+                @change="uploadFiles($event.target.files); $event.target.value = ''"
+            >
+        </label>
+    </div>
+</template>

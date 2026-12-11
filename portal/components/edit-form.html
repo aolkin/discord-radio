@@ -1,0 +1,96 @@
+<template x-if="route.kind && route.kind !== 'files' && route.kind !== 'signal-presets'">
+    <section class="card draft-bar" x-show="!editorStatus(route.kind).loading" x-stuck>
+        <template x-for="error in changeCount(route.kind, route.name) > 0 ? draftErrors(route.kind) : []" :key="error">
+            <div class="error-message" x-text="error"></div>
+        </template>
+        <div class="draft-bar-row" x-show="saveAsName === null">
+            <span
+                class="draft-count"
+                x-show="!draftReviewing"
+                x-text="changeCount(route.kind, route.name) === 1 ? '1 unsaved change' : changeCount(route.kind, route.name) + ' unsaved changes'"
+            ></span>
+            <div x-show="draftReviewing">
+                <div class="review-title" x-text="'Review: ' + reviewTitle(route.kind)"></div>
+                <div class="hint">Nothing is saved yet.</div>
+            </div>
+            <div class="row-gap-10" x-show="!draftReviewing">
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    x-show="!editorStatus(route.kind).isNew"
+                    @click="openSaveAs(route.kind)"
+                >
+                    Save as…
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    :disabled="changeCount(route.kind, route.name) === 0"
+                    @click="discardDraft(route.kind)"
+                >
+                    Discard draft
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-primary"
+                    :disabled="changeCount(route.kind, route.name) === 0 || draftErrors(route.kind).length > 0 || isDefault(route.kind, route.name)"
+                    :title="isDefault(route.kind, route.name) ? 'Default presets cannot be overwritten. Use Save as.' : ''"
+                    @click="reviewDraft(route.kind)"
+                >
+                    Review changes
+                </button>
+            </div>
+            <div class="row-gap-10" x-show="draftReviewing" @keydown.escape="draftReviewing = false">
+                <button
+                    type="button"
+                    class="btn btn-text"
+                    x-show="!editorStatus(route.kind).isNew"
+                    @click="openSaveAs(route.kind)"
+                >
+                    Save as a copy…
+                </button>
+                <button type="button" class="btn btn-secondary" @click="draftReviewing = false">Keep editing</button>
+                <button
+                    id="draft-apply"
+                    type="button"
+                    class="btn btn-primary"
+                    :disabled="editorStatus(route.kind).saving"
+                    @click="applyDraft(route.kind)"
+                    x-text="editorStatus(route.kind).saving ? 'Applying...' : editorStatus(route.kind).isNew ? 'Create' : 'Apply changes'"
+                ></button>
+            </div>
+        </div>
+        <form
+            class="draft-bar-row draft-bar-save-as"
+            x-show="saveAsName !== null"
+            @submit.prevent="!saveAsInvalid(route.kind) && saveAs(route.kind)"
+            @keydown.escape="saveAsName = null"
+        >
+            <label class="form-label" for="save-as-name">Save as</label>
+            <input
+                id="save-as-name"
+                type="text"
+                class="form-input"
+                x-model="saveAsName"
+                :aria-invalid="saveAsName !== null && saveAsInvalid(route.kind)"
+                title="Letters, digits, - and _ only"
+            >
+            <div class="row-gap-10">
+                <button type="button" class="btn btn-secondary" @click="saveAsName = null">Cancel</button>
+                <button
+                    type="submit"
+                    class="btn btn-primary"
+                    :disabled="saveAsName === null || saveAsInvalid(route.kind) || editorStatus(route.kind).saving"
+                >
+                    Save copy
+                </button>
+            </div>
+        </form>
+        <div
+            class="hint hint-warning"
+            role="status"
+            x-show="saveAsName !== null && saveAsInvalid(route.kind)"
+            x-text="saveAsName === null ? '' : saveAsError(route.kind)"
+        ></div>
+    </section>
+</template>

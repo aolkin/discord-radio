@@ -1,0 +1,203 @@
+<div class="guild-content" x-show="route.tab === 'play'">
+    <div class="section">
+        <div class="section-title">Advance DJ State</div>
+        <form @submit.prevent="advanceDJState()">
+            <div class="form-group">
+                <label class="form-label" for="advance-playlist">Playlist (Optional)</label>
+                <select id="advance-playlist" class="form-input" x-model="djAdvancePlaylist">
+                    <option value="">Any (default)</option>
+                    <template x-if="(djConfigPlaylists[guild.dj_config] ?? []).length > 0">
+                        <optgroup label="In this config">
+                            <template x-for="playlist in djConfigPlaylists[guild.dj_config]" :key="playlist">
+                                <option :value="playlist" x-text="playlist"></option>
+                            </template>
+                        </optgroup>
+                    </template>
+                    <optgroup label="Other playlists">
+                        <template
+                            x-for="playlist in playlists.filter((name) => !(djConfigPlaylists[guild.dj_config] ?? []).includes(name))"
+                            :key="playlist"
+                        >
+                            <option :value="playlist" x-text="playlist"></option>
+                        </template>
+                    </optgroup>
+                </select>
+                <small class="hint">
+                    Leave as "Any" to advance to the next state, or pick any playlist to take the next segment from.
+                </small>
+            </div>
+            <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="djSaving"
+                x-text="djSaving ? 'Advancing...' : 'Advance State'"
+            ></button>
+        </form>
+    </div>
+
+    <div class="section">
+        <div class="section-title">Go Idle</div>
+        <form @submit.prevent="idleDJ()">
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="idle-signal-preset">Signal Preset</label>
+                    <select id="idle-signal-preset" class="form-input" x-model="idleSignalPreset">
+                        <option value="">None</option>
+                        <template x-for="preset in presets" :key="preset">
+                            <option :value="preset" x-text="preset"></option>
+                        </template>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="idle-duration">Duration (seconds)</label>
+                    <input
+                        id="idle-duration"
+                        type="number"
+                        class="form-input"
+                        x-model.number="idleDuration"
+                        min="0"
+                        step="1"
+                        placeholder="Until advanced"
+                    >
+                </div>
+            </div>
+            <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="idleSaving"
+                x-text="idleSaving ? 'Going idle...' : 'Go Idle'"
+            ></button>
+        </form>
+    </div>
+
+    <div class="section">
+        <div class="section-title">Play TTS Message</div>
+        <form @submit.prevent="playTtsMessage()">
+            <div class="form-group">
+                <label class="form-label" for="tts-message">Message</label>
+                <input
+                    id="tts-message"
+                    type="text"
+                    class="form-input"
+                    x-model="ttsMessageText"
+                    placeholder="Enter message to play..."
+                    required
+                >
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="tts-playlist">Playlist (Optional)</label>
+                <select id="tts-playlist" class="form-input" x-model="ttsMessagePlaylist">
+                    <option value="">No playlist</option>
+                    <template x-for="playlist in playlists" :key="playlist">
+                        <option :value="playlist" x-text="playlist"></option>
+                    </template>
+                </select>
+                <small class="hint"> The playlist's segment defaults set the loop count and announcements. </small>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="tts-encoding">Encoding (Optional)</label>
+                <select id="tts-encoding" class="form-input" x-model="ttsMessageEncoding">
+                    <option value="">Playlist default</option>
+                    <template x-for="encoding in ttsEncodings" :key="encoding">
+                        <option :value="encoding" x-text="encoding"></option>
+                    </template>
+                </select>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="tts-volume">Volume</label>
+                    <input
+                        id="tts-volume"
+                        type="number"
+                        class="form-input"
+                        x-model.number="ttsMessageVolume"
+                        min="0"
+                        max="2"
+                        step="0.1"
+                        placeholder="1.0"
+                    >
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="tts-loops">Loops</label>
+                    <input
+                        id="tts-loops"
+                        type="number"
+                        class="form-input"
+                        x-model.number="ttsMessageLoops"
+                        min="0"
+                        step="1"
+                        placeholder="Playlist default"
+                    >
+                </div>
+            </div>
+            <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="ttsSaving"
+                x-text="ttsSaving ? 'Playing...' : 'Play Message'"
+            ></button>
+        </form>
+    </div>
+
+    <div class="section">
+        <div class="section-title">Play Track</div>
+        <form @submit.prevent="playTrack()">
+            <div class="form-group">
+                <label class="form-label" for="play-track-file">Audio File</label>
+                <button
+                    id="play-track-file"
+                    type="button"
+                    class="form-input file-pick"
+                    :class="{ 'file-pick-empty': !playTrackFilename }"
+                    @click="pickTrackFile('playTrackFilename')"
+                >
+                    <span x-text="playTrackFilename ? trackFileLabel(playTrackFilename) : 'Choose a file...'"></span>
+                    <span aria-hidden="true">📁</span>
+                </button>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="play-track-volume">Volume</label>
+                    <input
+                        id="play-track-volume"
+                        type="number"
+                        class="form-input"
+                        x-model.number="playTrackVolume"
+                        min="0"
+                        max="2"
+                        step="0.1"
+                        placeholder="0.0-2.0"
+                    >
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="play-track-start">Start (seconds)</label>
+                    <input
+                        id="play-track-start"
+                        type="number"
+                        class="form-input"
+                        x-model.number="playTrackStart"
+                        min="0"
+                        step="0.1"
+                    >
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="play-track-duration">Duration (seconds)</label>
+                    <input
+                        id="play-track-duration"
+                        type="number"
+                        class="form-input"
+                        x-model.number="playTrackDuration"
+                        min="0"
+                        step="0.1"
+                    >
+                </div>
+            </div>
+            <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="playTrackSaving || !playTrackFilename"
+                x-text="playTrackSaving ? 'Playing...' : 'Play Track'"
+            ></button>
+        </form>
+    </div>
+</div>
