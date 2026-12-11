@@ -1,6 +1,6 @@
 <button
     type="submit"
-    class="btn btn-primary"
-    :disabled="{{saving}}"
+    class="btn {{#if cls}}{{cls}}{{else}}btn-primary{{/if}}"
+    :disabled="{{saving}}{{#if extra}} || {{{extra}}}{{/if}}"
     x-text="{{saving}} ? '{{busy}}' : '{{label}}'"
 ></button>
