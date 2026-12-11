@@ -2,8 +2,8 @@ pub mod noise;
 
 use crate::audio::dsp::{Configurable, EmptyParams, FrameProcessor};
 use crate::audio::frame::Frame;
-use crate::audio::frame_counter::FrameCounter;
 use crate::audio::helpers::perceptual_level_to_amplitude;
+use crate::audio::presets::SignalParameters;
 use noise::{
     BrownNoiseState as BrownNoise, PinkNoiseState as PinkNoise, WhiteNoiseState as WhiteNoise,
 };
@@ -56,9 +56,9 @@ pub struct SignalSourceStage {
 impl Configurable for SignalSourceStage {
     type Params = SourceEntry;
 
-    fn new(entry: &SourceEntry, clock: &FrameCounter) -> Self {
+    fn new(entry: &SourceEntry) -> Self {
         Self {
-            source: AnySource::new(&entry.params, clock),
+            source: AnySource::new(&entry.params),
             amplitude: perceptual_level_to_amplitude(entry.level),
         }
     }
@@ -75,6 +75,12 @@ impl FrameProcessor<()> for SignalSourceStage {
             return Frame::default();
         }
         self.source.process_frame(()) * self.amplitude
+    }
+}
+
+impl From<&SignalParameters> for Vec<SignalSourceStage> {
+    fn from(value: &SignalParameters) -> Self {
+        value.sources.iter().map(SignalSourceStage::new).collect()
     }
 }
 

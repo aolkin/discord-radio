@@ -1,7 +1,6 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::frame::Frame;
-use crate::audio::frame_counter::FrameCounter;
 use rand::{RngExt, rngs::SmallRng};
 use serde::{Deserialize, Serialize};
 
@@ -56,7 +55,7 @@ impl Dropout {
 impl Configurable for Dropout {
     type Params = DropoutParams;
 
-    fn new(params: &DropoutParams, _: &FrameCounter) -> Self {
+    fn new(params: &DropoutParams) -> Self {
         Self {
             params: *params,
             frames_until_next_check: 0,

@@ -1,12 +1,12 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::opus_encoder::OpusOutput;
+use crate::audio::dsp::FrameProcessor;
 use crate::audio::dsp::chain::SignalProcessorStage;
 use crate::audio::dsp::sources::SignalSourceStage;
-use crate::audio::dsp::{FrameProcessor, stages};
 use crate::audio::frame::Frame;
 use crate::audio::frame_counter::FrameCounter;
 use crate::audio::presets::{SignalEdit, SignalParameters};
-use crate::audio::ramp::{EDIT_RAMP_FRAMES, Ramp};
+use crate::audio::ramp::Ramp;
 use crate::audio::sources::AudioSource;
 use crate::audio::sources::track::{Track, TrackCommand, TrackHandle};
 use crate::logging::LogThrottle;
@@ -16,12 +16,12 @@ use tokio::sync::{RwLock, mpsc};
 
 pub const FRAME_SIZE: usize = 960; // 20ms at 48kHz
 
+const LIVE_EDIT_FADE_MS: f32 = 50.0;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
 
 #[derive(Clone)]
 pub struct LiveEditor {
     edits: mpsc::UnboundedSender<Vec<SignalEdit>>,
-    clock: FrameCounter,
 }
 
 impl LiveEditor {
@@ -35,7 +35,7 @@ impl LiveEditor {
             return Ok(edited);
         }
         for edit in &mut edits {
-            edit.prepare(&self.clock);
+            edit.prepare();
         }
         self.edits
             .send(edits)
@@ -70,15 +70,22 @@ pub struct AudioProcessor {
 
 impl AudioProcessor {
     pub fn new(initial_preset: SignalParameters) -> Self {
+        let dsp_chain = (&initial_preset).into();
         let clock = FrameCounter::new();
         let (edit_sender, edits) = mpsc::unbounded_channel();
 
         Self {
             tracks: Vec::new(),
-            dsp_chain: stages(&initial_preset.effects, &clock),
-            sources: stages(&initial_preset.sources, &clock),
+            dsp_chain,
+            sources: (&initial_preset).into(),
             outgoing: Vec::new(),
-            live_ramp: Ramp::steady(1.0, &clock),
+            live_ramp: Ramp {
+                from: 1.0,
+                to: 1.0,
+                start: 0,
+                end: 0,
+                clock: clock.clone(),
+            },
             edits,
             edit_sender,
             clock,
@@ -105,27 +112,43 @@ impl AudioProcessor {
         &mut self,
         chain: Vec<SignalProcessorStage>,
         sources: Vec<SignalSourceStage>,
-        fade_frames: u64,
+        duration_ms: f32,
     ) {
+        let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u64).max(1);
+        let start = self.clock.get();
         for outgoing in &mut self.outgoing {
-            outgoing.ramp.retarget(0.0, fade_frames);
+            outgoing.ramp = Ramp {
+                from: outgoing.ramp.current_value(),
+                to: 0.0,
+                start,
+                end: start + fade_frames,
+                clock: self.clock.clone(),
+            };
         }
-        let mut ramp = self.live_ramp.clone();
-        ramp.retarget(0.0, fade_frames);
+        let previous = std::mem::replace(&mut self.dsp_chain, chain);
+        let previous_sources = std::mem::replace(&mut self.sources, sources);
         self.outgoing.push(OutgoingChain {
-            chain: std::mem::replace(&mut self.dsp_chain, chain),
-            sources: std::mem::replace(&mut self.sources, sources),
-            ramp,
+            chain: previous,
+            sources: previous_sources,
+            ramp: Ramp {
+                from: self.live_ramp.current_value(),
+                to: 0.0,
+                start,
+                end: start + fade_frames,
+                clock: self.clock.clone(),
+            },
         });
-        self.live_ramp = Ramp::steady(0.0, &self.clock);
-        self.live_ramp.retarget(1.0, fade_frames);
+        self.live_ramp = Ramp {
+            from: 0.0,
+            to: 1.0,
+            start,
+            end: start + fade_frames,
+            clock: self.clock.clone(),
+        };
     }
 
     pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration_ms: f32) {
-        let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u64).max(1);
-        let chain = stages(&to_preset.effects, &self.clock);
-        let sources = stages(&to_preset.sources, &self.clock);
-        self.crossfade(chain, sources, fade_frames);
+        self.crossfade((&to_preset).into(), (&to_preset).into(), duration_ms);
         self.current_preset = to_preset;
         self.edited = false;
     }
@@ -141,7 +164,6 @@ impl AudioProcessor {
     pub fn live_editor(&self) -> LiveEditor {
         LiveEditor {
             edits: self.edit_sender.clone(),
-            clock: self.clock.clone(),
         }
     }
 
@@ -165,7 +187,7 @@ impl AudioProcessor {
             }
         }
         if let Some(chain) = restructured {
-            self.crossfade(chain, self.sources.clone(), EDIT_RAMP_FRAMES);
+            self.crossfade(chain, self.sources.clone(), LIVE_EDIT_FADE_MS);
         }
         self.current_preset = preset;
         self.edited = true;
@@ -176,12 +198,12 @@ impl AudioProcessor {
     }
 
     fn mix_frame(&mut self, input: Frame) -> Frame {
-        self.clock.advance();
         let live = self.dsp_chain.process_frame(input);
         if self.outgoing.is_empty() {
             return live;
         }
 
+        self.clock.advance();
         let mut mixed = live * self.live_ramp.current_value();
         for outgoing in &mut self.outgoing {
             mixed += outgoing.chain.process_frame(input) * outgoing.ramp.current_value();

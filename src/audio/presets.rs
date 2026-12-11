@@ -2,7 +2,6 @@ use crate::audio::dsp::Configurable;
 use crate::audio::dsp::chain::SignalProcessorStage;
 use crate::audio::dsp::effects::EffectEntry;
 use crate::audio::dsp::sources::SourceEntry;
-use crate::audio::frame_counter::FrameCounter;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, garde_error};
 use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
@@ -78,9 +77,9 @@ impl<S: Configurable<Params: ListEntry>> ListEdit<S> {
         Ok(())
     }
 
-    fn prepare(&mut self, clock: &FrameCounter) {
+    fn prepare(&mut self) {
         if let EditOp::Add(entry) | EditOp::Replace(entry) = &self.op {
-            self.stage = Some(S::new(entry, clock));
+            self.stage = Some(S::new(entry));
         }
     }
 
@@ -115,9 +114,9 @@ impl SignalEdit {
         }
     }
 
-    pub fn prepare(&mut self, clock: &FrameCounter) {
+    pub fn prepare(&mut self) {
         match self {
-            Self::Effects(edit) => edit.prepare(clock),
+            Self::Effects(edit) => edit.prepare(),
         }
     }
 }
