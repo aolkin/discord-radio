@@ -18,32 +18,14 @@
     <div class="loading" x-show="playlistEditorLoading">Loading...</div>
     <form x-show="!playlistEditorLoading && !draftReviewing" @submit.prevent="reviewDraft('playlists')">
         <button type="submit" hidden></button>
-        <datalist id="playlist-editor-preset-options">
-            <template x-for="preset in presets" :key="preset">
-                <option :value="preset"></option>
-            </template>
-        </datalist>
-        <div class="modal-section">
-            <div class="form-group">
-                <label class="form-label" for="playlist-editor-name">Name</label>
-                <input
-                    id="playlist-editor-name"
-                    type="text"
-                    class="form-input"
-                    x-model="playlistForm.name"
-                    :readonly="!playlistEditorIsNew"
-                    :aria-invalid="changeCount('playlists', route.name) > 0 && nameInvalid('playlists')"
-                    required
-                    pattern="[A-Za-z0-9_\-]+"
-                    title="Letters, digits, - and _ only"
-                >
-                <div
-                    class="hint"
-                    x-show="playlistEditorIsNew && playlistCreateFor !== null"
-                    x-text="'Applying adds this playlist to ' + (playlistCreateFor === newItem ? 'the new DJ config' : 'DJ config ' + playlistCreateFor) + '.'"
-                ></div>
-            </div>
-        </div>
+        {{> preset-datalist id="playlist-editor-preset-options"}} {{#> name-field id="playlist-editor-name"
+        form="playlistForm" isNew="playlistEditorIsNew" kind="playlists"}}
+        <div
+            class="hint"
+            x-show="playlistEditorIsNew && playlistCreateFor !== null"
+            x-text="'Applying adds this playlist to ' + (playlistCreateFor === newItem ? 'the new DJ config' : 'DJ config ' + playlistCreateFor) + '.'"
+        ></div>
+        {{/name-field}}
 
         <div class="modal-section">
             <div class="playlist-toolbar" x-show="playlistForm.entries.length > 0">
@@ -288,53 +270,8 @@
                                 <td colspan="5">
                                     <div class="form-row">
                                         <template x-for="field in playlistColumn(entry, 'expansion')" :key="field.key">
-                                            <div class="form-group">
-                                                <label class="form-label">
-                                                    <span x-text="field.label"></span>
-                                                    <template x-if="field.type === 'number'">
-                                                        <input
-                                                            type="number"
-                                                            class="form-input"
-                                                            x-model.number="entry[field.key]"
-                                                            :step="field.step"
-                                                            :min="field.min"
-                                                            :max="field.max"
-                                                            :aria-invalid="fieldInvalid(field, entry[field.key])"
-                                                            placeholder="Optional"
-                                                        >
-                                                    </template>
-                                                    <template x-if="field.type === 'text'">
-                                                        <input
-                                                            type="text"
-                                                            class="form-input"
-                                                            x-model="entry[field.key]"
-                                                            placeholder="Optional"
-                                                        >
-                                                    </template>
-                                                    <template x-if="field.type === 'select'">
-                                                        <select class="form-input" x-model="entry[field.key]">
-                                                            <template x-if="field.optional">
-                                                                <option value="">Default</option>
-                                                            </template>
-                                                            <template x-for="option in field.options" :key="option">
-                                                                <option :value="option" x-text="option"></option>
-                                                            </template>
-                                                        </select>
-                                                    </template>
-                                                    <template x-if="field.type === 'bool'">
-                                                        <select class="form-input" x-model="entry[field.key]">
-                                                            <option value="">Default</option>
-                                                            <option value="true">Yes</option>
-                                                            <option value="false">No</option>
-                                                        </select>
-                                                    </template>
-                                                </label>
-                                                <span
-                                                    class="field-was"
-                                                    x-show="isChanged('playlists', ['entries', index, field.key])"
-                                                    x-text="'was ' + wasValue('playlists', ['entries', index, field.key])"
-                                                ></span>
-                                            </div>
+                                            {{> field-input row="entry" path="['entries', index, field.key]"
+                                            kind="playlists" list="playlist-editor-preset-options"}}
                                         </template>
                                     </div>
                                 </td>
@@ -496,98 +433,8 @@
                 ></span>
                 <span class="disclosure-error" x-show="blocksInvalid(playlistDefaultBlocks())"> Needs a fix </span>
             </summary>
-            <template x-for="(block, blockIndex) in playlistDefaultBlocks()" :key="blockIndex">
-                <div class="disclosure-block">
-                    <div class="form-label" x-show="block.label" x-text="block.label"></div>
-                    <div class="form-row">
-                        <template x-for="field in block.fields" :key="field.key">
-                            <div class="form-group">
-                                <label class="form-label">
-                                    <span x-text="field.label"></span>
-                                    <template x-if="field.type === 'number'">
-                                        <input
-                                            type="number"
-                                            class="form-input"
-                                            x-model.number="block.row[field.key]"
-                                            :step="field.step"
-                                            :min="field.min"
-                                            :max="field.max"
-                                            :required="!field.optional"
-                                            :aria-invalid="fieldInvalid(field, block.row[field.key])"
-                                            :placeholder="field.optional ? 'Optional' : ''"
-                                        >
-                                    </template>
-                                    <template x-if="field.type === 'text'">
-                                        <input
-                                            type="text"
-                                            class="form-input"
-                                            x-model="block.row[field.key]"
-                                            :list="field.preset ? 'playlist-editor-preset-options' : null"
-                                            :required="!field.optional"
-                                            :aria-invalid="fieldInvalid(field, block.row[field.key])"
-                                            :placeholder="field.optional ? 'Optional' : ''"
-                                        >
-                                    </template>
-                                    <template x-if="field.type === 'select'">
-                                        <select class="form-input" x-model="block.row[field.key]">
-                                            <template x-if="field.optional">
-                                                <option value="">Default</option>
-                                            </template>
-                                            <template x-for="option in field.options" :key="option">
-                                                <option :value="option" x-text="option"></option>
-                                            </template>
-                                        </select>
-                                    </template>
-                                    <template x-if="field.type === 'bool'">
-                                        <select class="form-input" x-model="block.row[field.key]">
-                                            <option value="">Default</option>
-                                            <option value="true">Yes</option>
-                                            <option value="false">No</option>
-                                        </select>
-                                    </template>
-                                </label>
-                                <span
-                                    class="field-was"
-                                    x-show="isChanged('playlists', block.path.concat(field.key))"
-                                    x-text="'was ' + wasValue('playlists', block.path.concat(field.key))"
-                                ></span>
-                                <template x-if="field.type === 'strings'">
-                                    <div>
-                                        <template x-for="(value, valueIndex) in block.row[field.key]" :key="valueIndex">
-                                            <div class="row-center-8 mt-8">
-                                                <input
-                                                    type="text"
-                                                    class="form-input"
-                                                    :aria-label="field.label"
-                                                    x-model="block.row[field.key][valueIndex]"
-                                                    :aria-invalid="block.row[field.key][valueIndex] === ''"
-                                                    required
-                                                >
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-icon"
-                                                    aria-label="Remove"
-                                                    title="Remove"
-                                                    @click="block.row[field.key].splice(valueIndex, 1)"
-                                                >
-                                                    ×
-                                                </button>
-                                            </div>
-                                        </template>
-                                        <button
-                                            type="button"
-                                            class="btn btn-text btn-sm"
-                                            @click="block.row[field.key].push('')"
-                                        >
-                                            + Add
-                                        </button>
-                                    </div>
-                                </template>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-            </template>
+            {{> defaults-blocks blocks="playlistDefaultBlocks()" kind="playlists" list="playlist-editor-preset-options"
+            class="disclosure-block"}}
             <button
                 type="button"
                 class="btn btn-text btn-sm"
