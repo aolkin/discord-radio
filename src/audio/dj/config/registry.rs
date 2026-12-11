@@ -18,6 +18,7 @@ pub struct DJConfigRegistry {
     pub playlists: JsonRegistry<Playlist>,
     pub schedules: JsonRegistry<Schedule>,
     loaded: Mutex<HashMap<String, watch::Sender<Arc<LoadedConfig>>>>,
+    loaded_schedules: Mutex<HashMap<String, watch::Sender<Arc<Schedule>>>>,
 }
 
 impl DJConfigRegistry {
@@ -32,6 +33,7 @@ impl DJConfigRegistry {
             playlists: JsonRegistry::from_storage(playlists_path, file_resolver.clone()).await,
             schedules: JsonRegistry::from_storage(schedules_path, file_resolver).await,
             loaded: Mutex::default(),
+            loaded_schedules: Mutex::default(),
         }));
         for name in registry.configs.list() {
             registry.publish(&name);
@@ -52,20 +54,56 @@ impl DJConfigRegistry {
             .subscribe())
     }
 
+    pub fn subscribe_schedule(&self, name: &str) -> anyhow::Result<watch::Receiver<Arc<Schedule>>> {
+        let mut loaded = self.loaded_schedules.lock().unwrap();
+        if let Some(sender) = loaded.get(name) {
+            return Ok(sender.subscribe());
+        }
+        let schedule = self.schedules.require(name)?;
+        Ok(loaded
+            .entry(name.to_string())
+            .or_insert_with(|| watch::channel(schedule).0)
+            .subscribe())
+    }
+
+    fn publish_schedule(&self, name: &str) {
+        let Some(schedule) = self.schedules.get(name) else {
+            return;
+        };
+        match self
+            .loaded_schedules
+            .lock()
+            .unwrap()
+            .entry(name.to_string())
+        {
+            Entry::Occupied(sender) => {
+                sender.get().send_replace(schedule);
+            }
+            Entry::Vacant(slot) => {
+                slot.insert(watch::channel(schedule).0);
+            }
+        }
+    }
+
     fn spawn_publisher(&'static self) {
         let mut configs = self.configs.subscribe();
         let mut playlists = self.playlists.subscribe();
+        let mut schedules = self.schedules.subscribe();
         tokio::spawn(async move {
             loop {
                 let changed = tokio::select! {
                     name = configs.recv() => name.map(|name| self.publish(&name)),
                     name = playlists.recv() => name.map(|name| self.publish_playlist(&name)),
+                    name = schedules.recv() => name.map(|name| self.publish_schedule(&name)),
                 };
                 match changed {
                     Ok(()) => {}
                     Err(RecvError::Lagged(_)) => {
                         for name in self.configs.list() {
                             self.publish(&name);
+                        }
+                        for name in self.schedules.list() {
+                            self.publish_schedule(&name);
                         }
                     }
                     Err(RecvError::Closed) => return,

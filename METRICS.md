@@ -27,6 +27,9 @@ If these environment variables are not set, the bot will run normally without me
 - **dj_state_transitions** (counter): Number of DJ state transitions
   - Labels: `guild_id`, `from_state`, `to_state`
   
+- **dj_schedule_events** (counter): Number of schedule triggers the DJ ran
+  - Labels: `guild_id`, `schedule`
+
 - **dj_state_duration** (histogram): Time spent in each DJ state (in seconds)
   - Labels: `guild_id`, `state`, and `signal_preset` (only when the state has a signal preset)
   - Recorded states: `track`, `tts_message`, `noise`
