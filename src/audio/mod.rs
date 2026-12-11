@@ -7,6 +7,7 @@ pub mod frame;
 pub mod frame_counter;
 pub mod helpers;
 pub mod multitrack;
+pub mod preset_owner;
 pub mod presets;
 pub mod processor;
 pub mod ramp;
