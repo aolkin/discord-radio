@@ -233,7 +233,7 @@ pub fn init_metrics(
             Resource::builder()
                 .with_attributes([
                     KeyValue::new("service.name", "radio-bot"),
-                    KeyValue::new("service.version", env!("BUILD_RUN_NUMBER")),
+                    KeyValue::new("service.version", env!("BUILD_VERSION")),
                 ])
                 .build(),
         )

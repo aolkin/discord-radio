@@ -2,11 +2,11 @@ use std::env;
 use std::path::PathBuf;
 
 fn main() {
-    let run_number = env::var("GITHUB_RUN_NUMBER").unwrap_or_else(|_| "dev".to_string());
+    let version = env::var("BUILD_VERSION").unwrap_or_else(|_| "dev".to_string());
     let commit_hash = env::var("GITHUB_SHA").unwrap_or_else(|_| "unknown".to_string());
-    println!("cargo:rustc-env=BUILD_RUN_NUMBER={run_number}");
+    println!("cargo:rustc-env=BUILD_VERSION={version}");
     println!("cargo:rustc-env=BUILD_COMMIT_HASH={commit_hash}");
-    println!("cargo:rerun-if-env-changed=GITHUB_RUN_NUMBER");
+    println!("cargo:rerun-if-env-changed=BUILD_VERSION");
     println!("cargo:rerun-if-env-changed=GITHUB_SHA");
     println!("cargo:rerun-if-env-changed=PROFILE");
     println!("cargo:rerun-if-changed=portal/dist");

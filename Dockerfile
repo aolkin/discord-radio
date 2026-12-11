@@ -21,7 +21,7 @@ RUN mkdir -p src crates/field-trait/src \
     && echo 'fn main() {}' > build.rs \
     && touch crates/field-trait/src/lib.rs \
     && cargo build --release --locked
-ARG GITHUB_RUN_NUMBER=dev
+ARG BUILD_VERSION=dev
 ARG GITHUB_SHA=unknown
 COPY build.rs build.rs
 COPY src src

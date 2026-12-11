@@ -150,7 +150,7 @@ impl BotSnapshot {
 
         BotSnapshot {
             guilds,
-            version: env!("BUILD_RUN_NUMBER").to_string(),
+            version: env!("BUILD_VERSION").to_string(),
             commit_hash: env!("BUILD_COMMIT_HASH").to_string(),
             current_activity,
         }
