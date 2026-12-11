@@ -236,14 +236,19 @@ async fn main() -> anyhow::Result<()> {
         DJConfigRegistry::from_storage(dj_configs_path, playlists_path, file_resolver.clone())
             .await;
 
+    let default_scheme = if file_resolver.bucket().is_ok() {
+        "s3://"
+    } else {
+        ""
+    };
     let tts_audio_folders = [
-        (TtsEncoding::Hex, "HEX_AUDIO_FOLDER", "s3://tts/hex/"),
-        (TtsEncoding::Morse, "MORSE_AUDIO_FOLDER", "s3://tts/morse/"),
+        (TtsEncoding::Hex, "HEX_AUDIO_FOLDER", "hex"),
+        (TtsEncoding::Morse, "MORSE_AUDIO_FOLDER", "morse"),
     ]
     .into_iter()
-    .map(|(encoding, variable, default)| {
+    .map(|(encoding, variable, name)| {
         let folder = bucket::with_trailing_slash(
-            &std::env::var(variable).unwrap_or_else(|_| default.to_string()),
+            &std::env::var(variable).unwrap_or_else(|_| format!("{default_scheme}tts/{name}/")),
         );
         tracing::info!("Using {} audio folder: {}", encoding, folder);
         (encoding, folder)
