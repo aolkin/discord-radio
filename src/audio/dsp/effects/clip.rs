@@ -1,5 +1,7 @@
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::frame::Frame;
+use crate::audio::frame_counter::FrameCounter;
+use crate::audio::ramp::{EDIT_RAMP_FRAMES, Ramp};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
@@ -12,24 +14,31 @@ pub struct ClipParams {
 
 #[derive(Clone)]
 pub struct Clip {
-    params: ClipParams,
+    pregain: Ramp,
+    threshold: Ramp,
 }
 
 impl Configurable for Clip {
     type Params = ClipParams;
 
-    fn new(params: &ClipParams) -> Self {
-        Self { params: *params }
+    fn new(params: &ClipParams, clock: &FrameCounter) -> Self {
+        Self {
+            pregain: Ramp::steady(params.pregain, clock),
+            threshold: Ramp::steady(params.threshold, clock),
+        }
     }
 
     fn update(&mut self, params: &ClipParams) {
-        self.params = *params;
+        self.pregain.retarget(params.pregain, EDIT_RAMP_FRAMES);
+        self.threshold.retarget(params.threshold, EDIT_RAMP_FRAMES);
     }
 }
 
 impl FrameProcessor for Clip {
     fn process_frame(&mut self, frame: Frame) -> Frame {
-        frame.map_samples(|sample| soft_clip(sample * self.params.pregain, self.params.threshold))
+        let pregain = self.pregain.current_value();
+        let threshold = self.threshold.current_value();
+        frame.map_samples(|sample| soft_clip(sample * pregain, threshold))
     }
 }
 

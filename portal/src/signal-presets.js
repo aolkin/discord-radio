@@ -61,7 +61,7 @@ export function signalPresets() {
                 return;
             }
             const before = this.liveSent ?? guild.signal_preset.parameters.effects ?? [];
-            const edits = liveEdits(before, effects);
+            const edits = liveEdits('effects', before, effects);
             const delivered = edits.length === 0 || this.sendLiveEdits(guild.guild_id, edits);
             this.liveSent = delivered ? clone(effects) : before;
         },

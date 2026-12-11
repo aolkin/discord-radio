@@ -36,9 +36,9 @@ macro_rules! kinds {
         }
 
         impl $any {
-            pub fn new(params: &$params) -> Self {
+            pub fn new(params: &$params, clock: &crate::audio::frame_counter::FrameCounter) -> Self {
                 match params {
-                    $($params::$kind(params) => Self::$kind($kind::new(params)),)*
+                    $($params::$kind(params) => Self::$kind($kind::new(params, clock)),)*
                 }
             }
 

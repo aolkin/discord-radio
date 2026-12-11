@@ -101,76 +101,76 @@ fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
 #[test]
 fn live_edits_apply_as_one_transaction() {
     let base = preset(vec![entry(crush(8)), entry(lowpass(4000.0))]);
-    let edits = |json: serde_json::Value| -> anyhow::Result<Vec<EffectEdit>> {
+    let edits = |json: serde_json::Value| -> anyhow::Result<Vec<SignalEdit>> {
         Ok(serde_json::from_value(json)?)
     };
-    let (edited, change) = base
+    let edited = base
         .updated(
-            edits(serde_json::json!([
-                { "op": "add", "index": 1, "kind": "highpass", "params": { "frequency": 200.0 } },
-                { "op": "set_params", "index": 0, "kind": "bitcrush", "params": { "bits": 4 } },
-                { "op": "remove", "index": 0 },
-                { "op": "add", "index": 2, "kind": "bitcrush", "params": { "bits": 4 } },
-                { "op": "remove", "index": 1 },
+            &edits(serde_json::json!([
+                { "target": "effects", "op": "add", "index": 1, "entry": { "kind": "highpass", "params": { "frequency": 200.0 } } },
+                { "target": "effects", "op": "set", "index": 0, "entry": { "kind": "bitcrush", "params": { "bits": 4 } } },
+                { "target": "effects", "op": "remove", "index": 0 },
+                { "target": "effects", "op": "add", "index": 2, "entry": { "kind": "bitcrush", "params": { "bits": 4 } } },
+                { "target": "effects", "op": "remove", "index": 1 },
             ]))
             .unwrap(),
         )
         .unwrap();
-    assert_eq!(change, PresetChange::Structure);
     assert_eq!(
         edited.effects,
         vec![entry(highpass(200.0)), entry(crush(4))]
     );
-    let (_, change) = edited
+    let mixed = edited
         .updated(
-            edits(serde_json::json!([
-                { "op": "set_params", "index": 1, "mix": 0.5, "kind": "bitcrush", "params": { "bits": 2 } },
+            &edits(serde_json::json!([
+                { "target": "effects", "op": "set", "index": 1, "entry": { "mix": 0.5, "kind": "bitcrush", "params": { "bits": 2 } } },
             ]))
             .unwrap(),
         )
         .unwrap();
-    let mixed = EffectEntry {
-        mix: 0.5,
-        ..entry(crush(2))
-    };
-    assert_eq!(change, PresetChange::Params(vec![(1, mixed)]));
+    assert_eq!(
+        mixed.effects[1],
+        EffectEntry {
+            mix: 0.5,
+            ..entry(crush(2))
+        }
+    );
     let too_loud = base
         .updated(
-            edits(serde_json::json!([
-                { "op": "set_params", "index": 0, "kind": "bitcrush", "params": { "bits": 20 } },
+            &edits(serde_json::json!([
+                { "target": "effects", "op": "set", "index": 0, "entry": { "kind": "bitcrush", "params": { "bits": 20 } } },
             ]))
             .unwrap(),
         )
         .unwrap_err();
     assert!(format!("{too_loud:#}").contains("effects[0].params.bits"));
-    let (loaded, change) = base
+    let loaded = base
         .updated(
-            edits(serde_json::json!([
-                { "op": "replace", "index": 0, "kind": "highpass", "params": { "frequency": 200.0 } },
-                { "op": "remove", "index": 1 },
-                { "op": "remove", "index": 1 },
+            &edits(serde_json::json!([
+                { "target": "effects", "op": "replace", "index": 0, "entry": { "kind": "highpass", "params": { "frequency": 200.0 } } },
+                { "target": "effects", "op": "remove", "index": 1 },
             ]))
             .unwrap(),
         )
         .unwrap();
-    assert_eq!(change, PresetChange::Structure);
     assert_eq!(loaded.effects, vec![entry(highpass(200.0))]);
     let second_fails = base
         .updated(
-            edits(serde_json::json!([
-                { "op": "remove", "index": 0 },
-                { "op": "replace", "index": 2, "kind": "highpass", "params": { "frequency": 200.0 } },
+            &edits(serde_json::json!([
+                { "target": "effects", "op": "remove", "index": 0 },
+                { "target": "effects", "op": "replace", "index": 1, "entry": { "kind": "highpass", "params": { "frequency": 200.0 } } },
             ]))
             .unwrap(),
         )
         .unwrap_err();
     assert!(format!("{second_fails:#}").contains("edit 1"));
     for json in [
-        serde_json::json!([{ "op": "add", "index": 3, "kind": "highpass", "params": { "frequency": 200.0 } }]),
-        serde_json::json!([{ "op": "set_params", "index": 0, "kind": "bitcrush", "params": {} }]),
-        serde_json::json!([{ "op": "set_params", "index": 0, "kind": "highpass", "params": { "frequency": 200.0 } }]),
-        serde_json::json!([{ "op": "set_params", "index": 2, "kind": "lowpass", "params": { "frequency": 2000.0 } }]),
+        serde_json::json!([{ "target": "effects", "op": "add", "index": 3, "entry": { "kind": "highpass", "params": { "frequency": 200.0 } } }]),
+        serde_json::json!([{ "target": "effects", "op": "set", "index": 0, "entry": { "kind": "bitcrush", "params": {} } }]),
+        serde_json::json!([{ "target": "effects", "op": "set", "index": 0, "entry": { "kind": "highpass", "params": { "frequency": 200.0 } } }]),
+        serde_json::json!([{ "target": "effects", "op": "set", "index": 2, "entry": { "kind": "lowpass", "params": { "frequency": 2000.0 } } }]),
+        serde_json::json!([{ "target": "effects", "op": "remove", "index": 2 }]),
     ] {
-        assert!(edits(json).and_then(|edits| base.updated(edits)).is_err());
+        assert!(edits(json).and_then(|edits| base.updated(&edits)).is_err());
     }
 }

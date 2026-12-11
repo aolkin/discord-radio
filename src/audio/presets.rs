@@ -1,5 +1,8 @@
+use crate::audio::dsp::Configurable;
+use crate::audio::dsp::chain::SignalProcessorStage;
 use crate::audio::dsp::effects::EffectEntry;
 use crate::audio::dsp::sources::SourceEntry;
+use crate::audio::frame_counter::FrameCounter;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, garde_error};
 use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
@@ -17,87 +20,117 @@ pub struct SignalParameters {
     pub effects: Vec<EffectEntry>,
 }
 
-#[derive(Debug, Deserialize)]
-pub struct EffectEdit {
-    index: usize,
-    #[serde(flatten)]
-    op: EffectOp,
+pub trait ListEntry: Clone {
+    fn same_kind(&self, other: &Self) -> bool;
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(tag = "op", rename_all = "snake_case")]
-enum EffectOp {
-    Add(EffectEntry),
-    SetParams(EffectEntry),
-    Replace(EffectEntry),
+impl ListEntry for EffectEntry {
+    fn same_kind(&self, other: &Self) -> bool {
+        discriminant(&self.params) == discriminant(&other.params)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "op", content = "entry", rename_all = "snake_case")]
+pub enum EditOp<T> {
+    Add(T),
+    Set(T),
+    Replace(T),
     Remove,
 }
 
-impl EffectEdit {
-    fn apply(self, effects: &mut Vec<EffectEntry>) -> anyhow::Result<()> {
+#[derive(Deserialize)]
+#[serde(bound(deserialize = "S::Params: Deserialize<'de>"))]
+pub struct ListEdit<S: Configurable> {
+    index: usize,
+    #[serde(flatten)]
+    op: EditOp<S::Params>,
+    #[serde(skip)]
+    stage: Option<S>,
+}
+
+impl<S: Configurable<Params: ListEntry>> ListEdit<S> {
+    fn apply(&self, entries: &mut Vec<S::Params>) -> anyhow::Result<()> {
         let index = self.index;
-        match self.op {
-            EffectOp::Add(effect) => {
-                if index > effects.len() {
-                    bail!("index {index} is past the end of the effects list");
+        match &self.op {
+            EditOp::Add(entry) => {
+                if index > entries.len() {
+                    bail!("index {index} is past the end of the list");
                 }
-                effects.insert(index, effect);
+                entries.insert(index, entry.clone());
             }
-            EffectOp::SetParams(effect) => {
-                let Some(current) = effects.get_mut(index) else {
-                    bail!("no effect at index {index}");
+            EditOp::Set(entry) | EditOp::Replace(entry) => {
+                let Some(current) = entries.get_mut(index) else {
+                    bail!("no entry at index {index}");
                 };
-                if discriminant(&current.params) != discriminant(&effect.params) {
-                    bail!("effect {index} is a different kind");
+                if matches!(self.op, EditOp::Set(_)) && !current.same_kind(entry) {
+                    bail!("entry {index} is a different kind");
                 }
-                *current = effect;
+                *current = entry.clone();
             }
-            EffectOp::Replace(effect) => {
-                if index > effects.len() {
-                    bail!("index {index} is past the end of the effects list");
+            EditOp::Remove => {
+                if index >= entries.len() {
+                    bail!("no entry at index {index}");
                 }
-                if index == effects.len() {
-                    effects.push(effect);
-                } else {
-                    effects[index] = effect;
-                }
-            }
-            EffectOp::Remove => {
-                if index < effects.len() {
-                    effects.remove(index);
-                }
+                entries.remove(index);
             }
         }
         Ok(())
     }
+
+    fn prepare(&mut self, clock: &FrameCounter) {
+        if let EditOp::Add(entry) | EditOp::Replace(entry) = &self.op {
+            self.stage = Some(S::new(entry, clock));
+        }
+    }
+
+    pub fn changes_structure(&self) -> bool {
+        !matches!(self.op, EditOp::Set(_))
+    }
+
+    pub fn apply_to(self, stages: &mut Vec<S>) {
+        let index = self.index;
+        match (self.op, self.stage) {
+            (EditOp::Set(entry), _) => stages[index].update(&entry),
+            (EditOp::Remove, _) => drop(stages.remove(index)),
+            (EditOp::Add(_), Some(stage)) => stages.insert(index, stage),
+            (EditOp::Replace(_), Some(stage)) => stages[index] = stage,
+            (EditOp::Add(_) | EditOp::Replace(_), None) => {
+                unreachable!("prepare builds a stage for every add and replace")
+            }
+        }
+    }
 }
 
-#[derive(Debug, PartialEq)]
-pub enum PresetChange {
-    Params(Vec<(usize, EffectEntry)>),
-    Structure,
+#[derive(Deserialize)]
+#[serde(tag = "target", rename_all = "snake_case")]
+pub enum SignalEdit {
+    Effects(ListEdit<SignalProcessorStage>),
+}
+
+impl SignalEdit {
+    fn apply(&self, preset: &mut SignalParameters) -> anyhow::Result<()> {
+        match self {
+            Self::Effects(edit) => edit.apply(&mut preset.effects).context("effects"),
+        }
+    }
+
+    pub fn prepare(&mut self, clock: &FrameCounter) {
+        match self {
+            Self::Effects(edit) => edit.prepare(clock),
+        }
+    }
 }
 
 impl SignalParameters {
-    pub fn updated(&self, edits: Vec<EffectEdit>) -> anyhow::Result<(Self, PresetChange)> {
+    pub fn updated(&self, edits: &[SignalEdit]) -> anyhow::Result<Self> {
         let mut edited = self.clone();
-        let mut params = Some(Vec::new());
-        for (position, edit) in edits.into_iter().enumerate() {
-            match (&edit.op, &mut params) {
-                (EffectOp::SetParams(effect), Some(params)) => {
-                    params.push((edit.index, effect.clone()));
-                }
-                (EffectOp::SetParams(_), None) => {}
-                _ => params = None,
-            }
-            edit.apply(&mut edited.effects)
+        for (position, edit) in edits.iter().enumerate() {
+            edit.apply(&mut edited)
                 .with_context(|| format!("edit {position}"))?;
         }
         edited.validate()?;
-        let change = params
-            .map(PresetChange::Params)
-            .unwrap_or(PresetChange::Structure);
-        Ok((edited, change))
+        Ok(edited)
     }
 }
 

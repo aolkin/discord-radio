@@ -1,6 +1,6 @@
 use crate::audio::dj::manager::{DJCommand, SignalPresetRequest};
 use crate::audio::dj::tiered::{ConfigurableTier, Tier};
-use crate::audio::presets::{EffectEdit, SignalParameters};
+use crate::audio::presets::{SignalEdit, SignalParameters};
 use crate::state::Data;
 use crate::web::state_snapshot::BotSnapshot;
 use anyhow::Context;
@@ -13,17 +13,17 @@ use tokio::sync::oneshot;
 use tokio::time::{Duration, interval};
 use tracing::Instrument;
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 struct ClientMessage {
     guild_id: GuildId,
     #[serde(flatten)]
     action: ClientAction,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum ClientAction {
-    EditLiveSignal { edits: Vec<EffectEdit> },
+    EditLiveSignal { edits: Vec<SignalEdit> },
 }
 
 #[derive(Debug, Serialize)]
@@ -109,9 +109,11 @@ async fn handle_action(
                 pin_preset(bot_state, guild_id, active.value.name)?;
                 dj_synced(bot_state, guild_id).await?;
             }
-            let mut processor = radio.audio_processor.write().await;
-            processor.apply_edits(edits)?;
-            Ok(processor.current_preset().clone())
+            let (preset, editor) = {
+                let processor = radio.audio_processor.read().await;
+                (processor.current_preset().clone(), processor.live_editor())
+            };
+            editor.send(&preset, edits)
         }
     }
 }

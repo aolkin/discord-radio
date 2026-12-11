@@ -488,20 +488,20 @@ export function describeChanges(saved, current) {
     return changes;
 }
 
-export function liveEdits(before, after) {
+export function liveEdits(target, before, after) {
     const shared = Math.min(before.length, after.length);
     const edits = [];
     for (let index = 0; index < shared; index++) {
         if (JSON.stringify(before[index]) !== JSON.stringify(after[index])) {
-            const sameKind = before[index].kind === after[index].kind;
-            edits.push({ op: sameKind ? 'set_params' : 'replace', index, ...after[index] });
+            const op = before[index].kind === after[index].kind ? 'set' : 'replace';
+            edits.push({ target, op, index, entry: after[index] });
         }
     }
     for (let index = shared; index < after.length; index++) {
-        edits.push({ op: 'add', index, ...after[index] });
+        edits.push({ target, op: 'add', index, entry: after[index] });
     }
     for (let index = before.length - 1; index >= shared; index--) {
-        edits.push({ op: 'remove', index });
+        edits.push({ target, op: 'remove', index });
     }
     return edits;
 }

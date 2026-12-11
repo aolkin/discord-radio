@@ -1,6 +1,7 @@
 use crate::audio::dsp::filter::{FILTER_HZ, StereoFilter};
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::frame::Frame;
+use crate::audio::frame_counter::FrameCounter;
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
@@ -17,9 +18,9 @@ pub struct Highpass {
 impl Configurable for Highpass {
     type Params = HighpassParams;
 
-    fn new(params: &HighpassParams) -> Self {
+    fn new(params: &HighpassParams, clock: &FrameCounter) -> Self {
         Self {
-            filter: StereoFilter::new(biquad::Type::HighPass, params.frequency),
+            filter: StereoFilter::new(biquad::Type::HighPass, params.frequency, clock),
         }
     }
 
