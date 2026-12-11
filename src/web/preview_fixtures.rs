@@ -38,7 +38,7 @@ macro_rules! fixture {
             $path,
             include_str!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/preview/fixtures/",
+                "/portal/preview/fixtures/",
                 $path
             )),
         )

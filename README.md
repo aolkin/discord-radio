@@ -15,6 +15,7 @@ A Discord bot that broadcasts an automated radio station into a voice channel. I
 ## Requirements
 
 - Rust 1.100 or later
+- [Bun](https://bun.sh), to build the web portal
 - `cmake`, `libopus-dev`, and `pkg-config`
 
 On Ubuntu or Debian:
@@ -26,6 +27,7 @@ sudo apt update && sudo apt install -y cmake libopus-dev pkg-config
 ## Build and run
 
 ```bash
+(cd portal && bun install && bunx --bun vite build)
 cargo build --release
 ./target/release/radio-bot <content_path>
 ```

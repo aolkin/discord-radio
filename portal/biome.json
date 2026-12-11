@@ -1,0 +1,35 @@
+{
+    "$schema": "https://biomejs.dev/schemas/2.5.15/schema.json",
+    "files": {
+        "includes": ["**/*.js", "**/*.css", "**/*.html", "!dist", "!preview", "!vite.config.js"]
+    },
+    "formatter": {
+        "indentStyle": "space",
+        "indentWidth": 4,
+        "lineWidth": 120
+    },
+    "javascript": {
+        "formatter": {
+            "quoteStyle": "single"
+        },
+        "globals": ["Alpine"]
+    },
+    "html": {
+        "formatter": {
+            "enabled": true
+        }
+    },
+    "linter": {
+        "rules": {
+            "correctness": "error",
+            "suspicious": {
+                "noShadow": "error"
+            },
+            "style": {
+                "useBlockStatements": "error",
+                "useConsistentObjectDefinitions": "error",
+                "useNumberNamespace": "error"
+            }
+        }
+    }
+}
