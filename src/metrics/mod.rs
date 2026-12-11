@@ -20,7 +20,6 @@ pub struct BotMetrics {
     // DJ state metrics
     dj_state_transitions: Counter<u64>,
     dj_state_duration: Histogram<f64>,
-    dj_schedule_events: Counter<u64>,
 
     // TTS message metrics
     tts_message_loops: Histogram<u64>,
@@ -52,12 +51,6 @@ impl BotMetrics {
             .f64_histogram("dj_state_duration")
             .with_description("Duration spent in each DJ state")
             .with_unit("s")
-            .build();
-
-        let dj_schedule_events = meter
-            .u64_counter("dj_schedule_events")
-            .with_description("Number of schedule triggers the DJ ran")
-            .with_unit("events")
             .build();
 
         let tts_message_loops = meter
@@ -112,7 +105,6 @@ impl BotMetrics {
             _meter: meter,
             dj_state_transitions,
             dj_state_duration,
-            dj_schedule_events,
             tts_message_loops,
             file_cache_sweep_duration,
             file_cache_evictions,
@@ -132,16 +124,6 @@ impl BotMetrics {
                 KeyValue::new("guild_id", guild_id.to_string()),
                 KeyValue::new("from_state", from_state.to_string()),
                 KeyValue::new("to_state", to_state.to_string()),
-            ],
-        );
-    }
-
-    pub fn record_dj_schedule_event(&self, guild_id: u64, schedule: &str) {
-        self.dj_schedule_events.add(
-            1,
-            &[
-                KeyValue::new("guild_id", guild_id.to_string()),
-                KeyValue::new("schedule", schedule.to_string()),
             ],
         );
     }

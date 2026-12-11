@@ -1,5 +1,4 @@
 use crate::audio::dj::config::LoadedConfig;
-use crate::audio::dj::schedule::Schedule;
 use crate::audio::dj::signal_preset::{SignalPresetPlayback, default_preset_fade};
 use crate::audio::dj::state_machine::{ChannelStatus, DJState, DJStateMachine};
 use crate::audio::dj::tiered::{ConfigurableTier, TimedValue};
@@ -28,7 +27,6 @@ pub enum DJCommand {
     ForceIdle(IdleRequest),
     Stop,
     SetConfig(watch::Receiver<Arc<LoadedConfig>>),
-    SetSchedule(Option<watch::Receiver<Arc<Schedule>>>),
     AddAnnouncementChannel(ChannelId),
     RemoveAnnouncementChannel(ChannelId),
     SetSignalPreset(ConfigurableTier, Option<TimedValue<SignalPresetPlayback>>),
@@ -109,22 +107,6 @@ impl ConfigureRequest {
     pub fn into_command(self, bot_state: Data) -> anyhow::Result<DJCommand> {
         let config = bot_state.dj_config_manager.subscribe(&self.config)?;
         Ok(DJCommand::SetConfig(config))
-    }
-}
-
-/// Picks the schedule the DJ follows, or with `schedule` unset, stops following one.
-#[derive(Debug, Deserialize)]
-pub struct ScheduleRequest {
-    pub schedule: Option<String>,
-}
-
-impl ScheduleRequest {
-    pub fn into_command(self, bot_state: Data) -> anyhow::Result<DJCommand> {
-        let schedule = self
-            .schedule
-            .map(|name| bot_state.dj_config_manager.subscribe_schedule(&name))
-            .transpose()?;
-        Ok(DJCommand::SetSchedule(schedule))
     }
 }
 
@@ -248,17 +230,6 @@ impl DJManager {
             .map(|state| state.config_name.clone())
             .unwrap_or_else(|| DEFAULT_DJ_CONFIG.to_string());
         let config = self.bot_state.dj_config_manager.subscribe(&config_name)?;
-        let schedule = saved
-            .as_ref()
-            .and_then(|saved| saved.state_machine.as_ref())
-            .and_then(|state| state.schedule_name.as_deref())
-            .and_then(|name| {
-                self.bot_state
-                    .dj_config_manager
-                    .subscribe_schedule(name)
-                    .inspect_err(|e| tracing::warn!("Running without a schedule: {e:#}"))
-                    .ok()
-            });
         let (command_tx, command_rx) = mpsc::channel(10);
         let guild_id = self.guild_id;
         let task_state = self.state.clone();
@@ -272,7 +243,6 @@ impl DJManager {
                     saved,
                     task_state,
                     config,
-                    schedule,
                     bot_state,
                     audio_processor,
                 )

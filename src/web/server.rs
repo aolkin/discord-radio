@@ -87,7 +87,6 @@ pub async fn run_web_server(bot_state: Data, port: u16, bot_name: &str) -> anyho
         .route("/track/play", post(routes::dj::play_track))
         .route("/tracks", post(routes::tracks::change_track_state))
         .route("/dj/config", post(routes::dj::configure_dj))
-        .route("/dj/schedule", post(routes::dj::set_dj_schedule))
         .route("/dj/signal-preset", post(routes::dj::set_dj_preset))
         .route(
             "/dj/channel-status",
