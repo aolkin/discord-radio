@@ -357,29 +357,37 @@ async fn play_message(
         let position = progress.position.load(Ordering::Relaxed);
         match &steps[position] {
             EncodedStep::Pause(duration) => tokio::time::sleep(*duration).await,
-            EncodedStep::Sound(filename) => match file_resolver.resolve(filename).await {
-                Ok(path) if Path::new(&path).exists() => {
-                    let source = match open_track_source(&path, None) {
-                        Ok(source) => source,
-                        Err(e) => {
-                            tracing::warn!(
-                                "Failed to start TTS track for message '{message}': {e:#}"
-                            );
-                            tokio::time::sleep(Duration::from_millis(100)).await;
-                            continue;
-                        }
-                    };
-                    let (ended_tx, ended) = TrackCallback::oneshot();
-                    let track = processor.write().await.add_track(
-                        source,
-                        volume,
-                        vec![TrackCommand::AddStopTrigger(ended_tx)],
+            EncodedStep::Sound(filename) => {
+                let started = async {
+                    let path = file_resolver
+                        .resolve(filename)
+                        .await
+                        .with_context(|| format!("resolving {filename}"))?;
+                    anyhow::ensure!(
+                        Path::new(&path).exists(),
+                        "audio file not found: {filename}"
                     );
-                    progress.current_track.set(track);
-                    let _ = ended.await;
+                    open_track_source(&path, None)
                 }
-                _ => tracing::warn!("Audio file not found: {}", filename),
-            },
+                .await;
+                match started {
+                    Ok(source) => {
+                        let (ended_tx, ended) = TrackCallback::oneshot();
+                        let track = processor.write().await.add_track(
+                            source,
+                            volume,
+                            vec![TrackCommand::AddStopTrigger(ended_tx)],
+                        );
+                        progress.current_track.set(track);
+                        let _ = ended.await;
+                    }
+                    Err(e) => {
+                        progress.current_track.stop(Duration::ZERO);
+                        tracing::warn!("Failed to start TTS track for message '{message}': {e:#}");
+                        break;
+                    }
+                }
+            }
         }
 
         let next_position = position + 1;
