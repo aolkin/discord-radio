@@ -48,8 +48,8 @@ Set these in the environment or in a `.env` file.
 | `WEB_PORT` | `3000` | Port of the web portal |
 | `BOT_NAME` | `Discord Bot Portal` | Portal heading and tab title |
 | `RUST_LOG` | `info` | Log filter |
-| `HEX_AUDIO_FOLDER` | `audio/hex/` | Folder of hex audio files |
-| `MORSE_AUDIO_FOLDER` | `audio/morse/` | Folder of morse audio files |
+| `HEX_AUDIO_FOLDER` | `tts/hex/` | Folder of hex audio files |
+| `MORSE_AUDIO_FOLDER` | `tts/morse/` | Folder of morse audio files |
 
 An audio folder can be a path under `<content_path>` or an object storage location such as `s3://hex/`. The bot adds a trailing `/` when it is missing.
 
