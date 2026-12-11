@@ -99,15 +99,15 @@ async fn main() -> anyhow::Result<()> {
         )
         .init();
 
-    let run_number = env!("BUILD_RUN_NUMBER");
+    let version = env!("BUILD_VERSION");
     let commit_hash = env!("BUILD_COMMIT_HASH");
 
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(|s| s.as_str()) == Some("--version") {
-        println!("radio-bot-{} ({})", run_number, commit_hash);
+        println!("radio-bot-{} ({})", version, commit_hash);
         return Ok(());
     } else {
-        tracing::info!("Starting radio-bot-{} ({})", run_number, commit_hash);
+        tracing::info!("Starting radio-bot-{} ({})", version, commit_hash);
     }
 
     let discord_token = discord_token();
