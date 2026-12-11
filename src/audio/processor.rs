@@ -179,10 +179,10 @@ impl AudioProcessor {
         mixed
     }
 
-    pub fn process_next_chunk(&mut self) -> Vec<Frame> {
+    pub fn process_next_chunk(&mut self) -> [Frame; FRAME_SIZE] {
         let start = Instant::now();
 
-        let mut buffer = vec![Frame::default(); FRAME_SIZE];
+        let mut buffer = [Frame::default(); FRAME_SIZE];
 
         for track in &mut self.tracks {
             track.apply_commands();

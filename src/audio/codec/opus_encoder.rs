@@ -1,12 +1,12 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::frame::Frame;
+use crate::audio::processor::FRAME_SIZE;
 use crate::logging::LogThrottle;
 use opus::{Application, Bitrate, Channels, Encoder};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::broadcast;
 
-const FRAME_SIZE: usize = 960; // 20ms at 48kHz
 const BITRATE: Bitrate = Bitrate::Bits(64000); // 64 kbps for good quality voice
 const MAX_PACKET_SIZE: usize = 4000; // max size ~4000 bytes is plenty for our use
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
