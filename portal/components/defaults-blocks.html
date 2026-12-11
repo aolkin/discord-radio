@@ -1,0 +1,10 @@
+<template x-for="(block, blockIndex) in {{blocks}}" :key="blockIndex">
+    <div class="{{class}}">
+        <div class="form-label" x-show="block.label" x-text="block.label"></div>
+        <div class="form-row">
+            <template x-for="field in block.fields" :key="field.key">
+                {{> field-input row="block.row" path="block.path.concat(field.key)" kind=kind list=list}}
+            </template>
+        </div>
+    </div>
+</template>

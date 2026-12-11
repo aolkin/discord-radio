@@ -1,0 +1,17 @@
+<div class="modal-section">
+    <div class="form-group">
+        <label class="form-label" for="{{id}}">Name</label>
+        <input
+            id="{{id}}"
+            type="text"
+            class="form-input"
+            x-model="{{form}}.name"
+            :readonly="!{{isNew}}"
+            :aria-invalid="changeCount('{{kind}}', route.name) > 0 && nameInvalid('{{kind}}')"
+            required
+            pattern="[A-Za-z0-9_\-]+"
+            title="Letters, digits, - and _ only"
+        >
+        {{> @partial-block}}
+    </div>
+</div>

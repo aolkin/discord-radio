@@ -4,27 +4,8 @@
     <div class="loading" x-show="djConfigEditorLoading">Loading...</div>
     <form x-show="!djConfigEditorLoading && !draftReviewing" @submit.prevent="reviewDraft('dj-configs')">
         <button type="submit" hidden></button>
-        <datalist id="dj-config-preset-options">
-            <template x-for="preset in presets" :key="preset">
-                <option :value="preset"></option>
-            </template>
-        </datalist>
-        <div class="modal-section">
-            <div class="form-group">
-                <label class="form-label" for="dj-config-editor-name">Name</label>
-                <input
-                    id="dj-config-editor-name"
-                    type="text"
-                    class="form-input"
-                    x-model="djConfigForm.name"
-                    :readonly="!djConfigEditorIsNew"
-                    :aria-invalid="changeCount('dj-configs', route.name) > 0 && nameInvalid('dj-configs')"
-                    required
-                    pattern="[A-Za-z0-9_\-]+"
-                    title="Letters, digits, - and _ only"
-                >
-            </div>
-        </div>
+        {{> preset-datalist id="dj-config-preset-options"}} {{#> name-field id="dj-config-editor-name"
+        form="djConfigForm" isNew="djConfigEditorIsNew" kind="dj-configs"}}{{/name-field}}
 
         <div class="modal-section">
             <div class="section-title">Playlists</div>
@@ -247,41 +228,8 @@
                     <div class="list-row">
                         <div class="form-row">
                             <template x-for="field in rotation.entryFields" :key="field.key">
-                                <div class="form-group">
-                                    <!-- biome-ignore lint/a11y/noLabelWithoutControl: the input is rendered by a template inside the label -->
-                                    <label class="form-label">
-                                        <span x-text="field.label"></span>
-                                        <template x-if="field.type === 'number'">
-                                            <input
-                                                type="number"
-                                                class="form-input"
-                                                x-model.number="row[field.key]"
-                                                :step="field.step"
-                                                :min="field.min"
-                                                :max="field.max"
-                                                :required="!field.optional"
-                                                :aria-invalid="fieldInvalid(field, row[field.key])"
-                                                :placeholder="field.optional ? 'Optional' : ''"
-                                            >
-                                        </template>
-                                        <template x-if="field.type === 'text'">
-                                            <input
-                                                type="text"
-                                                class="form-input"
-                                                x-model="row[field.key]"
-                                                :list="field.preset ? 'dj-config-preset-options' : null"
-                                                :required="!field.optional"
-                                                :aria-invalid="fieldInvalid(field, row[field.key])"
-                                                :placeholder="field.optional ? 'Optional' : ''"
-                                            >
-                                        </template>
-                                    </label>
-                                    <span
-                                        class="field-was"
-                                        x-show="isChanged('dj-configs', [rotation.key, 'entries', index, field.key])"
-                                        x-text="'was ' + wasValue('dj-configs', [rotation.key, 'entries', index, field.key])"
-                                    ></span>
-                                </div>
+                                {{> field-input row="row" path="[rotation.key, 'entries', index, field.key]"
+                                kind="dj-configs" list="dj-config-preset-options"}}
                             </template>
                         </div>
                         <button
@@ -323,104 +271,8 @@
             <template x-for="(reference, referenceIndex) in djConfigForm.playlists" :key="referenceIndex">
                 <div class="disclosure-block">
                     <div class="section-title" x-text="reference.playlist || 'Playlist ' + (referenceIndex + 1)"></div>
-                    <template
-                        x-for="(block, blockIndex) in djConfigReferenceBlocks(reference, referenceIndex)"
-                        :key="blockIndex"
-                    >
-                        <div>
-                            <div class="form-label" x-show="block.label" x-text="block.label"></div>
-                            <div class="form-row">
-                                <template x-for="field in block.fields" :key="field.key">
-                                    <div class="form-group">
-                                        <label class="form-label">
-                                            <span x-text="field.label"></span>
-                                            <template x-if="field.type === 'number'">
-                                                <input
-                                                    type="number"
-                                                    class="form-input"
-                                                    x-model.number="block.row[field.key]"
-                                                    :step="field.step"
-                                                    :min="field.min"
-                                                    :max="field.max"
-                                                    :required="!field.optional"
-                                                    :aria-invalid="fieldInvalid(field, block.row[field.key])"
-                                                    :placeholder="field.optional ? 'Optional' : ''"
-                                                >
-                                            </template>
-                                            <template x-if="field.type === 'text'">
-                                                <input
-                                                    type="text"
-                                                    class="form-input"
-                                                    x-model="block.row[field.key]"
-                                                    :list="field.preset ? 'dj-config-preset-options' : null"
-                                                    :required="!field.optional"
-                                                    :aria-invalid="fieldInvalid(field, block.row[field.key])"
-                                                    :placeholder="field.optional ? 'Optional' : ''"
-                                                >
-                                            </template>
-                                            <template x-if="field.type === 'select'">
-                                                <select class="form-input" x-model="block.row[field.key]">
-                                                    <template x-if="field.optional">
-                                                        <option value="">Default</option>
-                                                    </template>
-                                                    <template x-for="option in field.options" :key="option">
-                                                        <option :value="option" x-text="option"></option>
-                                                    </template>
-                                                </select>
-                                            </template>
-                                            <template x-if="field.type === 'bool'">
-                                                <select class="form-input" x-model="block.row[field.key]">
-                                                    <option value="">Default</option>
-                                                    <option value="true">Yes</option>
-                                                    <option value="false">No</option>
-                                                </select>
-                                            </template>
-                                        </label>
-                                        <span
-                                            class="field-was"
-                                            x-show="isChanged('dj-configs', block.path.concat(field.key))"
-                                            x-text="'was ' + wasValue('dj-configs', block.path.concat(field.key))"
-                                        ></span>
-                                        <template x-if="field.type === 'strings'">
-                                            <div>
-                                                <template
-                                                    x-for="(value, valueIndex) in block.row[field.key]"
-                                                    :key="valueIndex"
-                                                >
-                                                    <div class="row-center-8 mt-8">
-                                                        <input
-                                                            type="text"
-                                                            class="form-input"
-                                                            :aria-label="field.label"
-                                                            x-model="block.row[field.key][valueIndex]"
-                                                            :aria-invalid="block.row[field.key][valueIndex] === ''"
-                                                            required
-                                                        >
-                                                        <button
-                                                            type="button"
-                                                            class="btn btn-icon"
-                                                            aria-label="Remove"
-                                                            title="Remove"
-                                                            @click="block.row[field.key].splice(valueIndex, 1)"
-                                                        >
-                                                            ×
-                                                        </button>
-                                                    </div>
-                                                </template>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-text btn-sm"
-                                                    @click="block.row[field.key].push('')"
-                                                >
-                                                    + Add
-                                                </button>
-                                            </div>
-                                        </template>
-                                    </div>
-                                </template>
-                            </div>
-                        </div>
-                    </template>
+                    {{> defaults-blocks blocks="djConfigReferenceBlocks(reference, referenceIndex)" kind="dj-configs"
+                    list="dj-config-preset-options"}}
                     <button
                         type="button"
                         class="btn btn-text btn-sm"

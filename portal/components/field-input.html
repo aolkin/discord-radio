@@ -1,0 +1,77 @@
+<div class="form-group">
+    <label class="form-label">
+        <span x-text="field.label"></span>
+        <template x-if="field.type === 'number'">
+            <input
+                type="number"
+                class="form-input"
+                x-model.number="{{row}}[field.key]"
+                :step="field.step"
+                :min="field.min"
+                :max="field.max"
+                :required="!field.optional"
+                :aria-invalid="fieldInvalid(field, {{row}}[field.key])"
+                :placeholder="field.optional ? 'Optional' : ''"
+            >
+        </template>
+        <template x-if="field.type === 'text'">
+            <input
+                type="text"
+                class="form-input"
+                x-model="{{row}}[field.key]"
+                :list="field.preset ? '{{list}}' : null"
+                :required="!field.optional"
+                :aria-invalid="fieldInvalid(field, {{row}}[field.key])"
+                :placeholder="field.optional ? 'Optional' : ''"
+            >
+        </template>
+        <template x-if="field.type === 'select'">
+            <select class="form-input" x-model="{{row}}[field.key]">
+                <template x-if="field.optional">
+                    <option value="">Default</option>
+                </template>
+                <template x-for="option in field.options" :key="option">
+                    <option :value="option" x-text="option"></option>
+                </template>
+            </select>
+        </template>
+        <template x-if="field.type === 'bool'">
+            <select class="form-input" x-model="{{row}}[field.key]">
+                <option value="">Default</option>
+                <option value="true">Yes</option>
+                <option value="false">No</option>
+            </select>
+        </template>
+    </label>
+    <span
+        class="field-was"
+        x-show="isChanged('{{kind}}', {{{path}}})"
+        x-text="'was ' + wasValue('{{kind}}', {{{path}}})"
+    ></span>
+    <template x-if="field.type === 'strings'">
+        <div>
+            <template x-for="(value, valueIndex) in {{row}}[field.key]" :key="valueIndex">
+                <div class="row-center-8 mt-8">
+                    <input
+                        type="text"
+                        class="form-input"
+                        :aria-label="field.label"
+                        x-model="{{row}}[field.key][valueIndex]"
+                        :aria-invalid="{{row}}[field.key][valueIndex] === ''"
+                        required
+                    >
+                    <button
+                        type="button"
+                        class="btn btn-icon"
+                        aria-label="Remove"
+                        title="Remove"
+                        @click="{{row}}[field.key].splice(valueIndex, 1)"
+                    >
+                        ×
+                    </button>
+                </div>
+            </template>
+            <button type="button" class="btn btn-text btn-sm" @click="{{row}}[field.key].push('')">+ Add</button>
+        </div>
+    </template>
+</div>
