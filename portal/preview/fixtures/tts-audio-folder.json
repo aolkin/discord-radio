@@ -1,4 +1,4 @@
 {
-  "folder": "tts/hex/",
+  "folder": "s3://tts/hex/",
   "missing_files": ["hex_E.wav", "hex_F.wav"]
 }
