@@ -63,11 +63,6 @@ impl RegistryEntry for TtsEncodingDef {
     }
 }
 
-fn single(mut chars: impl Iterator<Item = char>) -> Option<char> {
-    let c = chars.next()?;
-    chars.next().is_none().then_some(c)
-}
-
 impl TtsEncodingDef {
     fn code_for(&self, c: char) -> Option<&str> {
         self.encoding
@@ -76,12 +71,12 @@ impl TtsEncodingDef {
                 if self.case_sensitive {
                     return None;
                 }
-                let inverted = if c.is_uppercase() {
-                    single(c.to_lowercase())
+                let inverted = if c.is_ascii_uppercase() {
+                    c.to_ascii_lowercase()
                 } else {
-                    single(c.to_uppercase())
+                    c.to_ascii_uppercase()
                 };
-                self.encoding.get(&inverted?)
+                self.encoding.get(&inverted)
             })
             .map(String::as_str)
     }
