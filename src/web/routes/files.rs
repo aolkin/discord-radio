@@ -11,7 +11,8 @@ use axum::extract::{Multipart, Query, State};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 
-const AUDIO_ROOT: &str = "tracks/";
+const TRACKS_ROOT: &str = "tracks/";
+const TTS_ROOT: &str = "tts/";
 const IMAGE_ROOT: &str = "images/";
 const THUMBNAIL_URL_EXPIRY_SECS: u32 = 15 * 60;
 pub const MAX_UPLOAD_BYTES: usize = 100 * 1024 * 1024;
@@ -19,7 +20,7 @@ pub const MAX_UPLOAD_BYTES: usize = 100 * 1024 * 1024;
 /// The root that `prefix` sits under, if `prefix` is a valid folder to upload
 /// into or create folders in.
 fn upload_root(prefix: &str) -> Option<&'static str> {
-    let root = [AUDIO_ROOT, IMAGE_ROOT]
+    let root = [TRACKS_ROOT, TTS_ROOT, IMAGE_ROOT]
         .into_iter()
         .find(|root| prefix.starts_with(root))?;
     (prefix.ends_with('/') && is_plain_path(prefix)).then_some(root)
@@ -33,7 +34,7 @@ pub fn is_plain_path(path: &str) -> bool {
 
 fn invalid_prefix(prefix: &str) -> ApiError {
     ApiError::bad_request(format!(
-        "Invalid prefix {prefix:?}; it must be a folder under {AUDIO_ROOT} or {IMAGE_ROOT}"
+        "Invalid prefix {prefix:?}; it must be a folder under {TRACKS_ROOT}, {TTS_ROOT} or {IMAGE_ROOT}"
     ))
 }
 
@@ -122,7 +123,7 @@ pub async fn upload_file(
         .rsplit_once('.')
         .map(|(_, ext)| ext.to_ascii_lowercase())
         .unwrap_or_default();
-    let (filename, bytes, content_type) = if root == AUDIO_ROOT {
+    let (filename, bytes, content_type) = if root != IMAGE_ROOT {
         let (extension, content_type) = match extension.as_str() {
             "mp3" => ("mp3", "audio/mpeg"),
             "ogg" => ("ogg", "audio/ogg"),
@@ -192,7 +193,7 @@ pub async fn delete_file(
     let in_root = upload_root(&format!("{key}/")).is_some_and(|root| key.len() > root.len());
     if !in_root {
         return Err(ApiError::bad_request(format!(
-            "Invalid key {key:?}; it must be a file under {AUDIO_ROOT} or {IMAGE_ROOT}"
+            "Invalid key {key:?}; it must be a file under {TRACKS_ROOT}, {TTS_ROOT} or {IMAGE_ROOT}"
         )));
     }
 
