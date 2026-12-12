@@ -1,8 +1,8 @@
 {
   "name": "noise_pink",
-  "sources": [
-    { "kind": "pink_noise", "params": {}, "level": 0.615 }
-  ],
+  "sources": {
+    "pink_noise": { "kind": "pink_noise", "params": {}, "level": 0.615 }
+  },
   "effects": {
     "tremolo": {
       "kind": "tremolo",

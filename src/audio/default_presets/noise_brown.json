@@ -1,8 +1,8 @@
 {
   "name": "noise_brown",
-  "sources": [
-    { "kind": "brown_noise", "params": {}, "level": 0.725 }
-  ],
+  "sources": {
+    "brown_noise": { "kind": "brown_noise", "params": {}, "level": 0.725 }
+  },
   "effects": {
     "tremolo": {
       "kind": "tremolo",

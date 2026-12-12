@@ -10,9 +10,9 @@ pub const MAX_EFFECTS: usize = 16;
 pub struct SignalParameters {
     #[garde(skip)]
     pub name: String,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[garde(dive)]
-    pub sources: Vec<SourceEntry>,
+    pub sources: BTreeMap<String, SourceEntry>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[garde(length(max = MAX_EFFECTS), dive)]
     pub effects: BTreeMap<String, EffectEntry>,
@@ -25,7 +25,7 @@ impl Default for SignalParameters {
     fn default() -> Self {
         Self {
             name: "clear_signal".to_owned(),
-            sources: Vec::new(),
+            sources: BTreeMap::new(),
             effects: BTreeMap::new(),
             chain: Vec::new(),
         }

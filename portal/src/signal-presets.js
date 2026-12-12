@@ -13,9 +13,7 @@ export const signalPresetForms = () => ({
 
 const kind = 'signal-presets';
 
-const presetForm = (name, preset) => ({ name, sources: clone(preset.sources ?? []), ...chainForm(preset) });
-
-const presetBody = (form) => ({ sources: clone(form.sources), ...chainBody(form) });
+const presetForm = (name, preset) => ({ name, ...chainForm(preset) });
 
 const presetEditor = registryEditor({
     path: '/api/signal-presets',
@@ -26,7 +24,7 @@ const presetEditor = registryEditor({
     kind,
     label: 'signal preset',
     toForm: presetForm,
-    toBody: presetBody,
+    toBody: chainBody,
     blankForm: () => ({ name: '', sources: [], effects: [], bypassed: {} }),
 });
 
@@ -82,7 +80,7 @@ export function signalPresets() {
                 request: () =>
                     apiRequest(`/api/signal-presets/${encodeURIComponent(name)}`, {
                         method: 'PUT',
-                        body: presetBody(editor.form),
+                        body: chainBody(editor.form),
                         errorMessage: bodyOrStatus,
                     }),
                 onSuccess: () => {
@@ -102,7 +100,7 @@ export function signalPresets() {
                 request: () =>
                     apiRequest(`/api/signal-presets/${encodeURIComponent(name)}`, {
                         method: 'POST',
-                        body: presetBody(editor.form),
+                        body: chainBody(editor.form),
                         errorMessage: bodyOrStatus,
                     }),
                 onSuccess: async () => {

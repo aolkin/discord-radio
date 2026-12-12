@@ -19,7 +19,7 @@ fn preset(effects: Vec<EffectEntry>) -> SignalParameters {
     let named = chain.iter().cloned().zip(effects).collect();
     SignalParameters {
         name: "test".to_owned(),
-        sources: vec![],
+        sources: BTreeMap::new(),
         effects: named,
         chain,
     }
@@ -57,7 +57,10 @@ fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
     let with_sources = |sources: Vec<(SourceParams, f32)>| SignalParameters {
         sources: sources
             .into_iter()
-            .map(|(params, level)| SourceEntry { params, level })
+            .enumerate()
+            .map(|(index, (params, level))| {
+                (format!("noise_{index}"), SourceEntry { params, level })
+            })
             .collect(),
         ..preset(vec![])
     };
@@ -104,7 +107,7 @@ fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
     .validate()
     .unwrap_err()
     .to_string();
-    assert!(report.contains("sources[1].level"));
+    assert!(report.contains("sources.noise_1.level"), "{report}");
     assert!(
         with_sources(vec![
             (SourceParams::BrownNoise(EmptyParams {}), 0.5),

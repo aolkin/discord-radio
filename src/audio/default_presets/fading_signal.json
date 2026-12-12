@@ -1,8 +1,8 @@
 {
   "name": "fading_signal",
-  "sources": [
-    { "kind": "pink_noise", "params": {}, "level": 0.434 }
-  ],
+  "sources": {
+    "pink_noise": { "kind": "pink_noise", "params": {}, "level": 0.434 }
+  },
   "effects": {
     "highpass": {
       "kind": "highpass",
