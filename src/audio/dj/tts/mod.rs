@@ -1,10 +1,25 @@
+mod definition;
 mod hex;
-mod morse;
+#[cfg(test)]
+mod tests;
+
+pub use definition::TtsEncodingDef;
 
 use crate::bucket::FileResolver;
+use crate::bucket::registry::RegistryEntry;
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
+use std::sync::LazyLock;
 use std::time::Duration;
+
+pub const HEX: &str = "hex";
+
+static MORSE: LazyLock<TtsEncodingDef> = LazyLock::new(|| {
+    let morse: TtsEncodingDef =
+        serde_json::from_str(TtsEncodingDef::DEFAULTS[0]).expect("the morse encoding parses");
+    morse.validate().expect("the morse encoding is valid");
+    morse
+});
 
 const END_PAUSE: Duration = Duration::from_secs(1);
 
@@ -63,7 +78,7 @@ impl TtsEncoding {
     fn encoder(self) -> &'static dyn Encoder {
         match self {
             Self::Hex => &hex::Hex,
-            Self::Morse => &morse::MORSE,
+            Self::Morse => &*MORSE,
         }
     }
 
