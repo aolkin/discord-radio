@@ -2,10 +2,10 @@ use super::{EncodedMessage, EncodedStep, Encoder};
 use rand::RngExt;
 use std::time::Duration;
 
-const UNIT: Duration = Duration::from_millis(100);
+const UNIT: Duration = Duration::from_millis(125);
 const SYMBOL_UNITS: u32 = 1;
-const LETTER_UNITS: u32 = 5;
-const WORD_UNITS: u32 = 12;
+const LETTER_UNITS: u32 = 3;
+const WORD_UNITS: u32 = 7;
 
 pub struct Morse;
 
