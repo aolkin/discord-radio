@@ -16,6 +16,7 @@ use crate::audio::dj::serde::{ShiftBack, deser_instant, ser_instant};
 use crate::audio::dj::signal_preset::SignalPresetPlayback;
 use crate::audio::dj::tiered::{TieredChange, TieredStateMachine, TieredValue, TimedValue};
 use crate::audio::dj::weighted_choice::WeightedSelector;
+use crate::audio::live_preset::LivePreset;
 use crate::audio::processor::ProcessorRef;
 use crate::state::Data;
 use anyhow::Context;
@@ -210,6 +211,7 @@ pub struct DJStateMachine {
     guild_id: GuildId,
     bot_state: Data,
     audio_processor: ProcessorRef,
+    live_preset: Arc<LivePreset>,
     config: watch::Receiver<Arc<LoadedConfig>>,
     /// An empty status is how Discord clears it.
     applied_channel_status: Option<String>,
@@ -223,6 +225,7 @@ impl DJStateMachine {
         mut config: watch::Receiver<Arc<LoadedConfig>>,
         bot_state: Data,
         audio_processor: ProcessorRef,
+        live_preset: Arc<LivePreset>,
     ) -> Self {
         let restored_state = match saved {
             Some(saved) => {
@@ -255,6 +258,7 @@ impl DJStateMachine {
             guild_id,
             bot_state,
             audio_processor,
+            live_preset,
             config,
             applied_channel_status: None,
         };
@@ -320,14 +324,9 @@ impl DJStateMachine {
             Some(previous) if target.tier <= previous.tier => target.value.fade_in(),
             Some(previous) => previous.value.fade_out(),
         };
-        let processor_arc = self.audio_processor.clone();
-        if let Some(new_preset) = self.bot_state.preset_manager.get(&target.value.name) {
-            let mut processor = processor_arc.write().await;
-            if processor.current_preset() == &*new_preset {
-                return;
-            }
-            processor.start_preset_transition((*new_preset).clone(), fade.as_secs_f32() * 1000.0);
-
+        if let Some(new_preset) = self.bot_state.preset_manager.get(&target.value.name)
+            && self.live_preset.transition(&new_preset, fade).await
+        {
             tracing::info!(
                 "DJ transitioning to preset '{}' over {:.1}s",
                 target.value.name,

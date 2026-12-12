@@ -5,7 +5,7 @@ use crate::audio::dsp::chain::SignalChain;
 use crate::audio::dsp::sources::SignalSourceStage;
 use crate::audio::frame::Frame;
 use crate::audio::frame_counter::FrameCounter;
-use crate::audio::presets::{ChainEdit, SignalParameters};
+use crate::audio::presets::SignalParameters;
 use crate::audio::ramp::Ramp;
 use crate::audio::sources::AudioSource;
 use crate::audio::sources::track::{Track, TrackCommand, TrackHandle};
@@ -33,22 +33,20 @@ pub struct AudioProcessor {
     outgoing: Vec<OutgoingChain>,
     live_ramp: Ramp,
     clock: FrameCounter,
-    current_preset: SignalParameters,
-    edited: bool,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
     pub output: OpusOutput,
     slow_warnings: LogThrottle,
 }
 
 impl AudioProcessor {
-    pub fn new(initial_preset: SignalParameters) -> Self {
-        let dsp_chain = (&initial_preset).into();
+    pub fn new(initial_preset: &SignalParameters) -> Self {
+        let dsp_chain = initial_preset.into();
         let clock = FrameCounter::new();
 
         Self {
             tracks: Vec::new(),
             dsp_chain,
-            sources: (&initial_preset).into(),
+            sources: initial_preset.into(),
             outgoing: Vec::new(),
             live_ramp: Ramp {
                 from: 1.0,
@@ -58,8 +56,6 @@ impl AudioProcessor {
                 clock: clock.clone(),
             },
             clock,
-            current_preset: initial_preset,
-            edited: false,
             samples_processed: 0,
             output: OpusOutput::new(),
             slow_warnings: LogThrottle::new(WARN_INTERVAL),
@@ -77,7 +73,7 @@ impl AudioProcessor {
         handle
     }
 
-    pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration_ms: f32) {
+    pub fn start_transition(&mut self, to_preset: &SignalParameters, duration_ms: f32) {
         let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u64).max(1);
         let start = self.clock.get();
         for outgoing in &mut self.outgoing {
@@ -89,8 +85,8 @@ impl AudioProcessor {
                 clock: self.clock.clone(),
             };
         }
-        let previous = std::mem::replace(&mut self.dsp_chain, (&to_preset).into());
-        let previous_sources = std::mem::replace(&mut self.sources, (&to_preset).into());
+        let previous = std::mem::replace(&mut self.dsp_chain, to_preset.into());
+        let previous_sources = std::mem::replace(&mut self.sources, to_preset.into());
         self.outgoing.push(OutgoingChain {
             chain: previous,
             sources: previous_sources,
@@ -102,8 +98,6 @@ impl AudioProcessor {
                 clock: self.clock.clone(),
             },
         });
-        self.current_preset = to_preset;
-        self.edited = false;
         self.live_ramp = Ramp {
             from: 0.0,
             to: 1.0,
@@ -113,23 +107,8 @@ impl AudioProcessor {
         };
     }
 
-    pub fn current_preset(&self) -> &SignalParameters {
-        &self.current_preset
-    }
-
-    pub fn is_edited(&self) -> bool {
-        self.edited
-    }
-
-    pub fn apply_edits(&mut self, edits: Vec<ChainEdit>) -> anyhow::Result<()> {
-        if edits.is_empty() {
-            return Ok(());
-        }
-        let preset = self.current_preset.updated(edits)?;
-        self.dsp_chain.apply(&preset);
-        self.current_preset = preset;
-        self.edited = true;
-        Ok(())
+    pub fn edit_chain(&mut self, to: &SignalParameters) {
+        self.dsp_chain.apply(to);
     }
 
     pub fn is_transitioning(&self) -> bool {
