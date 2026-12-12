@@ -3,15 +3,15 @@
   "sources": [
     { "kind": "white_noise", "params": {}, "level": 0.333 }
   ],
-  "effects": [
-    {
+  "effects": {
+    "clip": {
       "kind": "clip",
       "params": {
         "pregain": 1.0,
         "threshold": 0.8
       }
     },
-    {
+    "dropout": {
       "kind": "dropout",
       "params": {
         "probability": 0.15,
@@ -19,5 +19,9 @@
         "max_ms": 150.0
       }
     }
+  },
+  "chain": [
+    "clip",
+    "dropout"
   ]
 }

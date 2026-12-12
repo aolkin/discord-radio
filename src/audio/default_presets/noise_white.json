@@ -3,8 +3,8 @@
   "sources": [
     { "kind": "white_noise", "params": {}, "level": 0.566 }
   ],
-  "effects": [
-    {
+  "effects": {
+    "tremolo": {
       "kind": "tremolo",
       "params": {
         "depth": 0.3,
@@ -12,12 +12,16 @@
         "jitter": 0.3
       }
     },
-    {
+    "clip": {
       "kind": "clip",
       "params": {
         "pregain": 1.0,
         "threshold": 1.0
       }
     }
+  },
+  "chain": [
+    "tremolo",
+    "clip"
   ]
 }

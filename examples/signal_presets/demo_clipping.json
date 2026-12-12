@@ -1,12 +1,15 @@
 {
   "name": "demo_clipping",
-  "effects": [
-    {
+  "effects": {
+    "clip": {
       "kind": "clip",
       "params": {
         "pregain": 3.0,
         "threshold": 0.3
       }
     }
+  },
+  "chain": [
+    "clip"
   ]
 }

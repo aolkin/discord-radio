@@ -1,7 +1,7 @@
 {
   "name": "demo_tremolo",
-  "effects": [
-    {
+  "effects": {
+    "tremolo": {
       "kind": "tremolo",
       "params": {
         "depth": 0.6,
@@ -9,12 +9,16 @@
         "jitter": 0.3
       }
     },
-    {
+    "clip": {
       "kind": "clip",
       "params": {
         "pregain": 1.0,
         "threshold": 1.0
       }
     }
+  },
+  "chain": [
+    "tremolo",
+    "clip"
   ]
 }

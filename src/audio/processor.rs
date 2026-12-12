@@ -1,11 +1,11 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::opus_encoder::OpusOutput;
-use crate::audio::dsp::chain::SignalProcessorStage;
+use crate::audio::dsp::FrameProcessor;
+use crate::audio::dsp::chain::SignalChain;
 use crate::audio::dsp::sources::SignalSourceStage;
-use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::frame::Frame;
 use crate::audio::frame_counter::FrameCounter;
-use crate::audio::presets::{EffectEdit, PresetChange, SignalParameters};
+use crate::audio::presets::SignalParameters;
 use crate::audio::ramp::Ramp;
 use crate::audio::sources::AudioSource;
 use crate::audio::sources::track::{Track, TrackCommand, TrackHandle};
@@ -16,11 +16,10 @@ use tokio::sync::RwLock;
 
 pub const FRAME_SIZE: usize = 960; // 20ms at 48kHz
 
-const LIVE_EDIT_FADE_MS: f32 = 50.0;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
 
 struct OutgoingChain {
-    chain: Vec<SignalProcessorStage>,
+    chain: SignalChain,
     sources: Vec<SignalSourceStage>,
     ramp: Ramp,
 }
@@ -29,7 +28,7 @@ pub type ProcessorRef = Arc<RwLock<AudioProcessor>>;
 
 pub struct AudioProcessor {
     tracks: Vec<Track>,
-    dsp_chain: Vec<SignalProcessorStage>,
+    dsp_chain: SignalChain,
     sources: Vec<SignalSourceStage>,
     outgoing: Vec<OutgoingChain>,
     live_ramp: Ramp,
@@ -120,24 +119,6 @@ impl AudioProcessor {
 
     pub fn is_edited(&self) -> bool {
         self.edited
-    }
-
-    pub fn apply_edits(&mut self, edits: Vec<EffectEdit>) -> anyhow::Result<()> {
-        if edits.is_empty() {
-            return Ok(());
-        }
-        let (preset, change) = self.current_preset.updated(edits)?;
-        match change {
-            PresetChange::Structure => self.start_preset_transition(preset, LIVE_EDIT_FADE_MS),
-            PresetChange::Params(updates) => {
-                for (index, params) in updates {
-                    self.dsp_chain[index].update(&params);
-                }
-                self.current_preset = preset;
-            }
-        }
-        self.edited = true;
-        Ok(())
     }
 
     pub fn is_transitioning(&self) -> bool {

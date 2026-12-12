@@ -3,6 +3,7 @@ use crate::audio::dsp::effects::EffectEntry;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::frame::Frame;
 use crate::audio::presets::SignalParameters;
+use std::collections::BTreeMap;
 
 #[derive(Clone)]
 pub struct SignalProcessorStage {
@@ -36,19 +37,35 @@ impl FrameProcessor for SignalProcessorStage {
     }
 }
 
-impl From<&SignalParameters> for Vec<SignalProcessorStage> {
+pub struct SignalChain {
+    stages: BTreeMap<String, SignalProcessorStage>,
+    order: Vec<String>,
+}
+
+impl From<&SignalParameters> for SignalChain {
     fn from(value: &SignalParameters) -> Self {
-        value
-            .effects
-            .iter()
-            .map(SignalProcessorStage::new)
-            .collect()
+        Self {
+            stages: value
+                .effects
+                .iter()
+                .map(|(name, entry)| (name.clone(), SignalProcessorStage::new(entry)))
+                .collect(),
+            order: value.chain.clone(),
+        }
     }
 }
 
-impl FrameProcessor for Vec<SignalProcessorStage> {
+impl FrameProcessor for SignalChain {
     fn process_frame(&mut self, frame: Frame) -> Frame {
-        self.iter_mut()
-            .fold(frame, |frame, stage| stage.process_frame(frame))
+        let stages = &mut self.stages;
+        self.order
+            .iter()
+            .fold(frame, |frame, name| match stages.get_mut(name) {
+                Some(stage) => stage.process_frame(frame),
+                None => {
+                    tracing::warn!("No stage for chain entry {name:?}");
+                    frame
+                }
+            })
     }
 }

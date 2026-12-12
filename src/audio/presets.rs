@@ -1,9 +1,8 @@
 use crate::audio::dsp::effects::EffectEntry;
 use crate::audio::dsp::sources::SourceEntry;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, garde_error};
-use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
-use std::mem::discriminant;
+use std::collections::{BTreeMap, HashSet};
 
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, garde::Validate)]
 pub struct SignalParameters {
@@ -12,92 +11,28 @@ pub struct SignalParameters {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[garde(dive)]
     pub sources: Vec<SourceEntry>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[garde(length(max = 16), dive)]
-    pub effects: Vec<EffectEntry>,
+    pub effects: BTreeMap<String, EffectEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[garde(custom(validate_chain_of(&self.effects)))]
+    pub chain: Vec<String>,
 }
 
-#[derive(Debug, Deserialize)]
-pub struct EffectEdit {
-    index: usize,
-    #[serde(flatten)]
-    op: EffectOp,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(tag = "op", rename_all = "snake_case")]
-enum EffectOp {
-    Add(EffectEntry),
-    SetParams(EffectEntry),
-    Replace(EffectEntry),
-    Remove,
-}
-
-impl EffectEdit {
-    fn apply(self, effects: &mut Vec<EffectEntry>) -> anyhow::Result<()> {
-        let index = self.index;
-        match self.op {
-            EffectOp::Add(effect) => {
-                if index > effects.len() {
-                    bail!("index {index} is past the end of the effects list");
-                }
-                effects.insert(index, effect);
+fn validate_chain_of(
+    effects: &BTreeMap<String, EffectEntry>,
+) -> impl FnOnce(&Vec<String>, &()) -> garde::Result + '_ {
+    move |chain, _| {
+        let mut seen = HashSet::new();
+        for name in chain {
+            if !effects.contains_key(name) {
+                return Err(garde::Error::new(format!("no effect named {name:?}")));
             }
-            EffectOp::SetParams(effect) => {
-                let Some(current) = effects.get_mut(index) else {
-                    bail!("no effect at index {index}");
-                };
-                if discriminant(&current.params) != discriminant(&effect.params) {
-                    bail!("effect {index} is a different kind");
-                }
-                *current = effect;
-            }
-            EffectOp::Replace(effect) => {
-                if index > effects.len() {
-                    bail!("index {index} is past the end of the effects list");
-                }
-                if index == effects.len() {
-                    effects.push(effect);
-                } else {
-                    effects[index] = effect;
-                }
-            }
-            EffectOp::Remove => {
-                if index < effects.len() {
-                    effects.remove(index);
-                }
+            if !seen.insert(name) {
+                return Err(garde::Error::new(format!("effect {name:?} appears twice")));
             }
         }
         Ok(())
-    }
-}
-
-#[derive(Debug, PartialEq)]
-pub enum PresetChange {
-    Params(Vec<(usize, EffectEntry)>),
-    Structure,
-}
-
-impl SignalParameters {
-    pub fn updated(&self, edits: Vec<EffectEdit>) -> anyhow::Result<(Self, PresetChange)> {
-        let mut edited = self.clone();
-        let mut params = Some(Vec::new());
-        for (position, edit) in edits.into_iter().enumerate() {
-            match (&edit.op, &mut params) {
-                (EffectOp::SetParams(effect), Some(params)) => {
-                    params.push((edit.index, effect.clone()));
-                }
-                (EffectOp::SetParams(_), None) => {}
-                _ => params = None,
-            }
-            edit.apply(&mut edited.effects)
-                .with_context(|| format!("edit {position}"))?;
-        }
-        edited.validate()?;
-        let change = params
-            .map(PresetChange::Params)
-            .unwrap_or(PresetChange::Structure);
-        Ok((edited, change))
     }
 }
 

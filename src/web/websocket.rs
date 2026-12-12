@@ -1,6 +1,6 @@
 use crate::audio::dj::manager::{DJCommand, SignalPresetRequest};
-use crate::audio::dj::tiered::{ConfigurableTier, Tier};
-use crate::audio::presets::{EffectEdit, SignalParameters};
+use crate::audio::dj::tiered::ConfigurableTier;
+use crate::audio::presets::SignalParameters;
 use crate::state::Data;
 use crate::web::state_snapshot::BotSnapshot;
 use anyhow::Context;
@@ -23,7 +23,7 @@ struct ClientMessage {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum ClientAction {
-    EditLiveSignal { edits: Vec<EffectEdit> },
+    EditLiveSignal,
 }
 
 #[derive(Debug, Serialize)]
@@ -97,25 +97,16 @@ async fn handle_message(
 }
 
 async fn handle_action(
-    bot_state: Data,
-    guild_id: GuildId,
+    _bot_state: Data,
+    _guild_id: GuildId,
     action: ClientAction,
 ) -> anyhow::Result<SignalParameters> {
-    let radio = bot_state.require_radio(guild_id)?;
     match action {
-        ClientAction::EditLiveSignal { edits } => {
-            let active = radio.dj_manager.state().read().await.signal_preset();
-            if active.tier != Tier::Override || active.remaining.is_some() {
-                pin_preset(bot_state, guild_id, active.value.name)?;
-                dj_synced(bot_state, guild_id).await?;
-            }
-            let mut processor = radio.audio_processor.write().await;
-            processor.apply_edits(edits)?;
-            Ok(processor.current_preset().clone())
-        }
+        ClientAction::EditLiveSignal => anyhow::bail!("live signal edits are unavailable"),
     }
 }
 
+#[allow(dead_code)]
 fn pin_preset(bot_state: Data, guild_id: GuildId, preset: String) -> anyhow::Result<()> {
     let request = SignalPresetRequest {
         tier: ConfigurableTier::Override,
@@ -129,6 +120,7 @@ fn pin_preset(bot_state: Data, guild_id: GuildId, preset: String) -> anyhow::Res
         .context("updating the signal preset override")
 }
 
+#[allow(dead_code)]
 async fn dj_synced(bot_state: Data, guild_id: GuildId) -> anyhow::Result<()> {
     let (applied, synced) = oneshot::channel();
     bot_state

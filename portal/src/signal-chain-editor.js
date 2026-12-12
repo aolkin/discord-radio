@@ -4,6 +4,7 @@ import {
     controlsOf,
     describeChanges,
     describeSourceChanges,
+    effectNames,
     formatValue,
     formErrors,
     fromPosition,
@@ -228,7 +229,7 @@ export function signalChainEditor(chain) {
         },
 
         canAdd() {
-            return this.form().effects.length < maxEffects;
+            return effectNames(this.form()).length < maxEffects;
         },
 
         isCollapsed(index) {
@@ -246,7 +247,7 @@ export function signalChainEditor(chain) {
         add() {
             if (this.canAdd()) {
                 this.record();
-                this.form().effects.push(newEffect(this.addKind));
+                this.form().effects.push(newEffect(this.addKind, effectNames(this.form())));
             }
         },
 

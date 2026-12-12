@@ -389,8 +389,39 @@ export function offErrors(form) {
         }));
 }
 
-export function newEffect(kind) {
-    return { kind, params: clone(kindOf({ kind }).defaults) };
+function unusedName(taken, kind) {
+    let name = kind;
+    for (let n = 2; taken.includes(name); n++) {
+        name = `${kind}_${n}`;
+    }
+    return name;
+}
+
+export function newEffect(kind, taken) {
+    return { name: unusedName(taken, kind), kind, params: clone(kindOf({ kind }).defaults) };
+}
+
+export const effectNames = (form) => [...form.effects.map((effect) => effect.name), ...Object.keys(form.bypassed)];
+
+export function chainForm(preset) {
+    const effects = preset.effects ?? {};
+    const chain = preset.chain ?? [];
+    return {
+        effects: chain.map((name) => ({ name, ...clone(effects[name]) })),
+        bypassed: Object.fromEntries(
+            Object.entries(effects)
+                .filter(([name]) => !chain.includes(name))
+                .map(([name, entry]) => [name, clone(entry)]),
+        ),
+    };
+}
+
+export function chainBody(form) {
+    const chained = withoutLocal(form.effects).map(({ name, ...entry }) => [name, entry]);
+    return {
+        effects: { ...clone(form.bypassed), ...Object.fromEntries(chained) },
+        chain: form.effects.map((effect) => effect.name),
+    };
 }
 
 const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);

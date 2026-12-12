@@ -1,4 +1,5 @@
 {
   "name": "clear_signal",
-  "effects": []
+  "effects": {},
+  "chain": []
 }
