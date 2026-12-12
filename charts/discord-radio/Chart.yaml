@@ -4,3 +4,5 @@ description: Discord radio bot with a web portal
 type: application
 version: 0.1.0
 appVersion: "0.0.0"
+sources:
+  - https://github.com/aolkin/discord-radio

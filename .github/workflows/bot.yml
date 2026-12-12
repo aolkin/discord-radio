@@ -172,6 +172,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Generate image labels
+        id: meta
+        uses: docker/metadata-action@v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: type=raw,value=${{ env.VERSION }}
+
       - name: Build and push container image
         uses: docker/build-push-action@v7.4.0
         with:
@@ -179,6 +186,7 @@ jobs:
           platforms: linux/arm64
           push: ${{ github.event_name == 'push' }}
           tags: ghcr.io/${{ github.repository }}:${{ env.VERSION }}
+          labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             BUILD_VERSION=${{ env.VERSION }}
             GITHUB_SHA=${{ github.sha }}
@@ -207,8 +215,10 @@ jobs:
       - name: Lint chart
         run: helm lint charts/discord-radio --set secret.name=example
 
+      - name: Record commit in chart
+        run: yq -i '.annotations."org.opencontainers.image.revision" = strenv(GITHUB_SHA)' charts/discord-radio/Chart.yaml
+
       - name: Package chart
-        if: github.event_name == 'push'
         run: >-
           helm package charts/discord-radio
           --version "${{ env.VERSION }}"
