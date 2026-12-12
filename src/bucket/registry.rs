@@ -13,6 +13,7 @@ const CHANGE_CAPACITY: usize = 64;
 pub trait RegistryEntry: Serialize + DeserializeOwned {
     const KIND: &'static str;
     const DEFAULTS: &'static [&'static str] = &[];
+    const RESERVED: &'static [&'static str] = &[];
 
     fn name(&self) -> &str;
 
@@ -49,7 +50,7 @@ impl<T: RegistryEntry> JsonRegistry<T> {
     /// the same name. A stored entry named like a default is skipped.
     pub async fn from_storage(path: String, file_resolver: FileResolver) -> Self {
         let mut entries = HashMap::new();
-        let mut defaults = HashSet::new();
+        let mut defaults: HashSet<String> = T::RESERVED.iter().map(ToString::to_string).collect();
         for json in T::DEFAULTS {
             let entry: T = serde_json::from_str(json).expect("a default entry parses");
             entry.validate().expect("a default entry is valid");

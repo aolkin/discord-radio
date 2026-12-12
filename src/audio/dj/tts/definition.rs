@@ -1,50 +1,38 @@
 use super::{EncodedMessage, EncodedStep, Encoder, HEX};
+use crate::audio::dj::serde::{millis, optional_millis};
 use crate::bucket::registry::{RegistryEntry, garde_error};
+use anyhow::Context;
 use rand::seq::IteratorRandom;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 #[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct TtsEncodingDef {
-    #[garde(custom(not_reserved))]
     pub name: String,
-    #[garde(custom(non_empty_paths))]
     pub character_set: BTreeMap<char, String>,
-    #[garde(custom(encodes_with(&self.character_set, self.case_sensitive)))]
+    #[garde(custom(uses_only(&self.character_set)))]
     pub encoding: BTreeMap<char, String>,
     #[serde(default)]
-    #[garde(skip)]
     pub case_sensitive: bool,
-    #[garde(range(min = 0.0, max = f32::MAX))]
-    pub encoded_character_pause_seconds: f32,
-    #[garde(range(min = 0.0, max = f32::MAX))]
-    pub character_pause_seconds: f32,
-    #[serde(default)]
-    #[garde(inner(range(min = 0.0, max = f32::MAX)))]
-    pub word_pause_seconds: Option<f32>,
+    pub pause_ms: Pauses,
 }
 
-fn not_reserved(name: &String, _: &()) -> garde::Result {
-    if name == HEX {
-        return Err(garde::Error::new(format!("{HEX:?} is a built-in encoding")));
-    }
-    Ok(())
+#[derive(Deserialize, Serialize, Clone, Debug)]
+pub struct Pauses {
+    #[serde(with = "millis")]
+    pub encoded_character: Duration,
+    #[serde(with = "millis")]
+    pub character: Duration,
+    #[serde(default, with = "optional_millis")]
+    pub word: Option<Duration>,
 }
 
-fn non_empty_paths(character_set: &BTreeMap<char, String>, _: &()) -> garde::Result {
-    if let Some((key, _)) = character_set.iter().find(|(_, path)| path.is_empty()) {
-        return Err(garde::Error::new(format!("character {key:?} has no file")));
-    }
-    Ok(())
-}
-
-fn encodes_with(
+fn uses_only(
     character_set: &BTreeMap<char, String>,
-    case_sensitive: bool,
 ) -> impl FnOnce(&BTreeMap<char, String>, &()) -> garde::Result + '_ {
     move |encoding, _| {
-        let mut folded = HashSet::new();
         for (key, code) in encoding {
             if code.is_empty() {
                 return Err(garde::Error::new(format!("character {key:?} has no code")));
@@ -52,11 +40,6 @@ fn encodes_with(
             if let Some(symbol) = code.chars().find(|c| !character_set.contains_key(c)) {
                 return Err(garde::Error::new(format!(
                     "character {key:?} uses {symbol:?}, which is not in the character set"
-                )));
-            }
-            if !case_sensitive && !folded.insert(key.to_lowercase().collect::<String>()) {
-                return Err(garde::Error::new(format!(
-                    "character {key:?} appears twice when case is ignored"
                 )));
             }
         }
@@ -67,6 +50,7 @@ fn encodes_with(
 impl RegistryEntry for TtsEncodingDef {
     const KIND: &'static str = "TTS encoding";
     const DEFAULTS: &'static [&'static str] = &[include_str!("default_encodings/morse.json")];
+    const RESERVED: &'static [&'static str] = &[HEX];
 
     fn name(&self) -> &str {
         &self.name
@@ -77,6 +61,11 @@ impl RegistryEntry for TtsEncodingDef {
     }
 }
 
+fn single(mut chars: impl Iterator<Item = char>) -> Option<char> {
+    let c = chars.next()?;
+    chars.next().is_none().then_some(c)
+}
+
 impl TtsEncodingDef {
     fn code_for(&self, c: char) -> Option<&str> {
         self.encoding
@@ -85,17 +74,14 @@ impl TtsEncodingDef {
                 if self.case_sensitive {
                     return None;
                 }
-                self.encoding
-                    .iter()
-                    .find(|(key, _)| key.to_lowercase().eq(c.to_lowercase()))
-                    .map(|(_, code)| code)
+                let inverted = if c.is_uppercase() {
+                    single(c.to_lowercase())
+                } else {
+                    single(c.to_uppercase())
+                };
+                self.encoding.get(&inverted?)
             })
             .map(String::as_str)
-    }
-
-    fn word_pause(&self) -> f32 {
-        self.word_pause_seconds
-            .unwrap_or(self.character_pause_seconds)
     }
 }
 
@@ -117,33 +103,31 @@ impl Encoder for TtsEncodingDef {
         let mut steps = Vec::new();
         let mut letters = text
             .chars()
-            .filter(|c| c.is_whitespace() || self.code_for(*c).is_some())
+            .map(|c| (c, self.code_for(c)))
+            .filter(|(c, code)| code.is_some() || c.is_whitespace())
             .peekable();
-        while let Some(c) = letters.next() {
-            let Some(code) = self.code_for(c) else {
+        while let Some((c, code)) = letters.next() {
+            let Some(code) = code else {
                 hint.push(c);
                 continue;
             };
             hint.extend(self.character_set.keys().choose(&mut rng));
-            for symbol in code.chars() {
-                steps.push(EncodedStep::Sound(format!(
-                    "{prefix}{}",
-                    self.character_set[&symbol]
-                )));
-                steps.push(EncodedStep::Pause(Duration::from_secs_f32(
-                    self.encoded_character_pause_seconds,
-                )));
+            for (index, symbol) in code.chars().enumerate() {
+                if index > 0 {
+                    steps.push(EncodedStep::Pause(self.pause_ms.encoded_character));
+                }
+                let path = self
+                    .character_set
+                    .get(&symbol)
+                    .with_context(|| format!("{symbol:?} is not in the character set"))?;
+                steps.push(EncodedStep::Sound(format!("{prefix}{path}")));
             }
-            steps.pop();
-            let pause = if letters
-                .peek()
-                .is_some_and(|next| self.code_for(*next).is_some())
-            {
-                self.character_pause_seconds
+            let pause = if matches!(letters.peek(), Some((_, Some(_)))) {
+                self.pause_ms.character
             } else {
-                self.word_pause()
+                self.pause_ms.word.unwrap_or(self.pause_ms.character)
             };
-            steps.push(EncodedStep::Pause(Duration::from_secs_f32(pause)));
+            steps.push(EncodedStep::Pause(pause));
         }
         Ok(EncodedMessage { hint, steps })
     }
