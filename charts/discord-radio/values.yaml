@@ -18,10 +18,10 @@ cache:
   sizeLimit: 1Gi
 guildIdleUnloadSecs: 900
 metrics:
-  intervalSeconds: 60
+  intervalSeconds: 30
   serviceMonitor:
     enabled: false
-    interval: 60s
+    interval: 30s
     path: /metrics
     labels: {}
 logging:
