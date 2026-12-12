@@ -26,7 +26,6 @@ import {
     sourceName,
     sourceSlot,
     toPosition,
-    withoutLocal,
     writeControl,
 } from './signal-chain.js';
 import { displays } from './signal-chain-displays.js';
@@ -88,7 +87,7 @@ export function signalChainEditor(chain) {
                 this.redoStack = [];
             });
             if (this.chain.live) {
-                this.$watch('chain.draft?.form.effects', () => this.syncLive());
+                this.$watch('[chain.draft?.form.effects, chain.draft?.form.bypassed]', () => this.syncLive());
             }
         },
 
@@ -98,12 +97,12 @@ export function signalChainEditor(chain) {
                 this.liveDraft = draft;
                 this.chain.resetLive();
             } else if (draft && this.errors().length === 0) {
-                this.chain.syncLive(withoutLocal(clone(draft.form.effects)));
+                this.chain.syncLive(clone({ effects: draft.form.effects, bypassed: draft.form.bypassed }));
             }
         },
 
         snapshot() {
-            return JSON.stringify([this.form().sources, this.form().effects]);
+            return JSON.stringify([this.form().sources, this.form().effects, this.form().bypassed]);
         },
 
         record() {
@@ -114,7 +113,7 @@ export function signalChainEditor(chain) {
         restore(from, to) {
             if (from.length > 0) {
                 to.push(this.snapshot());
-                [this.form().sources, this.form().effects] = JSON.parse(from.pop());
+                [this.form().sources, this.form().effects, this.form().bypassed] = JSON.parse(from.pop());
                 this.typing = null;
             }
         },
@@ -189,8 +188,8 @@ export function signalChainEditor(chain) {
             return `${kindOf(effect).name} ${index + 1}`;
         },
 
-        savedValue(effect, index, spec) {
-            const saved = this.chain.draft.saved.effects[index];
+        savedValue(effect, spec) {
+            const saved = this.chain.draft.saved.effects.find((old) => old.name === effect.name);
             return saved?.kind === effect.kind ? readControl(saved, spec) : undefined;
         },
 
@@ -229,7 +228,7 @@ export function signalChainEditor(chain) {
         },
 
         canAdd() {
-            return effectNames(this.form()).length < maxEffects;
+            return this.form().effects.length < maxEffects;
         },
 
         isCollapsed(index) {
@@ -247,14 +246,20 @@ export function signalChainEditor(chain) {
         add() {
             if (this.canAdd()) {
                 this.record();
-                this.form().effects.push(newEffect(this.addKind, effectNames(this.form())));
+                const form = this.form();
+                const names = effectNames(form);
+                if (names.length >= maxEffects) {
+                    delete form.bypassed[Object.keys(form.bypassed)[0]];
+                }
+                form.effects.push(newEffect(this.addKind, names));
             }
         },
 
         remove(index) {
             this.record();
             this.typing = null;
-            this.form().effects.splice(index, 1);
+            const [{ name, restoreMix, ...entry }] = this.form().effects.splice(index, 1);
+            this.form().bypassed[name] = entry;
             this.collapsed.splice(index, 1);
         },
 
@@ -273,7 +278,8 @@ export function signalChainEditor(chain) {
 
         dirty() {
             const { form, saved } = this.chain.draft;
-            return JSON.stringify([form.sources, form.effects]) !== JSON.stringify([saved.sources, saved.effects]);
+            const fields = (draft) => JSON.stringify([draft.sources, draft.effects, draft.bypassed]);
+            return fields(form) !== fields(saved);
         },
 
         changes() {
@@ -288,6 +294,7 @@ export function signalChainEditor(chain) {
             this.record();
             this.form().sources = clone(this.chain.draft.saved.sources);
             this.form().effects = clone(this.chain.draft.saved.effects);
+            this.form().bypassed = clone(this.chain.draft.saved.bypassed);
             this.chain.reviewing = false;
         },
 
@@ -508,8 +515,8 @@ export function signalChainEditor(chain) {
             this.nudge(effect, spec, event.deltaY < 0 ? 1 : -1, false);
         },
 
-        resetToSaved(effect, index, spec) {
-            const saved = this.savedValue(effect, index, spec);
+        resetToSaved(effect, spec) {
+            const saved = this.savedValue(effect, spec);
             if (saved !== undefined) {
                 this.assign(effect, spec, saved);
             }

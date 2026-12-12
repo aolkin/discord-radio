@@ -5,7 +5,7 @@ use crate::audio::dsp::chain::SignalChain;
 use crate::audio::dsp::sources::SignalSourceStage;
 use crate::audio::frame::Frame;
 use crate::audio::frame_counter::FrameCounter;
-use crate::audio::presets::SignalParameters;
+use crate::audio::presets::{ChainEdit, SignalParameters};
 use crate::audio::ramp::Ramp;
 use crate::audio::sources::AudioSource;
 use crate::audio::sources::track::{Track, TrackCommand, TrackHandle};
@@ -119,6 +119,17 @@ impl AudioProcessor {
 
     pub fn is_edited(&self) -> bool {
         self.edited
+    }
+
+    pub fn apply_edits(&mut self, edits: Vec<ChainEdit>) -> anyhow::Result<()> {
+        if edits.is_empty() {
+            return Ok(());
+        }
+        let preset = self.current_preset.updated(edits)?;
+        self.dsp_chain.apply(&self.current_preset, &preset);
+        self.current_preset = preset;
+        self.edited = true;
+        Ok(())
     }
 
     pub fn is_transitioning(&self) -> bool {

@@ -263,7 +263,7 @@
             </section>
             <div class="chain-rack" x-show="!chain.reviewing">
                 <div class="chain-cable">music in</div>
-                <template x-for="(effect, index) in form().effects" :key="index">
+                <template x-for="(effect, index) in form().effects" :key="effect.name">
                     <div>
                         <section class="chain-module">
                             <div class="chain-module-head">
@@ -383,7 +383,7 @@
                                                 @pointerup="endDrag()"
                                                 @pointercancel="endDrag()"
                                                 @wheel.prevent="wheel($event, effect, spec)"
-                                                @dblclick="resetToSaved(effect, index, spec)"
+                                                @dblclick="resetToSaved(effect, spec)"
                                                 @keydown="sliderKey($event, effect, index, spec)"
                                             >
                                                 <template x-if="!isFader(effect, spec)">
