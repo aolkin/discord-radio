@@ -9,6 +9,7 @@ use opentelemetry_sdk::{
     Resource,
     metrics::{PeriodicReader, SdkMeterProvider},
 };
+use prometheus::{Registry, TextEncoder};
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -190,45 +191,50 @@ impl BotMetrics {
     }
 }
 
-/// Initialize metrics with OTLP HTTP exporter for Grafana Cloud
+/// Initialize metrics with a Prometheus pull reader, plus an OTLP HTTP push reader when `push` is set
 pub fn init_metrics(
-    metrics_url: String,
-    api_key: String,
+    push: Option<(String, String)>,
 ) -> anyhow::Result<(SdkMeterProvider, &'static BotMetrics)> {
-    tracing::info!("Initializing metrics with OTLP HTTP exporter");
-
-    // Create OTLP exporter
-    let exporter = MetricExporter::builder()
-        .with_http()
-        .with_endpoint(&metrics_url)
-        .with_headers(
-            [("Authorization".to_string(), format!("Basic {}", api_key))]
-                .into_iter()
-                .collect(),
-        )
-        .with_timeout(Duration::from_secs(10))
+    let registry = Registry::new();
+    let prometheus_reader = opentelemetry_prometheus::exporter()
+        .with_registry(registry.clone())
         .build()
-        .context("building metrics exporter")?;
+        .context("building prometheus exporter")?;
 
-    // Read metrics interval from env var, default to 60 seconds
-    let metrics_interval_secs = std::env::var("METRICS_INTERVAL_SECONDS")
-        .ok()
-        .and_then(|v| v.parse::<u64>().ok())
-        .unwrap_or(60);
+    let mut builder = SdkMeterProvider::builder().with_reader(prometheus_reader);
 
-    tracing::info!(
-        "Metrics collection interval: {} seconds",
-        metrics_interval_secs
-    );
+    if let Some((metrics_url, api_key)) = push {
+        tracing::info!("Initializing metrics with OTLP HTTP exporter");
 
-    // Create periodic reader that exports at the configured interval
-    let reader = PeriodicReader::builder(exporter)
-        .with_interval(Duration::from_secs(metrics_interval_secs))
-        .build();
+        let exporter = MetricExporter::builder()
+            .with_http()
+            .with_endpoint(&metrics_url)
+            .with_headers(
+                [("Authorization".to_string(), format!("Basic {}", api_key))]
+                    .into_iter()
+                    .collect(),
+            )
+            .with_timeout(Duration::from_secs(10))
+            .build()
+            .context("building metrics exporter")?;
 
-    // Create meter provider with resource attributes
-    let provider = SdkMeterProvider::builder()
-        .with_reader(reader)
+        let metrics_interval_secs = std::env::var("METRICS_INTERVAL_SECONDS")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(30);
+
+        tracing::info!(
+            "Metrics collection interval: {} seconds",
+            metrics_interval_secs
+        );
+
+        let reader = PeriodicReader::builder(exporter)
+            .with_interval(Duration::from_secs(metrics_interval_secs))
+            .build();
+        builder = builder.with_reader(reader);
+    }
+
+    let provider = builder
         .with_resource(
             Resource::builder()
                 .with_attributes([
@@ -241,9 +247,21 @@ pub fn init_metrics(
 
     let meter = provider.meter("radio-bot");
     let metrics = METRICS.get_or_init(|| BotMetrics::new(meter));
+    let _ = REGISTRY.set(registry);
 
     tracing::info!("Metrics initialized successfully");
     Ok((provider, metrics))
+}
+
+static REGISTRY: OnceLock<Registry> = OnceLock::new();
+
+pub fn render_prometheus() -> Option<anyhow::Result<String>> {
+    let registry = REGISTRY.get()?;
+    Some(
+        TextEncoder::new()
+            .encode_to_string(&registry.gather())
+            .context("encoding prometheus metrics"),
+    )
 }
 
 static METRICS: OnceLock<BotMetrics> = OnceLock::new();

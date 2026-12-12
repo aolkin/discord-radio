@@ -84,6 +84,10 @@ The portal can:
 
 A guild is active when its DJ runs. Joining voice activates a guild and does not restart a running DJ. Without voice, the DJ skips channel status and announcements. Leaving voice keeps the guild active.
 
+## Metrics
+
+The bot serves Prometheus metrics at `/metrics` on the web port, so a scraper can pull them. To also push metrics to Grafana Cloud, set `GRAFANA_METRICS_URL` and `GRAFANA_API_KEY`. See [METRICS.md](METRICS.md) for details.
+
 ## Commands
 
 ### DJ commands
