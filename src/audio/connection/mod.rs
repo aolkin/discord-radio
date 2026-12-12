@@ -34,7 +34,7 @@ pub async fn connect_voice_channel(
 
         drop(call);
 
-        let adapter = ProcessedAudioAdapter::new(processor, guild_span!("audio", guild_id));
+        let adapter = ProcessedAudioAdapter::new(processor, guild_span!(root "audio", guild_id));
         adapter.start(handle_lock.clone()).await;
 
         tracing::info!("Initialized audio DSP processor");

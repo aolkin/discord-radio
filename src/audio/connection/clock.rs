@@ -1,4 +1,5 @@
 use crate::audio::processor::ProcessorRef;
+use crate::logging::guild_span;
 use serenity::model::id::GuildId;
 use std::time::Duration;
 use tokio::task::JoinHandle;
@@ -8,12 +9,10 @@ use tracing::Instrument;
 const CHUNK_DURATION: Duration = Duration::from_millis(20);
 
 pub struct AudioClock {
-    guild_id: GuildId,
     task: JoinHandle<()>,
 }
 
 impl AudioClock {
-    #[tracing::instrument(skip_all, fields(guild_id = %guild_id))]
     pub fn start(guild_id: GuildId, processor: ProcessorRef) -> Self {
         tracing::info!("Starting the audio clock");
         let task = tokio::spawn(
@@ -25,12 +24,11 @@ impl AudioClock {
                     processor.write().await.process_next_chunk();
                 }
             }
-            .in_current_span(),
+            .instrument(guild_span!(root "audio_clock", guild_id)),
         );
-        Self { guild_id, task }
+        Self { task }
     }
 
-    #[tracing::instrument(skip_all, fields(guild_id = %self.guild_id))]
     pub async fn stop(mut self) {
         self.task.abort();
         let _ = (&mut self.task).await;
