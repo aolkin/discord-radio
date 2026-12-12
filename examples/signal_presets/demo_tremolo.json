@@ -17,7 +17,7 @@
       }
     }
   },
-  "order": [
+  "chain": [
     "tremolo",
     "clip"
   ]

@@ -405,12 +405,12 @@ export const effectNames = (form) => [...form.effects.map((effect) => effect.nam
 
 export function chainForm(preset) {
     const effects = preset.effects ?? {};
-    const order = preset.order ?? [];
+    const chain = preset.chain ?? [];
     return {
-        effects: order.map((name) => ({ name, ...clone(effects[name]) })),
+        effects: chain.map((name) => ({ name, ...clone(effects[name]) })),
         bypassed: Object.fromEntries(
             Object.entries(effects)
-                .filter(([name]) => !order.includes(name))
+                .filter(([name]) => !chain.includes(name))
                 .map(([name, entry]) => [name, clone(entry)]),
         ),
     };
@@ -420,7 +420,7 @@ export function chainBody(form) {
     const chained = withoutLocal(form.effects).map(({ name, ...entry }) => [name, entry]);
     return {
         effects: { ...clone(form.bypassed), ...Object.fromEntries(chained) },
-        order: form.effects.map((effect) => effect.name),
+        chain: form.effects.map((effect) => effect.name),
     };
 }
 

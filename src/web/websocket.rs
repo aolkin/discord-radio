@@ -109,7 +109,9 @@ async fn handle_action(
                 pin_preset(bot_state, guild_id, active.value.name)?;
                 dj_synced(bot_state, guild_id).await?;
             }
-            radio.live_preset.apply_edits(edits).await
+            let mut processor = radio.audio_processor.write().await;
+            processor.apply_edits(edits)?;
+            Ok(processor.current_preset().clone())
         }
     }
 }

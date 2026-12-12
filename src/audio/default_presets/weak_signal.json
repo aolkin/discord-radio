@@ -46,7 +46,7 @@
       }
     }
   },
-  "order": [
+  "chain": [
     "highpass",
     "lowpass",
     "tremolo",

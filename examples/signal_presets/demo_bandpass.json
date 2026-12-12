@@ -21,7 +21,7 @@
       }
     }
   },
-  "order": [
+  "chain": [
     "highpass",
     "lowpass",
     "clip"

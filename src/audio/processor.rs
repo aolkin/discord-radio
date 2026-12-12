@@ -1,12 +1,11 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::opus_encoder::OpusOutput;
 use crate::audio::dsp::chain::SignalProcessorStage;
-use crate::audio::dsp::effects::EffectEntry;
 use crate::audio::dsp::sources::SignalSourceStage;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::frame::Frame;
 use crate::audio::frame_counter::FrameCounter;
-use crate::audio::presets::SignalParameters;
+use crate::audio::presets::{EffectEdit, PresetChange, SignalParameters};
 use crate::audio::ramp::Ramp;
 use crate::audio::sources::AudioSource;
 use crate::audio::sources::track::{Track, TrackCommand, TrackHandle};
@@ -17,6 +16,7 @@ use tokio::sync::RwLock;
 
 pub const FRAME_SIZE: usize = 960; // 20ms at 48kHz
 
+const LIVE_EDIT_FADE_MS: f32 = 50.0;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
 
 struct OutgoingChain {
@@ -34,20 +34,22 @@ pub struct AudioProcessor {
     outgoing: Vec<OutgoingChain>,
     live_ramp: Ramp,
     clock: FrameCounter,
+    current_preset: SignalParameters,
+    edited: bool,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
     pub output: OpusOutput,
     slow_warnings: LogThrottle,
 }
 
 impl AudioProcessor {
-    pub fn new(initial_preset: &SignalParameters) -> Self {
-        let dsp_chain = initial_preset.into();
+    pub fn new(initial_preset: SignalParameters) -> Self {
+        let dsp_chain = (&initial_preset).into();
         let clock = FrameCounter::new();
 
         Self {
             tracks: Vec::new(),
             dsp_chain,
-            sources: initial_preset.into(),
+            sources: (&initial_preset).into(),
             outgoing: Vec::new(),
             live_ramp: Ramp {
                 from: 1.0,
@@ -57,6 +59,8 @@ impl AudioProcessor {
                 clock: clock.clone(),
             },
             clock,
+            current_preset: initial_preset,
+            edited: false,
             samples_processed: 0,
             output: OpusOutput::new(),
             slow_warnings: LogThrottle::new(WARN_INTERVAL),
@@ -74,7 +78,7 @@ impl AudioProcessor {
         handle
     }
 
-    pub fn start_transition(&mut self, to_preset: &SignalParameters, duration_ms: f32) {
+    pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration_ms: f32) {
         let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u64).max(1);
         let start = self.clock.get();
         for outgoing in &mut self.outgoing {
@@ -86,8 +90,8 @@ impl AudioProcessor {
                 clock: self.clock.clone(),
             };
         }
-        let previous = std::mem::replace(&mut self.dsp_chain, to_preset.into());
-        let previous_sources = std::mem::replace(&mut self.sources, to_preset.into());
+        let previous = std::mem::replace(&mut self.dsp_chain, (&to_preset).into());
+        let previous_sources = std::mem::replace(&mut self.sources, (&to_preset).into());
         self.outgoing.push(OutgoingChain {
             chain: previous,
             sources: previous_sources,
@@ -99,6 +103,8 @@ impl AudioProcessor {
                 clock: self.clock.clone(),
             },
         });
+        self.current_preset = to_preset;
+        self.edited = false;
         self.live_ramp = Ramp {
             from: 0.0,
             to: 1.0,
@@ -108,10 +114,30 @@ impl AudioProcessor {
         };
     }
 
-    pub fn update_stages(&mut self, updates: Vec<(usize, EffectEntry)>) {
-        for (index, params) in updates {
-            self.dsp_chain[index].update(&params);
+    pub fn current_preset(&self) -> &SignalParameters {
+        &self.current_preset
+    }
+
+    pub fn is_edited(&self) -> bool {
+        self.edited
+    }
+
+    pub fn apply_edits(&mut self, edits: Vec<EffectEdit>) -> anyhow::Result<()> {
+        if edits.is_empty() {
+            return Ok(());
         }
+        let (preset, change) = self.current_preset.updated(edits)?;
+        match change {
+            PresetChange::Structure => self.start_preset_transition(preset, LIVE_EDIT_FADE_MS),
+            PresetChange::Params(updates) => {
+                for (index, params) in updates {
+                    self.dsp_chain[index].update(&params);
+                }
+                self.current_preset = preset;
+            }
+        }
+        self.edited = true;
+        Ok(())
     }
 
     pub fn is_transitioning(&self) -> bool {

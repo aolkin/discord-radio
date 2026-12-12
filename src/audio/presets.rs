@@ -22,7 +22,7 @@ pub struct SignalParameters {
     pub effects: BTreeMap<String, EffectEntry>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[garde(custom(chain_of(&self.effects)))]
-    pub order: Vec<String>,
+    pub chain: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -33,7 +33,7 @@ struct PresetFile {
     #[serde(default, deserialize_with = "named_or_listed")]
     effects: Option<Effects>,
     #[serde(default)]
-    order: Vec<String>,
+    chain: Vec<String>,
 }
 
 enum Effects {
@@ -55,12 +55,12 @@ fn named_or_listed<'de, D: Deserializer<'de>>(
 
 impl From<PresetFile> for SignalParameters {
     fn from(file: PresetFile) -> Self {
-        let (effects, order) = match file.effects {
-            None => (BTreeMap::new(), file.order),
-            Some(Effects::Named(effects)) => (effects, file.order),
+        let (effects, chain) = match file.effects {
+            None => (BTreeMap::new(), file.chain),
+            Some(Effects::Named(effects)) => (effects, file.chain),
             Some(Effects::Listed(listed)) => {
                 let mut effects = BTreeMap::new();
-                let order = listed
+                let chain = listed
                     .into_iter()
                     .map(|entry| {
                         let name = unused_name(&effects, entry.params.kind());
@@ -68,14 +68,14 @@ impl From<PresetFile> for SignalParameters {
                         name
                     })
                     .collect();
-                (effects, order)
+                (effects, chain)
             }
         };
         Self {
             name: file.name,
             sources: file.sources,
             effects,
-            order,
+            chain,
         }
     }
 }
@@ -99,9 +99,9 @@ fn valid_names(effects: &BTreeMap<String, EffectEntry>, _: &()) -> garde::Result
 fn chain_of(
     effects: &BTreeMap<String, EffectEntry>,
 ) -> impl FnOnce(&Vec<String>, &()) -> garde::Result + '_ {
-    move |order, _| {
+    move |chain, _| {
         let mut seen = HashSet::new();
-        for name in order {
+        for name in chain {
             if !effects.contains_key(name) {
                 return Err(garde::Error::new(format!("no effect named {name:?}")));
             }
@@ -116,8 +116,8 @@ fn chain_of(
 }
 
 impl SignalParameters {
-    pub fn chain(&self) -> impl Iterator<Item = &EffectEntry> {
-        self.order.iter().map(|name| &self.effects[name])
+    pub fn chained(&self) -> impl Iterator<Item = &EffectEntry> {
+        self.chain.iter().map(|name| &self.effects[name])
     }
 }
 
@@ -147,18 +147,18 @@ enum EffectOp {
 impl EffectEdit {
     fn apply(self, preset: &mut SignalParameters) -> anyhow::Result<()> {
         let index = self.index;
-        let order = &mut preset.order;
+        let chain = &mut preset.chain;
         let effects = &mut preset.effects;
         match self.op {
             EffectOp::Add(NamedEffect { name, entry }) => {
-                if index > order.len() {
+                if index > chain.len() {
                     bail!("index {index} is past the end of the effects list");
                 }
                 effects.insert(name.clone(), entry);
-                order.insert(index, name);
+                chain.insert(index, name);
             }
             EffectOp::SetParams(effect) => {
-                let Some(current) = order.get(index).and_then(|name| effects.get_mut(name)) else {
+                let Some(current) = chain.get(index).and_then(|name| effects.get_mut(name)) else {
                     bail!("no effect at index {index}");
                 };
                 if discriminant(&current.params) != discriminant(&effect.params) {
@@ -167,23 +167,23 @@ impl EffectEdit {
                 *current = effect;
             }
             EffectOp::Replace(NamedEffect { name, entry }) => {
-                if index > order.len() {
+                if index > chain.len() {
                     bail!("index {index} is past the end of the effects list");
                 }
                 effects.insert(name.clone(), entry);
-                if index == order.len() {
-                    order.push(name);
+                if index == chain.len() {
+                    chain.push(name);
                 } else {
-                    let replaced = std::mem::replace(&mut order[index], name);
-                    if !order.contains(&replaced) {
+                    let replaced = std::mem::replace(&mut chain[index], name);
+                    if !chain.contains(&replaced) {
                         effects.remove(&replaced);
                     }
                 }
             }
             EffectOp::Remove => {
-                if index < order.len() {
-                    let removed = order.remove(index);
-                    if !order.contains(&removed) {
+                if index < chain.len() {
+                    let removed = chain.remove(index);
+                    if !chain.contains(&removed) {
                         effects.remove(&removed);
                     }
                 }

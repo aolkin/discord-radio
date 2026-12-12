@@ -3,7 +3,6 @@ use crate::audio::dj::signal_preset::{SignalPresetPlayback, default_preset_fade}
 use crate::audio::dj::state_machine::{ChannelStatus, DJState, DJStateMachine};
 use crate::audio::dj::tiered::{ConfigurableTier, TimedValue};
 use crate::audio::dj::tts::TtsEncoding;
-use crate::audio::live_preset::LivePreset;
 use crate::audio::processor::ProcessorRef;
 use crate::logging::guild_span;
 use crate::state::Data;
@@ -174,7 +173,6 @@ pub struct DJManager {
     guild_id: GuildId,
     bot_state: Data,
     audio_processor: ProcessorRef,
-    live_preset: Arc<LivePreset>,
 }
 
 struct Running {
@@ -188,19 +186,13 @@ struct Running {
 pub struct DjBusy;
 
 impl DJManager {
-    pub fn new(
-        guild_id: GuildId,
-        bot_state: Data,
-        audio_processor: ProcessorRef,
-        live_preset: Arc<LivePreset>,
-    ) -> Self {
+    pub fn new(guild_id: GuildId, bot_state: Data, audio_processor: ProcessorRef) -> Self {
         Self {
             state: Arc::default(),
             running: RwLock::new(None),
             guild_id,
             bot_state,
             audio_processor,
-            live_preset,
         }
     }
 
@@ -243,7 +235,6 @@ impl DJManager {
         let task_state = self.state.clone();
         let bot_state = self.bot_state;
         let audio_processor = self.audio_processor.clone();
-        let live_preset = self.live_preset.clone();
         let span = guild_span!(root "dj", guild_id);
         let task_handle = tokio::spawn(
             async move {
@@ -254,7 +245,6 @@ impl DJManager {
                     config,
                     bot_state,
                     audio_processor,
-                    live_preset,
                 )
                 .await
                 .run(command_rx)

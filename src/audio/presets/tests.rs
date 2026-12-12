@@ -73,22 +73,22 @@ fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
         2.5,
     )])];
     let crushed = preset(vec![entry(crush4())]);
-    let order_cases = [
+    let chain_cases = [
         SignalParameters {
-            order: vec!["bitcrush".to_owned(), "bitcrush".to_owned()],
+            chain: vec!["bitcrush".to_owned(), "bitcrush".to_owned()],
             ..crushed.clone()
         },
         SignalParameters {
-            order: vec!["missing".to_owned()],
+            chain: vec!["missing".to_owned()],
             ..crushed.clone()
         },
         SignalParameters {
             effects: [("bad name".to_owned(), entry(crush4()))].into(),
-            order: vec![],
+            chain: vec![],
             ..crushed
         },
     ];
-    for case in cases.into_iter().chain(source_cases).chain(order_cases) {
+    for case in cases.into_iter().chain(source_cases).chain(chain_cases) {
         assert!(case.validate().is_err());
     }
     let report = with_sources(vec![
@@ -130,7 +130,7 @@ fn live_edits_apply_as_one_transaction() {
         .unwrap();
     assert_eq!(change, PresetChange::Structure);
     assert_eq!(
-        edited.chain().cloned().collect::<Vec<_>>(),
+        edited.chained().cloned().collect::<Vec<_>>(),
         vec![entry(highpass(200.0)), entry(crush(4))]
     );
     let (_, change) = edited
@@ -167,7 +167,7 @@ fn live_edits_apply_as_one_transaction() {
         .unwrap();
     assert_eq!(change, PresetChange::Structure);
     assert_eq!(
-        loaded.chain().cloned().collect::<Vec<_>>(),
+        loaded.chained().cloned().collect::<Vec<_>>(),
         vec![entry(highpass(200.0))]
     );
     let second_fails = base

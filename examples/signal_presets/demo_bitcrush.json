@@ -15,7 +15,7 @@
       }
     }
   },
-  "order": [
+  "chain": [
     "clip",
     "bitcrush"
   ]

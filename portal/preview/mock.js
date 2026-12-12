@@ -551,21 +551,21 @@
             if (request.type === 'edit_live_signal' && guild) {
                 const parameters = structuredClone(guild.signal_preset.parameters);
                 parameters.effects ??= {};
-                parameters.order ??= [];
+                parameters.chain ??= [];
                 for (const { op, index, name, ...effect } of request.edits) {
-                    const replaced = op === 'remove' || op === 'replace' ? parameters.order[index] : null;
+                    const replaced = op === 'remove' || op === 'replace' ? parameters.chain[index] : null;
                     if (op === 'remove') {
-                        parameters.order.splice(index, 1);
+                        parameters.chain.splice(index, 1);
                     } else if (op === 'add') {
                         parameters.effects[name] = effect;
-                        parameters.order.splice(index, 0, name);
+                        parameters.chain.splice(index, 0, name);
                     } else if (op === 'replace') {
                         parameters.effects[name] = effect;
-                        parameters.order[index] = name;
+                        parameters.chain[index] = name;
                     } else {
-                        parameters.effects[parameters.order[index]] = effect;
+                        parameters.effects[parameters.chain[index]] = effect;
                     }
-                    if (replaced && !parameters.order.includes(replaced)) {
+                    if (replaced && !parameters.chain.includes(replaced)) {
                         delete parameters.effects[replaced];
                     }
                 }
