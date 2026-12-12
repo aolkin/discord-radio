@@ -11,7 +11,7 @@ fn gain_total(processor: &AudioProcessor) -> f32 {
 
 #[test]
 fn overlapping_fades_keep_gains_summing_to_one_and_drop_finished_chains() {
-    let mut processor = AudioProcessor::new(SignalParameters::default());
+    let mut processor = AudioProcessor::new();
     let fade_frames = (SAMPLE_RATE / 10) as usize;
 
     processor.start_preset_transition(SignalParameters::default(), 100.0);
