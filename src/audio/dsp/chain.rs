@@ -106,13 +106,16 @@ impl SignalChain {
 }
 
 impl SignalChain {
-    pub fn write_to(&self, preset: &mut SignalParameters) {
-        preset.effects = self
-            .stages
-            .iter()
-            .map(|(name, stage)| (name.clone(), stage.entry.clone()))
-            .collect();
-        preset.chain.clone_from(&self.order);
+    pub fn in_preset(&self, saved: SignalParameters) -> SignalParameters {
+        SignalParameters {
+            effects: self
+                .stages
+                .iter()
+                .map(|(name, stage)| (name.clone(), stage.entry.clone()))
+                .collect(),
+            chain: self.order.clone(),
+            ..saved
+        }
     }
 }
 

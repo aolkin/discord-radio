@@ -113,12 +113,9 @@ impl BotSnapshot {
             let preset_parameters = bot_state
                 .preset_manager
                 .get(&preset.value.name)
-                .map(|saved| {
-                    let mut parameters = (*saved).clone();
-                    if processor.is_edited() {
-                        processor.write_live_chain(&mut parameters);
-                    }
-                    parameters
+                .map(|saved| match processor.is_edited() {
+                    true => processor.live_preset((*saved).clone()),
+                    false => (*saved).clone(),
                 });
             let signal_preset = SignalPresetInfo {
                 name: preset.value.name,
