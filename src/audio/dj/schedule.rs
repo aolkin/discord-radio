@@ -42,6 +42,11 @@ impl std::fmt::Display for ScheduleCommand {
     }
 }
 
+pub struct ScheduledEvent<'a> {
+    pub time: DateTime<Tz>,
+    pub trigger: &'a Trigger,
+}
+
 impl Trigger {
     fn rule_set(&self, timezone: Tz) -> anyhow::Result<RRuleSet> {
         // A fixed start keeps INTERVAL phases stable, and a recent one bounds the
@@ -116,6 +121,25 @@ impl Schedule {
                     .map(move |_| trigger)
             })
             .collect()
+    }
+
+    pub fn upcoming(&self, after: DateTime<Utc>, count: usize) -> Vec<ScheduledEvent<'_>> {
+        let mut events: Vec<_> = self
+            .triggers
+            .iter()
+            .flat_map(|trigger| {
+                trigger
+                    .occurrences(self.timezone, after, None, count as u16)
+                    .into_iter()
+                    .map(move |time| ScheduledEvent {
+                        time: time.with_timezone(&self.timezone),
+                        trigger,
+                    })
+            })
+            .collect();
+        events.sort_by_key(|event| event.time);
+        events.truncate(count);
+        events
     }
 }
 
