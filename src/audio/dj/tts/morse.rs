@@ -4,8 +4,8 @@ use std::time::Duration;
 
 const UNIT: Duration = Duration::from_millis(100);
 const SYMBOL_UNITS: u32 = 1;
-const LETTER_UNITS: u32 = 3;
-const WORD_UNITS: u32 = 7;
+const LETTER_UNITS: u32 = 5;
+const WORD_UNITS: u32 = 12;
 
 pub struct Morse;
 
@@ -118,7 +118,7 @@ mod tests {
         let message = MORSE.encode("", "a !é 1").unwrap();
         assert_eq!(
             summary(&message),
-            ".[100]-[700].[100]-[100]-[100]-[100]-[700]"
+            ".[100]-[1200].[100]-[100]-[100]-[100]-[1200]"
         );
         assert_eq!(message.hint.chars().count(), 4);
         assert_eq!(message.hint.chars().nth(1), Some(' '));
