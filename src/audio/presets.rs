@@ -15,11 +15,11 @@ pub struct SignalParameters {
     #[garde(length(max = 16), dive)]
     pub effects: BTreeMap<String, EffectEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[garde(custom(chain_of(&self.effects)))]
+    #[garde(custom(validate_chain_of(&self.effects)))]
     pub chain: Vec<String>,
 }
 
-fn chain_of(
+fn validate_chain_of(
     effects: &BTreeMap<String, EffectEntry>,
 ) -> impl FnOnce(&Vec<String>, &()) -> garde::Result + '_ {
     move |chain, _| {
@@ -29,18 +29,10 @@ fn chain_of(
                 return Err(garde::Error::new(format!("no effect named {name:?}")));
             }
             if !seen.insert(name) {
-                return Err(garde::Error::new(format!(
-                    "effect {name:?} appears more than once"
-                )));
+                return Err(garde::Error::new(format!("effect {name:?} appears twice")));
             }
         }
         Ok(())
-    }
-}
-
-impl SignalParameters {
-    pub fn chained(&self) -> impl Iterator<Item = (&String, &EffectEntry)> {
-        self.chain.iter().map(|name| (name, &self.effects[name]))
     }
 }
 

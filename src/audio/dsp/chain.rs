@@ -46,7 +46,8 @@ impl From<&SignalParameters> for SignalChain {
     fn from(value: &SignalParameters) -> Self {
         Self {
             stages: value
-                .chained()
+                .effects
+                .iter()
                 .map(|(name, entry)| (name.clone(), SignalProcessorStage::new(entry)))
                 .collect(),
             order: value.chain.clone(),
