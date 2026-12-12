@@ -193,7 +193,7 @@ fn live_edits_apply_as_one_transaction() {
 
 fn assert_applies_like_new(from: &SignalParameters, to: &SignalParameters) {
     let mut applied = SignalChain::from(from);
-    applied.apply(from, to);
+    applied.apply(to);
     let mut fresh = SignalChain::from(to);
     for step in 0..64 {
         let frame = Frame::mono((step as f32 * 0.37).sin());

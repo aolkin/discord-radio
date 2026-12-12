@@ -126,7 +126,7 @@ impl AudioProcessor {
             return Ok(());
         }
         let preset = self.current_preset.updated(edits)?;
-        self.dsp_chain.apply(&self.current_preset, &preset);
+        self.dsp_chain.apply(&preset);
         self.current_preset = preset;
         self.edited = true;
         Ok(())
