@@ -8,6 +8,7 @@ use noise::{
     BrownNoiseState as BrownNoise, PinkNoiseState as PinkNoise, WhiteNoiseState as WhiteNoise,
 };
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, garde::Validate)]
 pub struct SourceEntry {
@@ -78,15 +79,26 @@ impl FrameProcessor<()> for SignalSourceStage {
     }
 }
 
-impl From<&SignalParameters> for Vec<SignalSourceStage> {
+pub struct SignalSources {
+    stages: BTreeMap<String, SignalSourceStage>,
+}
+
+impl From<&SignalParameters> for SignalSources {
     fn from(value: &SignalParameters) -> Self {
-        value.sources.iter().map(SignalSourceStage::new).collect()
+        Self {
+            stages: value
+                .sources
+                .iter()
+                .map(|(name, entry)| (name.clone(), SignalSourceStage::new(entry)))
+                .collect(),
+        }
     }
 }
 
-impl FrameProcessor<()> for Vec<SignalSourceStage> {
+impl FrameProcessor<()> for SignalSources {
     fn process_frame(&mut self, _: ()) -> Frame {
-        self.iter_mut()
+        self.stages
+            .values_mut()
             .fold(Frame::default(), |sum, stage| sum + stage.process_frame(()))
     }
 }

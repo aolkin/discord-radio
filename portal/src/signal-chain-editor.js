@@ -97,7 +97,9 @@ export function signalChainEditor(chain) {
                 this.liveDraft = draft;
                 this.chain.resetLive();
             } else if (draft && this.errors().length === 0) {
-                this.chain.syncLive(clone({ effects: draft.form.effects, bypassed: draft.form.bypassed }));
+                this.chain.syncLive(
+                    clone({ sources: draft.form.sources, effects: draft.form.effects, bypassed: draft.form.bypassed }),
+                );
             }
         },
 
@@ -164,7 +166,7 @@ export function signalChainEditor(chain) {
 
         addSource() {
             this.record();
-            this.form().sources.push(newSource(sourceKinds[0].kind));
+            this.form().sources.push(newSource(sourceKinds[0].kind, this.form().sources));
         },
 
         removeSource(index) {
