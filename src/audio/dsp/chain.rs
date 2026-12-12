@@ -1,6 +1,5 @@
 use crate::audio::dsp::effects::AnyProcessor;
 use crate::audio::dsp::effects::EffectEntry;
-use crate::audio::dsp::sources::SourceEntry;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::frame::Frame;
 use crate::audio::presets::{MAX_EFFECTS, SignalParameters, validate_chain};
@@ -106,18 +105,14 @@ impl SignalChain {
     }
 }
 
-impl SignalParameters {
-    pub fn from_chain(name: String, chain: &SignalChain, sources: Vec<SourceEntry>) -> Self {
-        Self {
-            name,
-            sources,
-            effects: chain
-                .stages
-                .iter()
-                .map(|(name, stage)| (name.clone(), stage.entry.clone()))
-                .collect(),
-            chain: chain.order.clone(),
-        }
+impl SignalChain {
+    pub fn parts(&self) -> (BTreeMap<String, EffectEntry>, Vec<String>) {
+        let effects = self
+            .stages
+            .iter()
+            .map(|(name, stage)| (name.clone(), stage.entry.clone()))
+            .collect();
+        (effects, self.order.clone())
     }
 }
 
