@@ -365,8 +365,7 @@ async fn play_message(
                             tracing::warn!(
                                 "Failed to start TTS track for message '{message}': {e:#}"
                             );
-                            tokio::time::sleep(Duration::from_millis(100)).await;
-                            continue;
+                            break;
                         }
                     };
                     let (ended_tx, ended) = TrackCallback::oneshot();
@@ -378,7 +377,10 @@ async fn play_message(
                     progress.current_track.set(track);
                     let _ = ended.await;
                 }
-                _ => tracing::warn!("Audio file not found: {}", filename),
+                _ => {
+                    tracing::warn!("Audio file not found: {}", filename);
+                    break;
+                }
             },
         }
 
