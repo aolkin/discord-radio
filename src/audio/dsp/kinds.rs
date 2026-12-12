@@ -42,14 +42,13 @@ macro_rules! kinds {
                 }
             }
 
-            #[allow(dead_code)]
-            pub fn update(&mut self, params: &$params) {
+            pub fn update(&mut self, params: &$params) -> bool {
                 match (self, params) {
                     $((Self::$kind(inner), $params::$kind(params)) => {
                         inner.update(params);
-
+                        true
                     })*
-                    _ => unreachable!("params are for a different kind"),
+                    _ => false,
                 }
             }
         }

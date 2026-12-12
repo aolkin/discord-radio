@@ -4,7 +4,6 @@ use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::frame::Frame;
 use crate::audio::presets::SignalParameters;
 use std::collections::BTreeMap;
-use std::mem::discriminant;
 
 #[derive(Clone)]
 pub struct SignalProcessorStage {
@@ -44,20 +43,16 @@ pub struct SignalChain {
 }
 
 impl SignalChain {
-    pub fn apply(&mut self, from: &SignalParameters, to: &SignalParameters) {
+    pub fn apply(&mut self, to: &SignalParameters) {
         let mut previous = std::mem::take(&mut self.stages);
         for (name, entry) in &to.effects {
-            let stage = match previous.remove(name) {
-                Some(mut stage)
-                    if discriminant(&from.effects[name].params) == discriminant(&entry.params) =>
-                {
-                    if from.effects[name] != *entry {
-                        stage.update(entry);
-                    }
+            let reused = previous.remove(name).and_then(|mut stage| {
+                stage.processor.update(&entry.params).then(|| {
+                    stage.mix = entry.mix;
                     stage
-                }
-                _ => SignalProcessorStage::new(entry),
-            };
+                })
+            });
+            let stage = reused.unwrap_or_else(|| SignalProcessorStage::new(entry));
             self.stages.insert(name.clone(), stage);
         }
         self.order.clone_from(&to.chain);
