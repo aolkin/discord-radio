@@ -57,10 +57,14 @@ impl From<&SignalParameters> for SignalChain {
 impl FrameProcessor for SignalChain {
     fn process_frame(&mut self, frame: Frame) -> Frame {
         let stages = &mut self.stages;
-        self.order.iter().fold(frame, |frame, name| {
-            stages
-                .get_mut(name)
-                .map_or(frame, |stage| stage.process_frame(frame))
-        })
+        self.order
+            .iter()
+            .fold(frame, |frame, name| match stages.get_mut(name) {
+                Some(stage) => stage.process_frame(frame),
+                None => {
+                    tracing::warn!("No stage for chain entry {name:?}");
+                    frame
+                }
+            })
     }
 }
