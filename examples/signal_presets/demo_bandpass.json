@@ -1,24 +1,29 @@
 {
   "name": "demo_bandpass",
-  "effects": [
-    {
+  "effects": {
+    "highpass": {
       "kind": "highpass",
       "params": {
         "frequency": 800.0
       }
     },
-    {
+    "lowpass": {
       "kind": "lowpass",
       "params": {
         "frequency": 3000.0
       }
     },
-    {
+    "clip": {
       "kind": "clip",
       "params": {
         "pregain": 1.0,
         "threshold": 1.0
       }
     }
+  },
+  "order": [
+    "highpass",
+    "lowpass",
+    "clip"
   ]
 }

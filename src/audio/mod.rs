@@ -6,6 +6,7 @@ pub mod duration;
 pub mod frame;
 pub mod frame_counter;
 pub mod helpers;
+pub mod live_preset;
 pub mod multitrack;
 pub mod presets;
 pub mod processor;

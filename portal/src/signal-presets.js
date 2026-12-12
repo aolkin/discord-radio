@@ -1,6 +1,6 @@
 import { apiRequest, bodyOrStatus } from './api.js';
 import { newItem, registryEditor } from './registry-editor.js';
-import { clone, liveEdits } from './signal-chain.js';
+import { chainBody, chainForm, clone, liveEdits } from './signal-chain.js';
 
 export const signalPresetForms = () => ({
     signalPresetSetting: 'manual',
@@ -13,6 +13,10 @@ export const signalPresetForms = () => ({
 
 const kind = 'signal-presets';
 
+const presetForm = (name, preset) => ({ name, sources: clone(preset.sources ?? []), ...chainForm(preset) });
+
+const presetBody = (form) => ({ sources: clone(form.sources), ...chainBody(form) });
+
 const presetEditor = registryEditor({
     path: '/api/signal-presets',
     prefix: 'preset',
@@ -21,9 +25,9 @@ const presetEditor = registryEditor({
     list: 'presets',
     kind,
     label: 'signal preset',
-    toForm: (name, preset) => ({ name, sources: clone(preset.sources ?? []), effects: clone(preset.effects ?? []) }),
-    toBody: (form) => ({ sources: clone(form.sources), effects: clone(form.effects) }),
-    blankForm: () => ({ name: '', sources: [], effects: [] }),
+    toForm: presetForm,
+    toBody: presetBody,
+    blankForm: () => ({ name: '', sources: [], effects: [], bypassed: {} }),
 });
 
 export function signalPresets() {
@@ -34,8 +38,8 @@ export function signalPresets() {
         signalPresetSaving: false,
 
         openGuildEditor(guild) {
-            const { name, sources, effects } = guild.signal_preset.parameters;
-            const form = { name, sources: clone(sources ?? []), effects: clone(effects ?? []) };
+            const { parameters } = guild.signal_preset;
+            const form = presetForm(parameters.name, parameters);
             this.guildEditor = { saved: clone(form), form };
             this.liveSent = null;
             this.saveAsName = null;
@@ -60,7 +64,7 @@ export function signalPresets() {
             if (!guild) {
                 return;
             }
-            const before = this.liveSent ?? guild.signal_preset.parameters.effects ?? [];
+            const before = this.liveSent ?? chainForm(guild.signal_preset.parameters).effects;
             const edits = liveEdits(before, effects);
             const delivered = edits.length === 0 || this.sendLiveEdits(guild.guild_id, edits);
             this.liveSent = delivered ? clone(effects) : before;
@@ -78,7 +82,7 @@ export function signalPresets() {
                 request: () =>
                     apiRequest(`/api/signal-presets/${encodeURIComponent(name)}`, {
                         method: 'PUT',
-                        body: { sources: clone(editor.form.sources), effects: clone(editor.form.effects) },
+                        body: presetBody(editor.form),
                         errorMessage: bodyOrStatus,
                     }),
                 onSuccess: () => {
@@ -98,7 +102,7 @@ export function signalPresets() {
                 request: () =>
                     apiRequest(`/api/signal-presets/${encodeURIComponent(name)}`, {
                         method: 'POST',
-                        body: { sources: clone(editor.form.sources), effects: clone(editor.form.effects) },
+                        body: presetBody(editor.form),
                         errorMessage: bodyOrStatus,
                     }),
                 onSuccess: async () => {

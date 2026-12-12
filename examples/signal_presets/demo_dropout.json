@@ -1,14 +1,14 @@
 {
   "name": "demo_dropout",
-  "effects": [
-    {
+  "effects": {
+    "clip": {
       "kind": "clip",
       "params": {
         "pregain": 1.0,
         "threshold": 1.0
       }
     },
-    {
+    "dropout": {
       "kind": "dropout",
       "params": {
         "probability": 1.0,
@@ -16,5 +16,9 @@
         "max_ms": 200.0
       }
     }
+  },
+  "order": [
+    "clip",
+    "dropout"
   ]
 }

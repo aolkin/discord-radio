@@ -38,11 +38,7 @@ impl FrameProcessor for SignalProcessorStage {
 
 impl From<&SignalParameters> for Vec<SignalProcessorStage> {
     fn from(value: &SignalParameters) -> Self {
-        value
-            .effects
-            .iter()
-            .map(SignalProcessorStage::new)
-            .collect()
+        value.chain().map(SignalProcessorStage::new).collect()
     }
 }
 

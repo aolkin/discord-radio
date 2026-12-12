@@ -12,11 +12,7 @@ fn entry(params: EffectParams) -> EffectEntry {
 }
 
 fn preset(effects: Vec<EffectEntry>) -> SignalParameters {
-    SignalParameters {
-        name: "test".to_owned(),
-        sources: vec![],
-        effects,
-    }
+    serde_json::from_value(serde_json::json!({ "name": "test", "effects": effects })).unwrap()
 }
 
 fn crush(bits: u8) -> EffectParams {
@@ -76,7 +72,23 @@ fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
         SourceParams::WhiteNoise(EmptyParams {}),
         2.5,
     )])];
-    for case in cases.into_iter().chain(source_cases) {
+    let crushed = preset(vec![entry(crush4())]);
+    let order_cases = [
+        SignalParameters {
+            order: vec!["bitcrush".to_owned(), "bitcrush".to_owned()],
+            ..crushed.clone()
+        },
+        SignalParameters {
+            order: vec!["missing".to_owned()],
+            ..crushed.clone()
+        },
+        SignalParameters {
+            effects: [("bad name".to_owned(), entry(crush4()))].into(),
+            order: vec![],
+            ..crushed
+        },
+    ];
+    for case in cases.into_iter().chain(source_cases).chain(order_cases) {
         assert!(case.validate().is_err());
     }
     let report = with_sources(vec![
@@ -107,10 +119,10 @@ fn live_edits_apply_as_one_transaction() {
     let (edited, change) = base
         .updated(
             edits(serde_json::json!([
-                { "op": "add", "index": 1, "kind": "highpass", "params": { "frequency": 200.0 } },
+                { "op": "add", "index": 1, "name": "highpass_new", "kind": "highpass", "params": { "frequency": 200.0 } },
                 { "op": "set_params", "index": 0, "kind": "bitcrush", "params": { "bits": 4 } },
                 { "op": "remove", "index": 0 },
-                { "op": "add", "index": 2, "kind": "bitcrush", "params": { "bits": 4 } },
+                { "op": "add", "index": 2, "name": "bitcrush_new", "kind": "bitcrush", "params": { "bits": 4 } },
                 { "op": "remove", "index": 1 },
             ]))
             .unwrap(),
@@ -118,7 +130,7 @@ fn live_edits_apply_as_one_transaction() {
         .unwrap();
     assert_eq!(change, PresetChange::Structure);
     assert_eq!(
-        edited.effects,
+        edited.chain().cloned().collect::<Vec<_>>(),
         vec![entry(highpass(200.0)), entry(crush(4))]
     );
     let (_, change) = edited
@@ -142,11 +154,11 @@ fn live_edits_apply_as_one_transaction() {
             .unwrap(),
         )
         .unwrap_err();
-    assert!(format!("{too_loud:#}").contains("effects[0].params.bits"));
+    assert!(format!("{too_loud:#}").contains("effects.bitcrush.params.bits"));
     let (loaded, change) = base
         .updated(
             edits(serde_json::json!([
-                { "op": "replace", "index": 0, "kind": "highpass", "params": { "frequency": 200.0 } },
+                { "op": "replace", "index": 0, "name": "highpass_new", "kind": "highpass", "params": { "frequency": 200.0 } },
                 { "op": "remove", "index": 1 },
                 { "op": "remove", "index": 1 },
             ]))
@@ -154,19 +166,22 @@ fn live_edits_apply_as_one_transaction() {
         )
         .unwrap();
     assert_eq!(change, PresetChange::Structure);
-    assert_eq!(loaded.effects, vec![entry(highpass(200.0))]);
+    assert_eq!(
+        loaded.chain().cloned().collect::<Vec<_>>(),
+        vec![entry(highpass(200.0))]
+    );
     let second_fails = base
         .updated(
             edits(serde_json::json!([
                 { "op": "remove", "index": 0 },
-                { "op": "replace", "index": 2, "kind": "highpass", "params": { "frequency": 200.0 } },
+                { "op": "replace", "index": 2, "name": "highpass_new", "kind": "highpass", "params": { "frequency": 200.0 } },
             ]))
             .unwrap(),
         )
         .unwrap_err();
     assert!(format!("{second_fails:#}").contains("edit 1"));
     for json in [
-        serde_json::json!([{ "op": "add", "index": 3, "kind": "highpass", "params": { "frequency": 200.0 } }]),
+        serde_json::json!([{ "op": "add", "index": 3, "name": "highpass_new", "kind": "highpass", "params": { "frequency": 200.0 } }]),
         serde_json::json!([{ "op": "set_params", "index": 0, "kind": "bitcrush", "params": {} }]),
         serde_json::json!([{ "op": "set_params", "index": 0, "kind": "highpass", "params": { "frequency": 200.0 } }]),
         serde_json::json!([{ "op": "set_params", "index": 2, "kind": "lowpass", "params": { "frequency": 2000.0 } }]),

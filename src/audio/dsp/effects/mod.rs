@@ -33,6 +33,19 @@ fn full_mix() -> f32 {
     1.0
 }
 
+impl EffectParams {
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Highpass(_) => "highpass",
+            Self::Lowpass(_) => "lowpass",
+            Self::Tremolo(_) => "tremolo",
+            Self::Clip(_) => "clip",
+            Self::Bitcrush(_) => "bitcrush",
+            Self::Dropout(_) => "dropout",
+        }
+    }
+}
+
 kinds!(
     EffectParams,
     AnyProcessor,

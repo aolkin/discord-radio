@@ -4,6 +4,7 @@ use crate::audio::dj::config::registry::DJConfigRegistry;
 use crate::audio::dj::manager::{DJCommand, DJManager};
 use crate::audio::dj::tts::TtsEncoding;
 use crate::audio::duration::DurationCache;
+use crate::audio::live_preset::LivePreset;
 use crate::audio::multitrack::TrackManager;
 use crate::audio::presets::SignalParameters;
 use crate::audio::processor::{AudioProcessor, ProcessorRef};
@@ -32,6 +33,7 @@ pub struct GuildInactive(pub GuildId);
 #[derive(Clone)]
 pub struct GuildRadio {
     pub audio_processor: ProcessorRef,
+    pub live_preset: Arc<LivePreset>,
     opus_stream: broadcast::Sender<Vec<u8>>,
     pub track_manager: Arc<TrackManager>,
     pub dj_manager: Arc<DJManager>,
@@ -219,14 +221,22 @@ impl BotState {
         if let Some(radio) = self.radio(guild_id) {
             return Ok((radio, false));
         }
-        let processor = AudioProcessor::new(self.preset_manager.default_preset());
+        let initial_preset = self.preset_manager.default_preset();
+        let processor = AudioProcessor::new(&initial_preset);
         let opus_stream = processor.output.stream.clone();
         let audio_processor = Arc::new(RwLock::new(processor));
-        let dj_manager = Arc::new(DJManager::new(guild_id, self, audio_processor.clone()));
+        let live_preset = Arc::new(LivePreset::new(initial_preset, audio_processor.clone()));
+        let dj_manager = Arc::new(DJManager::new(
+            guild_id,
+            self,
+            audio_processor.clone(),
+            live_preset.clone(),
+        ));
         dj_manager.start().await.context("starting the DJ")?;
         let radio = GuildRadio {
             track_manager: Arc::new(TrackManager::new(guild_id, self, audio_processor.clone())),
             audio_processor,
+            live_preset,
             opus_stream,
             dj_manager,
             audio_clock: Arc::default(),

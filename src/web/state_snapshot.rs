@@ -108,17 +108,17 @@ impl BotSnapshot {
             };
 
             // Get signal preset info
-            let processor = guild.audio_processor.read().await;
-            let preset_name = processor.current_preset().name.clone();
+            let current = guild.live_preset.current().await;
+            let transitioning = guild.audio_processor.read().await.is_transitioning();
 
             let preset_tier = TierInfo::from(&preset);
             let signal_preset = SignalPresetInfo {
-                name: preset_name,
+                name: current.parameters.name.clone(),
                 expected_name: preset.value.name,
-                transitioning: processor.is_transitioning(),
+                transitioning,
                 tier: preset_tier,
-                parameters: processor.current_preset().clone(),
-                edited: processor.is_edited(),
+                parameters: current.parameters,
+                edited: current.edited,
             };
 
             let channel_status_tier = TierInfo::from(&channel_status);
