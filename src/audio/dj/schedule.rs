@@ -35,6 +35,8 @@ pub enum ScheduleCommand {
 
 impl Trigger {
     fn rule_set(&self, timezone: Tz) -> anyhow::Result<RRuleSet> {
+        // A fixed start keeps INTERVAL phases stable, and a recent one bounds the
+        // iteration from it. A DTSTART in the rule replaces it.
         let start = timezone
             .with_ymd_and_hms(DEFAULT_START_YEAR, 1, 1, 0, 0, 0)
             .earliest()
@@ -42,6 +44,8 @@ impl Trigger {
         let rule_set = RRuleSet::new(start.with_timezone(&rrule::Tz::Tz(timezone)))
             .set_from_string(&self.rrule)
             .with_context(|| format!("invalid RRULE {:?}", self.rrule))?;
+        // Finding an occurrence iterates every period since the start, which takes
+        // seconds for a per-minute rule.
         if rule_set
             .get_rrule()
             .iter()
