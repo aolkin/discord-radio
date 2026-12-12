@@ -221,7 +221,7 @@ pub fn init_metrics(
         let metrics_interval_secs = std::env::var("METRICS_INTERVAL_SECONDS")
             .ok()
             .and_then(|v| v.parse::<u64>().ok())
-            .unwrap_or(60);
+            .unwrap_or(30);
 
         tracing::info!(
             "Metrics collection interval: {} seconds",

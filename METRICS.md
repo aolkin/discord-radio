@@ -4,7 +4,7 @@ This document describes the metrics instrumentation added to the Discord bot.
 
 ## Overview
 
-The bot emits OpenTelemetry metrics in OTLP format via HTTP to Grafana Cloud (or any compatible OTLP endpoint) every 60 seconds, and serves them for pulling in Prometheus format.
+The bot emits OpenTelemetry metrics in OTLP format via HTTP to Grafana Cloud (or any compatible OTLP endpoint) every 30 seconds, and serves them for pulling in Prometheus format.
 
 ## Configuration
 
@@ -59,7 +59,7 @@ The metrics implementation:
 
 1. Uses the `opentelemetry` and `opentelemetry-otlp` crates
 2. Exports metrics via HTTP using the OTLP protocol
-3. Sends metrics to Grafana Cloud every 60 seconds via a periodic reader
+3. Sends metrics to Grafana Cloud every 30 seconds via a periodic reader
 4. Includes resource attributes: `service.name=radio-bot`, `service.version=<build_number>`
 
 ## Example Grafana Queries
