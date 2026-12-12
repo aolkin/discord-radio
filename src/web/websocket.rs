@@ -1,6 +1,6 @@
 use crate::audio::dj::manager::{DJCommand, SignalPresetRequest};
 use crate::audio::dj::tiered::{ConfigurableTier, Tier};
-use crate::audio::presets::{ChainEdit, SignalParameters};
+use crate::audio::dsp::chain::ChainEdit;
 use crate::state::Data;
 use crate::web::state_snapshot::BotSnapshot;
 use anyhow::Context;
@@ -30,10 +30,6 @@ enum ClientAction {
 #[serde(tag = "type", rename_all = "snake_case")]
 enum ServerMessage {
     Snapshot(BotSnapshot),
-    SignalParameters {
-        guild_id: String,
-        parameters: SignalParameters,
-    },
     Error {
         guild_id: Option<String>,
         message: String,
@@ -87,20 +83,19 @@ async fn handle_message(
         .context("reading WebSocket message")
         .map_err(|e| (None, e))?;
     bot_state.touch(guild_id);
-    let parameters = handle_action(bot_state, guild_id, action)
+    handle_action(bot_state, guild_id, action)
         .await
         .map_err(|e| (Some(guild_id), e))?;
-    Ok(ServerMessage::SignalParameters {
-        guild_id: guild_id.to_string(),
-        parameters,
-    })
+    Ok(ServerMessage::Snapshot(
+        BotSnapshot::capture(&bot_state).await,
+    ))
 }
 
 async fn handle_action(
     bot_state: Data,
     guild_id: GuildId,
     action: ClientAction,
-) -> anyhow::Result<SignalParameters> {
+) -> anyhow::Result<()> {
     let radio = bot_state.require_radio(guild_id)?;
     match action {
         ClientAction::EditLiveSignal { edits } => {
@@ -109,9 +104,7 @@ async fn handle_action(
                 pin_preset(bot_state, guild_id, active.value.name)?;
                 dj_synced(bot_state, guild_id).await?;
             }
-            let mut processor = radio.audio_processor.write().await;
-            processor.apply_edits(edits)?;
-            Ok(processor.current_preset().clone())
+            radio.audio_processor.write().await.edit_chain(edits)
         }
     }
 }

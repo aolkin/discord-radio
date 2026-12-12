@@ -116,7 +116,7 @@ impl BotSnapshot {
                 transitioning: processor.is_transitioning(),
                 tier: preset_tier,
                 parameters: preset_parameters.map(|preset| (*preset).clone()),
-                edited: false,
+                edited: processor.is_edited(),
             };
 
             let channel_status_tier = TierInfo::from(&channel_status);

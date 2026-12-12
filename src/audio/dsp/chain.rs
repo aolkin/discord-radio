@@ -2,8 +2,11 @@ use crate::audio::dsp::effects::AnyProcessor;
 use crate::audio::dsp::effects::EffectEntry;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::frame::Frame;
-use crate::audio::presets::SignalParameters;
-use std::collections::BTreeMap;
+use crate::audio::presets::{MAX_EFFECTS, SignalParameters};
+use crate::bucket::registry::garde_error;
+use anyhow::{Context, bail};
+use serde::Deserialize;
+use std::collections::{BTreeMap, HashSet};
 
 #[derive(Clone)]
 pub struct SignalProcessorStage {
@@ -37,25 +40,78 @@ impl FrameProcessor for SignalProcessorStage {
     }
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum ChainEdit {
+    SetEffect {
+        name: String,
+        #[serde(flatten)]
+        entry: EffectEntry,
+    },
+    DeleteEffect {
+        name: String,
+    },
+    SetChain {
+        chain: Vec<String>,
+    },
+}
+
+#[derive(Clone)]
 pub struct SignalChain {
     stages: BTreeMap<String, SignalProcessorStage>,
     order: Vec<String>,
 }
 
 impl SignalChain {
-    pub fn apply(&mut self, to: &SignalParameters) {
-        let mut previous = std::mem::take(&mut self.stages);
-        for (name, entry) in &to.effects {
-            let reused = previous.remove(name).and_then(|mut stage| {
-                stage.processor.update(&entry.params).then(|| {
-                    stage.mix = entry.mix;
-                    stage
-                })
-            });
-            let stage = reused.unwrap_or_else(|| SignalProcessorStage::new(entry));
-            self.stages.insert(name.clone(), stage);
+    pub fn edit(&mut self, edits: Vec<ChainEdit>) -> anyhow::Result<()> {
+        let mut edited = self.clone();
+        for (position, edit) in edits.into_iter().enumerate() {
+            edited
+                .apply(edit)
+                .with_context(|| format!("edit {position}"))?;
         }
-        self.order.clone_from(&to.chain);
+        *self = edited;
+        Ok(())
+    }
+
+    fn apply(&mut self, edit: ChainEdit) -> anyhow::Result<()> {
+        match edit {
+            ChainEdit::SetEffect { name, entry } => {
+                garde::Validate::validate(&entry).map_err(garde_error)?;
+                let reused = self.stages.remove(&name).and_then(|mut stage| {
+                    stage.processor.update(&entry.params).then(|| {
+                        stage.mix = entry.mix;
+                        stage
+                    })
+                });
+                let stage = reused.unwrap_or_else(|| SignalProcessorStage::new(&entry));
+                self.stages.insert(name, stage);
+                if self.stages.len() > MAX_EFFECTS {
+                    bail!("a preset holds at most {MAX_EFFECTS} effects");
+                }
+            }
+            ChainEdit::DeleteEffect { name } => {
+                if self.order.contains(&name) {
+                    bail!("effect {name:?} is still in the chain");
+                }
+                if self.stages.remove(&name).is_none() {
+                    bail!("no effect named {name:?}");
+                }
+            }
+            ChainEdit::SetChain { chain } => {
+                let mut seen = HashSet::new();
+                for name in &chain {
+                    if !self.stages.contains_key(name) {
+                        bail!("no effect named {name:?}");
+                    }
+                    if !seen.insert(name) {
+                        bail!("effect {name:?} appears twice");
+                    }
+                }
+                self.order = chain;
+            }
+        }
+        Ok(())
     }
 }
 

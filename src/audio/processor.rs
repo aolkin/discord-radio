@@ -1,7 +1,7 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::opus_encoder::OpusOutput;
 use crate::audio::dsp::FrameProcessor;
-use crate::audio::dsp::chain::SignalChain;
+use crate::audio::dsp::chain::{ChainEdit, SignalChain};
 use crate::audio::dsp::sources::SignalSourceStage;
 use crate::audio::frame::Frame;
 use crate::audio::frame_counter::FrameCounter;
@@ -33,6 +33,7 @@ pub struct AudioProcessor {
     outgoing: Vec<OutgoingChain>,
     live_ramp: Ramp,
     clock: FrameCounter,
+    edited: bool,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
     pub output: OpusOutput,
     slow_warnings: LogThrottle,
@@ -56,6 +57,7 @@ impl AudioProcessor {
                 clock: clock.clone(),
             },
             clock,
+            edited: false,
             samples_processed: 0,
             output: OpusOutput::new(),
             slow_warnings: LogThrottle::new(WARN_INTERVAL),
@@ -105,6 +107,20 @@ impl AudioProcessor {
             end: start + fade_frames,
             clock: self.clock.clone(),
         };
+        self.edited = false;
+    }
+
+    pub fn edit_chain(&mut self, edits: Vec<ChainEdit>) -> anyhow::Result<()> {
+        if edits.is_empty() {
+            return Ok(());
+        }
+        self.dsp_chain.edit(edits)?;
+        self.edited = true;
+        Ok(())
+    }
+
+    pub fn is_edited(&self) -> bool {
+        self.edited
     }
 
     pub fn is_transitioning(&self) -> bool {
