@@ -2,6 +2,7 @@ use crate::audio::dj::config::{
     ConfiguredPlaylist, DJConfig, LoadedConfig, Order, Playlist, PlaylistEntry, SegmentDefaults,
 };
 use crate::audio::dj::manager::DEFAULT_DJ_CONFIG;
+use crate::audio::dj::schedule::Schedule;
 use crate::audio::dj::weighted_choice::Weighted;
 use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
@@ -15,6 +16,7 @@ use tokio::sync::watch;
 pub struct DJConfigRegistry {
     pub configs: JsonRegistry<DJConfig>,
     pub playlists: JsonRegistry<Playlist>,
+    pub schedules: JsonRegistry<Schedule>,
     loaded: Mutex<HashMap<String, watch::Sender<Arc<LoadedConfig>>>>,
 }
 
@@ -22,11 +24,13 @@ impl DJConfigRegistry {
     pub async fn from_storage(
         configs_path: String,
         playlists_path: String,
+        schedules_path: String,
         file_resolver: FileResolver,
     ) -> &'static Self {
         let registry: &'static Self = Box::leak(Box::new(Self {
             configs: JsonRegistry::from_storage(configs_path, file_resolver.clone()).await,
-            playlists: JsonRegistry::from_storage(playlists_path, file_resolver).await,
+            playlists: JsonRegistry::from_storage(playlists_path, file_resolver.clone()).await,
+            schedules: JsonRegistry::from_storage(schedules_path, file_resolver).await,
             loaded: Mutex::default(),
         }));
         for name in registry.configs.list() {

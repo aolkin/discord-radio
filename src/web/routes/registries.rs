@@ -1,4 +1,5 @@
 use crate::audio::dj::config::{DJConfig, Playlist};
+use crate::audio::dj::schedule::Schedule;
 use crate::audio::presets::SignalParameters;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, RegistryError};
 use crate::state::Data;
@@ -66,6 +67,33 @@ impl RoutedEntry for Playlist {
 
     fn registry(bot_state: Data) -> &'static JsonRegistry<Self> {
         &bot_state.dj_config_manager.playlists
+    }
+}
+
+impl RoutedEntry for Schedule {
+    const PATH: &'static str = "/api/schedules";
+
+    fn registry(bot_state: Data) -> &'static JsonRegistry<Self> {
+        &bot_state.dj_config_manager.schedules
+    }
+
+    fn validate_body(
+        bot_state: &Data,
+        body: &serde_json::Map<String, serde_json::Value>,
+    ) -> Result<(), ApiError> {
+        let configs = body
+            .get("triggers")
+            .and_then(|triggers| triggers.as_array())
+            .into_iter()
+            .flatten()
+            .filter_map(|trigger| trigger.pointer("/command/config")?.as_str());
+        for config in configs {
+            bot_state
+                .dj_config_manager
+                .subscribe(config)
+                .status(StatusCode::UNPROCESSABLE_ENTITY)?;
+        }
+        Ok(())
     }
 }
 
