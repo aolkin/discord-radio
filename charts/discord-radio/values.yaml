@@ -19,6 +19,11 @@ cache:
 guildIdleUnloadSecs: 900
 metrics:
   intervalSeconds: 60
+  serviceMonitor:
+    enabled: false
+    interval: 60s
+    path: /metrics
+    labels: {}
 logging:
   rustLog: info,songbird=warn,symphonia_core=warn,symphonia_format_ogg=warn
 hexAudioFolder: ""

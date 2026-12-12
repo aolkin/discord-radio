@@ -35,5 +35,6 @@ Object storage is used only when all four `BUCKET_*` keys are present. Metrics a
 - `hexAudioFolder` sets the folder hex audio files load from (`HEX_AUDIO_FOLDER`), such as `s3://hex/`. The bot adds a trailing `/` when it is missing; when empty, the bot uses `s3://tts/hex/` if object storage is configured, else `tts/hex/`.
 - `morseAudioFolder` sets the folder morse audio files load from (`MORSE_AUDIO_FOLDER`), such as `s3://morse/`. The bot adds a trailing `/` when it is missing; when empty, the bot uses `s3://tts/morse/` if object storage is configured, else `tts/morse/`.
 - `persistence.size`, `persistence.storageClass` and `persistence.accessModes` configure the state claim.
+- `metrics.serviceMonitor.enabled` creates a Prometheus Operator `ServiceMonitor` that scrapes the bot. It is off by default, so the chart installs without the Operator CRDs. `metrics.serviceMonitor.interval`, `metrics.serviceMonitor.path` and `metrics.serviceMonitor.labels` set the scrape interval, the scrape path and extra labels on the `ServiceMonitor` (such as the label a Prometheus instance selects on).
 - `httpRoute.parentRef` (`name`, `namespace`, `listener`) selects the gateway, and `httpRoute.hostnames` sets the hostnames.
 - `resources`, `nodeSelector`, `tolerations`, `affinity` and `podAnnotations` apply to the pod.
