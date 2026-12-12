@@ -229,7 +229,7 @@ export function signalChainEditor(chain) {
         },
 
         canAdd() {
-            return effectNames(this.form()).length < maxEffects;
+            return this.form().effects.length < maxEffects;
         },
 
         isCollapsed(index) {
@@ -247,7 +247,12 @@ export function signalChainEditor(chain) {
         add() {
             if (this.canAdd()) {
                 this.record();
-                this.form().effects.push(newEffect(this.addKind, effectNames(this.form())));
+                const form = this.form();
+                const names = effectNames(form);
+                if (names.length >= maxEffects) {
+                    delete form.bypassed[Object.keys(form.bypassed)[0]];
+                }
+                form.effects.push(newEffect(this.addKind, names));
             }
         },
 

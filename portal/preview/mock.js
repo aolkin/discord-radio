@@ -550,23 +550,13 @@
             const guild = buildSnapshot().guilds.find((candidate) => candidate.guild_id === request.guild_id);
             if (request.type === 'edit_live_signal' && guild) {
                 const parameters = structuredClone(guild.signal_preset.parameters);
-                parameters.effects ??= {};
-                parameters.chain ??= [];
-                for (const { op, index, name, ...effect } of request.edits) {
-                    const replaced = op === 'remove' || op === 'replace' ? parameters.chain[index] : null;
+                for (const { op, index, ...effect } of request.edits) {
                     if (op === 'remove') {
-                        parameters.chain.splice(index, 1);
+                        parameters.effects.splice(index, 1);
                     } else if (op === 'add') {
-                        parameters.effects[name] = effect;
-                        parameters.chain.splice(index, 0, name);
-                    } else if (op === 'replace') {
-                        parameters.effects[name] = effect;
-                        parameters.chain[index] = name;
+                        parameters.effects.splice(index, 0, effect);
                     } else {
-                        parameters.effects[parameters.chain[index]] = effect;
-                    }
-                    if (replaced && !parameters.chain.includes(replaced)) {
-                        delete parameters.effects[replaced];
+                        parameters.effects[index] = effect;
                     }
                 }
                 store.live.set(guild.guild_id, parameters);
