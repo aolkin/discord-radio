@@ -17,11 +17,10 @@ pub struct DJStateInfo {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SignalPresetInfo {
     pub name: String,
-    pub expected_name: String,
     pub transitioning: bool,
     #[serde(flatten)]
     pub tier: TierInfo,
-    pub parameters: SignalParameters,
+    pub parameters: Option<SignalParameters>,
     pub edited: bool,
 }
 
@@ -109,16 +108,15 @@ impl BotSnapshot {
 
             // Get signal preset info
             let processor = guild.audio_processor.read().await;
-            let preset_name = processor.current_preset().name.clone();
 
             let preset_tier = TierInfo::from(&preset);
+            let preset_parameters = bot_state.preset_manager.get(&preset.value.name);
             let signal_preset = SignalPresetInfo {
-                name: preset_name,
-                expected_name: preset.value.name,
+                name: preset.value.name,
                 transitioning: processor.is_transitioning(),
                 tier: preset_tier,
-                parameters: processor.current_preset().clone(),
-                edited: processor.is_edited(),
+                parameters: preset_parameters.map(|preset| (*preset).clone()),
+                edited: false,
             };
 
             let channel_status_tier = TierInfo::from(&channel_status);

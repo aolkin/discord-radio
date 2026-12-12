@@ -16,6 +16,7 @@ use crate::audio::dj::serde::{ShiftBack, deser_instant, ser_instant};
 use crate::audio::dj::signal_preset::SignalPresetPlayback;
 use crate::audio::dj::tiered::{TieredChange, TieredStateMachine, TieredValue, TimedValue};
 use crate::audio::dj::weighted_choice::WeightedSelector;
+use crate::audio::presets::SignalParameters;
 use crate::audio::processor::ProcessorRef;
 use crate::state::Data;
 use anyhow::Context;
@@ -213,6 +214,7 @@ pub struct DJStateMachine {
     config: watch::Receiver<Arc<LoadedConfig>>,
     /// An empty status is how Discord clears it.
     applied_channel_status: Option<String>,
+    applied_preset: Option<Arc<SignalParameters>>,
 }
 
 impl DJStateMachine {
@@ -257,6 +259,7 @@ impl DJStateMachine {
             audio_processor,
             config,
             applied_channel_status: None,
+            applied_preset: None,
         };
         state_machine.set_config(&loaded).await;
         state_machine
@@ -322,11 +325,12 @@ impl DJStateMachine {
         };
         let processor_arc = self.audio_processor.clone();
         if let Some(new_preset) = self.bot_state.preset_manager.get(&target.value.name) {
-            let mut processor = processor_arc.write().await;
-            if processor.current_preset() == &*new_preset {
+            if self.applied_preset.as_ref() == Some(&new_preset) {
                 return;
             }
+            let mut processor = processor_arc.write().await;
             processor.start_preset_transition((*new_preset).clone(), fade.as_secs_f32() * 1000.0);
+            self.applied_preset = Some(new_preset.clone());
 
             tracing::info!(
                 "DJ transitioning to preset '{}' over {:.1}s",
