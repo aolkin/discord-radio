@@ -1,11 +1,14 @@
 use super::*;
 use crate::audio::dsp::EmptyParams;
+use crate::audio::dsp::FrameProcessor;
+use crate::audio::dsp::chain::SignalChain;
 use crate::audio::dsp::effects::EffectParams;
 use crate::audio::dsp::effects::bitcrush::BitcrushParams;
 use crate::audio::dsp::effects::dropout::DropoutParams;
 use crate::audio::dsp::effects::highpass::HighpassParams;
 use crate::audio::dsp::effects::lowpass::LowpassParams;
 use crate::audio::dsp::sources::SourceParams;
+use crate::audio::frame::Frame;
 
 fn entry(params: EffectParams) -> EffectEntry {
     EffectEntry { mix: 1.0, params }
@@ -110,4 +113,99 @@ fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
         .validate()
         .is_ok()
     );
+}
+
+#[test]
+fn live_edits_apply_as_one_transaction() {
+    let base = preset(vec![entry(crush(8)), entry(lowpass(4000.0))]);
+    let edited =
+        |from: &SignalParameters, json: serde_json::Value| -> anyhow::Result<SignalChain> {
+            let mut chain = SignalChain::from(from);
+            chain.edit(serde_json::from_value(json)?)?;
+            Ok(chain)
+        };
+    let mixed = EffectEntry {
+        mix: 0.5,
+        ..entry(crush(4))
+    };
+    let after_first = SignalParameters {
+        effects: [
+            ("highpass".to_owned(), entry(highpass(200.0))),
+            ("effect_0".to_owned(), mixed),
+            ("effect_1".to_owned(), entry(lowpass(4000.0))),
+        ]
+        .into(),
+        chain: vec!["highpass".to_owned(), "effect_0".to_owned()],
+        ..base.clone()
+    };
+    assert_same_output(
+        edited(
+            &base,
+            serde_json::json!([
+                { "op": "set_effect", "name": "highpass", "kind": "highpass", "params": { "frequency": 200.0 } },
+                { "op": "set_effect", "name": "effect_0", "mix": 0.5, "kind": "bitcrush", "params": { "bits": 4 } },
+                { "op": "set_chain", "chain": ["highpass", "effect_0"] },
+            ]),
+        )
+        .unwrap(),
+        SignalChain::from(&after_first),
+    );
+    let retyped = SignalParameters {
+        effects: [
+            ("highpass".to_owned(), entry(highpass(200.0))),
+            ("effect_0".to_owned(), entry(lowpass(2000.0))),
+        ]
+        .into(),
+        ..after_first.clone()
+    };
+    assert_same_output(
+        edited(
+            &after_first,
+            serde_json::json!([
+                { "op": "set_effect", "name": "effect_0", "kind": "lowpass", "params": { "frequency": 2000.0 } },
+                { "op": "delete_effect", "name": "effect_1" },
+            ]),
+        )
+        .unwrap(),
+        SignalChain::from(&retyped),
+    );
+    let too_loud = edited(
+        &base,
+        serde_json::json!([
+            { "op": "set_effect", "name": "effect_0", "kind": "bitcrush", "params": { "bits": 20 } },
+        ]),
+    )
+    .err()
+    .unwrap();
+    assert!(format!("{too_loud:#}").contains("params.bits"));
+    let second_fails = edited(
+        &base,
+        serde_json::json!([
+            { "op": "set_chain", "chain": ["effect_1"] },
+            { "op": "set_chain", "chain": ["missing"] },
+        ]),
+    )
+    .err()
+    .unwrap();
+    assert!(format!("{second_fails:#}").contains("edit 1"));
+    let full = (0..=MAX_EFFECTS)
+        .map(|n| {
+            serde_json::json!({ "op": "set_effect", "name": format!("extra_{n}"), "kind": "bitcrush", "params": { "bits": 4 } })
+        })
+        .collect::<Vec<_>>();
+    for json in [
+        serde_json::json!([{ "op": "set_chain", "chain": ["effect_1", "missing"] }]),
+        serde_json::json!([{ "op": "set_chain", "chain": ["effect_1", "effect_1"] }]),
+        serde_json::json!([{ "op": "set_effect", "name": "effect_0", "kind": "bitcrush", "params": {} }]),
+        serde_json::Value::Array(full),
+    ] {
+        assert!(edited(&base, json).is_err());
+    }
+}
+
+fn assert_same_output(mut applied: SignalChain, mut fresh: SignalChain) {
+    for step in 0..64 {
+        let frame = Frame::mono((step as f32 * 0.37).sin());
+        assert_eq!(applied.process_frame(frame), fresh.process_frame(frame));
+    }
 }

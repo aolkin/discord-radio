@@ -4,6 +4,8 @@ use crate::bucket::registry::{RegistryEntry, garde_error};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 
+pub const MAX_EFFECTS: usize = 16;
+
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, garde::Validate)]
 pub struct SignalParameters {
     #[garde(skip)]
@@ -12,7 +14,7 @@ pub struct SignalParameters {
     #[garde(dive)]
     pub sources: Vec<SourceEntry>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    #[garde(length(max = 16), dive)]
+    #[garde(length(max = MAX_EFFECTS), dive)]
     pub effects: BTreeMap<String, EffectEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[garde(custom(validate_chain_of(&self.effects)))]
@@ -33,18 +35,20 @@ impl Default for SignalParameters {
 fn validate_chain_of(
     effects: &BTreeMap<String, EffectEntry>,
 ) -> impl FnOnce(&Vec<String>, &()) -> garde::Result + '_ {
-    move |chain, _| {
-        let mut seen = HashSet::new();
-        for name in chain {
-            if !effects.contains_key(name) {
-                return Err(garde::Error::new(format!("no effect named {name:?}")));
-            }
-            if !seen.insert(name) {
-                return Err(garde::Error::new(format!("effect {name:?} appears twice")));
-            }
+    move |chain, _| validate_chain(chain, |name| effects.contains_key(name))
+}
+
+pub fn validate_chain(chain: &[String], has_effect: impl Fn(&String) -> bool) -> garde::Result {
+    let mut seen = HashSet::new();
+    for name in chain {
+        if !has_effect(name) {
+            return Err(garde::Error::new(format!("no effect named {name:?}")));
         }
-        Ok(())
+        if !seen.insert(name) {
+            return Err(garde::Error::new(format!("effect {name:?} appears twice")));
+        }
     }
+    Ok(())
 }
 
 impl RegistryEntry for SignalParameters {

@@ -1,6 +1,6 @@
 use crate::audio::dj::manager::{DJCommand, SignalPresetRequest};
-use crate::audio::dj::tiered::ConfigurableTier;
-use crate::audio::presets::SignalParameters;
+use crate::audio::dj::tiered::{ConfigurableTier, Tier};
+use crate::audio::dsp::chain::ChainEdit;
 use crate::state::Data;
 use crate::web::state_snapshot::BotSnapshot;
 use anyhow::Context;
@@ -23,17 +23,13 @@ struct ClientMessage {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum ClientAction {
-    EditLiveSignal,
+    EditLiveSignal { edits: Vec<ChainEdit> },
 }
 
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum ServerMessage {
     Snapshot(BotSnapshot),
-    SignalParameters {
-        guild_id: String,
-        parameters: SignalParameters,
-    },
     Error {
         guild_id: Option<String>,
         message: String,
@@ -87,26 +83,32 @@ async fn handle_message(
         .context("reading WebSocket message")
         .map_err(|e| (None, e))?;
     bot_state.touch(guild_id);
-    let parameters = handle_action(bot_state, guild_id, action)
+    handle_action(bot_state, guild_id, action)
         .await
         .map_err(|e| (Some(guild_id), e))?;
-    Ok(ServerMessage::SignalParameters {
-        guild_id: guild_id.to_string(),
-        parameters,
-    })
+    Ok(ServerMessage::Snapshot(
+        BotSnapshot::capture(&bot_state).await,
+    ))
 }
 
 async fn handle_action(
-    _bot_state: Data,
-    _guild_id: GuildId,
+    bot_state: Data,
+    guild_id: GuildId,
     action: ClientAction,
-) -> anyhow::Result<SignalParameters> {
+) -> anyhow::Result<()> {
+    let radio = bot_state.require_radio(guild_id)?;
     match action {
-        ClientAction::EditLiveSignal => anyhow::bail!("live signal edits are unavailable"),
+        ClientAction::EditLiveSignal { edits } => {
+            let active = radio.dj_manager.state().read().await.signal_preset();
+            if active.tier != Tier::Override || active.remaining.is_some() {
+                pin_preset(bot_state, guild_id, active.value.name)?;
+                dj_synced(bot_state, guild_id).await?;
+            }
+            radio.audio_processor.write().await.edit_chain(edits)
+        }
     }
 }
 
-#[allow(dead_code)]
 fn pin_preset(bot_state: Data, guild_id: GuildId, preset: String) -> anyhow::Result<()> {
     let request = SignalPresetRequest {
         tier: ConfigurableTier::Override,
@@ -120,7 +122,6 @@ fn pin_preset(bot_state: Data, guild_id: GuildId, preset: String) -> anyhow::Res
         .context("updating the signal preset override")
 }
 
-#[allow(dead_code)]
 async fn dj_synced(bot_state: Data, guild_id: GuildId) -> anyhow::Result<()> {
     let (applied, synced) = oneshot::channel();
     bot_state

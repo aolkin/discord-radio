@@ -389,7 +389,7 @@ export function offErrors(form) {
         }));
 }
 
-function unusedName(taken, kind) {
+export function unusedName(taken, kind) {
     let name = kind;
     for (let n = 2; taken.includes(name); n++) {
         name = `${kind}_${n}`;
@@ -426,36 +426,6 @@ export function chainBody(form) {
 
 const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-function matchEffects(saved, current) {
-    const matches = new Map();
-    const taken = new Set();
-    const claim = (index, savedIndex) => {
-        matches.set(index, savedIndex);
-        taken.add(savedIndex);
-    };
-    current.forEach((effect, index) => {
-        if (saved[index] && sameValue(saved[index], effect)) {
-            claim(index, index);
-        }
-    });
-    const pairUp = (fits) => {
-        current.forEach((effect, index) => {
-            const candidates = Array.from(saved.keys()).filter(
-                (savedIndex) => !taken.has(savedIndex) && fits(saved[savedIndex], effect),
-            );
-            if (!matches.has(index) && candidates.length > 0) {
-                claim(
-                    index,
-                    candidates.reduce((best, next) => (Math.abs(next - index) < Math.abs(best - index) ? next : best)),
-                );
-            }
-        });
-    };
-    pairUp(sameValue);
-    pairUp((old, effect) => old.kind === effect.kind);
-    return matches;
-}
-
 function unmovedIndexes(matches) {
     const pairs = [...matches].sort((a, b) => a[0] - b[0]);
     const best = pairs.map(() => ({ length: 1, previous: -1 }));
@@ -476,7 +446,14 @@ function unmovedIndexes(matches) {
 }
 
 export function describeChanges(saved, current) {
-    const matches = matchEffects(saved, current);
+    const matches = new Map(
+        current
+            .map((effect, index) => [
+                index,
+                saved.findIndex((old) => old.name === effect.name && old.kind === effect.kind),
+            ])
+            .filter(([, savedIndex]) => savedIndex !== -1),
+    );
     const unmoved = unmovedIndexes(matches);
     const matchedSaved = new Set(matches.values());
     const changes = [];
@@ -520,19 +497,18 @@ export function describeChanges(saved, current) {
 }
 
 export function liveEdits(before, after) {
-    const shared = Math.min(before.length, after.length);
-    const edits = [];
-    for (let index = 0; index < shared; index++) {
-        if (JSON.stringify(before[index]) !== JSON.stringify(after[index])) {
-            const sameKind = before[index].kind === after[index].kind;
-            edits.push({ op: sameKind ? 'set_params' : 'replace', index, ...after[index] });
+    const was = chainBody(before);
+    const now = chainBody(after);
+    const edits = Object.entries(now.effects)
+        .filter(([name, entry]) => !sameValue(was.effects[name], entry))
+        .map(([name, entry]) => ({ op: 'set_effect', name, ...entry }));
+    if (!sameValue(was.chain, now.chain)) {
+        edits.push({ op: 'set_chain', chain: now.chain });
+    }
+    for (const name of Object.keys(was.effects)) {
+        if (!(name in now.effects)) {
+            edits.push({ op: 'delete_effect', name });
         }
-    }
-    for (let index = shared; index < after.length; index++) {
-        edits.push({ op: 'add', index, ...after[index] });
-    }
-    for (let index = before.length - 1; index >= shared; index--) {
-        edits.push({ op: 'remove', index });
     }
     return edits;
 }

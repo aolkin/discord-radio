@@ -325,10 +325,10 @@ impl DJStateMachine {
         };
         let processor_arc = self.audio_processor.clone();
         if let Some(new_preset) = self.bot_state.preset_manager.get(&target.value.name) {
-            if self.applied_preset.as_ref() == Some(&new_preset) {
+            let mut processor = processor_arc.write().await;
+            if self.applied_preset.as_ref() == Some(&new_preset) && !processor.is_edited() {
                 return;
             }
-            let mut processor = processor_arc.write().await;
             processor.start_preset_transition((*new_preset).clone(), fade.as_secs_f32() * 1000.0);
             self.applied_preset = Some(new_preset.clone());
 

@@ -59,15 +59,15 @@ export function signalPresets() {
             this.liveSent = null;
         },
 
-        syncLive(effects) {
+        syncLive(chain) {
             const guild = this.currentGuild();
             if (!guild?.signal_preset.parameters) {
                 return;
             }
-            const before = this.liveSent ?? chainForm(guild.signal_preset.parameters).effects;
-            const edits = liveEdits(before, effects);
+            const before = this.liveSent ?? chainForm(guild.signal_preset.parameters);
+            const edits = liveEdits(before, chain);
             const delivered = edits.length === 0 || this.sendLiveEdits(guild.guild_id, edits);
-            this.liveSent = delivered ? clone(effects) : before;
+            this.liveSent = delivered ? clone(chain) : before;
         },
 
         async overwriteGuildPreset() {
