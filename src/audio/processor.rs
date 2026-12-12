@@ -2,7 +2,7 @@ use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::opus_encoder::OpusOutput;
 use crate::audio::dsp::FrameProcessor;
 use crate::audio::dsp::chain::{ChainEdit, SignalChain};
-use crate::audio::dsp::sources::SignalSourceStage;
+use crate::audio::dsp::sources::SignalSources;
 use crate::audio::frame::Frame;
 use crate::audio::frame_counter::FrameCounter;
 use crate::audio::presets::SignalParameters;
@@ -20,7 +20,7 @@ const WARN_INTERVAL: Duration = Duration::from_secs(5);
 
 struct OutgoingChain {
     chain: SignalChain,
-    sources: Vec<SignalSourceStage>,
+    sources: SignalSources,
     ramp: Ramp,
 }
 
@@ -29,7 +29,7 @@ pub type ProcessorRef = Arc<RwLock<AudioProcessor>>;
 pub struct AudioProcessor {
     tracks: Vec<Track>,
     dsp_chain: SignalChain,
-    sources: Vec<SignalSourceStage>,
+    sources: SignalSources,
     outgoing: Vec<OutgoingChain>,
     live_ramp: Ramp,
     clock: FrameCounter,

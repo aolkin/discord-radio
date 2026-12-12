@@ -1,8 +1,8 @@
 {
   "name": "weak_signal",
-  "sources": [
-    { "kind": "pink_noise", "params": {}, "level": 0.593 }
-  ],
+  "sources": {
+    "pink_noise": { "kind": "pink_noise", "params": {}, "level": 0.593 }
+  },
   "effects": {
     "highpass": {
       "kind": "highpass",

@@ -242,7 +242,15 @@ export const sourceLevel = control('level', 'Level', {
     meaning: (value) => (value <= 0 ? 'silent' : `${Math.round(value * 100)}% of full scale`),
 });
 
-export const newSource = (kind) => ({ kind, level: 0.5, params: {} });
+export const newSource = (kind, sources) => ({
+    name: unusedName(
+        sources.map((source) => source.name),
+        kind,
+    ),
+    kind,
+    level: 0.5,
+    params: {},
+});
 
 export const kindOf = (effect) => kinds.find((entry) => entry.kind === effect.kind);
 
@@ -407,6 +415,7 @@ export function chainForm(preset) {
     const effects = preset.effects ?? {};
     const chain = preset.chain ?? [];
     return {
+        sources: Object.entries(preset.sources ?? {}).map(([name, entry]) => ({ name, ...clone(entry) })),
         effects: chain.map((name) => ({ name, ...clone(effects[name]) })),
         bypassed: Object.fromEntries(
             Object.entries(effects)
@@ -419,6 +428,7 @@ export function chainForm(preset) {
 export function chainBody(form) {
     const chained = withoutLocal(form.effects).map(({ name, ...entry }) => [name, entry]);
     return {
+        sources: Object.fromEntries(form.sources.map(({ name, ...entry }) => [name, clone(entry)])),
         effects: { ...clone(form.bypassed), ...Object.fromEntries(chained) },
         chain: form.effects.map((effect) => effect.name),
     };
