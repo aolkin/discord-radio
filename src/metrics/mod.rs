@@ -50,18 +50,28 @@ impl BotMetrics {
 
         let dj_state_duration = meter
             .f64_histogram("dj_state_duration")
+            .with_boundaries(vec![
+                0.1, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0, 300.0, 600.0, 1800.0, 3600.0,
+                7200.0,
+            ])
             .with_description("Duration spent in each DJ state")
             .with_unit("s")
             .build();
 
         let tts_message_loops = meter
             .u64_histogram("tts_message_loops")
+            .with_boundaries(vec![
+                1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 15.0, 20.0, 30.0, 50.0,
+            ])
             .with_description("Number of loops for TTS messages")
             .with_unit("loops")
             .build();
 
         let file_cache_sweep_duration = meter
             .f64_histogram("file_cache_sweep_duration")
+            .with_boundaries(vec![
+                0.000_001, 0.000_01, 0.000_1, 0.001, 0.01, 0.1, 0.5, 1.0, 5.0, 30.0,
+            ])
             .with_description("Duration of each file cache sweep")
             .with_unit("s")
             .build();
