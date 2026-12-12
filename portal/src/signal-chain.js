@@ -509,16 +509,19 @@ export function describeChanges(saved, current) {
 export function liveEdits(before, after) {
     const was = chainBody(before);
     const now = chainBody(after);
-    const edits = Object.entries(now.effects)
-        .filter(([name, entry]) => !sameValue(was.effects[name], entry))
-        .map(([name, entry]) => ({ op: 'set_effect', name, ...entry }));
+    const sets = (op, field) =>
+        Object.entries(now[field])
+            .filter(([name, entry]) => !sameValue(was[field][name], entry))
+            .map(([name, entry]) => ({ op, name, ...entry }));
+    const deletes = (op, field) =>
+        Object.keys(was[field])
+            .filter((name) => !(name in now[field]))
+            .map((name) => ({ op, name }));
+    const edits = [...sets('set_source', 'sources'), ...deletes('delete_source', 'sources')];
+    edits.push(...sets('set_effect', 'effects'));
     if (!sameValue(was.chain, now.chain)) {
         edits.push({ op: 'set_chain', chain: now.chain });
     }
-    for (const name of Object.keys(was.effects)) {
-        if (!(name in now.effects)) {
-            edits.push({ op: 'delete_effect', name });
-        }
-    }
+    edits.push(...deletes('delete_effect', 'effects'));
     return edits;
 }

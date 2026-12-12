@@ -118,7 +118,7 @@ impl BotSnapshot {
                         let (effects, chain) = processor.chain().parts();
                         SignalParameters {
                             name: saved.name.clone(),
-                            sources: saved.sources.clone(),
+                            sources: processor.sources().entries(),
                             effects,
                             chain,
                         }

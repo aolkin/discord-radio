@@ -4,7 +4,7 @@ use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::frame::Frame;
 use crate::audio::presets::{MAX_EFFECTS, SignalParameters, validate_chain};
 use crate::bucket::registry::garde_error;
-use anyhow::{Context, anyhow, bail};
+use anyhow::{anyhow, bail};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
@@ -64,18 +64,7 @@ pub struct SignalChain {
 }
 
 impl SignalChain {
-    pub fn edit(&mut self, edits: Vec<ChainEdit>) -> anyhow::Result<()> {
-        let mut edited = self.clone();
-        for (position, edit) in edits.into_iter().enumerate() {
-            edited
-                .apply(edit)
-                .with_context(|| format!("edit {position}"))?;
-        }
-        *self = edited;
-        Ok(())
-    }
-
-    fn apply(&mut self, edit: ChainEdit) -> anyhow::Result<()> {
+    pub fn apply(&mut self, edit: ChainEdit) -> anyhow::Result<()> {
         match edit {
             ChainEdit::SetEffect { name, entry } => {
                 garde::Validate::validate(&entry).map_err(garde_error)?;

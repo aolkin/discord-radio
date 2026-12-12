@@ -9,6 +9,7 @@ use crate::audio::dsp::effects::highpass::HighpassParams;
 use crate::audio::dsp::effects::lowpass::LowpassParams;
 use crate::audio::dsp::sources::SourceParams;
 use crate::audio::frame::Frame;
+use crate::audio::processor::AudioProcessor;
 
 fn entry(params: EffectParams) -> EffectEntry {
     EffectEntry { mix: 1.0, params }
@@ -122,16 +123,33 @@ fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
 fn live_edits_apply_as_one_transaction() {
     let base = preset(vec![entry(crush(8)), entry(lowpass(4000.0))]);
     let edited =
-        |from: &SignalParameters, json: serde_json::Value| -> anyhow::Result<SignalChain> {
-            let mut chain = SignalChain::from(from);
-            chain.edit(serde_json::from_value(json)?)?;
-            Ok(chain)
+        |from: &SignalParameters, json: serde_json::Value| -> anyhow::Result<AudioProcessor> {
+            let mut processor = AudioProcessor::new();
+            processor.start_preset_transition(from.clone(), 0.0);
+            processor.edit_signal(serde_json::from_value(json)?)?;
+            Ok(processor)
         };
+    let assert_live = |processor: AudioProcessor, expected: &SignalParameters| {
+        assert_eq!(processor.sources().entries(), expected.sources);
+        assert_same_output(processor.chain().clone(), SignalChain::from(expected));
+    };
+    let noise = |params, level| SourceEntry { params, level };
     let mixed = EffectEntry {
         mix: 0.5,
         ..entry(crush(4))
     };
     let after_first = SignalParameters {
+        sources: [
+            (
+                "hiss".to_owned(),
+                noise(SourceParams::WhiteNoise(EmptyParams {}), 0.2),
+            ),
+            (
+                "rumble".to_owned(),
+                noise(SourceParams::BrownNoise(EmptyParams {}), 0.4),
+            ),
+        ]
+        .into(),
         effects: [
             ("highpass".to_owned(), entry(highpass(200.0))),
             ("effect_0".to_owned(), mixed),
@@ -141,19 +159,26 @@ fn live_edits_apply_as_one_transaction() {
         chain: vec!["highpass".to_owned(), "effect_0".to_owned()],
         ..base.clone()
     };
-    assert_same_output(
+    assert_live(
         edited(
             &base,
             serde_json::json!([
                 { "op": "set_effect", "name": "highpass", "kind": "highpass", "params": { "frequency": 200.0 } },
+                { "op": "set_source", "name": "hiss", "kind": "white_noise", "params": {}, "level": 0.2 },
+                { "op": "set_source", "name": "rumble", "kind": "brown_noise", "params": {}, "level": 0.4 },
                 { "op": "set_effect", "name": "effect_0", "mix": 0.5, "kind": "bitcrush", "params": { "bits": 4 } },
                 { "op": "set_chain", "chain": ["highpass", "effect_0"] },
             ]),
         )
         .unwrap(),
-        SignalChain::from(&after_first),
+        &after_first,
     );
     let retyped = SignalParameters {
+        sources: [(
+            "hiss".to_owned(),
+            noise(SourceParams::PinkNoise(EmptyParams {}), 0.6),
+        )]
+        .into(),
         effects: [
             ("highpass".to_owned(), entry(highpass(200.0))),
             ("effect_0".to_owned(), entry(lowpass(2000.0))),
@@ -161,30 +186,37 @@ fn live_edits_apply_as_one_transaction() {
         .into(),
         ..after_first.clone()
     };
-    assert_same_output(
+    assert_live(
         edited(
             &after_first,
             serde_json::json!([
                 { "op": "set_effect", "name": "effect_0", "kind": "lowpass", "params": { "frequency": 2000.0 } },
                 { "op": "delete_effect", "name": "effect_1" },
+                { "op": "set_source", "name": "hiss", "kind": "pink_noise", "params": {}, "level": 0.6 },
+                { "op": "delete_source", "name": "rumble" },
+                { "op": "delete_source", "name": "missing" },
             ]),
         )
         .unwrap(),
-        SignalChain::from(&retyped),
+        &retyped,
     );
-    let too_loud = edited(
-        &base,
-        serde_json::json!([
-            { "op": "set_effect", "name": "effect_0", "kind": "bitcrush", "params": { "bits": 20 } },
-        ]),
-    )
-    .err()
-    .unwrap();
-    assert!(format!("{too_loud:#}").contains("params.bits"));
+    for (json, expected) in [
+        (
+            serde_json::json!([{ "op": "set_effect", "name": "effect_0", "kind": "bitcrush", "params": { "bits": 20 } }]),
+            "params.bits",
+        ),
+        (
+            serde_json::json!([{ "op": "set_source", "name": "hiss", "kind": "white_noise", "params": {}, "level": 2.5 }]),
+            "level",
+        ),
+    ] {
+        let too_loud = edited(&base, json).err().unwrap();
+        assert!(format!("{too_loud:#}").contains(expected));
+    }
     let second_fails = edited(
         &base,
         serde_json::json!([
-            { "op": "set_chain", "chain": ["effect_1"] },
+            { "op": "set_source", "name": "hiss", "kind": "white_noise", "params": {}, "level": 0.2 },
             { "op": "set_chain", "chain": ["missing"] },
         ]),
     )
@@ -200,6 +232,7 @@ fn live_edits_apply_as_one_transaction() {
         serde_json::json!([{ "op": "set_chain", "chain": ["effect_1", "missing"] }]),
         serde_json::json!([{ "op": "set_chain", "chain": ["effect_1", "effect_1"] }]),
         serde_json::json!([{ "op": "set_effect", "name": "effect_0", "kind": "bitcrush", "params": {} }]),
+        serde_json::json!([{ "op": "set_source", "name": "hiss", "kind": "white_noise", "params": {} }]),
         serde_json::Value::Array(full),
     ] {
         assert!(edited(&base, json).is_err());

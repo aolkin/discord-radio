@@ -3,6 +3,7 @@ use crate::audio::codec::opus_encoder::OpusOutput;
 use crate::audio::dsp::FrameProcessor;
 use crate::audio::dsp::chain::{ChainEdit, SignalChain};
 use crate::audio::dsp::sources::SignalSources;
+use crate::audio::dsp::sources::SourceEdit;
 use crate::audio::frame::Frame;
 use crate::audio::frame_counter::FrameCounter;
 use crate::audio::presets::SignalParameters;
@@ -10,6 +11,8 @@ use crate::audio::ramp::Ramp;
 use crate::audio::sources::AudioSource;
 use crate::audio::sources::track::{Track, TrackCommand, TrackHandle};
 use crate::logging::LogThrottle;
+use anyhow::Context;
+use serde::Deserialize;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
@@ -25,6 +28,13 @@ struct OutgoingChain {
 }
 
 pub type ProcessorRef = Arc<RwLock<AudioProcessor>>;
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+pub enum SignalEdit {
+    Chain(ChainEdit),
+    Source(SourceEdit),
+}
 
 pub struct AudioProcessor {
     tracks: Vec<Track>,
@@ -111,11 +121,21 @@ impl AudioProcessor {
         self.edited = false;
     }
 
-    pub fn edit_chain(&mut self, edits: Vec<ChainEdit>) -> anyhow::Result<()> {
+    pub fn edit_signal(&mut self, edits: Vec<SignalEdit>) -> anyhow::Result<()> {
         if edits.is_empty() {
             return Ok(());
         }
-        self.dsp_chain.edit(edits)?;
+        let mut chain = self.dsp_chain.clone();
+        let mut sources = self.sources.clone();
+        for (position, edit) in edits.into_iter().enumerate() {
+            match edit {
+                SignalEdit::Chain(edit) => chain.apply(edit),
+                SignalEdit::Source(edit) => sources.apply(edit),
+            }
+            .with_context(|| format!("edit {position}"))?;
+        }
+        self.dsp_chain = chain;
+        self.sources = sources;
         self.edited = true;
         Ok(())
     }
@@ -126,6 +146,10 @@ impl AudioProcessor {
 
     pub fn chain(&self) -> &SignalChain {
         &self.dsp_chain
+    }
+
+    pub fn sources(&self) -> &SignalSources {
+        &self.sources
     }
 
     pub fn is_transitioning(&self) -> bool {

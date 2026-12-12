@@ -175,7 +175,7 @@
                 <button type="button" class="btn chain-button" @click="setAllCollapsed(true)">Collapse all</button>
                 <button type="button" class="btn chain-button" @click="setAllCollapsed(false)">Expand all</button>
             </div>
-            <section class="chain-sources" x-show="!chain.reviewing && !chain.live" aria-label="Sources">
+            <section class="chain-sources" x-show="!chain.reviewing" aria-label="Sources">
                 <template x-for="(source, index) in form().sources" :key="source.name">
                     <div class="chain-source">
                         <small class="chain-source-number" x-text="index + 1"></small>

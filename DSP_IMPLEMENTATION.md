@@ -63,7 +63,7 @@ Noise levels use perceptual (dB-based) scaling for natural-sounding volume contr
   - `2.0` = boosted (+18dB, amplitude ≈ 7.9)
 - Internally converted to amplitude using: `amplitude = 10^(dB/20)`
 - A preset switch with a nonzero fade builds a fresh effect chain from the new preset (no state carried over from the old one) and crossfades the old and new chains with linear gains
-- A live edit applies at once, without a fade. An effect that stays in the chain with the same kind keeps its stage and state, wherever it moves; only an effect new to the chain, or one whose kind changed, gets a fresh stage
+- A live edit applies at once, without a fade. An effect that stays in the chain with the same kind keeps its stage and state, wherever it moves; only an effect new to the chain, or one whose kind changed, gets a fresh stage. A live edit to a source also applies at once: a source that keeps its name and kind keeps its state, and a new name or kind gets a fresh source
 - The same switch fades the outgoing preset's sources to 0 and the new preset's sources in from 0, with the same linear gains as the chains. Each switch builds a fresh source for every entry of the new preset, and the outgoing sources are dropped when the fade ends. A source with amplitude 0 draws no random numbers
 
 #### Other Effects (`audio/dsp/effects/`)

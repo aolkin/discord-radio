@@ -548,11 +548,16 @@
             const guild = buildSnapshot().guilds.find((candidate) => candidate.guild_id === request.guild_id);
             if (request.type === 'edit_live_signal' && guild?.signal_preset.parameters) {
                 const parameters = structuredClone(guild.signal_preset.parameters);
+                parameters.sources ??= {};
                 parameters.effects ??= {};
                 parameters.chain ??= [];
-                for (const { op, name, chain, ...effect } of request.edits) {
-                    if (op === 'set_effect') {
-                        parameters.effects[name] = effect;
+                for (const { op, name, chain, ...entry } of request.edits) {
+                    if (op === 'set_source') {
+                        parameters.sources[name] = entry;
+                    } else if (op === 'delete_source') {
+                        delete parameters.sources[name];
+                    } else if (op === 'set_effect') {
+                        parameters.effects[name] = entry;
                     } else if (op === 'delete_effect') {
                         delete parameters.effects[name];
                     } else {
