@@ -4,7 +4,7 @@ This document describes the metrics instrumentation added to the Discord bot.
 
 ## Overview
 
-The bot now emits OpenTelemetry metrics in OTLP format via HTTP to Grafana Cloud (or any compatible OTLP endpoint). Metrics are exported every 60 seconds automatically.
+The bot emits OpenTelemetry metrics in OTLP format via HTTP to Grafana Cloud (or any compatible OTLP endpoint) every 60 seconds, and serves them for pulling in Prometheus format.
 
 ## Configuration
 
@@ -18,7 +18,15 @@ GRAFANA_METRICS_URL=https://otlp-gateway-prod-us-central-0.grafana.net/otlp/v1/m
 GRAFANA_API_KEY=your_grafana_cloud_api_key
 ```
 
-If these environment variables are not set, the bot will run normally without metrics.
+If these environment variables are not set, the bot does not push metrics. The Prometheus endpoint below still works.
+
+## Prometheus endpoint
+
+The bot always serves its metrics in Prometheus text format at `GET /metrics` on the web port (`WEB_PORT`), whether or not the Grafana push is configured. A Prometheus-compatible scraper can pull from it.
+
+The endpoint has no authentication, like the rest of the web port.
+
+The Prometheus names follow Prometheus conventions: dots become underscores, counters end in `_total`, and a known unit adds a suffix (for example `_seconds`). Every series has an `otel_scope_name` label, and `target_info` carries the resource attributes.
 
 ## Metrics Collected
 
@@ -90,5 +98,5 @@ INFO Metrics initialized successfully
 
 If not configured, you'll see:
 ```
-INFO Metrics not configured (GRAFANA_METRICS_URL and GRAFANA_API_KEY not set)
+INFO Metrics push not configured (GRAFANA_METRICS_URL and GRAFANA_API_KEY not set)
 ```

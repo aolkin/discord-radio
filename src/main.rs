@@ -136,26 +136,30 @@ async fn main() -> anyhow::Result<()> {
     let state_store = Arc::new(persistence::FileStore::new(state_store_path));
 
     // Initialize metrics if configured
-    let _metrics_provider = if let (Ok(metrics_url), Ok(api_key)) = (
+    let push = match (
         std::env::var("GRAFANA_METRICS_URL"),
         std::env::var("GRAFANA_API_KEY"),
     ) {
-        match metrics::init_metrics(metrics_url, api_key) {
-            Ok((provider, bot_metrics)) => {
-                tracing::info!("Metrics initialized successfully");
-
-                // Start heartbeat task
-                metrics::start_heartbeat_task(bot_metrics);
-                Some(provider)
-            }
-            Err(e) => {
-                tracing::warn!("Failed to initialize metrics: {e:#}. Continuing without metrics.",);
-                None
-            }
+        (Ok(metrics_url), Ok(api_key)) => Some((metrics_url, api_key)),
+        _ => {
+            tracing::info!(
+                "Metrics push not configured (GRAFANA_METRICS_URL and GRAFANA_API_KEY not set)"
+            );
+            None
         }
-    } else {
-        tracing::info!("Metrics not configured (GRAFANA_METRICS_URL and GRAFANA_API_KEY not set)");
-        None
+    };
+    let _metrics_provider = match metrics::init_metrics(push) {
+        Ok((provider, bot_metrics)) => {
+            tracing::info!("Metrics initialized successfully");
+
+            // Start heartbeat task
+            metrics::start_heartbeat_task(bot_metrics);
+            Some(provider)
+        }
+        Err(e) => {
+            tracing::warn!("Failed to initialize metrics: {e:#}. Continuing without metrics.",);
+            None
+        }
     };
 
     let bucket: Option<Arc<s3::Bucket>> = bucket::init_from_env().map(Arc::from);

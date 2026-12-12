@@ -61,6 +61,8 @@ field-trait = { path = "crates/field-trait" }
 ambassador = "0.5.1"
 garde = { version = "0.23", features = ["derive"] }
 axum-valid = { version = "0.25.0", default-features = false, features = ["garde", "json"] }
+opentelemetry-prometheus = "0.33.1"
+prometheus = "0.14.0"
 
 [dev-dependencies]
 tempfile = "3.0"
