@@ -12,22 +12,8 @@ fn entry(params: EffectParams) -> EffectEntry {
 }
 
 fn preset(effects: Vec<EffectEntry>) -> SignalParameters {
-    let mut named = BTreeMap::new();
-    let chain = effects
-        .into_iter()
-        .map(|entry| {
-            let kind = serde_json::to_value(entry.params).unwrap()["kind"]
-                .as_str()
-                .unwrap()
-                .to_owned();
-            let name = std::iter::once(kind.clone())
-                .chain((2..).map(|n| format!("{kind}_{n}")))
-                .find(|name| !named.contains_key(name))
-                .unwrap();
-            named.insert(name.clone(), entry);
-            name
-        })
-        .collect();
+    let chain: Vec<String> = (0..effects.len()).map(|i| format!("effect_{i}")).collect();
+    let named = chain.iter().cloned().zip(effects).collect();
     SignalParameters {
         name: "test".to_owned(),
         sources: vec![],
@@ -96,7 +82,7 @@ fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
     let crushed = preset(vec![entry(crush4())]);
     let chain_cases = [
         SignalParameters {
-            chain: vec!["bitcrush".to_owned(), "bitcrush".to_owned()],
+            chain: vec!["effect_0".to_owned(), "effect_0".to_owned()],
             ..crushed.clone()
         },
         SignalParameters {

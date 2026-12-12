@@ -389,7 +389,7 @@ export function offErrors(form) {
         }));
 }
 
-export function unusedName(taken, kind) {
+function unusedName(taken, kind) {
     let name = kind;
     for (let n = 2; taken.includes(name); n++) {
         name = `${kind}_${n}`;

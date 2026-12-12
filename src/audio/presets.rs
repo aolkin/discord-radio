@@ -4,8 +4,6 @@ use crate::bucket::registry::{JsonRegistry, RegistryEntry, garde_error};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 
-pub const MAX_EFFECTS: usize = 16;
-
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, garde::Validate)]
 pub struct SignalParameters {
     #[garde(skip)]
@@ -14,7 +12,7 @@ pub struct SignalParameters {
     #[garde(dive)]
     pub sources: Vec<SourceEntry>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    #[garde(length(max = MAX_EFFECTS), dive)]
+    #[garde(length(max = 16), dive)]
     pub effects: BTreeMap<String, EffectEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[garde(custom(chain_of(&self.effects)))]
