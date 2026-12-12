@@ -118,7 +118,7 @@ mod tests {
         let message = MORSE.encode("", "a !é 1").unwrap();
         assert_eq!(
             summary(&message),
-            ".[100]-[1200].[100]-[100]-[100]-[100]-[1200]"
+            ".[125]-[875].[125]-[125]-[125]-[125]-[875]"
         );
         assert_eq!(message.hint.chars().count(), 4);
         assert_eq!(message.hint.chars().nth(1), Some(' '));

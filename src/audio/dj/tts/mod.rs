@@ -6,6 +6,8 @@ use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
+const END_PAUSE: Duration = Duration::from_secs(1);
+
 #[derive(
     Clone,
     Copy,
@@ -70,7 +72,14 @@ impl TtsEncoding {
     }
 
     pub fn encode(self, prefix: &str, text: &str) -> anyhow::Result<EncodedMessage> {
-        self.encoder().encode(prefix, text)
+        let mut message = self.encoder().encode(prefix, text)?;
+        if !message.steps.is_empty() {
+            if matches!(message.steps.last(), Some(EncodedStep::Pause(_))) {
+                message.steps.pop();
+            }
+            message.steps.push(EncodedStep::Pause(END_PAUSE));
+        }
+        Ok(message)
     }
 }
 
