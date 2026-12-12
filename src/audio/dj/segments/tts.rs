@@ -201,10 +201,11 @@ impl TtsSegment {
             .unwrap_or_else(|| defaults.encoding.clone());
         let folder = overrides
             .audio_folder
-            .or_else(|| defaults.audio_folders.get(&encoding).cloned())
+            .as_deref()
+            .or_else(|| defaults.audio_folders.get(&encoding).map(Deref::deref))
             .map_or_else(
                 || bot_state.tts_encodings.audio_folder(&encoding),
-                |folder| folder.to_string(),
+                str::to_string,
             );
         let encoded = encode_message(bot_state, &encoding, &folder, &message);
         let playback_config = segment_defaults.playback_config(EntryPlaybackConfig {

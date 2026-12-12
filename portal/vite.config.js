@@ -26,6 +26,9 @@ function previewSite() {
             cpSync(resolve(portal, '../src/audio/default_presets'), resolve(fixtures, 'signal-presets'), {
                 recursive: true,
             });
+            cpSync(resolve(portal, '../src/audio/dj/tts/default_encodings'), resolve(fixtures, 'tts-encodings'), {
+                recursive: true,
+            });
         },
     };
 }
