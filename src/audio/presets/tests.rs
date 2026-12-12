@@ -1,11 +1,14 @@
 use super::*;
 use crate::audio::dsp::EmptyParams;
+use crate::audio::dsp::FrameProcessor;
+use crate::audio::dsp::chain::SignalChain;
 use crate::audio::dsp::effects::EffectParams;
 use crate::audio::dsp::effects::bitcrush::BitcrushParams;
 use crate::audio::dsp::effects::dropout::DropoutParams;
 use crate::audio::dsp::effects::highpass::HighpassParams;
 use crate::audio::dsp::effects::lowpass::LowpassParams;
 use crate::audio::dsp::sources::SourceParams;
+use crate::audio::frame::Frame;
 
 fn entry(params: EffectParams) -> EffectEntry {
     EffectEntry { mix: 1.0, params }
@@ -110,4 +113,90 @@ fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
         .validate()
         .is_ok()
     );
+}
+
+#[test]
+fn live_edits_apply_as_one_transaction() {
+    let base = preset(vec![entry(crush(8)), entry(lowpass(4000.0))]);
+    let edits = |json: serde_json::Value| -> anyhow::Result<Vec<ChainEdit>> {
+        Ok(serde_json::from_value(json)?)
+    };
+    let chain = |preset: &SignalParameters| {
+        preset
+            .chain
+            .iter()
+            .map(|name| (name.clone(), preset.effects[name].clone()))
+            .collect::<Vec<_>>()
+    };
+    let edited = base
+        .updated(
+            edits(serde_json::json!([
+                { "op": "set_effect", "name": "highpass", "kind": "highpass", "params": { "frequency": 200.0 } },
+                { "op": "set_effect", "name": "effect_0", "mix": 0.5, "kind": "bitcrush", "params": { "bits": 4 } },
+                { "op": "set_chain", "chain": ["highpass", "effect_0"] },
+            ]))
+            .unwrap(),
+        )
+        .unwrap();
+    let mixed = EffectEntry {
+        mix: 0.5,
+        ..entry(crush(4))
+    };
+    assert_eq!(
+        chain(&edited),
+        vec![
+            ("highpass".to_owned(), entry(highpass(200.0))),
+            ("effect_0".to_owned(), mixed),
+        ]
+    );
+    assert_eq!(edited.effects["effect_1"], entry(lowpass(4000.0)));
+    assert_applies_like_new(&base, &edited);
+    let retyped = edited
+        .updated(
+            edits(serde_json::json!([
+                { "op": "set_effect", "name": "effect_0", "kind": "lowpass", "params": { "frequency": 2000.0 } },
+                { "op": "delete_effect", "name": "effect_1" },
+            ]))
+            .unwrap(),
+        )
+        .unwrap();
+    assert!(!retyped.effects.contains_key("effect_1"));
+    assert_applies_like_new(&edited, &retyped);
+    let too_loud = base
+        .updated(
+            edits(serde_json::json!([
+                { "op": "set_effect", "name": "effect_0", "kind": "bitcrush", "params": { "bits": 20 } },
+            ]))
+            .unwrap(),
+        )
+        .unwrap_err();
+    assert!(format!("{too_loud:#}").contains("effects.effect_0.params.bits"));
+    let second_fails = base
+        .updated(
+            edits(serde_json::json!([
+                { "op": "set_chain", "chain": ["effect_1"] },
+                { "op": "delete_effect", "name": "effect_1" },
+            ]))
+            .unwrap(),
+        )
+        .unwrap_err();
+    assert!(format!("{second_fails:#}").contains("edit 1"));
+    for json in [
+        serde_json::json!([{ "op": "set_chain", "chain": ["effect_1", "missing"] }]),
+        serde_json::json!([{ "op": "set_chain", "chain": ["effect_1", "effect_1"] }]),
+        serde_json::json!([{ "op": "delete_effect", "name": "missing" }]),
+        serde_json::json!([{ "op": "set_effect", "name": "effect_0", "kind": "bitcrush", "params": {} }]),
+    ] {
+        assert!(edits(json).and_then(|edits| base.updated(edits)).is_err());
+    }
+}
+
+fn assert_applies_like_new(from: &SignalParameters, to: &SignalParameters) {
+    let mut applied = SignalChain::from(from);
+    applied.apply(from, to);
+    let mut fresh = SignalChain::from(to);
+    for step in 0..64 {
+        let frame = Frame::mono((step as f32 * 0.37).sin());
+        assert_eq!(applied.process_frame(frame), fresh.process_frame(frame));
+    }
 }
