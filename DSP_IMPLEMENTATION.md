@@ -33,7 +33,7 @@ Wraps Symphonia decoder as an AudioSource.
 
 ### 3. DSP Effects Chain (`audio/dsp/chain.rs`)
 
-Runs a preset's effects in list order. Each effect kind has its own processor under `audio/dsp/effects/`, created from the kind's params. The effect kinds:
+Runs the effects a preset's `order` names, in that order. Each effect kind has its own processor under `audio/dsp/effects/`, created from the kind's params. The effect kinds:
 
 - **highpass** and **lowpass** - Limit the frequency range (typically 500Hz-5kHz for AM radio)
 - **tremolo** - Simulates signal fading with frequency and amplitude jitter
@@ -150,18 +150,19 @@ More sample presets are in `examples/signal_presets/`. The bot loads presets fro
   "sources": [
     { "kind": "white_noise", "params": {}, "level": 0.3 }
   ],
-  "effects": [
-    { "kind": "highpass", "params": { "frequency": 500.0 } },
-    { "kind": "lowpass", "params": { "frequency": 5000.0 } },
-    { "kind": "tremolo", "params": { "depth": 0.4, "rate": 2.0, "jitter": 0.3 } },
-    { "kind": "clip", "params": { "pregain": 1.0, "threshold": 0.8 } },
-    { "kind": "bitcrush", "params": { "bits": 8 } },
-    { "kind": "dropout", "params": { "probability": 0.1, "min_ms": 50.0, "max_ms": 150.0 } }
-  ]
+  "effects": {
+    "highpass": { "kind": "highpass", "params": { "frequency": 500.0 } },
+    "lowpass": { "kind": "lowpass", "params": { "frequency": 5000.0 } },
+    "tremolo": { "kind": "tremolo", "params": { "depth": 0.4, "rate": 2.0, "jitter": 0.3 } },
+    "clip": { "kind": "clip", "params": { "pregain": 1.0, "threshold": 0.8 } },
+    "bitcrush": { "kind": "bitcrush", "params": { "bits": 8 } },
+    "dropout": { "kind": "dropout", "params": { "probability": 0.1, "min_ms": 50.0, "max_ms": 150.0 } }
+  },
+  "order": ["highpass", "lowpass", "tremolo", "clip", "bitcrush", "dropout"]
 }
 ```
 
-A preset holds at most 16 effects. A kind may appear more than once.
+`effects` maps a name (letters, digits, `-` and `_`) to an effect. `order` lists the names of the effects that run, in sequence; each name appears at most once. An effect left out of `order` stays in the preset without running. A preset holds at most 16 effects, and a kind may appear under several names. A preset that lists `effects` as an array still loads: each effect takes its kind as its name (`lowpass`, `lowpass_2`, …) and runs in list order.
 
 `sources` is optional (default: none). Each entry has a `kind` (`white_noise`, `pink_noise` or `brown_noise`), its `params` (empty for noise) and a `level`. The list may be empty or in any order, and a kind may repeat. Sources do not count against the 16 effects.
 
