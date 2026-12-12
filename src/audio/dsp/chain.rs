@@ -1,5 +1,6 @@
 use crate::audio::dsp::effects::AnyProcessor;
 use crate::audio::dsp::effects::EffectEntry;
+use crate::audio::dsp::sources::SourceEntry;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::frame::Frame;
 use crate::audio::presets::{MAX_EFFECTS, SignalParameters, validate_chain};
@@ -105,16 +106,17 @@ impl SignalChain {
     }
 }
 
-impl SignalChain {
-    pub fn in_preset(&self, saved: SignalParameters) -> SignalParameters {
-        SignalParameters {
-            effects: self
+impl SignalParameters {
+    pub fn from_chain(name: String, chain: &SignalChain, sources: Vec<SourceEntry>) -> Self {
+        Self {
+            name,
+            sources,
+            effects: chain
                 .stages
                 .iter()
                 .map(|(name, stage)| (name.clone(), stage.entry.clone()))
                 .collect(),
-            chain: self.order.clone(),
-            ..saved
+            chain: chain.order.clone(),
         }
     }
 }

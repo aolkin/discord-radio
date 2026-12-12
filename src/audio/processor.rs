@@ -123,8 +123,8 @@ impl AudioProcessor {
         self.edited
     }
 
-    pub fn live_preset(&self, saved: SignalParameters) -> SignalParameters {
-        self.dsp_chain.in_preset(saved)
+    pub fn chain(&self) -> &SignalChain {
+        &self.dsp_chain
     }
 
     pub fn is_transitioning(&self) -> bool {
