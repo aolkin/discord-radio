@@ -14,7 +14,8 @@ fn summary(message: &EncodedMessage) -> String {
 
 #[test]
 fn morse_spaces_letters_and_words_and_skips_unplayable_characters() {
-    let message = MORSE.encode("", "a !é 1").unwrap();
+    let morse: TtsEncodingDef = serde_json::from_str(TtsEncodingDef::DEFAULTS[0]).unwrap();
+    let message = morse.encode("", "a !é 1").unwrap();
     assert_eq!(
         summary(&message),
         ".[125]-[875].[125]-[125]-[125]-[125]-[875]"
