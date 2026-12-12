@@ -87,7 +87,9 @@ export function signalChainEditor(chain) {
                 this.redoStack = [];
             });
             if (this.chain.live) {
-                this.$watch('[chain.draft?.form.effects, chain.draft?.form.bypassed]', () => this.syncLive());
+                this.$watch('[chain.draft?.form.sources, chain.draft?.form.effects, chain.draft?.form.bypassed]', () =>
+                    this.syncLive(),
+                );
             }
         },
 

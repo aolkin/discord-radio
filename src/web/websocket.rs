@@ -1,6 +1,6 @@
 use crate::audio::dj::manager::{DJCommand, SignalPresetRequest};
 use crate::audio::dj::tiered::{ConfigurableTier, Tier};
-use crate::audio::dsp::chain::ChainEdit;
+use crate::audio::processor::SignalEdit;
 use crate::state::Data;
 use crate::web::state_snapshot::BotSnapshot;
 use anyhow::Context;
@@ -23,7 +23,7 @@ struct ClientMessage {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum ClientAction {
-    EditLiveSignal { edits: Vec<ChainEdit> },
+    EditLiveSignal { edits: Vec<SignalEdit> },
 }
 
 #[derive(Debug, Serialize)]
@@ -104,7 +104,7 @@ async fn handle_action(
                 pin_preset(bot_state, guild_id, active.value.name)?;
                 dj_synced(bot_state, guild_id).await?;
             }
-            radio.audio_processor.write().await.edit_chain(edits)
+            radio.audio_processor.write().await.edit_signal(edits)
         }
     }
 }
