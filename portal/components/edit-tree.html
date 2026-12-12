@@ -116,6 +116,31 @@
         </div>
 
         <div class="section">
+            <div class="section-title">
+                TTS Encodings
+                <button type="button" class="btn btn-text btn-sm" @click="openItem('tts-encodings', newItem)">
+                    + New
+                </button>
+            </div>
+            <template x-for="encoding in ttsEncodings" :key="encoding">
+                <button
+                    type="button"
+                    class="btn tree-item"
+                    :class="isSelected('tts-encodings', encoding) ? 'btn-primary' : 'btn-secondary'"
+                    @click="openItem('tts-encodings', encoding)"
+                >
+                    <span x-text="encoding"></span>
+                    <span class="default-tag" x-show="isDefault('tts-encodings', encoding)">Default</span>
+                    <span
+                        class="draft-dot"
+                        title="Unsaved changes"
+                        x-show="changeCount('tts-encodings', encoding) > 0"
+                    ></span>
+                </button>
+            </template>
+        </div>
+
+        <div class="section">
             <div class="section-title">Files</div>
             <button
                 type="button"

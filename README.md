@@ -81,6 +81,7 @@ The portal shows:
 The portal can:
 - Join and leave a voice channel from a guild's page.
 - Save signal presets, playlists, and DJ configs under a new name (Save as). The built-in default presets are read-only and tagged "Default".
+- Create and edit TTS encodings: the audio file for each character in the character set, the code for each message character, case sensitivity, and the pauses. The editor warns about missing audio files. The built-in morse encoding is read-only.
 - Delete a file from object storage in the file browser. The bot refuses when a playlist, DJ config, or TTS encoding uses the file.
 
 A guild is active when its DJ runs. Joining voice activates a guild and does not restart a running DJ. Without voice, the DJ skips channel status and announcements. Leaving voice keeps the guild active.
