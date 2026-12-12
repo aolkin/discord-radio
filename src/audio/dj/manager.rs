@@ -259,7 +259,6 @@ impl DJManager {
         Ok(())
     }
 
-    #[tracing::instrument(skip_all, fields(guild_id = self.guild_id.get()))]
     pub async fn stop(&self) {
         let mut running = self.running.write().await;
         let Some(Running {
@@ -294,7 +293,6 @@ impl DJManager {
 
     /// Starts the DJ task if it is not running, resuming its saved state when
     /// there is one.
-    #[tracing::instrument(skip_all, fields(guild_id = self.guild_id.get()))]
     pub async fn start(&self) -> anyhow::Result<()> {
         let mut running = self.running.write().await;
         if running.is_some() {
