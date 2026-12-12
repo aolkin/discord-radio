@@ -46,6 +46,7 @@
   "pause_ms": {
     "encoded_character": 125,
     "character": 375,
-    "word": 875
+    "word": 875,
+    "end": 1000
   }
 }

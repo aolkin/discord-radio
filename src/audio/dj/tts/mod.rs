@@ -21,8 +21,6 @@ static MORSE: LazyLock<TtsEncodingDef> = LazyLock::new(|| {
     morse
 });
 
-const END_PAUSE: Duration = Duration::from_secs(1);
-
 #[derive(
     Clone,
     Copy,
@@ -72,6 +70,7 @@ impl EncodedMessage {
 trait Encoder {
     fn required_files(&self, prefix: &str) -> Vec<String>;
     fn encode(&self, prefix: &str, text: &str) -> anyhow::Result<EncodedMessage>;
+    fn end_pause(&self) -> Duration;
 }
 
 impl TtsEncoding {
@@ -92,7 +91,9 @@ impl TtsEncoding {
             if matches!(message.steps.last(), Some(EncodedStep::Pause(_))) {
                 message.steps.pop();
             }
-            message.steps.push(EncodedStep::Pause(END_PAUSE));
+            message
+                .steps
+                .push(EncodedStep::Pause(self.encoder().end_pause()));
         }
         Ok(message)
     }

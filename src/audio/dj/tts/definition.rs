@@ -27,6 +27,8 @@ pub struct Pauses {
     pub character: Duration,
     #[serde(default, with = "millis")]
     pub word: Duration,
+    #[serde(default, with = "millis")]
+    pub end: Duration,
 }
 
 fn uses_only(
@@ -86,6 +88,10 @@ impl TtsEncodingDef {
 }
 
 impl Encoder for TtsEncodingDef {
+    fn end_pause(&self) -> Duration {
+        self.pause_ms.end
+    }
+
     fn required_files(&self, prefix: &str) -> Vec<String> {
         let mut files: Vec<_> = self
             .character_set
