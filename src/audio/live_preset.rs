@@ -51,10 +51,7 @@ impl LivePreset {
             return Ok(current.parameters.clone());
         }
         let parameters = current.parameters.updated(edits)?;
-        self.processor
-            .write()
-            .await
-            .edit_chain(&parameters);
+        self.processor.write().await.edit_chain(&parameters);
         *current = CurrentPreset {
             parameters,
             edited: true,
