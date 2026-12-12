@@ -162,7 +162,7 @@ More sample presets are in `examples/signal_presets/`. The bot loads presets fro
 }
 ```
 
-`effects` maps a name (letters, digits, `-` and `_`) to an effect. `chain` lists the names of the effects that run, in sequence; each name appears at most once. An effect left out of `chain` stays in the preset without running. A preset holds at most 16 effects, and a kind may appear under several names.
+`effects` maps a name to an effect. `chain` lists the names of the effects that run, in sequence; each name appears at most once. An effect left out of `chain` stays in the preset without running. A preset holds at most 16 effects, and a kind may appear under several names.
 
 `sources` is optional (default: none). Each entry has a `kind` (`white_noise`, `pink_noise` or `brown_noise`), its `params` (empty for noise) and a `level`. The list may be empty or in any order, and a kind may repeat. Sources do not count against the 16 effects.
 
