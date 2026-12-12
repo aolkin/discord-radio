@@ -1,3 +1,4 @@
+use crate::audio::dj::manager::ConfigureRequest;
 use crate::bucket::registry::RegistryEntry;
 use anyhow::Context;
 use chrono::TimeZone;
@@ -22,15 +23,14 @@ fn default_timezone() -> Tz {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Trigger {
-    #[serde(default)]
     pub rrule: String,
     pub command: ScheduleCommand,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ScheduleCommand {
-    SetConfig { config: String },
+    SetConfig(ConfigureRequest),
 }
 
 impl Trigger {

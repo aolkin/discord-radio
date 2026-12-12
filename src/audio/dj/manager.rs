@@ -7,7 +7,7 @@ use crate::audio::processor::ProcessorRef;
 use crate::logging::guild_span;
 use crate::state::Data;
 use anyhow::{Context, bail};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serenity::model::id::{ChannelId, GuildId};
 use std::sync::Arc;
 use std::time::Duration;
@@ -98,7 +98,7 @@ pub struct IdleRequest {
     pub duration: Option<f32>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ConfigureRequest {
     pub config: String,
 }
