@@ -10,7 +10,7 @@ const settingsFields = [
     { key: 'case_sensitive', label: 'Case Sensitive', type: 'bool', default: 'false' },
     pause('encoded_character', 'Pause Between Encoded Characters (ms)', 125),
     pause('character', 'Pause Between Characters (ms)', 375),
-    { ...pause('word', 'Pause Between Words (ms)'), optional: true },
+    pause('word', 'Pause Between Words (ms)', 0),
 ];
 
 const characterFields = [
