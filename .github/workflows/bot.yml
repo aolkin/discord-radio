@@ -216,11 +216,9 @@ jobs:
         run: helm lint charts/discord-radio --set secret.name=example
 
       - name: Record commit in chart
-        if: github.event_name == 'push'
         run: yq -i '.annotations."org.opencontainers.image.revision" = strenv(GITHUB_SHA)' charts/discord-radio/Chart.yaml
 
       - name: Package chart
-        if: github.event_name == 'push'
         run: >-
           helm package charts/discord-radio
           --version "${{ env.VERSION }}"
