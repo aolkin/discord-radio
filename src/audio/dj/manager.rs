@@ -2,7 +2,6 @@ use crate::audio::dj::config::LoadedConfig;
 use crate::audio::dj::signal_preset::{SignalPresetPlayback, default_preset_fade};
 use crate::audio::dj::state_machine::{ChannelStatus, DJState, DJStateMachine};
 use crate::audio::dj::tiered::{ConfigurableTier, TimedValue};
-use crate::audio::dj::tts::TtsEncoding;
 use crate::audio::processor::ProcessorRef;
 use crate::logging::guild_span;
 use crate::state::Data;
@@ -43,6 +42,14 @@ fn playlist_exists(playlist: &str, bot_state: &Data) -> garde::Result {
         .map_err(|e| garde::Error::new(e.to_string()))
 }
 
+fn encoding_exists(encoding: &str, bot_state: &Data) -> garde::Result {
+    bot_state
+        .tts_encodings
+        .encoder(encoding)
+        .map(drop)
+        .map_err(|e| garde::Error::new(e.to_string()))
+}
+
 fn preset_exists(preset: &str, bot_state: &Data) -> garde::Result {
     match bot_state.preset_manager.get(preset) {
         Some(_) => Ok(()),
@@ -69,7 +76,8 @@ pub struct TtsMessageRequest {
     pub message: String,
     pub volume: Option<f32>,
     pub loops: Option<u32>,
-    pub encoding: Option<TtsEncoding>,
+    #[garde(inner(custom(encoding_exists)))]
+    pub encoding: Option<String>,
     #[garde(inner(custom(playlist_exists)))]
     pub playlist: Option<String>,
 }

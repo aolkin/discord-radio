@@ -197,7 +197,8 @@ pub async fn delete_file(
         )));
     }
 
-    let references = bot_state.dj_config_manager.files_referencing(&key);
+    let mut references = bot_state.dj_config_manager.files_referencing(&key);
+    references.extend(bot_state.tts_encodings.files_referencing(&key));
     if !references.is_empty() {
         let names = references
             .iter()

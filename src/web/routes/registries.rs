@@ -1,4 +1,5 @@
 use crate::audio::dj::config::{DJConfig, Playlist};
+use crate::audio::dj::tts::TtsEncodingDef;
 use crate::audio::presets::SignalParameters;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, RegistryError};
 use crate::state::Data;
@@ -66,6 +67,15 @@ impl RoutedEntry for Playlist {
 
     fn registry(bot_state: Data) -> &'static JsonRegistry<Self> {
         &bot_state.dj_config_manager.playlists
+    }
+}
+
+impl RoutedEntry for TtsEncodingDef {
+    const PATH: &'static str = "/api/tts-encodings";
+    const FLAG_DEFAULTS: bool = true;
+
+    fn registry(bot_state: Data) -> &'static JsonRegistry<Self> {
+        &bot_state.tts_encodings.registry
     }
 }
 

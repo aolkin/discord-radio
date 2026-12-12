@@ -30,7 +30,10 @@
                 <template x-if="field.optional">
                     <option value="">Default</option>
                 </template>
-                <template x-for="option in field.options" :key="option">
+                <template
+                    x-for="option in (typeof field.options === 'function' ? field.options($data) : field.options)"
+                    :key="option"
+                >
                     <option :value="option" x-text="option"></option>
                 </template>
             </select>

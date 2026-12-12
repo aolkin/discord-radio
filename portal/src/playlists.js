@@ -4,6 +4,7 @@ import {
     blankSegmentDefaults,
     channelStatusHintField,
     convertObject,
+    defaultTtsEncoding,
     entryPlaybackFields,
     fieldFromServer,
     fieldToServer,
@@ -154,7 +155,7 @@ function ttsFolderChecks(form) {
     const defaults = form.segment_defaults.tts_config;
     const entries = form.entries.filter((entry) => entry.kind === 'tts');
     const checks = (entries.length > 0 ? entries : [{}]).map((entry) => {
-        const encoding = entry.encoding || defaults?.encoding || 'hex';
+        const encoding = entry.encoding || defaults?.encoding || defaultTtsEncoding;
         const folder = (entry.audio_folder || defaults?.[`${encoding}_audio_folder`] || '').trim();
         return { encoding, folder };
     });

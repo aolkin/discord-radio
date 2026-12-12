@@ -18,6 +18,7 @@ import './signal-chain-editor.js';
 import { signalPresets } from './signal-presets.js';
 import { toasts } from './toasts.js';
 import { tracks } from './tracks.js';
+import { ttsEncodings } from './tts-encodings.js';
 import { uploads } from './uploads.js';
 import { weightSliders } from './weights.js';
 
@@ -31,6 +32,7 @@ function botPortal() {
         ...tracks(),
         ...signalPresets(),
         ...playlists(),
+        ...ttsEncodings(),
         ...weightSliders(),
         ...djConfigs(),
         ...editTree(),

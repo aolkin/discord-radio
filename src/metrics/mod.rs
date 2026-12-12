@@ -1,4 +1,3 @@
-use crate::audio::dj::tts::TtsEncoding;
 use anyhow::Context;
 use opentelemetry::{
     KeyValue,
@@ -157,7 +156,7 @@ impl BotMetrics {
     }
 
     // TTS message metrics
-    pub fn record_tts_message_loops(&self, guild_id: u64, encoding: TtsEncoding, loops: u64) {
+    pub fn record_tts_message_loops(&self, guild_id: u64, encoding: &str, loops: u64) {
         self.tts_message_loops.record(
             loops,
             &[

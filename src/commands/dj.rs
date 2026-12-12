@@ -4,7 +4,6 @@ use crate::audio::dj::manager::{
 };
 use crate::audio::dj::state_machine::ChannelStatus;
 use crate::audio::dj::tiered::ConfigurableTier;
-use crate::audio::dj::tts::TtsEncoding;
 use crate::commands::utils;
 use crate::commands::utils::{Context, require_guild};
 use anyhow::{Context as _, bail};
@@ -61,9 +60,9 @@ pub async fn tts(
     #[description = "Playlist to take segment defaults from"]
     #[autocomplete = "autocomplete_playlist"]
     playlist: Option<String>,
-    #[description = "Encoding (default from the playlist's TTS config)"] encoding: Option<
-        TtsEncoding,
-    >,
+    #[description = "Encoding (default from the playlist's TTS config)"]
+    #[autocomplete = "autocomplete_tts_encoding"]
+    encoding: Option<String>,
 ) -> anyhow::Result<()> {
     let guild_id = require_guild(ctx)?;
     let user_id = ctx.author().id;
@@ -257,6 +256,21 @@ async fn autocomplete_playlist(ctx: Context<'_>, partial: &'_ str) -> CreateAuto
     playlists.sort();
     playlists.truncate(25);
     autocomplete_response(playlists)
+}
+
+async fn autocomplete_tts_encoding(
+    ctx: Context<'_>,
+    partial: &'_ str,
+) -> CreateAutocompleteResponse {
+    let mut encodings: Vec<String> = ctx
+        .data()
+        .tts_encodings
+        .names()
+        .into_iter()
+        .filter(|name| name.starts_with(partial))
+        .collect();
+    encodings.truncate(25);
+    autocomplete_response(encodings)
 }
 
 async fn autocomplete_preset(ctx: Context<'_>, partial: &'_ str) -> CreateAutocompleteResponse {

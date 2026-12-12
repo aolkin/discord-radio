@@ -72,7 +72,7 @@
             </div>
             {{#> select-field id="tts-encoding" label="Encoding (Optional)" model="ttsMessageEncoding"}}
             <option value="">Playlist default</option>
-            <template x-for="encoding in ttsEncodings" :key="encoding">
+            <template x-for="encoding in ttsEncodingNames()" :key="encoding">
                 <option :value="encoding" x-text="encoding"></option>
             </template>
             {{/select-field}}
