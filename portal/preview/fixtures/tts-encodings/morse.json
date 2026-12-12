@@ -43,7 +43,9 @@
     "9": "----."
   },
   "case_sensitive": false,
-  "encoded_character_pause_seconds": 0.125,
-  "character_pause_seconds": 0.375,
-  "word_pause_seconds": 0.875
+  "pause_ms": {
+    "encoded_character": 125,
+    "character": 375,
+    "word": 875
+  }
 }
