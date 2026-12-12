@@ -4,13 +4,13 @@ import { registryEditor } from './registry-editor.js';
 
 const kind = 'tts-encodings';
 
-const pause = (key, label, value) => ({ key, label, type: 'number', step: 'any', min: 0, default: value });
+const pause = (key, label, value) => ({ key, label, type: 'number', step: 1, min: 0, default: value });
 
 const settingsFields = [
     { key: 'case_sensitive', label: 'Case Sensitive', type: 'bool', default: 'false' },
-    pause('encoded_character_pause_seconds', 'Pause Between Encoded Characters (s)', 0.125),
-    pause('character_pause_seconds', 'Pause Between Characters (s)', 0.375),
-    { ...pause('word_pause_seconds', 'Pause Between Words (s)'), optional: true },
+    pause('encoded_character', 'Pause Between Encoded Characters (ms)', 125),
+    pause('character', 'Pause Between Characters (ms)', 375),
+    { ...pause('word', 'Pause Between Words (ms)'), optional: true },
 ];
 
 const characterFields = [
@@ -32,17 +32,21 @@ const isSingleCharacter = (text) => Array.from(text).length === 1;
 function toForm(name, encoding) {
     return {
         name,
-        settings: convertObject(settingsFields, encoding, fieldFromServer),
+        settings: convertObject(
+            settingsFields,
+            { case_sensitive: encoding.case_sensitive, ...encoding.pause_ms },
+            fieldFromServer,
+        ),
         characters: Object.entries(encoding.character_set).map(([character, file]) => ({ character, file })),
         codes: Object.entries(encoding.encoding).map(([character, code]) => ({ character, code })),
     };
 }
 
 function toBody(form) {
-    const settings = convertObject(settingsFields, form.settings, fieldToServer);
+    const { case_sensitive, ...pauses } = convertObject(settingsFields, form.settings, fieldToServer);
     return {
-        ...settings,
-        case_sensitive: settings.case_sensitive === true,
+        case_sensitive: case_sensitive === true,
+        pause_ms: pauses,
         character_set: Object.fromEntries(form.characters.map(({ character, file }) => [character, file])),
         encoding: Object.fromEntries(form.codes.map(({ character, code }) => [character, code])),
     };
@@ -92,8 +96,7 @@ function formErrors(form) {
     if (duplicates(characters).length > 0) {
         errors.push('Each character set character must be unique');
     }
-    const foldedKeys = form.settings.case_sensitive === 'true' ? codeKeys : codeKeys.map((key) => key.toLowerCase());
-    if (duplicates(foldedKeys).length > 0) {
+    if (duplicates(codeKeys).length > 0) {
         errors.push('Each encoded character must be unique');
     }
     if (form.codes.some(({ code }) => Array.from(code).some((symbol) => !characters.includes(symbol)))) {
