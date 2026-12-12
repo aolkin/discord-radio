@@ -1,6 +1,4 @@
-use crate::audio::dj::manager::{DJCommand, SignalPresetRequest};
-use crate::audio::dj::tiered::{ConfigurableTier, Tier};
-use crate::audio::presets::{EffectEdit, SignalParameters};
+use crate::audio::presets::SignalParameters;
 use crate::state::Data;
 use crate::web::state_snapshot::BotSnapshot;
 use anyhow::Context;
@@ -9,7 +7,6 @@ use axum::extract::{State, WebSocketUpgrade};
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
 use serenity::model::id::GuildId;
-use tokio::sync::oneshot;
 use tokio::time::{Duration, interval};
 use tracing::Instrument;
 
@@ -23,7 +20,7 @@ struct ClientMessage {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum ClientAction {
-    EditLiveSignal { edits: Vec<EffectEdit> },
+    EditLiveSignal,
 }
 
 #[derive(Debug, Serialize)]
@@ -97,44 +94,11 @@ async fn handle_message(
 }
 
 async fn handle_action(
-    bot_state: Data,
-    guild_id: GuildId,
+    _bot_state: Data,
+    _guild_id: GuildId,
     action: ClientAction,
 ) -> anyhow::Result<SignalParameters> {
-    let radio = bot_state.require_radio(guild_id)?;
     match action {
-        ClientAction::EditLiveSignal { edits } => {
-            let active = radio.dj_manager.state().read().await.signal_preset();
-            if active.tier != Tier::Override || active.remaining.is_some() {
-                pin_preset(bot_state, guild_id, active.value.name)?;
-                dj_synced(bot_state, guild_id).await?;
-            }
-            let mut processor = radio.audio_processor.write().await;
-            processor.apply_edits(edits)?;
-            Ok(processor.current_preset().clone())
-        }
+        ClientAction::EditLiveSignal => anyhow::bail!("live signal edits are unavailable"),
     }
-}
-
-fn pin_preset(bot_state: Data, guild_id: GuildId, preset: String) -> anyhow::Result<()> {
-    let request = SignalPresetRequest {
-        tier: ConfigurableTier::Override,
-        preset: Some(preset),
-        fade_duration: None,
-        duration: None,
-    };
-    garde::Validate::validate_with(&request, &bot_state)?;
-    bot_state
-        .send_to_dj(guild_id, request.into())
-        .context("updating the signal preset override")
-}
-
-async fn dj_synced(bot_state: Data, guild_id: GuildId) -> anyhow::Result<()> {
-    let (applied, synced) = oneshot::channel();
-    bot_state
-        .send_to_dj(guild_id, DJCommand::Sync(applied))
-        .context("waiting for the DJ to apply the signal preset override")?;
-    synced
-        .await
-        .context("the DJ stopped before applying the signal preset override")
 }
