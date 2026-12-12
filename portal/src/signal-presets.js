@@ -61,7 +61,7 @@ export function signalPresets() {
 
         syncLive(effects) {
             const guild = this.currentGuild();
-            if (!guild) {
+            if (!guild?.signal_preset.parameters) {
                 return;
             }
             const before = this.liveSent ?? chainForm(guild.signal_preset.parameters).effects;

@@ -33,8 +33,6 @@ pub struct AudioProcessor {
     outgoing: Vec<OutgoingChain>,
     live_ramp: Ramp,
     clock: FrameCounter,
-    current_preset: SignalParameters,
-    edited: bool,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
     pub output: OpusOutput,
     slow_warnings: LogThrottle,
@@ -58,8 +56,6 @@ impl AudioProcessor {
                 clock: clock.clone(),
             },
             clock,
-            current_preset: initial_preset,
-            edited: false,
             samples_processed: 0,
             output: OpusOutput::new(),
             slow_warnings: LogThrottle::new(WARN_INTERVAL),
@@ -102,8 +98,6 @@ impl AudioProcessor {
                 clock: self.clock.clone(),
             },
         });
-        self.current_preset = to_preset;
-        self.edited = false;
         self.live_ramp = Ramp {
             from: 0.0,
             to: 1.0,
@@ -111,14 +105,6 @@ impl AudioProcessor {
             end: start + fade_frames,
             clock: self.clock.clone(),
         };
-    }
-
-    pub fn current_preset(&self) -> &SignalParameters {
-        &self.current_preset
-    }
-
-    pub fn is_edited(&self) -> bool {
-        self.edited
     }
 
     pub fn is_transitioning(&self) -> bool {

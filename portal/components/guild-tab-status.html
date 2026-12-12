@@ -39,11 +39,6 @@
                     class="track-details"
                     x-text="'Source: ' + guild.signal_preset.source + (tierRemaining(guild.signal_preset) === null ? '' : ', ' + formatTime(tierRemaining(guild.signal_preset)) + ' left')"
                 ></div>
-                <div
-                    class="track-details"
-                    :class="{ 'preset-mismatch': !guild.signal_preset.transitioning && guild.signal_preset.expected_name !== guild.signal_preset.name }"
-                    x-text="'DJ expects: ' + guild.signal_preset.expected_name"
-                ></div>
             </div>
             <button
                 type="button"

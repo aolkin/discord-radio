@@ -198,7 +198,6 @@
             guild.signal_preset = {
                 ...guild.signal_preset,
                 name: radio.preset,
-                expected_name: radio.preset,
                 transitioning: false,
                 parameters: structuredClone(store.registries['signal-presets'][radio.preset]),
             };
@@ -208,7 +207,6 @@
             guild.signal_preset = {
                 ...guild.signal_preset,
                 name: live.name,
-                expected_name: live.name,
                 source: 'override',
                 remaining_seconds: null,
                 edited: true,
@@ -548,7 +546,7 @@
         send(message) {
             const request = JSON.parse(message);
             const guild = buildSnapshot().guilds.find((candidate) => candidate.guild_id === request.guild_id);
-            if (request.type === 'edit_live_signal' && guild) {
+            if (request.type === 'edit_live_signal' && guild?.signal_preset.parameters) {
                 const parameters = structuredClone(guild.signal_preset.parameters);
                 for (const { op, index, ...effect } of request.edits) {
                     if (op === 'remove') {
