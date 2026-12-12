@@ -1,6 +1,6 @@
 use crate::audio::dsp::effects::EffectEntry;
 use crate::audio::dsp::sources::SourceEntry;
-use crate::bucket::registry::{JsonRegistry, RegistryEntry, garde_error};
+use crate::bucket::registry::{RegistryEntry, garde_error};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 
@@ -17,6 +17,17 @@ pub struct SignalParameters {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[garde(custom(validate_chain_of(&self.effects)))]
     pub chain: Vec<String>,
+}
+
+impl Default for SignalParameters {
+    fn default() -> Self {
+        Self {
+            name: "clear_signal".to_owned(),
+            sources: Vec::new(),
+            effects: BTreeMap::new(),
+            chain: Vec::new(),
+        }
+    }
 }
 
 fn validate_chain_of(
@@ -54,15 +65,6 @@ impl RegistryEntry for SignalParameters {
 
     fn validate(&self) -> anyhow::Result<()> {
         garde::Validate::validate(self).map_err(garde_error)
-    }
-}
-
-impl JsonRegistry<SignalParameters> {
-    pub fn default_preset(&self) -> SignalParameters {
-        (*self
-            .get("clear_signal")
-            .expect("clear_signal is a default preset"))
-        .clone()
     }
 }
 

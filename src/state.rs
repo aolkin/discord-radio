@@ -219,7 +219,7 @@ impl BotState {
         if let Some(radio) = self.radio(guild_id) {
             return Ok((radio, false));
         }
-        let processor = AudioProcessor::new(self.preset_manager.default_preset());
+        let processor = AudioProcessor::new(SignalParameters::default());
         let opus_stream = processor.output.stream.clone();
         let audio_processor = Arc::new(RwLock::new(processor));
         let dj_manager = Arc::new(DJManager::new(guild_id, self, audio_processor.clone()));
