@@ -259,7 +259,7 @@ impl DJStateMachine {
             audio_processor,
             config,
             applied_channel_status: None,
-            applied_preset: None,
+            applied_preset: Some(Arc::new(SignalParameters::default())),
         };
         state_machine.set_config(&loaded).await;
         state_machine

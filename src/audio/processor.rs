@@ -40,7 +40,8 @@ pub struct AudioProcessor {
 }
 
 impl AudioProcessor {
-    pub fn new(initial_preset: SignalParameters) -> Self {
+    pub fn new() -> Self {
+        let initial_preset = SignalParameters::default();
         let dsp_chain = (&initial_preset).into();
         let clock = FrameCounter::new();
 
