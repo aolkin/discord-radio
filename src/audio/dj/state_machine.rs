@@ -352,11 +352,8 @@ impl DJStateMachine {
             return;
         };
 
-        match channel_id
-            .edit(
-                crate::http(),
-                serenity::builder::EditChannel::new().status(&target),
-            )
+        match crate::http()
+            .edit_voice_status(channel_id, &serde_json::json!({ "status": &target }), None)
             .await
         {
             Ok(_) => {
