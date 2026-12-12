@@ -81,7 +81,7 @@ The portal shows:
 The portal can:
 - Join and leave a voice channel from a guild's page.
 - Save signal presets, playlists, and DJ configs under a new name (Save as). The built-in default presets are read-only and tagged "Default".
-- Delete a file from object storage in the file browser. The bot refuses when a playlist or DJ config uses the file.
+- Delete a file from object storage in the file browser. The bot refuses when a playlist, DJ config, or TTS encoding uses the file.
 
 A guild is active when its DJ runs. Joining voice activates a guild and does not restart a running DJ. Without voice, the DJ skips channel status and announcements. Leaving voice keeps the guild active.
 
