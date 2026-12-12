@@ -1,6 +1,6 @@
 use crate::audio::dsp::effects::EffectEntry;
 use crate::audio::dsp::sources::SourceEntry;
-use crate::bucket::registry::{JsonRegistry, RegistryEntry, garde_error, is_valid_name};
+use crate::bucket::registry::{JsonRegistry, RegistryEntry, garde_error};
 use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
@@ -16,20 +16,11 @@ pub struct SignalParameters {
     #[garde(dive)]
     pub sources: Vec<SourceEntry>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    #[garde(length(max = MAX_EFFECTS), custom(valid_names), dive)]
+    #[garde(length(max = MAX_EFFECTS), dive)]
     pub effects: BTreeMap<String, EffectEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[garde(custom(chain_of(&self.effects)))]
     pub chain: Vec<String>,
-}
-
-fn valid_names(effects: &BTreeMap<String, EffectEntry>, _: &()) -> garde::Result {
-    match effects.keys().find(|name| !is_valid_name(name)) {
-        Some(name) => Err(garde::Error::new(format!(
-            "effect name {name:?} may only contain letters, digits, '-' and '_'"
-        ))),
-        None => Ok(()),
-    }
 }
 
 fn chain_of(

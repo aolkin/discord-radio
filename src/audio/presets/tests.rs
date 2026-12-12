@@ -101,11 +101,6 @@ fn validate_accepts_shipped_presets_and_rejects_values_that_break_the_dsp() {
         },
         SignalParameters {
             chain: vec!["missing".to_owned()],
-            ..crushed.clone()
-        },
-        SignalParameters {
-            effects: [("bad name".to_owned(), entry(crush4()))].into(),
-            chain: vec![],
             ..crushed
         },
     ];
