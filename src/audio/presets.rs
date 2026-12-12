@@ -24,18 +24,20 @@ pub struct SignalParameters {
 fn validate_chain_of(
     effects: &BTreeMap<String, EffectEntry>,
 ) -> impl FnOnce(&Vec<String>, &()) -> garde::Result + '_ {
-    move |chain, _| {
-        let mut seen = HashSet::new();
-        for name in chain {
-            if !effects.contains_key(name) {
-                return Err(garde::Error::new(format!("no effect named {name:?}")));
-            }
-            if !seen.insert(name) {
-                return Err(garde::Error::new(format!("effect {name:?} appears twice")));
-            }
+    move |chain, _| validate_chain(chain, |name| effects.contains_key(name))
+}
+
+pub fn validate_chain(chain: &[String], has_effect: impl Fn(&String) -> bool) -> garde::Result {
+    let mut seen = HashSet::new();
+    for name in chain {
+        if !has_effect(name) {
+            return Err(garde::Error::new(format!("no effect named {name:?}")));
         }
-        Ok(())
+        if !seen.insert(name) {
+            return Err(garde::Error::new(format!("effect {name:?} appears twice")));
+        }
     }
+    Ok(())
 }
 
 impl RegistryEntry for SignalParameters {

@@ -2,16 +2,16 @@ use crate::audio::dsp::effects::AnyProcessor;
 use crate::audio::dsp::effects::EffectEntry;
 use crate::audio::dsp::{Configurable, FrameProcessor};
 use crate::audio::frame::Frame;
-use crate::audio::presets::{MAX_EFFECTS, SignalParameters};
+use crate::audio::presets::{MAX_EFFECTS, SignalParameters, validate_chain};
 use crate::bucket::registry::garde_error;
-use anyhow::{Context, bail};
+use anyhow::{Context, anyhow, bail};
 use serde::Deserialize;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
 #[derive(Clone)]
 pub struct SignalProcessorStage {
     processor: AnyProcessor,
-    mix: f32,
+    entry: EffectEntry,
 }
 
 impl Configurable for SignalProcessorStage {
@@ -20,23 +20,24 @@ impl Configurable for SignalProcessorStage {
     fn new(entry: &EffectEntry) -> Self {
         Self {
             processor: AnyProcessor::new(&entry.params),
-            mix: entry.mix,
+            entry: entry.clone(),
         }
     }
 
     fn update(&mut self, entry: &EffectEntry) {
         self.processor.update(&entry.params);
-        self.mix = entry.mix;
+        self.entry = entry.clone();
     }
 }
 
 impl FrameProcessor for SignalProcessorStage {
     fn process_frame(&mut self, frame: Frame) -> Frame {
         let wet = self.processor.process_frame(frame);
-        if self.mix == 1.0 {
+        let mix = self.entry.mix;
+        if mix == 1.0 {
             return wet;
         }
-        frame * (1.0 - self.mix) + wet * self.mix
+        frame * (1.0 - mix) + wet * mix
     }
 }
 
@@ -80,7 +81,7 @@ impl SignalChain {
                 garde::Validate::validate(&entry).map_err(garde_error)?;
                 let reused = self.stages.remove(&name).and_then(|mut stage| {
                     stage.processor.update(&entry.params).then(|| {
-                        stage.mix = entry.mix;
+                        stage.entry = entry.clone();
                         stage
                     })
                 });
@@ -91,27 +92,27 @@ impl SignalChain {
                 }
             }
             ChainEdit::DeleteEffect { name } => {
-                if self.order.contains(&name) {
-                    bail!("effect {name:?} is still in the chain");
-                }
-                if self.stages.remove(&name).is_none() {
-                    bail!("no effect named {name:?}");
-                }
+                self.order.retain(|ordered| ordered != &name);
+                self.stages.remove(&name);
             }
             ChainEdit::SetChain { chain } => {
-                let mut seen = HashSet::new();
-                for name in &chain {
-                    if !self.stages.contains_key(name) {
-                        bail!("no effect named {name:?}");
-                    }
-                    if !seen.insert(name) {
-                        bail!("effect {name:?} appears twice");
-                    }
-                }
+                validate_chain(&chain, |name| self.stages.contains_key(name))
+                    .map_err(|e| anyhow!(e.to_string()))?;
                 self.order = chain;
             }
         }
         Ok(())
+    }
+}
+
+impl SignalChain {
+    pub fn write_to(&self, preset: &mut SignalParameters) {
+        preset.effects = self
+            .stages
+            .iter()
+            .map(|(name, stage)| (name.clone(), stage.entry.clone()))
+            .collect();
+        preset.chain.clone_from(&self.order);
     }
 }
 

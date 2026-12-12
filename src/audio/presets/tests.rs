@@ -182,7 +182,7 @@ fn live_edits_apply_as_one_transaction() {
         &base,
         serde_json::json!([
             { "op": "set_chain", "chain": ["effect_1"] },
-            { "op": "delete_effect", "name": "effect_1" },
+            { "op": "set_chain", "chain": ["missing"] },
         ]),
     )
     .err()
@@ -196,7 +196,6 @@ fn live_edits_apply_as_one_transaction() {
     for json in [
         serde_json::json!([{ "op": "set_chain", "chain": ["effect_1", "missing"] }]),
         serde_json::json!([{ "op": "set_chain", "chain": ["effect_1", "effect_1"] }]),
-        serde_json::json!([{ "op": "delete_effect", "name": "missing" }]),
         serde_json::json!([{ "op": "set_effect", "name": "effect_0", "kind": "bitcrush", "params": {} }]),
         serde_json::Value::Array(full),
     ] {

@@ -110,12 +110,21 @@ impl BotSnapshot {
             let processor = guild.audio_processor.read().await;
 
             let preset_tier = TierInfo::from(&preset);
-            let preset_parameters = bot_state.preset_manager.get(&preset.value.name);
+            let preset_parameters = bot_state
+                .preset_manager
+                .get(&preset.value.name)
+                .map(|saved| {
+                    let mut parameters = (*saved).clone();
+                    if processor.is_edited() {
+                        processor.write_live_chain(&mut parameters);
+                    }
+                    parameters
+                });
             let signal_preset = SignalPresetInfo {
                 name: preset.value.name,
                 transitioning: processor.is_transitioning(),
                 tier: preset_tier,
-                parameters: preset_parameters.map(|preset| (*preset).clone()),
+                parameters: preset_parameters,
                 edited: processor.is_edited(),
             };
 
