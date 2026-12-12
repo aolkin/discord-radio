@@ -126,13 +126,13 @@
         <!-- biome-ignore lint/a11y/noLabelWithoutControl: the file input is nested and the text comes from x-text -->
         <label class="file-browser-drop" x-show="fileBrowserKind()">
             <span
-                x-text="'Drop files or folders here or click to choose files (' + fileBrowserKind().hint + ')'"
+                x-text="'Drop files or folders here or click to choose files (' + fileBrowserKind().extensions.join(', ') + ')'"
             ></span>
             <input
                 class="hidden"
                 type="file"
                 multiple
-                :accept="fileBrowserKind().accept"
+                :accept="fileBrowserKind().extensions.join(',')"
                 @change="uploadFiles($event.target.files); $event.target.value = ''"
             >
         </label>
