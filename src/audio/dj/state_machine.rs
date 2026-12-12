@@ -6,8 +6,7 @@ use crate::audio::dj::config::{
     LoadedConfig, Order, Playback, PlaylistEntry, SegmentDefaults,
 };
 use crate::audio::dj::manager::{
-    ADVANCE_RETRY_DELAY, ConfigureRequest, DEFAULT_DJ_CONFIG, DJCommand, IdleRequest, TrackRequest,
-    TtsMessageRequest,
+    ADVANCE_RETRY_DELAY, DEFAULT_DJ_CONFIG, DJCommand, IdleRequest, TrackRequest, TtsMessageRequest,
 };
 use crate::audio::dj::schedule::{Schedule, ScheduleCommand, Trigger};
 use crate::audio::dj::segments::{
@@ -371,10 +370,7 @@ impl DJStateMachine {
             trigger.command
         );
         let command = match &trigger.command {
-            ScheduleCommand::SetConfig { config } => ConfigureRequest {
-                config: config.clone(),
-            }
-            .into_command(bot_state),
+            ScheduleCommand::SetConfig(request) => request.clone().into_command(bot_state),
         };
         match command {
             Ok(command) => {

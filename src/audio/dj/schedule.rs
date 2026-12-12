@@ -37,7 +37,7 @@ pub enum ScheduleCommand {
 impl std::fmt::Display for ScheduleCommand {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::SetConfig { config } => write!(f, "set DJ config {config:?}"),
+            Self::SetConfig(request) => write!(f, "set DJ config {:?}", request.config),
         }
     }
 }
