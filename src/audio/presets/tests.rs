@@ -12,7 +12,28 @@ fn entry(params: EffectParams) -> EffectEntry {
 }
 
 fn preset(effects: Vec<EffectEntry>) -> SignalParameters {
-    serde_json::from_value(serde_json::json!({ "name": "test", "effects": effects })).unwrap()
+    let mut named = BTreeMap::new();
+    let chain = effects
+        .into_iter()
+        .map(|entry| {
+            let kind = serde_json::to_value(entry.params).unwrap()["kind"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            let name = std::iter::once(kind.clone())
+                .chain((2..).map(|n| format!("{kind}_{n}")))
+                .find(|name| !named.contains_key(name))
+                .unwrap();
+            named.insert(name.clone(), entry);
+            name
+        })
+        .collect();
+    SignalParameters {
+        name: "test".to_owned(),
+        sources: vec![],
+        effects: named,
+        chain,
+    }
 }
 
 fn crush(bits: u8) -> EffectParams {

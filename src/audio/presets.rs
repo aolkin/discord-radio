@@ -2,89 +2,25 @@ use crate::audio::dsp::effects::EffectEntry;
 use crate::audio::dsp::sources::SourceEntry;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, garde_error, is_valid_name};
 use anyhow::{Context, bail};
-use serde::de::Error as _;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::mem::discriminant;
 
 pub const MAX_EFFECTS: usize = 16;
 
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, garde::Validate)]
-#[serde(from = "PresetFile")]
 pub struct SignalParameters {
     #[garde(skip)]
     pub name: String,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[garde(dive)]
     pub sources: Vec<SourceEntry>,
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[garde(length(max = MAX_EFFECTS), custom(valid_names), dive)]
     pub effects: BTreeMap<String, EffectEntry>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[garde(custom(chain_of(&self.effects)))]
     pub chain: Vec<String>,
-}
-
-#[derive(Deserialize)]
-struct PresetFile {
-    name: String,
-    #[serde(default)]
-    sources: Vec<SourceEntry>,
-    #[serde(default, deserialize_with = "named_or_listed")]
-    effects: Option<Effects>,
-    #[serde(default)]
-    chain: Vec<String>,
-}
-
-enum Effects {
-    Named(BTreeMap<String, EffectEntry>),
-    Listed(Vec<EffectEntry>),
-}
-
-fn named_or_listed<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<Effects>, D::Error> {
-    let value = serde_json::Value::deserialize(deserializer)?;
-    let effects = if value.is_array() {
-        serde_json::from_value(value).map(Effects::Listed)
-    } else {
-        serde_json::from_value(value).map(Effects::Named)
-    };
-    effects.map(Some).map_err(D::Error::custom)
-}
-
-impl From<PresetFile> for SignalParameters {
-    fn from(file: PresetFile) -> Self {
-        let (effects, chain) = match file.effects {
-            None => (BTreeMap::new(), file.chain),
-            Some(Effects::Named(effects)) => (effects, file.chain),
-            Some(Effects::Listed(listed)) => {
-                let mut effects = BTreeMap::new();
-                let chain = listed
-                    .into_iter()
-                    .map(|entry| {
-                        let name = unused_name(&effects, entry.params.kind());
-                        effects.insert(name.clone(), entry);
-                        name
-                    })
-                    .collect();
-                (effects, chain)
-            }
-        };
-        Self {
-            name: file.name,
-            sources: file.sources,
-            effects,
-            chain,
-        }
-    }
-}
-
-fn unused_name(effects: &BTreeMap<String, EffectEntry>, kind: &str) -> String {
-    std::iter::once(kind.to_owned())
-        .chain((2..).map(|n| format!("{kind}_{n}")))
-        .find(|name| !effects.contains_key(name))
-        .expect("an unbounded sequence has an unused name")
 }
 
 fn valid_names(effects: &BTreeMap<String, EffectEntry>, _: &()) -> garde::Result {
