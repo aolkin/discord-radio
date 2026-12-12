@@ -1,3 +1,5 @@
+use crate::audio::dj::manager::{DJCommand, SignalPresetRequest};
+use crate::audio::dj::tiered::ConfigurableTier;
 use crate::audio::presets::SignalParameters;
 use crate::state::Data;
 use crate::web::state_snapshot::BotSnapshot;
@@ -7,6 +9,7 @@ use axum::extract::{State, WebSocketUpgrade};
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
 use serenity::model::id::GuildId;
+use tokio::sync::oneshot;
 use tokio::time::{Duration, interval};
 use tracing::Instrument;
 
@@ -101,4 +104,29 @@ async fn handle_action(
     match action {
         ClientAction::EditLiveSignal => anyhow::bail!("live signal edits are unavailable"),
     }
+}
+
+#[allow(dead_code)]
+fn pin_preset(bot_state: Data, guild_id: GuildId, preset: String) -> anyhow::Result<()> {
+    let request = SignalPresetRequest {
+        tier: ConfigurableTier::Override,
+        preset: Some(preset),
+        fade_duration: None,
+        duration: None,
+    };
+    garde::Validate::validate_with(&request, &bot_state)?;
+    bot_state
+        .send_to_dj(guild_id, request.into())
+        .context("updating the signal preset override")
+}
+
+#[allow(dead_code)]
+async fn dj_synced(bot_state: Data, guild_id: GuildId) -> anyhow::Result<()> {
+    let (applied, synced) = oneshot::channel();
+    bot_state
+        .send_to_dj(guild_id, DJCommand::Sync(applied))
+        .context("waiting for the DJ to apply the signal preset override")?;
+    synced
+        .await
+        .context("the DJ stopped before applying the signal preset override")
 }
