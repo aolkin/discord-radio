@@ -28,42 +28,27 @@ use tracing::Instrument;
 
 #[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
 #[garde(allow_unvalidated)]
+#[serde(default)]
 pub struct TtsMessageDefaults {
-    #[serde(default = "default_loops")]
     pub loop_min: u32,
-    #[serde(default = "default_loops")]
     #[garde(range(min = self.loop_min))]
     pub loop_max: u32,
-    #[serde(default = "default_encoding")]
     pub encoding: String,
-    #[serde(default = "default_channel_status_hint")]
     pub channel_status_hint: bool,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub audio_folders: BTreeMap<String, AudioFolder>,
 }
 
 impl Default for TtsMessageDefaults {
     fn default() -> Self {
         Self {
-            loop_min: default_loops(),
-            loop_max: default_loops(),
-            encoding: default_encoding(),
-            channel_status_hint: default_channel_status_hint(),
+            loop_min: 1,
+            loop_max: 1,
+            encoding: HEX.to_string(),
+            channel_status_hint: true,
             audio_folders: BTreeMap::new(),
         }
     }
-}
-
-fn default_encoding() -> String {
-    HEX.to_string()
-}
-
-fn default_channel_status_hint() -> bool {
-    true
-}
-
-fn default_loops() -> u32 {
-    1
 }
 
 impl TtsMessageDefaults {
