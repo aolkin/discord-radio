@@ -62,6 +62,7 @@ pub struct DJConfigRegistry {
     pub playlists: JsonRegistry<Playlist>,
     pub schedules: JsonRegistry<Schedule>,
     loaded: WatchedMap<LoadedConfig>,
+    loaded_schedules: WatchedMap<Schedule>,
 }
 
 impl DJConfigRegistry {
@@ -76,6 +77,7 @@ impl DJConfigRegistry {
             playlists: JsonRegistry::from_storage(playlists_path, file_resolver.clone()).await,
             schedules: JsonRegistry::from_storage(schedules_path, file_resolver).await,
             loaded: WatchedMap::default(),
+            loaded_schedules: WatchedMap::default(),
         }));
         for name in registry.configs.list() {
             registry.publish(&name);
@@ -89,20 +91,30 @@ impl DJConfigRegistry {
             .subscribe(name, || self.load(name).map(Arc::new))
     }
 
+    pub fn subscribe_schedule(&self, name: &str) -> anyhow::Result<watch::Receiver<Arc<Schedule>>> {
+        self.loaded_schedules
+            .subscribe(name, || self.schedules.require(name))
+    }
+
     fn spawn_publisher(&'static self) {
         let mut configs = self.configs.subscribe();
         let mut playlists = self.playlists.subscribe();
+        let mut schedules = self.schedules.subscribe();
         tokio::spawn(async move {
             loop {
                 let changed = tokio::select! {
                     name = configs.recv() => name.map(|name| self.publish(&name)),
                     name = playlists.recv() => name.map(|name| self.publish_playlist(&name)),
+                    name = schedules.recv() => name.map(|name| self.publish_schedule(&name)),
                 };
                 match changed {
                     Ok(()) => {}
                     Err(RecvError::Lagged(_)) => {
                         for name in self.configs.list() {
                             self.publish(&name);
+                        }
+                        for name in self.schedules.list() {
+                            self.publish_schedule(&name);
                         }
                     }
                     Err(RecvError::Closed) => return,
@@ -114,6 +126,15 @@ impl DJConfigRegistry {
     fn publish(&self, name: &str) {
         if let Err(e) = self.loaded.publish(name, || self.load(name).map(Arc::new)) {
             tracing::warn!("Keeping the last loaded copy of DJ config {name:?}: {e:#}");
+        }
+    }
+
+    fn publish_schedule(&self, name: &str) {
+        if let Err(e) = self
+            .loaded_schedules
+            .publish(name, || self.schedules.require(name))
+        {
+            tracing::warn!("Keeping the last loaded copy of schedule {name:?}: {e:#}");
         }
     }
 
