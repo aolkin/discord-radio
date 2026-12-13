@@ -20,6 +20,7 @@ const editors = {
     'dj-configs': 'openDjConfigEditor',
     playlists: 'openPlaylistEditor',
     'signal-presets': 'openPresetEditor',
+    'tts-encodings': 'openTtsEncodingEditor',
 };
 
 function parseRoute(hash) {

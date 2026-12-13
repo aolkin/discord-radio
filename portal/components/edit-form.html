@@ -34,7 +34,7 @@
                     type="button"
                     class="btn btn-primary"
                     :disabled="changeCount(route.kind, route.name) === 0 || draftErrors(route.kind).length > 0 || isDefault(route.kind, route.name)"
-                    :title="isDefault(route.kind, route.name) ? 'Default presets cannot be overwritten. Use Save as.' : ''"
+                    :title="isDefault(route.kind, route.name) ? 'Defaults cannot be overwritten. Use Save as.' : ''"
                     @click="reviewDraft(route.kind)"
                 >
                     Review changes

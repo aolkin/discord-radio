@@ -1,0 +1,78 @@
+<section class="card" x-show="route.kind === 'tts-encodings' && !draftReviewing">
+    <!-- biome-ignore lint/a11y/useHeadingContent: the heading text comes from x-text -->
+    <h2 class="card-title" x-text="ttsEncodingEditorIsNew ? 'New TTS Encoding' : 'Edit TTS Encoding'"></h2>
+    <div class="loading" x-show="ttsEncodingEditorLoading">Loading...</div>
+    <form x-show="!ttsEncodingEditorLoading && !draftReviewing" @submit.prevent="reviewDraft('tts-encodings')">
+        <button type="submit" hidden></button>
+        {{#> name-field id="tts-encoding-editor-name" form="ttsEncodingForm" isNew="ttsEncodingEditorIsNew"
+        kind="tts-encodings"}}
+        <div class="hint" x-text="'Files are relative to tts/' + ttsEncodingForm.name + '/'"></div>
+        {{/name-field}} {{> defaults-blocks blocks="ttsEncodingSettingsBlocks()" kind="tts-encodings" list=""
+        class="modal-section"}}
+
+        <div class="modal-section">
+            <div class="section-title">Character Set</div>
+            <template x-for="(row, rowIndex) in ttsEncodingForm.characters" :key="rowIndex">
+                <div class="form-row">
+                    <template x-for="field in ttsEncodingCharacterFields" :key="field.key">
+                        {{> field-input row="row" path="['characters', rowIndex, field.key]" kind="tts-encodings"
+                        list=""}}
+                    </template>
+                    <div class="row-center-8">
+                        <button
+                            type="button"
+                            class="btn btn-secondary btn-sm"
+                            :disabled="ttsEncodingForm.name === ''"
+                            @click="pickTtsEncodingFile(row)"
+                        >
+                            Browse
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-icon"
+                            aria-label="Remove character"
+                            title="Remove character"
+                            @click="removeTtsEncodingRow('characters', rowIndex)"
+                        >
+                            ×
+                        </button>
+                    </div>
+                </div>
+            </template>
+            <button type="button" class="btn btn-text btn-sm" @click="addTtsEncodingRow('characters')">
+                + Add character
+            </button>
+        </div>
+
+        <div class="modal-section">
+            <div class="section-title">Encoding</div>
+            <template x-for="(row, rowIndex) in ttsEncodingForm.codes" :key="rowIndex">
+                <div class="form-row">
+                    <template x-for="field in ttsEncodingCodeFields" :key="field.key">
+                        {{> field-input row="row" path="['codes', rowIndex, field.key]" kind="tts-encodings" list=""}}
+                    </template>
+                    <div class="row-center-8">
+                        <button
+                            type="button"
+                            class="btn btn-icon"
+                            aria-label="Remove code"
+                            title="Remove code"
+                            @click="removeTtsEncodingRow('codes', rowIndex)"
+                        >
+                            ×
+                        </button>
+                    </div>
+                </div>
+            </template>
+            <button type="button" class="btn btn-text btn-sm" @click="addTtsEncodingRow('codes')">+ Add code</button>
+        </div>
+
+        <div
+            class="hint hint-warning"
+            role="status"
+            x-effect="watchTtsEncodingFiles()"
+            x-show="ttsEncodingFileWarning"
+            x-text="ttsEncodingFileWarning"
+        ></div>
+    </form>
+</section>
