@@ -222,6 +222,7 @@ impl TtsSegment {
                 PlaySettings {
                     message: self.message.clone(),
                     steps: self.encoded.steps.clone(),
+                    repeat_pause: self.encoded.repeat_pause,
                     volume: self.volume,
                     target_loops: self.target_loops,
                 },
@@ -335,6 +336,7 @@ impl Segment for TtsSegment {
 struct PlaySettings {
     message: String,
     steps: Vec<EncodedStep>,
+    repeat_pause: Duration,
     volume: f32,
     target_loops: usize,
 }
@@ -350,6 +352,7 @@ async fn play_message(
     let PlaySettings {
         message,
         steps,
+        repeat_pause,
         volume,
         target_loops,
     } = settings;
@@ -394,6 +397,7 @@ async fn play_message(
             if loops >= target_loops {
                 break;
             }
+            tokio::time::sleep(repeat_pause).await;
         }
         progressed.notify();
     }

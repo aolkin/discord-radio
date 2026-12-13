@@ -56,6 +56,7 @@ pub enum EncodedStep {
 pub struct EncodedMessage {
     pub hint: String,
     pub steps: Vec<EncodedStep>,
+    pub repeat_pause: Duration,
 }
 
 impl EncodedMessage {
@@ -70,7 +71,6 @@ impl EncodedMessage {
 trait Encoder {
     fn required_files(&self, prefix: &str) -> Vec<String>;
     fn encode(&self, prefix: &str, text: &str) -> anyhow::Result<EncodedMessage>;
-    fn end_pause(&self) -> Duration;
 }
 
 impl TtsEncoding {
@@ -87,13 +87,8 @@ impl TtsEncoding {
 
     pub fn encode(self, prefix: &str, text: &str) -> anyhow::Result<EncodedMessage> {
         let mut message = self.encoder().encode(prefix, text)?;
-        if !message.steps.is_empty() {
-            if matches!(message.steps.last(), Some(EncodedStep::Pause(_))) {
-                message.steps.pop();
-            }
-            message
-                .steps
-                .push(EncodedStep::Pause(self.encoder().end_pause()));
+        if matches!(message.steps.last(), Some(EncodedStep::Pause(_))) {
+            message.steps.pop();
         }
         Ok(message)
     }

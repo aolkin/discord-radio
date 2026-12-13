@@ -22,4 +22,5 @@ fn morse_spaces_letters_and_words_and_skips_unplayable_characters() {
     );
     assert_eq!(message.hint.chars().count(), 4);
     assert_eq!(message.hint.chars().nth(1), Some(' '));
+    assert_eq!(message.repeat_pause, Duration::from_secs(1));
 }

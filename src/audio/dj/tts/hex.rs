@@ -5,15 +5,11 @@ use std::time::Duration;
 const DIGITS: &str = "0123456789ABCDEF";
 const DIGIT_PAUSE: Duration = Duration::from_millis(50);
 const BYTE_PAUSE: Duration = Duration::from_millis(800);
-const END_PAUSE: Duration = Duration::from_secs(1);
+const REPEAT_PAUSE: Duration = Duration::from_secs(1);
 
 pub struct Hex;
 
 impl Encoder for Hex {
-    fn end_pause(&self) -> Duration {
-        END_PAUSE
-    }
-
     fn required_files(&self, prefix: &str) -> Vec<String> {
         DIGITS
             .chars()
@@ -25,6 +21,7 @@ impl Encoder for Hex {
         Ok(EncodedMessage {
             hint: mask_text(text),
             steps: steps(prefix, text),
+            repeat_pause: REPEAT_PAUSE,
         })
     }
 }
