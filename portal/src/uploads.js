@@ -51,9 +51,9 @@ export function uploads() {
                 file,
                 after: parent?.id ?? null,
             });
-            if (!kind.pattern.test(file.name)) {
+            if (!kind.extensions.some((extension) => file.name.toLowerCase().endsWith(extension))) {
                 item.status = 'error';
-                item.detail = `Unsupported file type (only ${kind.extensions} are accepted)`;
+                item.detail = `Unsupported file type (only ${kind.extensions.join(', ')} are accepted)`;
                 item.retryable = false;
             }
         },

@@ -18,6 +18,8 @@ document.addEventListener('alpine:init', () => {
     });
 });
 
+const audioFileKind = { noun: 'Audio File', extensions: ['.mp3', '.ogg', '.wav'] };
+
 export function fileBrowser() {
     return {
         fileBrowser: {
@@ -35,20 +37,9 @@ export function fileBrowser() {
         },
         fileBrowserOnSelect: null,
         fileKinds: {
-            tracks: {
-                noun: 'Audio File',
-                extensions: '.mp3, .ogg and .wav',
-                hint: '.mp3, .ogg, .wav',
-                accept: '.mp3,.ogg,.wav',
-                pattern: /\.(mp3|ogg|wav)$/i,
-            },
-            images: {
-                noun: 'Image',
-                extensions: '.png, .jpg and .gif',
-                hint: '.png, .jpg, .gif',
-                accept: '.png,.jpg,.jpeg,.gif',
-                pattern: /\.(png|jpe?g|gif)$/i,
-            },
+            tracks: audioFileKind,
+            tts: audioFileKind,
+            images: { noun: 'Image', extensions: ['.png', '.jpg', '.jpeg', '.gif'] },
         },
 
         openFileBrowser({ mode, prefix, onSelect }) {
