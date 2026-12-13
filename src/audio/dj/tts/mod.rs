@@ -37,9 +37,17 @@ impl EncodedMessage {
     }
 }
 
-trait Encoder: Send + Sync {
+pub trait Encoder: Send + Sync {
     fn required_files(&self, prefix: &str) -> Vec<String>;
     fn encode(&self, prefix: &str, text: &str) -> anyhow::Result<EncodedMessage>;
+
+    fn encode_message(&self, prefix: &str, text: &str) -> anyhow::Result<EncodedMessage> {
+        let mut message = self.encode(prefix, text)?;
+        if matches!(message.steps.last(), Some(EncodedStep::Pause(_))) {
+            message.steps.pop();
+        }
+        Ok(message)
+    }
 }
 
 pub struct TtsEncodings {
@@ -62,11 +70,11 @@ impl TtsEncodings {
         names
     }
 
-    pub fn encoder(&self, name: &str) -> anyhow::Result<TtsEncoder> {
+    pub fn encoder(&self, name: &str) -> anyhow::Result<Arc<dyn Encoder>> {
         if name == HEX {
-            return Ok(TtsEncoder(Arc::new(hex::Hex)));
+            return Ok(Arc::new(hex::Hex));
         }
-        Ok(TtsEncoder(self.registry.require(name)?))
+        Ok(self.registry.require(name)?)
     }
 
     pub fn audio_folder(&self, name: &str) -> String {
@@ -92,25 +100,9 @@ impl TtsEncodings {
     }
 }
 
-pub struct TtsEncoder(Arc<dyn Encoder>);
-
-impl TtsEncoder {
-    pub fn required_files(&self, prefix: &str) -> Vec<String> {
-        self.0.required_files(prefix)
-    }
-
-    pub fn encode(&self, prefix: &str, text: &str) -> anyhow::Result<EncodedMessage> {
-        let mut message = self.0.encode(prefix, text)?;
-        if matches!(message.steps.last(), Some(EncodedStep::Pause(_))) {
-            message.steps.pop();
-        }
-        Ok(message)
-    }
-}
-
 pub async fn list_missing_files(
     file_resolver: &FileResolver,
-    encoder: &TtsEncoder,
+    encoder: &dyn Encoder,
     folder: &str,
 ) -> anyhow::Result<Vec<String>> {
     let present = file_resolver

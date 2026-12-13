@@ -145,7 +145,7 @@ fn encode_message(
     bot_state
         .tts_encodings
         .encoder(encoding)
-        .and_then(|encoder| encoder.encode(folder, message))
+        .and_then(|encoder| encoder.encode_message(folder, message))
         .with_context(|| format!("encoding message {message:?}"))
         .unwrap_or_else(|e| {
             tracing::warn!("{e:#}");

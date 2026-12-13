@@ -38,7 +38,7 @@ pub async fn check_tts_folder(
             "Invalid {encoding} audio folder {folder:?}"
         )));
     }
-    let missing_files = list_missing_files(&bot_state.file_resolver, &encoder, &folder)
+    let missing_files = list_missing_files(&bot_state.file_resolver, &*encoder, &folder)
         .await
         .map_err(ApiError::object_store)?;
     Ok(AxumJson(TtsFolderCheck {
