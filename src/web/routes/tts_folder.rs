@@ -1,4 +1,4 @@
-use crate::audio::dj::tts::{TtsEncoding, list_missing_files};
+use crate::audio::dj::tts::list_missing_files;
 use crate::bucket::with_trailing_slash;
 use crate::state::Data;
 use crate::web::error::ApiError;
@@ -20,14 +20,17 @@ pub struct TtsFolderCheck {
 
 pub async fn check_tts_folder(
     State(bot_state): State<Data>,
-    Path(encoding): Path<TtsEncoding>,
+    Path(encoding): Path<String>,
     Query(params): Query<TtsFolderParams>,
 ) -> Result<AxumJson<TtsFolderCheck>, ApiError> {
+    let encoder = bot_state
+        .tts_encodings
+        .encoder(&encoding)
+        .map_err(|e| ApiError::not_found(format!("{e:#}")))?;
     let folder = with_trailing_slash(
-        params
+        &params
             .folder
-            .as_deref()
-            .unwrap_or_else(|| bot_state.tts_audio_folder(encoding)),
+            .unwrap_or_else(|| bot_state.tts_encodings.audio_folder(&encoding)),
     );
     let location = folder.strip_prefix("s3://").unwrap_or(&folder);
     if !is_plain_path(location) {
@@ -35,7 +38,7 @@ pub async fn check_tts_folder(
             "Invalid {encoding} audio folder {folder:?}"
         )));
     }
-    let missing_files = list_missing_files(&bot_state.file_resolver, encoding, &folder)
+    let missing_files = list_missing_files(&bot_state.file_resolver, &*encoder, &folder)
         .await
         .map_err(ApiError::object_store)?;
     Ok(AxumJson(TtsFolderCheck {

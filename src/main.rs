@@ -13,7 +13,7 @@ mod state;
 mod web;
 
 use crate::audio::dj::config::registry::DJConfigRegistry;
-use crate::audio::dj::tts::TtsEncoding;
+use crate::audio::dj::tts::TtsEncodings;
 use crate::bucket::registry::JsonRegistry;
 use crate::logging::guild_span;
 use crate::state::{BotState, Data};
@@ -245,25 +245,23 @@ async fn main() -> anyhow::Result<()> {
     } else {
         ""
     };
-    let tts_audio_folders = [
-        (TtsEncoding::Hex, "HEX_AUDIO_FOLDER", "hex"),
-        (TtsEncoding::Morse, "MORSE_AUDIO_FOLDER", "morse"),
-    ]
-    .into_iter()
-    .map(|(encoding, variable, name)| {
-        let folder = bucket::with_trailing_slash(
-            &std::env::var(variable).unwrap_or_else(|_| format!("{default_scheme}tts/{name}/")),
-        );
-        tracing::info!("Using {} audio folder: {}", encoding, folder);
-        (encoding, folder)
-    })
-    .collect();
+    let tts_audio_folder = bucket::with_trailing_slash(
+        &std::env::var("TTS_AUDIO_FOLDER").unwrap_or_else(|_| format!("{default_scheme}tts/")),
+    );
+    tracing::info!("Using TTS audio folder: {}", tts_audio_folder);
+    let tts_encodings_path =
+        std::env::var("TTS_ENCODINGS_PATH").unwrap_or_else(|_| "tts_encodings/".to_string());
+    tracing::info!("Using TTS encodings path: {}", tts_encodings_path);
+    let tts_encodings = TtsEncodings::new(
+        JsonRegistry::from_storage(tts_encodings_path, file_resolver.clone()).await,
+        tts_audio_folder,
+    );
 
     let songbird =
         songbird::Songbird::serenity_from_config(songbird::Config::default().use_softclip(false));
     let data: Data = Box::leak(Box::new(BotState::new(
         file_resolver,
-        tts_audio_folders,
+        tts_encodings,
         state_store,
         preset_manager,
         dj_config_manager,

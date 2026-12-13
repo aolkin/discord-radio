@@ -87,39 +87,64 @@ const segmentDefaultsFields = [
     { key: 'announcements', label: 'Announcements', type: 'strings' },
 ];
 
-export const ttsEncodings = ['hex', 'morse'];
+export const defaultTtsEncoding = 'hex';
 
-const folderKey = (encoding) => `${encoding}_audio_folder`;
+const folderSuffix = '_audio_folder';
 
-export const ttsEncodingField = { key: 'encoding', label: 'Encoding', type: 'select', options: ttsEncodings };
+const folderKey = (encoding) => `${encoding}${folderSuffix}`;
+
+export const ttsEncodingField = {
+    key: 'encoding',
+    label: 'Encoding',
+    type: 'select',
+    options: (app) => app.ttsEncodingNames(),
+};
 
 export const channelStatusHintField = { key: 'channel_status_hint', label: 'Channel Status Hint', type: 'bool' };
 
-const ttsConfigFields = [
+const ttsConfigBaseFields = [
     loops('loop_min', 'Loop Min'),
     loops('loop_max', 'Loop Max'),
-    { ...ttsEncodingField, default: ttsEncodings[0] },
+    { ...ttsEncodingField, default: defaultTtsEncoding },
     { ...channelStatusHintField, default: 'true' },
-    ...ttsEncodings.map((encoding) => optionalText(folderKey(encoding), `${encoding} Audio Folder`)),
+];
+
+function folderEncodings(row) {
+    const named = Object.keys(row)
+        .filter((key) => key.endsWith(folderSuffix))
+        .map((key) => key.slice(0, -folderSuffix.length));
+    return [...new Set([row.encoding, ...named])].filter(Boolean);
+}
+
+const ttsConfigFields = (row) => [
+    ...ttsConfigBaseFields,
+    ...folderEncodings(row).map((encoding) => optionalText(folderKey(encoding), `${encoding} Audio Folder`)),
 ];
 
 function ttsConfigFromServer(config) {
-    const folders = Object.fromEntries(
-        ttsEncodings.map((encoding) => [folderKey(encoding), config.audio_folders?.[encoding]]),
-    );
-    return convertObject(ttsConfigFields, { ...config, ...folders }, fieldFromServer);
+    const folders = Object.entries(config.audio_folders ?? {}).map(([encoding, folder]) => [
+        folderKey(encoding),
+        folder,
+    ]);
+    const source = { ...config, ...Object.fromEntries(folders) };
+    return convertObject(ttsConfigFields(source), source, fieldFromServer);
 }
 
 function ttsConfigToServer(form) {
     const { loop_min, loop_max, encoding, channel_status_hint, ...folders } = convertObject(
-        ttsConfigFields,
+        ttsConfigFields(form),
         form,
         fieldToServer,
     );
-    const audioFolders = ttsEncodings
-        .filter((name) => folders[folderKey(name)] !== null)
-        .map((name) => [name, folders[folderKey(name)]]);
+    const audioFolders = Object.entries(folders)
+        .filter(([, folder]) => typeof folder === 'string')
+        .map(([key, folder]) => [key.slice(0, -folderSuffix.length), folder]);
     return { loop_min, loop_max, encoding, channel_status_hint, audio_folders: Object.fromEntries(audioFolders) };
+}
+
+function blankTtsConfig() {
+    const row = blankRow(ttsConfigBaseFields);
+    return { ...row, [folderKey(row.encoding)]: '' };
 }
 
 export function segmentDefaultsFromServer(segmentDefaults) {
@@ -148,7 +173,7 @@ export function segmentDefaultsBlocks(segmentDefaults, path) {
             ? [
                   {
                       row: segmentDefaults.tts_config,
-                      fields: ttsConfigFields,
+                      fields: ttsConfigFields(segmentDefaults.tts_config),
                       label: 'TTS Config',
                       path: [...path, 'tts_config'],
                   },
@@ -158,5 +183,5 @@ export function segmentDefaultsBlocks(segmentDefaults, path) {
 }
 
 export function toggleTtsConfig(segmentDefaults) {
-    segmentDefaults.tts_config = segmentDefaults.tts_config ? null : blankRow(ttsConfigFields);
+    segmentDefaults.tts_config = segmentDefaults.tts_config ? null : blankTtsConfig();
 }

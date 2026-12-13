@@ -53,12 +53,8 @@ spec:
             - name: BOT_NAME
               value: {{ . | quote }}
             {{- end }}
-            {{- with .Values.hexAudioFolder }}
-            - name: HEX_AUDIO_FOLDER
-              value: {{ . | quote }}
-            {{- end }}
-            {{- with .Values.morseAudioFolder }}
-            - name: MORSE_AUDIO_FOLDER
+            {{- with .Values.ttsAudioFolder }}
+            - name: TTS_AUDIO_FOLDER
               value: {{ . | quote }}
             {{- end }}
             {{- with .Values.logging.rustLog }}

@@ -1,5 +1,4 @@
 import { apiRequest, bodyOrStatus } from './api.js';
-import { ttsEncodings } from './form-fields.js';
 
 export const playForms = () => ({
     djAdvancePlaylist: '',
@@ -25,7 +24,6 @@ export function dj() {
         djConfigSaving: false,
         idleSaving: false,
         ttsSaving: false,
-        ttsEncodings,
         channelStatusSaving: false,
         announcementOptions: [],
         announcementLoading: false,

@@ -22,6 +22,7 @@ export function connection() {
             this.loadGuildList();
             this.loadPresets();
             this.loadPlaylists();
+            this.loadTtsEncodings();
             this.loadDjConfigPlaylists();
             this.initRouter();
             // Update current time every 500ms for smooth progress bars

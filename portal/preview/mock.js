@@ -13,8 +13,12 @@
         ],
         playlists: ['noise', 'tts', 'track'],
         'dj-configs': ['default', 'quiet'],
+        'tts-encodings': ['morse'],
     };
-    const defaultPresets = new Set(registries['signal-presets']);
+    const defaultEntries = {
+        'signal-presets': new Set(registries['signal-presets']),
+        'tts-encodings': new Set(registries['tts-encodings']),
+    };
     const modes = ['track', 'tts', 'noise'];
 
     const store = {
@@ -261,7 +265,7 @@
             () => {
                 const names = Object.keys(store.registries[kind]);
                 return respond(
-                    kind === 'signal-presets' ? names.map((name) => ({ name, default: defaultPresets.has(name) })) : names,
+                    defaultEntries[kind] ? names.map((name) => ({ name, default: defaultEntries[kind].has(name) })) : names,
                 );
             },
         ],
@@ -278,7 +282,7 @@
             new RegExp(`^/api/${kind}/([^/]+)$`),
             ([, name], { body }) => {
                 const key = decodeURIComponent(name);
-                if (kind === 'signal-presets' && defaultPresets.has(key)) {
+                if (defaultEntries[kind]?.has(key)) {
                     return fail(409, 'default entries cannot be overwritten; use Save as');
                 }
                 store.registries[kind][key] = { ...body, name: key };
@@ -461,17 +465,20 @@
         ],
         [
             'GET',
-            /^\/api\/tts-audio-folder\/(hex|morse)$/,
+            /^\/api\/tts-audio-folder\/([\w-]+)$/,
             ([, encoding], { query }) => {
-                const requested = query.get('folder') ?? `audio/${encoding}/`;
+                const definition = store.registries['tts-encodings'][encoding];
+                if (encoding !== 'hex' && !definition) {
+                    return fail(404, `TTS encoding "${encoding}" is missing or invalid`);
+                }
+                const requested = query.get('folder') ?? `tts/${encoding}/`;
                 const folder = requested.endsWith('/') ? requested : `${requested}/`;
                 if (folder === 'audio/complete/') {
                     return respond({ folder, missing_files: [] });
                 }
-                const missing =
-                    encoding === 'morse'
-                        ? ['morse_dash.wav']
-                        : store.ttsFolderCheck.missing_files.map((name) => name.replace('hex_', `${encoding}_`));
+                const missing = definition
+                    ? Object.values(definition.character_set).slice(-1)
+                    : store.ttsFolderCheck.missing_files;
                 return respond({ folder, missing_files: missing });
             },
         ],

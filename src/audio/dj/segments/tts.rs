@@ -4,7 +4,7 @@ use super::{
 };
 use crate::audio::dj::config::{EntryPlaybackConfig, SegmentDefaults};
 use crate::audio::dj::segments::signals::{ChangedSignal, Completed, CompletedSignal};
-use crate::audio::dj::tts::{EncodedMessage, EncodedStep, TtsEncoding};
+use crate::audio::dj::tts::{EncodedMessage, EncodedStep, HEX};
 use crate::audio::dj::weighted_choice::{Identity, Weighted};
 use crate::audio::processor::AudioProcessor;
 use crate::audio::sources::file::open_track_source;
@@ -28,38 +28,27 @@ use tracing::Instrument;
 
 #[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
 #[garde(allow_unvalidated)]
+#[serde(default)]
 pub struct TtsMessageDefaults {
-    #[serde(default = "default_loops")]
     pub loop_min: u32,
-    #[serde(default = "default_loops")]
     #[garde(range(min = self.loop_min))]
     pub loop_max: u32,
-    #[serde(default)]
-    pub encoding: TtsEncoding,
-    #[serde(default = "default_channel_status_hint")]
+    pub encoding: String,
     pub channel_status_hint: bool,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub audio_folders: BTreeMap<TtsEncoding, AudioFolder>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub audio_folders: BTreeMap<String, AudioFolder>,
 }
 
 impl Default for TtsMessageDefaults {
     fn default() -> Self {
         Self {
-            loop_min: default_loops(),
-            loop_max: default_loops(),
-            encoding: TtsEncoding::default(),
-            channel_status_hint: default_channel_status_hint(),
+            loop_min: 1,
+            loop_max: 1,
+            encoding: HEX.to_string(),
+            channel_status_hint: true,
             audio_folders: BTreeMap::new(),
         }
     }
-}
-
-fn default_channel_status_hint() -> bool {
-    true
-}
-
-fn default_loops() -> u32 {
-    1
 }
 
 impl TtsMessageDefaults {
@@ -83,7 +72,7 @@ pub struct TtsMessageEntry {
     pub loop_min: Option<u32>,
     #[garde(inner(range(min = self.loop_min.unwrap_or(0))))]
     pub loop_max: Option<u32>,
-    pub encoding: Option<TtsEncoding>,
+    pub encoding: Option<String>,
     pub channel_status_hint: Option<bool>,
     #[serde(default)]
     pub audio_folder: Option<AudioFolder>,
@@ -98,7 +87,7 @@ impl Weighted for TtsMessageEntry {
             &self.text,
             self.loop_min,
             self.loop_max,
-            self.encoding,
+            &self.encoding,
             self.channel_status_hint,
             &self.audio_folder,
             &self.playback,
@@ -108,7 +97,7 @@ impl Weighted for TtsMessageEntry {
 
 #[derive(Clone, Debug, Default)]
 pub struct TtsOverrides {
-    pub encoding: Option<TtsEncoding>,
+    pub encoding: Option<String>,
     pub channel_status_hint: Option<bool>,
     pub audio_folder: Option<AudioFolder>,
 }
@@ -132,9 +121,16 @@ impl Deref for AudioFolder {
     }
 }
 
-fn encode_message(encoding: TtsEncoding, folder: &str, message: &str) -> EncodedMessage {
-    encoding
-        .encode(folder, message)
+fn encode_message(
+    bot_state: &BotState,
+    encoding: &str,
+    folder: &str,
+    message: &str,
+) -> EncodedMessage {
+    bot_state
+        .tts_encodings
+        .encoder(encoding)
+        .and_then(|encoder| encoder.encode_message(folder, message))
         .with_context(|| format!("encoding message {message:?}"))
         .unwrap_or_else(|e| {
             tracing::warn!("{e:#}");
@@ -155,7 +151,7 @@ pub struct TtsSegment {
     playback_config: CommonSegmentPlaybackConfig,
     message: String,
     volume: f32,
-    encoding: TtsEncoding,
+    encoding: String,
     encoded: EncodedMessage,
     target_loops: usize,
     progress: Arc<TtsProgress>,
@@ -185,13 +181,18 @@ impl TtsSegment {
         bot_state: &BotState,
     ) -> Self {
         let defaults = segment_defaults.tts_config();
-        let encoding = overrides.encoding.unwrap_or(defaults.encoding);
+        let encoding = overrides
+            .encoding
+            .unwrap_or_else(|| defaults.encoding.clone());
         let folder = overrides
             .audio_folder
             .as_deref()
             .or_else(|| defaults.audio_folders.get(&encoding).map(Deref::deref))
-            .unwrap_or_else(|| bot_state.tts_audio_folder(encoding));
-        let encoded = encode_message(encoding, folder, &message);
+            .map_or_else(
+                || bot_state.tts_encodings.audio_folder(&encoding),
+                str::to_string,
+            );
+        let encoded = encode_message(bot_state, &encoding, &folder, &message);
         let playback_config = segment_defaults.playback_config(EntryPlaybackConfig {
             channel_status: playback.channel_status.or_else(|| {
                 overrides
@@ -301,7 +302,7 @@ impl Segment for TtsSegment {
         self.progress.current_track.stop(Duration::ZERO);
         if let Some(metrics) = crate::metrics::get() {
             let loops_played = self.progress.loops.load(Ordering::Relaxed) as u64;
-            metrics.record_tts_message_loops(ctx.guild_id.get(), self.encoding, loops_played);
+            metrics.record_tts_message_loops(ctx.guild_id.get(), &self.encoding, loops_played);
         }
     }
 
