@@ -1,12 +1,25 @@
+mod definition;
 mod hex;
-mod morse;
+#[cfg(test)]
+mod tests;
+
+pub use definition::TtsEncodingDef;
 
 use crate::bucket::FileResolver;
+use crate::bucket::registry::RegistryEntry;
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
+use std::sync::LazyLock;
 use std::time::Duration;
 
-const END_PAUSE: Duration = Duration::from_secs(1);
+pub const HEX: &str = "hex";
+
+static MORSE: LazyLock<TtsEncodingDef> = LazyLock::new(|| {
+    let morse: TtsEncodingDef =
+        serde_json::from_str(TtsEncodingDef::DEFAULTS[0]).expect("the morse encoding parses");
+    morse.validate().expect("the morse encoding is valid");
+    morse
+});
 
 #[derive(
     Clone,
@@ -43,6 +56,7 @@ pub enum EncodedStep {
 pub struct EncodedMessage {
     pub hint: String,
     pub steps: Vec<EncodedStep>,
+    pub repeat_pause: Duration,
 }
 
 impl EncodedMessage {
@@ -63,7 +77,7 @@ impl TtsEncoding {
     fn encoder(self) -> &'static dyn Encoder {
         match self {
             Self::Hex => &hex::Hex,
-            Self::Morse => &morse::MORSE,
+            Self::Morse => &*MORSE,
         }
     }
 
@@ -73,11 +87,8 @@ impl TtsEncoding {
 
     pub fn encode(self, prefix: &str, text: &str) -> anyhow::Result<EncodedMessage> {
         let mut message = self.encoder().encode(prefix, text)?;
-        if !message.steps.is_empty() {
-            if matches!(message.steps.last(), Some(EncodedStep::Pause(_))) {
-                message.steps.pop();
-            }
-            message.steps.push(EncodedStep::Pause(END_PAUSE));
+        if matches!(message.steps.last(), Some(EncodedStep::Pause(_))) {
+            message.steps.pop();
         }
         Ok(message)
     }
