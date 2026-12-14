@@ -17,8 +17,7 @@ pub struct TtsEncodingDef {
     #[serde(default)]
     pub case_sensitive: bool,
     #[serde(default)]
-    #[garde(custom(single_characters))]
-    pub hint_symbols: Vec<String>,
+    pub hint_symbols: Vec<char>,
     pub pause_ms: Pauses,
 }
 
@@ -50,17 +49,6 @@ fn uses_only(
         }
         Ok(())
     }
-}
-
-fn single_characters(symbols: &[String], _: &()) -> garde::Result {
-    for symbol in symbols {
-        if symbol.chars().count() != 1 {
-            return Err(garde::Error::new(format!(
-                "hint symbol {symbol:?} must be exactly one character"
-            )));
-        }
-    }
-    Ok(())
 }
 
 impl RegistryEntry for TtsEncodingDef {
@@ -125,12 +113,7 @@ impl Encoder for TtsEncodingDef {
             if self.hint_symbols.is_empty() {
                 hint.extend(self.character_set.keys().choose(&mut rng));
             } else {
-                hint.extend(
-                    self.hint_symbols
-                        .iter()
-                        .choose(&mut rng)
-                        .map(String::as_str),
-                );
+                hint.extend(self.hint_symbols.iter().choose(&mut rng));
             }
             for (index, symbol) in code.chars().enumerate() {
                 if index > 0 {
