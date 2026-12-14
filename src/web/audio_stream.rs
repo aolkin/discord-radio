@@ -49,6 +49,7 @@ pub struct OpusOggStream<'a> {
     stream_serial: u32,
     packet_count: u64,
     span: tracing::Span,
+    _connection: Option<crate::metrics::ConnectionGuard>,
 }
 
 impl<'a> OpusOggStream<'a> {
@@ -60,6 +61,7 @@ impl<'a> OpusOggStream<'a> {
             stream_serial: rand::random(),
             packet_count: 0,
             span,
+            _connection: crate::metrics::track_audio_stream(),
         }
     }
 

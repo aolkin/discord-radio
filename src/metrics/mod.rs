@@ -9,7 +9,10 @@ use opentelemetry_sdk::{
     metrics::{PeriodicReader, SdkMeterProvider},
 };
 use prometheus::{Registry, TextEncoder};
-use std::sync::OnceLock;
+use std::sync::{
+    Arc, OnceLock,
+    atomic::{AtomicU64, Ordering},
+};
 use std::time::Duration;
 
 /// Metrics collector for the Discord bot
@@ -36,6 +39,8 @@ pub struct BotMetrics {
 
     // Active state gauges
     active_voice_connections: Gauge<u64>,
+    audio_streams: ConnectionGauge,
+    websockets: ConnectionGauge,
 }
 
 impl BotMetrics {
@@ -111,6 +116,22 @@ impl BotMetrics {
             .with_unit("connections")
             .build();
 
+        let audio_streams = ConnectionGauge::new(
+            meter
+                .u64_gauge("active_audio_streams")
+                .with_description("Number of connected browser audio streams")
+                .with_unit("connections")
+                .build(),
+        );
+
+        let websockets = ConnectionGauge::new(
+            meter
+                .u64_gauge("active_websockets")
+                .with_description("Number of connected websockets")
+                .with_unit("connections")
+                .build(),
+        );
+
         Self {
             _meter: meter,
             dj_state_transitions,
@@ -123,6 +144,8 @@ impl BotMetrics {
             file_cache_failures,
             heartbeat,
             active_voice_connections,
+            audio_streams,
+            websockets,
         }
     }
 
@@ -274,6 +297,45 @@ pub fn render_prometheus() -> Option<anyhow::Result<String>> {
 }
 
 static METRICS: OnceLock<BotMetrics> = OnceLock::new();
+
+#[derive(Clone)]
+struct ConnectionGauge {
+    gauge: Gauge<u64>,
+    open: Arc<AtomicU64>,
+}
+
+impl ConnectionGauge {
+    fn new(gauge: Gauge<u64>) -> Self {
+        gauge.record(0, &[]);
+        Self {
+            gauge,
+            open: Arc::new(AtomicU64::new(0)),
+        }
+    }
+
+    fn track(&self) -> ConnectionGuard {
+        let open = self.open.fetch_add(1, Ordering::Relaxed) + 1;
+        self.gauge.record(open, &[]);
+        ConnectionGuard(self.clone())
+    }
+}
+
+pub struct ConnectionGuard(ConnectionGauge);
+
+impl Drop for ConnectionGuard {
+    fn drop(&mut self) {
+        let open = self.0.open.fetch_sub(1, Ordering::Relaxed) - 1;
+        self.0.gauge.record(open, &[]);
+    }
+}
+
+pub fn track_audio_stream() -> Option<ConnectionGuard> {
+    get().map(|metrics| metrics.audio_streams.track())
+}
+
+pub fn track_websocket() -> Option<ConnectionGuard> {
+    get().map(|metrics| metrics.websockets.track())
+}
 
 /// The bot metrics, or `None` when metrics are not configured or failed to initialize
 pub fn get() -> Option<&'static BotMetrics> {
