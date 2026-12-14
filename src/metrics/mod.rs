@@ -84,7 +84,7 @@ impl BotMetrics {
             .build();
 
         let file_cache_bytes_freed = meter
-            .u64_counter("file_cache_bytes_freed")
+            .u64_counter("file_cache_freed")
             .with_description("Bytes freed by evicting files from the file cache")
             .with_unit("bytes")
             .build();
