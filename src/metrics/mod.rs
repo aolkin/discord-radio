@@ -1,7 +1,7 @@
 use anyhow::Context;
 use opentelemetry::{
     KeyValue,
-    metrics::{Counter, Gauge, Histogram, Meter, MeterProvider as _},
+    metrics::{Counter, Gauge, Histogram, Meter, MeterProvider as _, UpDownCounter},
 };
 use opentelemetry_otlp::{MetricExporter, WithExportConfig, WithHttpConfig};
 use opentelemetry_sdk::{
@@ -9,10 +9,7 @@ use opentelemetry_sdk::{
     metrics::{PeriodicReader, SdkMeterProvider},
 };
 use prometheus::{Registry, TextEncoder};
-use std::sync::{
-    Arc, OnceLock,
-    atomic::{AtomicU64, Ordering},
-};
+use std::sync::OnceLock;
 use std::time::Duration;
 
 /// Metrics collector for the Discord bot
@@ -39,8 +36,8 @@ pub struct BotMetrics {
 
     // Active state gauges
     active_voice_connections: Gauge<u64>,
-    audio_streams: ConnectionGauge,
-    websockets: ConnectionGauge,
+    audio_streams: UpDownCounter<i64>,
+    websockets: UpDownCounter<i64>,
 }
 
 impl BotMetrics {
@@ -116,21 +113,19 @@ impl BotMetrics {
             .with_unit("connections")
             .build();
 
-        let audio_streams = ConnectionGauge::new(
-            meter
-                .u64_gauge("active_audio_streams")
-                .with_description("Number of connected browser audio streams")
-                .with_unit("connections")
-                .build(),
-        );
+        let audio_streams = meter
+            .i64_up_down_counter("active_audio_streams")
+            .with_description("Number of connected browser audio streams")
+            .with_unit("connections")
+            .build();
+        audio_streams.add(0, &[]);
 
-        let websockets = ConnectionGauge::new(
-            meter
-                .u64_gauge("active_websockets")
-                .with_description("Number of connected websockets")
-                .with_unit("connections")
-                .build(),
-        );
+        let websockets = meter
+            .i64_up_down_counter("active_websockets")
+            .with_description("Number of connected websockets")
+            .with_unit("connections")
+            .build();
+        websockets.add(0, &[]);
 
         Self {
             _meter: meter,
@@ -298,43 +293,27 @@ pub fn render_prometheus() -> Option<anyhow::Result<String>> {
 
 static METRICS: OnceLock<BotMetrics> = OnceLock::new();
 
-#[derive(Clone)]
-struct ConnectionGauge {
-    gauge: Gauge<u64>,
-    open: Arc<AtomicU64>,
-}
+pub struct ConnectionGuard(UpDownCounter<i64>);
 
-impl ConnectionGauge {
-    fn new(gauge: Gauge<u64>) -> Self {
-        gauge.record(0, &[]);
-        Self {
-            gauge,
-            open: Arc::new(AtomicU64::new(0)),
-        }
-    }
-
-    fn track(&self) -> ConnectionGuard {
-        let open = self.open.fetch_add(1, Ordering::Relaxed) + 1;
-        self.gauge.record(open, &[]);
-        ConnectionGuard(self.clone())
+impl ConnectionGuard {
+    fn new(counter: &UpDownCounter<i64>) -> Self {
+        counter.add(1, &[]);
+        Self(counter.clone())
     }
 }
-
-pub struct ConnectionGuard(ConnectionGauge);
 
 impl Drop for ConnectionGuard {
     fn drop(&mut self) {
-        let open = self.0.open.fetch_sub(1, Ordering::Relaxed) - 1;
-        self.0.gauge.record(open, &[]);
+        self.0.add(-1, &[]);
     }
 }
 
 pub fn track_audio_stream() -> Option<ConnectionGuard> {
-    get().map(|metrics| metrics.audio_streams.track())
+    get().map(|metrics| ConnectionGuard::new(&metrics.audio_streams))
 }
 
 pub fn track_websocket() -> Option<ConnectionGuard> {
-    get().map(|metrics| metrics.websockets.track())
+    get().map(|metrics| ConnectionGuard::new(&metrics.websockets))
 }
 
 /// The bot metrics, or `None` when metrics are not configured or failed to initialize
