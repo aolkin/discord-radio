@@ -39,27 +39,27 @@ pub fn register_metrics(meter: &Meter) {
         };
     }
     gauge!(
-        "jemalloc_allocated_bytes",
+        "jemalloc_allocated",
         "Bytes allocated by the application",
         allocated
     );
     gauge!(
-        "jemalloc_active_bytes",
+        "jemalloc_active",
         "Bytes in pages holding application allocations",
         active
     );
     gauge!(
-        "jemalloc_resident_bytes",
+        "jemalloc_resident",
         "Bytes in physically resident pages",
         resident
     );
     gauge!(
-        "jemalloc_retained_bytes",
+        "jemalloc_retained",
         "Bytes of virtual memory retained rather than returned to the OS",
         retained
     );
     gauge!(
-        "jemalloc_mapped_bytes",
+        "jemalloc_mapped",
         "Bytes in active extents mapped by the allocator",
         mapped
     );
