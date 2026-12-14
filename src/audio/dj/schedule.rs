@@ -1,19 +1,22 @@
 use crate::audio::dj::manager::ConfigureRequest;
-use crate::bucket::registry::RegistryEntry;
-use anyhow::Context;
+use crate::bucket::registry::{RegistryEntry, garde_error};
 use rrule::{Frequency, RRuleSet};
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct Schedule {
     pub name: String,
     #[serde(default)]
+    #[garde(dive)]
     pub triggers: Vec<Trigger>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, garde::Validate)]
+#[garde(allow_unvalidated)]
 pub struct Trigger {
-    pub rrule: String,
+    #[garde(custom(validate_rule))]
+    pub rrule: RRuleSet,
     pub command: ScheduleCommand,
 }
 
@@ -23,28 +26,20 @@ pub enum ScheduleCommand {
     SetConfig(ConfigureRequest),
 }
 
-impl Trigger {
-    fn rule_set(&self) -> anyhow::Result<RRuleSet> {
-        let rule_set: RRuleSet = self
-            .rrule
-            .parse()
-            .with_context(|| format!("invalid RRULE {:?}", self.rrule))?;
-        anyhow::ensure!(
-            !rule_set.get_dt_start().timezone().is_local(),
-            "RRULE {:?} needs a DTSTART with a TZID or Z",
-            self.rrule
-        );
-        // Finding an occurrence iterates every period since the start, which takes
-        // seconds for a per-minute rule.
-        if rule_set
-            .get_rrule()
-            .iter()
-            .any(|rule| matches!(rule.get_freq(), Frequency::Secondly | Frequency::Minutely))
-        {
-            anyhow::bail!("RRULE {:?} repeats more often than hourly", self.rrule);
-        }
-        Ok(rule_set)
+fn validate_rule(rule_set: &RRuleSet, _: &()) -> garde::Result {
+    if rule_set.get_dt_start().timezone().is_local() {
+        return Err(garde::Error::new("needs a DTSTART with a TZID or Z"));
     }
+    // Finding an occurrence iterates every period since the start, which takes
+    // seconds for a per-minute rule.
+    if rule_set
+        .get_rrule()
+        .iter()
+        .any(|rule| matches!(rule.get_freq(), Frequency::Secondly | Frequency::Minutely))
+    {
+        return Err(garde::Error::new("repeats more often than hourly"));
+    }
+    Ok(())
 }
 
 impl RegistryEntry for Schedule {
@@ -55,11 +50,6 @@ impl RegistryEntry for Schedule {
     }
 
     fn validate(&self) -> anyhow::Result<()> {
-        for (index, trigger) in self.triggers.iter().enumerate() {
-            trigger
-                .rule_set()
-                .with_context(|| format!("trigger {}", index + 1))?;
-        }
-        Ok(())
+        garde::Validate::validate(self).map_err(garde_error)
     }
 }

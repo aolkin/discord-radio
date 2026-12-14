@@ -86,25 +86,6 @@ impl RoutedEntry for Schedule {
     fn registry(bot_state: Data) -> &'static JsonRegistry<Self> {
         &bot_state.dj_config_manager.schedules
     }
-
-    fn validate_body(
-        bot_state: &Data,
-        body: &serde_json::Map<String, serde_json::Value>,
-    ) -> Result<(), ApiError> {
-        let configs = body
-            .get("triggers")
-            .and_then(|triggers| triggers.as_array())
-            .into_iter()
-            .flatten()
-            .filter_map(|trigger| trigger.pointer("/command/config")?.as_str());
-        for config in configs {
-            bot_state
-                .dj_config_manager
-                .subscribe(config)
-                .status(StatusCode::UNPROCESSABLE_ENTITY)?;
-        }
-        Ok(())
-    }
 }
 
 #[derive(Debug, Deserialize)]
