@@ -16,6 +16,8 @@ pub struct TtsEncodingDef {
     pub encoding: BTreeMap<char, String>,
     #[serde(default)]
     pub case_sensitive: bool,
+    #[serde(default)]
+    pub hint_symbols: Vec<String>,
     pub pause_ms: Pauses,
 }
 
@@ -108,7 +110,16 @@ impl Encoder for TtsEncodingDef {
                 hint.push(c);
                 continue;
             };
-            hint.extend(self.character_set.keys().choose(&mut rng));
+            if self.hint_symbols.is_empty() {
+                hint.extend(self.character_set.keys().choose(&mut rng));
+            } else {
+                hint.extend(
+                    self.hint_symbols
+                        .iter()
+                        .choose(&mut rng)
+                        .map(String::as_str),
+                );
+            }
             for (index, symbol) in code.chars().enumerate() {
                 if index > 0 {
                     steps.push(EncodedStep::Pause(self.pause_ms.encoded_character));

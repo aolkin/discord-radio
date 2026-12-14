@@ -8,14 +8,15 @@ const pause = (key, label, value) => ({ key, label, type: 'number', step: 1, min
 
 const settingsFields = [
     { key: 'case_sensitive', label: 'Case Sensitive', type: 'bool', default: 'false' },
+    { key: 'hint_symbols', label: 'Hint Symbols', type: 'strings' },
     pause('encoded_character', 'Pause Between Encoded Characters (ms)', 125),
     pause('character', 'Pause Between Characters (ms)', 375),
     pause('word', 'Pause Between Words (ms)', 0),
     pause('repeat', 'Pause Between Repeats (ms)', 0),
 ];
 
-const caseFields = settingsFields.slice(0, 1);
-const pauseFields = settingsFields.slice(1);
+const caseFields = settingsFields.slice(0, 2);
+const pauseFields = settingsFields.slice(2);
 
 const characterFields = [
     { key: 'character', label: 'Character', type: 'text' },
@@ -38,7 +39,7 @@ function toForm(name, encoding) {
         name,
         settings: convertObject(
             settingsFields,
-            { case_sensitive: encoding.case_sensitive, ...encoding.pause_ms },
+            { case_sensitive: encoding.case_sensitive, hint_symbols: encoding.hint_symbols, ...encoding.pause_ms },
             fieldFromServer,
         ),
         characters: Object.entries(encoding.character_set).map(([character, file]) => savedRow({ character, file })),
@@ -64,9 +65,10 @@ function savedPath(draft, path) {
 }
 
 function toBody(form) {
-    const { case_sensitive, ...pauses } = convertObject(settingsFields, form.settings, fieldToServer);
+    const { case_sensitive, hint_symbols, ...pauses } = convertObject(settingsFields, form.settings, fieldToServer);
     return {
         case_sensitive: case_sensitive === true,
+        hint_symbols,
         pause_ms: pauses,
         character_set: Object.fromEntries(form.characters.map(({ character, file }) => [character, file])),
         encoding: Object.fromEntries(form.codes.map(({ character, code }) => [character, code])),
