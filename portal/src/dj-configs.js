@@ -43,12 +43,14 @@ const rotations = [
         label: 'Signal Preset Rotation',
         addLabel: '+ Add Signal Preset',
         entryFields: signalPresetEntryFields,
+        rowClass: 'compact-row-signal',
     },
     {
         key: 'channel_statuses',
         label: 'Channel Status Rotation',
         addLabel: '+ Add Channel Status',
         entryFields: [{ key: 'status', label: 'Status', type: 'text' }, weight, minDuration, maxDuration],
+        rowClass: 'compact-row-status',
     },
 ];
 
@@ -162,6 +164,7 @@ export function djConfigs() {
         djConfigPlaylists: {},
         djConfigSavedPlaylists: {},
         djConfigChancesOpen: false,
+        djConfigExpanded: {},
         playlistCreateFor: null,
 
         async loadDjConfigPlaylists() {
@@ -236,6 +239,7 @@ export function djConfigs() {
 
         removeDjConfigPlaylist(index) {
             this.djConfigForm.playlists.splice(index, 1);
+            this.djConfigExpanded = {};
         },
 
         djConfigUnusedPlaylists() {
@@ -265,19 +269,22 @@ export function djConfigs() {
             return referenceBlocks(reference, index);
         },
 
-        djConfigDefaultsInvalid() {
-            return this.blocksInvalid(this.djConfigForm.playlists.flatMap(referenceBlocks));
+        djConfigReferenceOpen(index) {
+            return (
+                this.djConfigExpanded[index] === true ||
+                this.blocksInvalid(referenceBlocks(this.djConfigForm.playlists[index], index))
+            );
         },
 
-        djConfigDefaultsChangeCount() {
+        toggleDjConfigReference(index) {
+            this.djConfigExpanded[index] = !this.djConfigExpanded[index];
+        },
+
+        djConfigReferenceChangeCount(index) {
             const savedCount = this.openDraft('dj-configs')?.saved.playlists.length ?? 0;
-            return this.djConfigForm.playlists
-                .slice(0, savedCount)
-                .reduce(
-                    (total, _reference, index) =>
-                        total + this.sectionChangeCount('dj-configs', ['playlists', index, 'segment_defaults']),
-                    0,
-                );
+            return index < savedCount
+                ? this.sectionChangeCount('dj-configs', ['playlists', index, 'segment_defaults'])
+                : 0;
         },
 
         toggleDjConfigReferenceTtsConfig(reference) {
@@ -292,7 +299,7 @@ export function djConfigs() {
                 row.signal_preset = this.presets.find((preset) => !used.includes(preset)) ?? '';
             }
             entries.push(row);
-            this.focusWhenShown(`[data-rotation="${rotation.key}"] .list-row:has(+ .empty-state) input`);
+            this.focusWhenShown(`[data-rotation="${rotation.key}"] .compact-row:last-child input`);
         },
     };
 }

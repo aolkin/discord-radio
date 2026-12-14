@@ -241,12 +241,12 @@
                                         </button>
                                         <button
                                             type="button"
-                                            class="btn btn-icon"
+                                            class="btn btn-secondary btn-sm btn-toggle"
                                             :aria-expanded="playlistExpanded[index] === true"
-                                            aria-label="Show more fields"
                                             @click="playlistExpanded[index] = !playlistExpanded[index]"
-                                            x-text="playlistExpanded[index] ? '▾' : '▸'"
-                                        ></button>
+                                        >
+                                            More fields
+                                        </button>
                                         <button
                                             type="button"
                                             class="btn btn-icon"
