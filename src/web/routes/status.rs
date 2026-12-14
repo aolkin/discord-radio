@@ -30,3 +30,19 @@ pub async fn metrics() -> Response {
         None => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
+
+#[cfg(target_os = "linux")]
+pub async fn heap_profile() -> Response {
+    match crate::jemalloc::dump_heap_profile().await {
+        Ok(body) => ([(header::CONTENT_TYPE, "application/octet-stream")], body).into_response(),
+        Err(e) => {
+            tracing::error!("Failed to dump heap profile: {e:#}");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+pub async fn heap_profile() -> Response {
+    StatusCode::NOT_IMPLEMENTED.into_response()
+}
