@@ -4,6 +4,8 @@ mod bot_profile;
 mod bucket;
 mod commands;
 mod handlers;
+#[cfg(target_os = "linux")]
+mod jemalloc;
 mod logging;
 mod metrics;
 mod persistence;

@@ -128,6 +128,7 @@ pub async fn run_web_server(bot_state: Data, port: u16, bot_name: &str) -> anyho
         .route("/api/status", get(routes::status::get_status))
         .route("/api/health", get(routes::status::health))
         .route("/metrics", get(routes::status::metrics))
+        .route("/metrics/heap", get(routes::status::heap_profile))
         .route("/api/guilds", get(routes::discord::get_guilds))
         .nest("/api/guilds/{guild_id}", guild_routes)
         .merge(registries::routes::<SignalParameters>())

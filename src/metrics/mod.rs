@@ -273,6 +273,8 @@ pub fn init_metrics(
         .build();
 
     let meter = provider.meter("radio-bot");
+    #[cfg(target_os = "linux")]
+    crate::jemalloc::register_metrics(&meter);
     let metrics = METRICS.get_or_init(|| BotMetrics::new(meter));
     let _ = REGISTRY.set(registry);
 

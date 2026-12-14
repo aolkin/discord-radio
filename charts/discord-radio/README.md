@@ -34,5 +34,6 @@ Object storage is used only when all four `BUCKET_*` keys are present. Metrics a
 - `guildIdleUnloadSecs` sets how long a loaded guild must be idle before the bot unloads it (`0` disables this). A guild is idle when the bot is not in a voice channel, nobody is listening to its audio stream, and no portal change or command has touched it.
 - `persistence.size`, `persistence.storageClass` and `persistence.accessModes` configure the state claim.
 - `metrics.serviceMonitor.enabled` creates a Prometheus Operator `ServiceMonitor` that scrapes the bot. It is off by default, so the chart installs without the Operator CRDs. `metrics.serviceMonitor.interval`, `metrics.serviceMonitor.path` and `metrics.serviceMonitor.labels` set the scrape interval, the scrape path and extra labels on the `ServiceMonitor` (such as the label a Prometheus instance selects on).
+- `heapProfiling.enabled` annotates the pod so Grafana k8s-monitoring scrapes the bot's memory profile. It is off by default.
 - `httpRoute.parentRef` (`name`, `namespace`, `listener`) selects the gateway, and `httpRoute.hostnames` sets the hostnames.
 - `resources`, `nodeSelector`, `tolerations`, `affinity` and `podAnnotations` apply to the pod.
