@@ -1,8 +1,7 @@
 use crate::audio::dj::tts::list_missing_files;
-use crate::bucket::with_trailing_slash;
+use crate::bucket::{is_plain_path, with_trailing_slash};
 use crate::state::Data;
 use crate::web::error::ApiError;
-use crate::web::routes::files::is_plain_path;
 use axum::Json as AxumJson;
 use axum::extract::{Path, Query, State};
 use serde::{Deserialize, Serialize};

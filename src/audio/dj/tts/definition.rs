@@ -1,7 +1,6 @@
 use super::{EncodedMessage, EncodedStep, Encoder, HEX};
 use crate::audio::dj::serde::millis;
 use crate::bucket::registry::{RegistryEntry, garde_error};
-use crate::web::routes::files::is_plain_path;
 use anyhow::Context;
 use rand::seq::IteratorRandom;
 use serde::{Deserialize, Serialize};
@@ -21,7 +20,6 @@ pub struct TtsEncodingDef {
     pub hint_symbols: Vec<String>,
     pub pause_ms: Pauses,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[garde(custom(plain_folder))]
     pub folder: Option<String>,
 }
 
@@ -35,19 +33,6 @@ pub struct Pauses {
     pub word: Duration,
     #[serde(default, with = "millis")]
     pub repeat: Duration,
-}
-
-fn plain_folder(folder: &Option<String>, _: &()) -> garde::Result {
-    let Some(folder) = folder else {
-        return Ok(());
-    };
-    let location = folder.strip_prefix("s3://").unwrap_or(folder);
-    if is_plain_path(location) {
-        return Ok(());
-    }
-    Err(garde::Error::new(format!(
-        "folder {folder:?} must not contain empty or .. segments"
-    )))
 }
 
 fn uses_only(

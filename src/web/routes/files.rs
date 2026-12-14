@@ -1,6 +1,7 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::convert::convert_upload;
 use crate::bucket::cache::ObjectInfo;
+use crate::bucket::is_plain_path;
 use crate::bucket::registry::is_valid_name;
 use crate::state::Data;
 use crate::web::error::{ApiError, WithStatus};
@@ -24,12 +25,6 @@ fn upload_root(prefix: &str) -> Option<&'static str> {
         .into_iter()
         .find(|root| prefix.starts_with(root))?;
     (prefix.ends_with('/') && is_plain_path(prefix)).then_some(root)
-}
-
-pub fn is_plain_path(path: &str) -> bool {
-    path.trim_end_matches('/')
-        .split('/')
-        .all(|segment| !segment.is_empty() && segment != "..")
 }
 
 fn invalid_prefix(prefix: &str) -> ApiError {
