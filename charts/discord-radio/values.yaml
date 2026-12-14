@@ -26,7 +26,6 @@ metrics:
     labels: {}
 logging:
   rustLog: info,songbird=warn,symphonia_core=warn,symphonia_format_ogg=warn
-ttsAudioFolder: ""
 persistence:
   size: 64Mi
   storageClass: ""

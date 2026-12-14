@@ -13,7 +13,7 @@ mod state;
 mod web;
 
 use crate::audio::dj::config::registry::DJConfigRegistry;
-use crate::audio::dj::tts::TtsEncodings;
+use crate::audio::dj::tts::{TTS_ROOT, TtsEncodings};
 use crate::bucket::registry::JsonRegistry;
 use crate::logging::guild_span;
 use crate::state::{BotState, Data};
@@ -245,9 +245,7 @@ async fn main() -> anyhow::Result<()> {
     } else {
         ""
     };
-    let tts_audio_folder = bucket::with_trailing_slash(
-        &std::env::var("TTS_AUDIO_FOLDER").unwrap_or_else(|_| format!("{default_scheme}tts/")),
-    );
+    let tts_audio_folder = format!("{default_scheme}{TTS_ROOT}");
     tracing::info!("Using TTS audio folder: {}", tts_audio_folder);
     let tts_encodings_path =
         std::env::var("TTS_ENCODINGS_PATH").unwrap_or_else(|_| "tts_encodings/".to_string());

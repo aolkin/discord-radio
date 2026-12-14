@@ -53,10 +53,6 @@ spec:
             - name: BOT_NAME
               value: {{ . | quote }}
             {{- end }}
-            {{- with .Values.ttsAudioFolder }}
-            - name: TTS_AUDIO_FOLDER
-              value: {{ . | quote }}
-            {{- end }}
             {{- with .Values.logging.rustLog }}
             - name: RUST_LOG
               value: {{ . | quote }}

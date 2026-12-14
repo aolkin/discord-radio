@@ -1,5 +1,6 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::convert::convert_upload;
+use crate::audio::dj::tts::TTS_ROOT;
 use crate::bucket::cache::ObjectInfo;
 use crate::bucket::is_plain_path;
 use crate::bucket::registry::is_valid_name;
@@ -13,7 +14,6 @@ use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 
 const TRACKS_ROOT: &str = "tracks/";
-const TTS_ROOT: &str = "tts/";
 const IMAGE_ROOT: &str = "images/";
 const THUMBNAIL_URL_EXPIRY_SECS: u32 = 15 * 60;
 pub const MAX_UPLOAD_BYTES: usize = 100 * 1024 * 1024;
