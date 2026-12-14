@@ -1,5 +1,6 @@
 {
   "name": "morse",
+  "hint_symbols": [".", "-"],
   "character_set": {
     ".": "morse_dot.wav",
     "-": "morse_dash.wav"
