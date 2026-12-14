@@ -125,18 +125,13 @@ impl TriggerQueue {
             .triggers
             .iter()
             .flat_map(|trigger| {
-                let timezone = trigger
-                    .rule_set()
-                    .ok()
-                    .map(|rule_set| rule_set.get_dt_start().timezone());
+                let timezone = trigger.rrule.get_dt_start().timezone();
                 trigger
                     .occurrences(after, None, count as u16)
                     .into_iter()
-                    .filter_map(move |time| {
-                        Some(ScheduledEvent {
-                            time: time.with_timezone(&timezone?),
-                            trigger,
-                        })
+                    .map(move |time| ScheduledEvent {
+                        time: time.with_timezone(&timezone),
+                        trigger,
                     })
             })
             .collect();
