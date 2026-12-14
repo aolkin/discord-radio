@@ -707,28 +707,6 @@ fieldset.form-group {
     outline-color: var(--color-on-accent);
 }
 
-.list-row {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-4);
-    margin-bottom: var(--space-4);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
-}
-
-.list-row > .btn {
-    align-self: flex-start;
-}
-
-.list-row > .btn-icon {
-    position: absolute;
-    top: var(--space-2);
-    right: var(--space-2);
-}
-
 .form-row {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -749,6 +727,30 @@ fieldset.form-group {
     grid-template-columns: 5rem minmax(0, 1fr) var(--control-height-sm);
 }
 
+.compact-row-signal {
+    grid-template-columns: minmax(10rem, 1fr) repeat(4, 6rem) var(--control-height-sm);
+    min-width: 40rem;
+}
+
+.compact-row-status {
+    grid-template-columns: minmax(10rem, 1fr) repeat(3, 6rem) var(--control-height-sm);
+    min-width: 34rem;
+}
+
+.compact-scroll {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.compact-row > .compact-row-remove {
+    position: sticky;
+    right: 0;
+    display: flex;
+    justify-content: flex-end;
+    background: var(--color-surface);
+}
+
 .compact-row.form-label {
     margin-bottom: var(--space-1);
 }
@@ -764,14 +766,6 @@ fieldset.form-group {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-}
-
-.list-row > .form-row {
-    margin-bottom: calc(-1 * var(--space-4));
-}
-
-.list-row > .form-row > .form-group:last-child:nth-child(even) {
-    grid-column: 1 / -1;
 }
 
 .button-group {
@@ -1183,7 +1177,38 @@ fieldset.form-group {
 }
 
 .playlist-grid-col-actions {
-    width: calc(4 * var(--control-height-sm) + 3 * var(--space-1) + 2 * var(--space-2));
+    width: calc(3 * var(--control-height-sm) + 3 * var(--space-1) + 6.5rem + 2 * var(--space-2));
+}
+
+.playlist-grid-col-config-actions {
+    width: calc(var(--control-height-sm) + var(--space-1) + 8.5rem + 2 * var(--space-2));
+}
+
+.btn-toggle {
+    flex: none;
+    border: 1px solid var(--color-border);
+    white-space: nowrap;
+}
+
+.btn-toggle::before {
+    content: "▸";
+    transition: transform 0.15s;
+}
+
+.btn-toggle[aria-expanded="true"] {
+    background: var(--color-primary-tint);
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+}
+
+.btn-toggle[aria-expanded="true"]::before {
+    transform: rotate(90deg);
+}
+
+@media (max-width: 600px) {
+    .btn-toggle {
+        min-height: var(--control-height);
+    }
 }
 
 .playlist-grid th,
