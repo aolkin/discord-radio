@@ -1,6 +1,6 @@
 use crate::audio::dj::manager::{
     AdvanceDjStateRequest, ChannelStatusRequest, ConfigureRequest, DJCommand, IdleRequest,
-    ScheduleRequest, SignalPresetRequest, TtsMessageRequest,
+    SignalPresetRequest, TtsMessageRequest,
 };
 use crate::audio::dj::state_machine::ChannelStatus;
 use crate::audio::dj::tiered::ConfigurableTier;
@@ -273,21 +273,6 @@ async fn autocomplete_tts_encoding(
     autocomplete_response(encodings)
 }
 
-async fn autocomplete_schedule(ctx: Context<'_>, partial: &'_ str) -> CreateAutocompleteResponse {
-    let partial = partial.to_lowercase();
-    let mut schedules: Vec<String> = ctx
-        .data()
-        .dj_config_manager
-        .schedules
-        .list()
-        .into_iter()
-        .filter(|name| name.to_lowercase().contains(&partial))
-        .collect();
-    schedules.sort();
-    schedules.truncate(25);
-    autocomplete_response(schedules)
-}
-
 async fn autocomplete_preset(ctx: Context<'_>, partial: &'_ str) -> CreateAutocompleteResponse {
     let registry = &ctx.data().preset_manager;
     let mut presets: Vec<String> = registry
@@ -449,7 +434,6 @@ pub async fn channel_status(
         "tts",
         "status",
         "configure",
-        "schedule",
         "announcements",
         "signal_preset",
         "channel_status"
@@ -488,120 +472,6 @@ pub async fn configure(
 
     ctx.say(format!("DJ configured: configuration '{config}'"))
         .await?;
-
-    Ok(())
-}
-
-/// Manage the schedule the DJ follows
-#[poise::command(
-    slash_command,
-    guild_only,
-    subcommands("schedule_set", "schedule_clear", "schedule_show")
-)]
-pub async fn schedule(_ctx: Context<'_>) -> anyhow::Result<()> {
-    Ok(())
-}
-
-/// Follow a schedule
-#[poise::command(slash_command, guild_only, rename = "set")]
-#[tracing::instrument(skip_all, fields(guild_id = ctx.guild_id().map(|id| id.get())))]
-pub async fn schedule_set(
-    ctx: Context<'_>,
-    #[description = "Schedule name"]
-    #[autocomplete = "autocomplete_schedule"]
-    schedule: String,
-) -> anyhow::Result<()> {
-    let guild_id = require_guild(ctx)?;
-
-    tracing::info!(
-        "User {} executed dj schedule set with schedule {:?}",
-        ctx.author().id,
-        schedule,
-    );
-
-    ctx.defer_ephemeral().await?;
-
-    let command = ScheduleRequest {
-        schedule: Some(schedule.clone()),
-    }
-    .into_command(ctx.data())
-    .context("Failed to set DJ schedule")?;
-    ctx.data()
-        .send_to_dj(guild_id, command)
-        .context("Failed to set DJ schedule")?;
-
-    ctx.say(format!("DJ now follows schedule '{schedule}'"))
-        .await?;
-
-    Ok(())
-}
-
-/// Stop following a schedule
-#[poise::command(slash_command, guild_only, rename = "clear")]
-#[tracing::instrument(skip_all, fields(guild_id = ctx.guild_id().map(|id| id.get())))]
-pub async fn schedule_clear(ctx: Context<'_>) -> anyhow::Result<()> {
-    let guild_id = require_guild(ctx)?;
-
-    tracing::info!("User {} executed dj schedule clear", ctx.author().id);
-
-    ctx.defer_ephemeral().await?;
-
-    ctx.data()
-        .send_to_dj(guild_id, DJCommand::SetSchedule(None))
-        .context("Failed to clear DJ schedule")?;
-
-    ctx.say("DJ no longer follows a schedule").await?;
-
-    Ok(())
-}
-
-/// List the next events of the schedule
-#[poise::command(slash_command, guild_only, rename = "show")]
-#[tracing::instrument(skip_all, fields(guild_id = ctx.guild_id().map(|id| id.get())))]
-pub async fn schedule_show(ctx: Context<'_>) -> anyhow::Result<()> {
-    const EVENT_COUNT: usize = 5;
-    let guild_id = require_guild(ctx)?;
-
-    tracing::info!("User {} executed dj schedule show", ctx.author().id);
-
-    ctx.defer_ephemeral().await?;
-
-    let name = ctx
-        .data()
-        .require_radio(guild_id)?
-        .dj_manager
-        .state()
-        .read()
-        .await
-        .schedule_name
-        .clone();
-    let Some(name) = name else {
-        ctx.say("The DJ is not following a schedule").await?;
-        return Ok(());
-    };
-    let schedule = ctx.data().dj_config_manager.schedules.require(&name)?;
-    let events = schedule.upcoming(chrono::Utc::now(), EVENT_COUNT);
-    if events.is_empty() {
-        ctx.say(format!("Schedule **{name}** has no upcoming events"))
-            .await?;
-        return Ok(());
-    }
-    let lines: Vec<_> = events
-        .iter()
-        .map(|event| {
-            format!(
-                "<t:{}:R> {}: {}",
-                event.time.timestamp(),
-                event.time.format("%a %Y-%m-%d %H:%M %Z"),
-                event.trigger.command
-            )
-        })
-        .collect();
-    ctx.say(format!(
-        "Next events of schedule **{name}**:\n{}",
-        lines.join("\n")
-    ))
-    .await?;
 
     Ok(())
 }
@@ -718,6 +588,8 @@ pub async fn skip(
     Ok(())
 }
 
+const SCHEDULE_EVENT_COUNT: usize = 5;
+
 /// Get the current state of the DJ
 #[poise::command(slash_command, guild_only)]
 #[tracing::instrument(skip_all, fields(guild_id = ctx.guild_id().map(|id| id.get())))]
@@ -780,8 +652,26 @@ pub async fn status(ctx: Context<'_>) -> anyhow::Result<()> {
         ""
     };
 
+    let schedule_info = match state.schedule_name.as_deref() {
+        Some(name) => {
+            let mut info = format!("\nSchedule: **{name}**");
+            if let Some(schedule) = ctx.data().dj_config_manager.schedules.get(name) {
+                for event in schedule.upcoming(chrono::Utc::now(), SCHEDULE_EVENT_COUNT) {
+                    info.push_str(&format!(
+                        "\n- <t:{}:R> {}: {}",
+                        event.time.timestamp(),
+                        event.time.format("%a %Y-%m-%d %H:%M %Z"),
+                        event.trigger.command
+                    ));
+                }
+            }
+            info
+        }
+        None => "\nSchedule: none".to_string(),
+    };
+
     ctx.say(format!(
-        "DJ State: {state_description}{playlist_info}{requested_info}{preset_info}{announcement_info}"
+        "DJ State: {state_description}{playlist_info}{requested_info}{preset_info}{schedule_info}{announcement_info}"
     ))
     .await?;
 
