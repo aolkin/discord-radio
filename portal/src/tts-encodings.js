@@ -113,11 +113,7 @@ function formErrors(form) {
     }
     const characters = form.characters.map((row) => row.character);
     const codeKeys = form.codes.map((row) => row.character);
-    if (
-        [...characters, ...codeKeys, ...form.settings.hint_symbols].some(
-            (character) => character !== '' && !isSingleCharacter(character),
-        )
-    ) {
+    if ([...characters, ...codeKeys].some((character) => character !== '' && !isSingleCharacter(character))) {
         errors.push('Each character must be a single character');
     }
     if (duplicates(characters).length > 0) {

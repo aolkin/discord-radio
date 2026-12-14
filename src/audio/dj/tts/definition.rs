@@ -17,7 +17,7 @@ pub struct TtsEncodingDef {
     #[serde(default)]
     pub case_sensitive: bool,
     #[serde(default)]
-    pub hint_symbols: Vec<char>,
+    pub hint_symbols: Vec<String>,
     pub pause_ms: Pauses,
 }
 
@@ -113,7 +113,12 @@ impl Encoder for TtsEncodingDef {
             if self.hint_symbols.is_empty() {
                 hint.extend(self.character_set.keys().choose(&mut rng));
             } else {
-                hint.extend(self.hint_symbols.iter().choose(&mut rng));
+                hint.extend(
+                    self.hint_symbols
+                        .iter()
+                        .choose(&mut rng)
+                        .map(String::as_str),
+                );
             }
             for (index, symbol) in code.chars().enumerate() {
                 if index > 0 {
