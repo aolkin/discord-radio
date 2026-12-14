@@ -64,8 +64,8 @@ The bot skips a missing file and logs a warning.
 
 ## DJ config options
 
-- `tts_config` in a playlist sets the default `encoding` by name (`hex`, `morse`, or a custom encoding). It can set `audio_folders.<encoding>` to use another folder for that encoding.
-- A playlist entry can set its own `encoding` and an `audio_folder` for that encoding.
+- `tts_config` in a playlist sets the default `encoding` by name (`hex`, `morse`, or a custom encoding).
+- A playlist entry can set its own `encoding`.
 - `channel_status_hint` (default `true`) turns the generated channel status hint on or off. Set it in `tts_config` or in a playlist entry. The entry wins. When off, the `channel_status` of the defaults applies.
 
 ## Web portal
