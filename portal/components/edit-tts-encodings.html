@@ -12,8 +12,14 @@
 
         <div class="modal-section">
             <div class="section-title">Character Set</div>
+            <div class="compact-row compact-row-file form-label" aria-hidden="true">
+                <template x-for="field in ttsEncodingCharacterFields" :key="field.key">
+                    <span x-text="field.label"></span>
+                </template>
+                <span></span>
+            </div>
             <template x-for="(row, rowIndex) in ttsEncodingForm.characters" :key="rowIndex">
-                <div class="form-row">
+                <div class="compact-row compact-row-file">
                     <template x-for="field in ttsEncodingCharacterFields" :key="field.key">
                         {{> field-input row="row" path="['characters', rowIndex, field.key]" kind="tts-encodings"
                         list=""}}
@@ -46,8 +52,14 @@
 
         <div class="modal-section">
             <div class="section-title">Encoding</div>
+            <div class="compact-row compact-row-code form-label" aria-hidden="true">
+                <template x-for="field in ttsEncodingCodeFields" :key="field.key">
+                    <span x-text="field.label"></span>
+                </template>
+                <span></span>
+            </div>
             <template x-for="(row, rowIndex) in ttsEncodingForm.codes" :key="rowIndex">
-                <div class="form-row">
+                <div class="compact-row compact-row-code">
                     <template x-for="field in ttsEncodingCodeFields" :key="field.key">
                         {{> field-input row="row" path="['codes', rowIndex, field.key]" kind="tts-encodings" list=""}}
                     </template>

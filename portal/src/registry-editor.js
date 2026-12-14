@@ -136,6 +136,7 @@ export function registryEditor({
     blocks,
     formErrors,
     afterSave,
+    savedPath,
 }) {
     const editor = `${prefix}Editor`;
     const form = `${prefix}Form`;
@@ -154,6 +155,7 @@ export function registryEditor({
         blocks,
         formErrors,
         afterSave,
+        savedPath,
         form,
         isNew,
         loading,
@@ -291,11 +293,12 @@ export function drafts() {
             if (!draft) {
                 return false;
             }
-            const parent = getPath(draft.saved, path.slice(0, -1));
+            const saved = specs[kind].savedPath?.(draft, path) ?? path;
+            const parent = getPath(draft.saved, saved.slice(0, -1));
             return (
                 isContainer(parent) &&
-                path.at(-1) in parent &&
-                diff(getPath(draft.saved, path), getPath(draft.form, path)).length > 0
+                saved.at(-1) in parent &&
+                diff(getPath(draft.saved, saved), getPath(draft.form, path)).length > 0
             );
         },
 
@@ -309,7 +312,9 @@ export function drafts() {
         },
 
         wasValue(kind, path) {
-            return formatValue(getPath(this.openDraft(kind)?.saved, path));
+            const draft = this.openDraft(kind);
+            const saved = draft ? (specs[kind].savedPath?.(draft, path) ?? path) : path;
+            return formatValue(getPath(draft?.saved, saved));
         },
 
         reviewGroups(kind) {

@@ -14,6 +14,9 @@ const settingsFields = [
     pause('repeat', 'Pause Between Repeats (ms)', 0),
 ];
 
+const caseFields = settingsFields.slice(0, 1);
+const pauseFields = settingsFields.slice(1);
+
 const characterFields = [
     { key: 'character', label: 'Character', type: 'text' },
     { key: 'file', label: 'File', type: 'text' },
@@ -38,9 +41,26 @@ function toForm(name, encoding) {
             { case_sensitive: encoding.case_sensitive, ...encoding.pause_ms },
             fieldFromServer,
         ),
-        characters: Object.entries(encoding.character_set).map(([character, file]) => ({ character, file })),
-        codes: Object.entries(encoding.encoding).map(([character, code]) => ({ character, code })),
+        characters: Object.entries(encoding.character_set).map(([character, file]) => savedRow({ character, file })),
+        codes: Object.entries(encoding.encoding).map(([character, code]) => savedRow({ character, code })),
     };
+}
+
+function savedRow(row) {
+    return Object.defineProperty(row, 'savedCharacter', { value: row.character });
+}
+
+function savedPath(draft, path) {
+    const [list, index, ...rest] = path;
+    if (list !== 'characters' && list !== 'codes') {
+        return path;
+    }
+    const row = draft.form[list][index];
+    const saved = draft.saved[list];
+    const byOrigin = saved.findIndex((candidate) => candidate.character === row?.savedCharacter);
+    const savedIndex =
+        byOrigin >= 0 ? byOrigin : saved.findIndex((candidate) => candidate.character === row?.character);
+    return [list, savedIndex, ...rest];
 }
 
 function toBody(form) {
@@ -119,6 +139,7 @@ const ttsEncodingEditor = registryEditor({
     blankForm,
     blocks,
     formErrors,
+    savedPath,
 });
 
 export function ttsEncodings() {
@@ -137,7 +158,11 @@ export function ttsEncodings() {
         },
 
         ttsEncodingSettingsBlocks() {
-            return [settingsBlock(this.ttsEncodingForm)];
+            const row = this.ttsEncodingForm.settings;
+            return [
+                { row, fields: caseFields, path: ['settings'] },
+                { row, fields: pauseFields, label: 'Pauses', path: ['settings'] },
+            ];
         },
 
         addTtsEncodingRow(list) {
