@@ -22,7 +22,7 @@
                 :list="field.preset ? '{{list}}' : null"
                 :required="!field.optional"
                 :aria-invalid="fieldInvalid(field, {{row}}[field.key])"
-                :placeholder="field.optional ? 'Optional' : ''"
+                :placeholder="field.placeholder ?? (field.optional ? 'Optional' : '')"
             >
         </template>
         <template x-if="field.type === 'select'">

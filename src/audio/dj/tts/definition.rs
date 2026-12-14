@@ -19,6 +19,8 @@ pub struct TtsEncodingDef {
     #[serde(default)]
     pub hint_symbols: Vec<String>,
     pub pause_ms: Pauses,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug)]

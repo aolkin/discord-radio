@@ -1,5 +1,12 @@
 import { apiRequest, bodyOrStatus } from './api.js';
-import { blankRow, convertObject, defaultTtsEncoding, fieldFromServer, fieldToServer } from './form-fields.js';
+import {
+    blankRow,
+    convertObject,
+    defaultTtsEncoding,
+    fieldFromServer,
+    fieldToServer,
+    optionalText,
+} from './form-fields.js';
 import { registryEditor } from './registry-editor.js';
 
 const kind = 'tts-encodings';
@@ -13,10 +20,12 @@ const settingsFields = [
     pause('character', 'Pause Between Characters (ms)', 375),
     pause('word', 'Pause Between Words (ms)', 0),
     pause('repeat', 'Pause Between Repeats (ms)', 0),
+    optionalText('folder', 'Folder'),
 ];
 
 const caseFields = settingsFields.slice(0, 2);
-const pauseFields = settingsFields.slice(2);
+const pauseFields = settingsFields.slice(2, 6);
+const folderFields = settingsFields.slice(6);
 
 const characterFields = [
     { key: 'character', label: 'Character', type: 'text' },
@@ -30,7 +39,13 @@ const codeFields = [
 
 const fileCheckDebounceMs = 400;
 
-const folderPrefix = (name) => `tts/${name}/`;
+function folderPrefix(form) {
+    const folder = form.settings.folder.trim().replace(/^s3:\/\//, '');
+    if (folder !== '') {
+        return folder.endsWith('/') ? folder : `${folder}/`;
+    }
+    return form.name === '' ? '' : `tts/${form.name}/`;
+}
 
 const isSingleCharacter = (text) => Array.from(text).length === 1;
 
@@ -39,7 +54,12 @@ function toForm(name, encoding) {
         name,
         settings: convertObject(
             settingsFields,
-            { case_sensitive: encoding.case_sensitive, hint_symbols: encoding.hint_symbols, ...encoding.pause_ms },
+            {
+                case_sensitive: encoding.case_sensitive,
+                hint_symbols: encoding.hint_symbols,
+                folder: encoding.folder,
+                ...encoding.pause_ms,
+            },
             fieldFromServer,
         ),
         characters: Object.entries(encoding.character_set).map(([character, file]) => savedRow({ character, file })),
@@ -65,10 +85,15 @@ function savedPath(draft, path) {
 }
 
 function toBody(form) {
-    const { case_sensitive, hint_symbols, ...pauses } = convertObject(settingsFields, form.settings, fieldToServer);
+    const { case_sensitive, hint_symbols, folder, ...pauses } = convertObject(
+        settingsFields,
+        form.settings,
+        fieldToServer,
+    );
     return {
         case_sensitive: case_sensitive === true,
         hint_symbols,
+        folder,
         pause_ms: pauses,
         character_set: Object.fromEntries(form.characters.map(({ character, file }) => [character, file])),
         encoding: Object.fromEntries(form.codes.map(({ character, code }) => [character, code])),
@@ -164,7 +189,19 @@ export function ttsEncodings() {
             return [
                 { row, fields: caseFields, path: ['settings'] },
                 { row, fields: pauseFields, label: 'Pauses', path: ['settings'] },
+                {
+                    row,
+                    fields: folderFields.map((field) => ({
+                        ...field,
+                        placeholder: `tts/${this.ttsEncodingForm.name}/`,
+                    })),
+                    path: ['settings'],
+                },
             ];
+        },
+
+        ttsEncodingFolder() {
+            return folderPrefix(this.ttsEncodingForm);
         },
 
         addTtsEncodingRow(list) {
@@ -177,7 +214,7 @@ export function ttsEncodings() {
         },
 
         pickTtsEncodingFile(row) {
-            const prefix = folderPrefix(this.ttsEncodingForm.name);
+            const prefix = this.ttsEncodingFolder();
             this.openFileBrowser({
                 mode: 'file',
                 prefix,
@@ -193,9 +230,9 @@ export function ttsEncodings() {
 
         watchTtsEncodingFiles() {
             const active = this.route.view === 'edit' && this.route.kind === kind;
-            const name = this.ttsEncodingForm.name;
+            const prefix = this.ttsEncodingFolder();
             const files = active ? this.ttsEncodingForm.characters.map((row) => row.file).filter(Boolean) : [];
-            const key = active && name !== '' ? `${name}\n${JSON.stringify(files)}` : null;
+            const key = active && prefix !== '' ? `${prefix}\n${JSON.stringify(files)}` : null;
             if (key === fileCheckKey) {
                 return;
             }
@@ -205,7 +242,6 @@ export function ttsEncodings() {
                 this.ttsEncodingFileWarning = '';
                 return;
             }
-            const prefix = folderPrefix(name);
             fileCheckTimer = setTimeout(async () => {
                 const folders = [...new Set(files.map((file) => `${prefix}${file}`.replace(/[^/]*$/, '')))];
                 try {

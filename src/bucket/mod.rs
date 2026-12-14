@@ -9,6 +9,12 @@ pub use resolve::{FileResolver, NoBucket};
 use s3::creds::Credentials;
 use s3::region::Region;
 
+pub fn is_plain_path(path: &str) -> bool {
+    path.trim_end_matches('/')
+        .split('/')
+        .all(|segment| !segment.is_empty() && segment != "..")
+}
+
 pub fn with_trailing_slash(path: &str) -> String {
     if path.ends_with('/') {
         path.to_string()

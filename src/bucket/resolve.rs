@@ -1,5 +1,5 @@
 use crate::bucket::cache::ObjectBackend;
-use crate::bucket::{Bucket, with_trailing_slash};
+use crate::bucket::{Bucket, is_plain_path, with_trailing_slash};
 use anyhow::Context;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -51,6 +51,11 @@ impl FileResolver {
     }
 
     pub async fn resolve(&self, filename: &str) -> anyhow::Result<String> {
+        let location = filename.strip_prefix("s3://").unwrap_or(filename);
+        anyhow::ensure!(
+            is_plain_path(location),
+            "invalid filename {filename:?}; it must not contain empty or .. segments"
+        );
         if let Some(key) = filename.strip_prefix("s3://") {
             Ok(self
                 .bucket()?
