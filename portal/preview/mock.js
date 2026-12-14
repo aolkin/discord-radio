@@ -435,25 +435,9 @@
             /^\/api\/files$/,
             (_match, { query }) => {
                 const key = query.get('key') ?? '';
-                const inFolder = (folder) => folder?.startsWith('s3://') && key.startsWith(folder.slice('s3://'.length));
-                const folderUsed = (defaults) =>
-                    Object.values(defaults?.tts_config?.audio_folders ?? {}).some(inFolder);
-                const references = [
-                    ...Object.values(store.registries.playlists)
-                        .filter(
-                            (playlist) =>
-                                folderUsed(playlist.segment_defaults) ||
-                                playlist.entries.some(
-                                    (entry) => entry.filename === `s3://${key}` || inFolder(entry.audio_folder),
-                                ),
-                        )
-                        .map((playlist) => `playlist "${playlist.name}"`),
-                    ...Object.values(store.registries['dj-configs'])
-                        .filter((config) =>
-                            Object.values(config.playlists).some((playlist) => folderUsed(playlist.segment_defaults)),
-                        )
-                        .map((config) => `DJ config "${config.name}"`),
-                ];
+                const references = Object.values(store.registries.playlists)
+                    .filter((playlist) => playlist.entries.some((entry) => entry.filename === `s3://${key}`))
+                    .map((playlist) => `playlist "${playlist.name}"`);
                 if (references.length > 0) {
                     return fail(409, `${key} is still used by: ${references.join(', ')}`);
                 }

@@ -10,7 +10,6 @@ import {
     fieldToServer,
     noisePeriodFields,
     optionalSeconds,
-    optionalText,
     segmentDefaultsBlocks,
     segmentDefaultsFromServer,
     segmentDefaultsToServer,
@@ -41,7 +40,7 @@ const kinds = {
         identifier: 'text',
         what: ['text'],
         length: ['loop_min', 'loop_max'],
-        expansion: ['encoding', 'channel_status_hint', 'audio_folder', 'channel_status', 'announcement'],
+        expansion: ['encoding', 'channel_status_hint', 'channel_status', 'announcement'],
         entryFields: [
             { key: 'text', label: 'Text', type: 'text' },
             weight,
@@ -49,7 +48,6 @@ const kinds = {
             { key: 'loop_max', label: 'Loop Max', type: 'number', step: 1, min: 0, optional: true },
             { ...ttsEncodingField, optional: true },
             { ...channelStatusHintField, optional: true },
-            optionalText('audio_folder', 'Audio Folder'),
             ...entryPlaybackFields,
         ],
     },
@@ -154,12 +152,10 @@ function ttsFolderWarning(encoding, { folder, missing_files: missingFiles }) {
 function ttsFolderChecks(form) {
     const defaults = form.segment_defaults.tts_config;
     const entries = form.entries.filter((entry) => entry.kind === 'tts');
-    const checks = (entries.length > 0 ? entries : [{}]).map((entry) => {
-        const encoding = entry.encoding || defaults?.encoding || defaultTtsEncoding;
-        const folder = (entry.audio_folder || defaults?.[`${encoding}_audio_folder`] || '').trim();
-        return { encoding, folder };
-    });
-    return [...new Map(checks.map((check) => [`${check.encoding}\n${check.folder}`, check])).values()];
+    const encodings = (entries.length > 0 ? entries : [{}]).map(
+        (entry) => entry.encoding || defaults?.encoding || defaultTtsEncoding,
+    );
+    return [...new Set(encodings)];
 }
 
 export function playlists() {
@@ -203,10 +199,9 @@ export function playlists() {
             ttsFolderTimer = setTimeout(
                 async () => {
                     const warnings = await Promise.all(
-                        checks.map(async ({ encoding, folder }) => {
+                        checks.map(async (encoding) => {
                             try {
-                                const query = folder === '' ? '' : `?folder=${encodeURIComponent(folder)}`;
-                                const response = await apiRequest(`/api/tts-audio-folder/${encoding}${query}`, {
+                                const response = await apiRequest(`/api/tts-audio-folder/${encoding}`, {
                                     errorMessage: bodyOrStatus,
                                 });
                                 return ttsFolderWarning(encoding, await response.json());

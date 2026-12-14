@@ -9,14 +9,13 @@ use crate::audio::dj::weighted_choice::{Identity, Weighted};
 use crate::audio::processor::AudioProcessor;
 use crate::audio::sources::file::open_track_source;
 use crate::audio::sources::track::{TrackCallback, TrackCommand};
-use crate::bucket::{FileResolver, with_trailing_slash};
+use crate::bucket::FileResolver;
 use crate::state::BotState;
 use anyhow::Context;
 use async_trait::async_trait;
 use field_trait::field_trait_impl;
 use rand::RngExt;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 use std::ops::Deref;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -35,8 +34,6 @@ pub struct TtsMessageDefaults {
     pub loop_max: u32,
     pub encoding: String,
     pub channel_status_hint: bool,
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub audio_folders: BTreeMap<String, AudioFolder>,
 }
 
 impl Default for TtsMessageDefaults {
@@ -46,7 +43,6 @@ impl Default for TtsMessageDefaults {
             loop_max: 1,
             encoding: HEX.to_string(),
             channel_status_hint: true,
-            audio_folders: BTreeMap::new(),
         }
     }
 }
@@ -74,8 +70,6 @@ pub struct TtsMessageEntry {
     pub loop_max: Option<u32>,
     pub encoding: Option<String>,
     pub channel_status_hint: Option<bool>,
-    #[serde(default)]
-    pub audio_folder: Option<AudioFolder>,
     #[serde(flatten)]
     pub playback: EntryPlaybackConfig,
 }
@@ -89,7 +83,6 @@ impl Weighted for TtsMessageEntry {
             self.loop_max,
             &self.encoding,
             self.channel_status_hint,
-            &self.audio_folder,
             &self.playback,
         ))
     }
@@ -99,26 +92,6 @@ impl Weighted for TtsMessageEntry {
 pub struct TtsOverrides {
     pub encoding: Option<String>,
     pub channel_status_hint: Option<bool>,
-    pub audio_folder: Option<AudioFolder>,
-}
-
-#[derive(Serialize, Clone, Debug, PartialEq, Eq, Hash)]
-#[serde(transparent)]
-pub struct AudioFolder(String);
-
-impl<'de> Deserialize<'de> for AudioFolder {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Ok(Self(with_trailing_slash(&String::deserialize(
-            deserializer,
-        )?)))
-    }
-}
-
-impl Deref for AudioFolder {
-    type Target = str;
-    fn deref(&self) -> &str {
-        &self.0
-    }
 }
 
 fn encode_message(
@@ -184,14 +157,7 @@ impl TtsSegment {
         let encoding = overrides
             .encoding
             .unwrap_or_else(|| defaults.encoding.clone());
-        let folder = overrides
-            .audio_folder
-            .as_deref()
-            .or_else(|| defaults.audio_folders.get(&encoding).map(Deref::deref))
-            .map_or_else(
-                || bot_state.tts_encodings.audio_folder(&encoding),
-                str::to_string,
-            );
+        let folder = bot_state.tts_encodings.audio_folder(&encoding);
         let encoded = encode_message(bot_state, &encoding, &folder, &message);
         let playback_config = segment_defaults.playback_config(EntryPlaybackConfig {
             channel_status: playback.channel_status.or_else(|| {
@@ -253,7 +219,6 @@ impl TtsSegment {
             TtsOverrides {
                 encoding: tts_entry.encoding,
                 channel_status_hint: tts_entry.channel_status_hint,
-                audio_folder: tts_entry.audio_folder,
             },
             segment_defaults,
             bot_state,

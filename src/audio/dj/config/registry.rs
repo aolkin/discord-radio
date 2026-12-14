@@ -1,5 +1,5 @@
 use crate::audio::dj::config::{
-    ConfiguredPlaylist, DJConfig, LoadedConfig, Order, Playlist, PlaylistEntry, SegmentDefaults,
+    ConfiguredPlaylist, DJConfig, LoadedConfig, Order, Playlist, PlaylistEntry,
 };
 use crate::audio::dj::manager::DEFAULT_DJ_CONFIG;
 use crate::audio::dj::weighted_choice::Weighted;
@@ -148,47 +148,27 @@ impl std::fmt::Display for FileReference {
 
 impl DJConfigRegistry {
     pub fn files_referencing(&self, key: &str) -> Vec<FileReference> {
-        let uses_folder = |defaults: &SegmentDefaults| {
-            defaults.tts_config.as_ref().is_some_and(|tts| {
-                tts.audio_folders
-                    .values()
-                    .filter_map(|folder| folder.strip_prefix("s3://"))
-                    .any(|folder| key.starts_with(folder))
+        let mut references: Vec<_> = self
+            .playlists
+            .list()
+            .into_iter()
+            .filter_map(|name| {
+                let playlist = self.playlists.get(&name)?;
+                playlist
+                    .entries
+                    .iter()
+                    .any(|entry| match entry {
+                        PlaylistEntry::Track(track) => {
+                            track.filename.strip_prefix("s3://") == Some(key)
+                        }
+                        PlaylistEntry::Tts(_) | PlaylistEntry::Noise(_) => false,
+                    })
+                    .then_some(FileReference {
+                        kind: "playlist",
+                        name,
+                    })
             })
-        };
-
-        let playlists = self.playlists.list().into_iter().filter_map(|name| {
-            let playlist = self.playlists.get(&name)?;
-            let references = uses_folder(&playlist.segment_defaults)
-                || playlist.entries.iter().any(|entry| match entry {
-                    PlaylistEntry::Track(track) => {
-                        track.filename.strip_prefix("s3://") == Some(key)
-                    }
-                    PlaylistEntry::Tts(tts) => tts
-                        .audio_folder
-                        .as_deref()
-                        .and_then(|folder| folder.strip_prefix("s3://"))
-                        .is_some_and(|folder| key.starts_with(folder)),
-                    PlaylistEntry::Noise(_) => false,
-                });
-            references.then_some(FileReference {
-                kind: "playlist",
-                name,
-            })
-        });
-        let configs = self.configs.list().into_iter().filter_map(|name| {
-            let config = self.configs.get(&name)?;
-            config
-                .playlists
-                .values()
-                .any(|playlist| uses_folder(&playlist.segment_defaults))
-                .then_some(FileReference {
-                    kind: "DJ config",
-                    name,
-                })
-        });
-
-        let mut references: Vec<_> = playlists.chain(configs).collect();
+            .collect();
         references.sort_by(|a, b| (a.kind, &a.name).cmp(&(b.kind, &b.name)));
         references
     }
