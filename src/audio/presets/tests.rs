@@ -10,6 +10,7 @@ use crate::audio::dsp::effects::lowpass::LowpassParams;
 use crate::audio::dsp::sources::SourceParams;
 use crate::audio::frame::Frame;
 use crate::audio::processor::AudioProcessor;
+use garde::Validate;
 use std::time::Duration;
 
 fn entry(params: EffectParams) -> EffectEntry {

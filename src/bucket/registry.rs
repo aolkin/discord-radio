@@ -10,16 +10,12 @@ const CHANGE_CAPACITY: usize = 64;
 
 /// A JSON document stored by name in a [`JsonRegistry`]. Its `name` field
 /// holds the name it is stored under.
-pub trait RegistryEntry: Serialize + DeserializeOwned {
+pub trait RegistryEntry: Serialize + DeserializeOwned + garde::Validate<Context = ()> {
     const KIND: &'static str;
     const DEFAULTS: &'static [&'static str] = &[];
     const RESERVED: &'static [&'static str] = &[];
 
     fn name(&self) -> &str;
-
-    fn validate(&self) -> anyhow::Result<()> {
-        Ok(())
-    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -53,7 +49,7 @@ impl<T: RegistryEntry> JsonRegistry<T> {
         let mut defaults: HashSet<String> = T::RESERVED.iter().map(ToString::to_string).collect();
         for json in T::DEFAULTS {
             let entry: T = serde_json::from_str(json).expect("a default entry parses");
-            entry.validate().expect("a default entry is valid");
+            garde::Validate::validate(&entry).expect("a default entry is valid");
             defaults.insert(entry.name().to_string());
             entries.insert(entry.name().to_string(), Arc::new(entry));
         }
@@ -141,7 +137,9 @@ impl<T: RegistryEntry> JsonRegistry<T> {
         let entry: T =
             serde_json::from_value(body.into()).map_err(|e| RegistryError::Invalid(e.into()))?;
         ensure_name(&entry, name).map_err(RegistryError::Invalid)?;
-        entry.validate().map_err(RegistryError::Invalid)?;
+        garde::Validate::validate(&entry)
+            .map_err(garde_error)
+            .map_err(RegistryError::Invalid)?;
         let bytes = serde_json::to_vec_pretty(&entry).expect("a registry entry always serializes");
         self.file_resolver
             .bucket()?
@@ -181,7 +179,7 @@ impl<T: RegistryEntry> JsonRegistry<T> {
 fn parse<T: RegistryEntry>(bytes: &[u8], name: &str) -> anyhow::Result<T> {
     let entry: T = serde_json::from_slice(bytes).context("parsing JSON")?;
     ensure_name(&entry, name)?;
-    entry.validate()?;
+    garde::Validate::validate(&entry).map_err(garde_error)?;
     Ok(entry)
 }
 
