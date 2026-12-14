@@ -590,10 +590,9 @@ pub async fn schedule_show(ctx: Context<'_>) -> anyhow::Result<()> {
         .iter()
         .map(|event| {
             format!(
-                "<t:{}:R> {} ({}): {}",
+                "<t:{}:R> {}: {}",
                 event.time.timestamp(),
-                event.time.format("%a %Y-%m-%d %H:%M"),
-                schedule.timezone,
+                event.time.format("%a %Y-%m-%d %H:%M %Z"),
                 event.trigger.command
             )
         })

@@ -56,7 +56,7 @@ impl std::fmt::Display for ScheduleCommand {
 }
 
 pub struct ScheduledEvent<'a> {
-    pub time: DateTime<Tz>,
+    pub time: DateTime<rrule::Tz>,
     pub trigger: &'a Trigger,
 }
 
@@ -125,12 +125,18 @@ impl TriggerQueue {
             .triggers
             .iter()
             .flat_map(|trigger| {
+                let timezone = trigger
+                    .rule_set()
+                    .ok()
+                    .map(|rule_set| rule_set.get_dt_start().timezone());
                 trigger
-                    .occurrences(self.timezone, after, None, count as u16)
+                    .occurrences(after, None, count as u16)
                     .into_iter()
-                    .map(move |time| ScheduledEvent {
-                        time: time.with_timezone(&self.timezone),
-                        trigger,
+                    .filter_map(move |time| {
+                        Some(ScheduledEvent {
+                            time: time.with_timezone(&timezone?),
+                            trigger,
+                        })
                     })
             })
             .collect();
