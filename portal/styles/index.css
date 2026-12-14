@@ -735,10 +735,6 @@ fieldset.form-group {
     gap: 0 var(--space-4);
 }
 
-.settings-section .form-row > .form-group:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-}
-
 .compact-row {
     display: grid;
     gap: var(--space-2);
