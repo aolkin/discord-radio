@@ -1,6 +1,6 @@
 use crate::audio::dsp::effects::EffectEntry;
 use crate::audio::dsp::sources::SourceEntry;
-use crate::bucket::registry::{RegistryEntry, garde_error};
+use crate::bucket::registry::RegistryEntry;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 
@@ -65,10 +65,6 @@ impl RegistryEntry for SignalParameters {
 
     fn name(&self) -> &str {
         &self.name
-    }
-
-    fn validate(&self) -> anyhow::Result<()> {
-        garde::Validate::validate(self).map_err(garde_error)
     }
 }
 

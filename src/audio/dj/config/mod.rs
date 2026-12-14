@@ -8,7 +8,7 @@ use crate::audio::dj::tiered::TimedValue;
 use crate::audio::dj::weighted_choice::{
     Entries, Identity, Weighted, WeightedPool, ambassador_impl_Weighted,
 };
-use crate::bucket::registry::{RegistryEntry, garde_error};
+use crate::bucket::registry::RegistryEntry;
 use crate::state::Data;
 use ambassador::Delegate;
 use field_trait::field_trait_impl;
@@ -169,10 +169,6 @@ impl RegistryEntry for Playlist {
     fn name(&self) -> &str {
         &self.name
     }
-
-    fn validate(&self) -> anyhow::Result<()> {
-        garde::Validate::validate(self).map_err(garde_error)
-    }
 }
 
 /// The kind is inferred from which fields are present.
@@ -287,10 +283,6 @@ impl RegistryEntry for DJConfig {
 
     fn name(&self) -> &str {
         &self.name
-    }
-
-    fn validate(&self) -> anyhow::Result<()> {
-        garde::Validate::validate(self).map_err(garde_error)
     }
 }
 
