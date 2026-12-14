@@ -13,9 +13,16 @@ spec:
       {{- include "discord-radio.selectorLabels" . | nindent 6 }}
   template:
     metadata:
-      {{- with .Values.podAnnotations }}
+      {{- if or .Values.podAnnotations .Values.heapProfiling.enabled }}
       annotations:
+        {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if .Values.heapProfiling.enabled }}
+        profiles.grafana.com/memory.scrape: "true"
+        profiles.grafana.com/memory.port: {{ .Values.web.port | quote }}
+        profiles.grafana.com/memory.path: /metrics/heap
+        {{- end }}
       {{- end }}
       labels:
         {{- include "discord-radio.selectorLabels" . | nindent 8 }}

@@ -24,6 +24,8 @@ metrics:
     interval: 30s
     path: /metrics
     labels: {}
+heapProfiling:
+  enabled: false
 logging:
   rustLog: info,songbird=warn,symphonia_core=warn,symphonia_format_ogg=warn
 persistence:
