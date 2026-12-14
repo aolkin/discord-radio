@@ -1,5 +1,5 @@
 use crate::audio::dj::manager::ConfigureRequest;
-use crate::bucket::registry::{RegistryEntry, garde_error};
+use crate::bucket::registry::RegistryEntry;
 use rrule::{Frequency, RRuleSet};
 use serde::{Deserialize, Serialize};
 
@@ -47,9 +47,5 @@ impl RegistryEntry for Schedule {
 
     fn name(&self) -> &str {
         &self.name
-    }
-
-    fn validate(&self) -> anyhow::Result<()> {
-        garde::Validate::validate(self).map_err(garde_error)
     }
 }
