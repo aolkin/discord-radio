@@ -58,7 +58,7 @@ Hex audio uses `hex_<char>.wav` for `0`-`9` and uppercase `A`-`F`, in the `hex/`
 
 Morse audio uses `morse_dot.wav` and `morse_dash.wav`, in the `morse/` folder, and plays A-Z, 0-9, and spaces.
 
-A custom encoding names its own audio files, relative to its folder. The folder is named after the encoding unless the encoding sets a `folder` under `tts/`.
+A custom encoding names its own audio files, relative to its folder. The folder is named after the encoding unless the encoding sets a `folder`.
 
 The bot skips a missing file and logs a warning.
 

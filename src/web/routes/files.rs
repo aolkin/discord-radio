@@ -12,7 +12,7 @@ use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 
 const TRACKS_ROOT: &str = "tracks/";
-pub const TTS_ROOT: &str = "tts/";
+const TTS_ROOT: &str = "tts/";
 const IMAGE_ROOT: &str = "images/";
 const THUMBNAIL_URL_EXPIRY_SECS: u32 = 15 * 60;
 pub const MAX_UPLOAD_BYTES: usize = 100 * 1024 * 1024;

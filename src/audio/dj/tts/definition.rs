@@ -1,7 +1,7 @@
 use super::{EncodedMessage, EncodedStep, Encoder, HEX};
 use crate::audio::dj::serde::millis;
 use crate::bucket::registry::{RegistryEntry, garde_error};
-use crate::web::routes::files::{TTS_ROOT, is_plain_path};
+use crate::web::routes::files::is_plain_path;
 use anyhow::Context;
 use rand::seq::IteratorRandom;
 use serde::{Deserialize, Serialize};
@@ -21,7 +21,7 @@ pub struct TtsEncodingDef {
     pub hint_symbols: Vec<String>,
     pub pause_ms: Pauses,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[garde(custom(within_tts_root))]
+    #[garde(custom(plain_folder))]
     pub folder: Option<String>,
 }
 
@@ -37,16 +37,16 @@ pub struct Pauses {
     pub repeat: Duration,
 }
 
-fn within_tts_root(folder: &Option<String>, _: &()) -> garde::Result {
+fn plain_folder(folder: &Option<String>, _: &()) -> garde::Result {
     let Some(folder) = folder else {
         return Ok(());
     };
     let location = folder.strip_prefix("s3://").unwrap_or(folder);
-    if location.starts_with(TTS_ROOT) && is_plain_path(location) {
+    if is_plain_path(location) {
         return Ok(());
     }
     Err(garde::Error::new(format!(
-        "folder {folder:?} must be a folder under {TTS_ROOT}"
+        "folder {folder:?} must not contain empty or .. segments"
     )))
 }
 
