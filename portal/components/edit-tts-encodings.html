@@ -6,7 +6,7 @@
         <button type="submit" hidden></button>
         {{#> name-field id="tts-encoding-editor-name" form="ttsEncodingForm" isNew="ttsEncodingEditorIsNew"
         kind="tts-encodings"}}
-        <div class="hint" x-text="'Files are relative to tts/' + ttsEncodingForm.name + '/'"></div>
+        <div class="hint" x-text="'Files are relative to ' + ttsEncodingFolder()"></div>
         {{/name-field}} {{> defaults-blocks blocks="ttsEncodingSettingsBlocks()" kind="tts-encodings" list=""
         class="modal-section"}}
 
@@ -28,7 +28,7 @@
                         <button
                             type="button"
                             class="btn btn-secondary btn-sm"
-                            :disabled="ttsEncodingForm.name === ''"
+                            :disabled="ttsEncodingFolder() === ''"
                             @click="pickTtsEncodingFile(row)"
                         >
                             Browse

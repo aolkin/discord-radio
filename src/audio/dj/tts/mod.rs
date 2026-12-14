@@ -6,8 +6,8 @@ mod tests;
 pub use definition::TtsEncodingDef;
 
 use crate::audio::dj::config::registry::FileReference;
-use crate::bucket::FileResolver;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry};
+use crate::bucket::{FileResolver, with_trailing_slash};
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -78,7 +78,10 @@ impl TtsEncodings {
     }
 
     pub fn audio_folder(&self, name: &str) -> String {
-        format!("{}{name}/", self.audio_root)
+        match self.registry.get(name).and_then(|def| def.folder.clone()) {
+            Some(folder) => with_trailing_slash(&folder),
+            None => format!("{}{name}/", self.audio_root),
+        }
     }
 
     pub fn files_referencing(&self, key: &str) -> Vec<FileReference> {
