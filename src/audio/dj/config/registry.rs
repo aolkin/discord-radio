@@ -12,10 +12,54 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::watch;
 
+pub struct WatchedMap<T>(Mutex<HashMap<String, watch::Sender<Arc<T>>>>);
+
+impl<T> Default for WatchedMap<T> {
+    fn default() -> Self {
+        Self(Mutex::default())
+    }
+}
+
+impl<T> WatchedMap<T> {
+    pub fn subscribe(
+        &self,
+        name: &str,
+        load: impl FnOnce() -> anyhow::Result<Arc<T>>,
+    ) -> anyhow::Result<watch::Receiver<Arc<T>>> {
+        let mut senders = self.0.lock().unwrap();
+        if let Some(sender) = senders.get(name) {
+            return Ok(sender.subscribe());
+        }
+        let value = load()?;
+        Ok(senders
+            .entry(name.to_string())
+            .or_insert_with(|| watch::channel(value).0)
+            .subscribe())
+    }
+
+    pub fn publish(
+        &self,
+        name: &str,
+        load: impl FnOnce() -> anyhow::Result<Arc<T>>,
+    ) -> anyhow::Result<()> {
+        let mut senders = self.0.lock().unwrap();
+        let value = load()?;
+        match senders.entry(name.to_string()) {
+            Entry::Occupied(sender) => {
+                sender.get().send_replace(value);
+            }
+            Entry::Vacant(slot) => {
+                slot.insert(watch::channel(value).0);
+            }
+        }
+        Ok(())
+    }
+}
+
 pub struct DJConfigRegistry {
     pub configs: JsonRegistry<DJConfig>,
     pub playlists: JsonRegistry<Playlist>,
-    loaded: Mutex<HashMap<String, watch::Sender<Arc<LoadedConfig>>>>,
+    loaded: WatchedMap<LoadedConfig>,
 }
 
 impl DJConfigRegistry {
@@ -27,7 +71,7 @@ impl DJConfigRegistry {
         let registry: &'static Self = Box::leak(Box::new(Self {
             configs: JsonRegistry::from_storage(configs_path, file_resolver.clone()).await,
             playlists: JsonRegistry::from_storage(playlists_path, file_resolver).await,
-            loaded: Mutex::default(),
+            loaded: WatchedMap::default(),
         }));
         for name in registry.configs.list() {
             registry.publish(&name);
@@ -37,15 +81,8 @@ impl DJConfigRegistry {
     }
 
     pub fn subscribe(&self, name: &str) -> anyhow::Result<watch::Receiver<Arc<LoadedConfig>>> {
-        let mut loaded = self.loaded.lock().unwrap();
-        if let Some(sender) = loaded.get(name) {
-            return Ok(sender.subscribe());
-        }
-        let config = Arc::new(self.load(name)?);
-        Ok(loaded
-            .entry(name.to_string())
-            .or_insert_with(|| watch::channel(config).0)
-            .subscribe())
+        self.loaded
+            .subscribe(name, || self.load(name).map(Arc::new))
     }
 
     fn spawn_publisher(&'static self) {
@@ -71,21 +108,8 @@ impl DJConfigRegistry {
     }
 
     fn publish(&self, name: &str) {
-        let mut loaded = self.loaded.lock().unwrap();
-        let config = match self.load(name) {
-            Ok(config) => Arc::new(config),
-            Err(e) => {
-                tracing::warn!("Keeping the last loaded copy of DJ config {name:?}: {e:#}");
-                return;
-            }
-        };
-        match loaded.entry(name.to_string()) {
-            Entry::Occupied(sender) => {
-                sender.get().send_replace(config);
-            }
-            Entry::Vacant(slot) => {
-                slot.insert(watch::channel(config).0);
-            }
+        if let Err(e) = self.loaded.publish(name, || self.load(name).map(Arc::new)) {
+            tracing::warn!("Keeping the last loaded copy of DJ config {name:?}: {e:#}");
         }
     }
 
