@@ -48,7 +48,6 @@ Set these in the environment or in a `.env` file.
 | `WEB_PORT` | `3000` | Port of the web portal |
 | `BOT_NAME` | `Discord Bot Portal` | Portal heading and tab title |
 | `RUST_LOG` | `info` | Log filter |
-| `TTS_AUDIO_FOLDER` | `s3://tts/` if object storage is configured, else `tts/` | Folder that holds one audio folder per TTS encoding, named after the encoding |
 
 An audio folder can be a local path under `<content_path>` or an object storage location such as `s3://tts/`. The bot adds a trailing `/` when it is missing.
 

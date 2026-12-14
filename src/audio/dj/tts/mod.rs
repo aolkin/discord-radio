@@ -14,6 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub const HEX: &str = "hex";
+pub const TTS_ROOT: &str = "tts/";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EncodedStep {
