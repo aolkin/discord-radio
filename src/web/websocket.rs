@@ -42,6 +42,7 @@ pub async fn websocket_handler(ws: WebSocketUpgrade, State(bot_state): State<Dat
 }
 
 async fn handle_socket(mut socket: WebSocket, bot_state: Data) {
+    let _connection = crate::metrics::track_websocket();
     let mut interval = interval(Duration::from_secs(1));
 
     loop {

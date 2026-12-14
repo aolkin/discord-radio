@@ -1,7 +1,7 @@
 use anyhow::Context;
 use opentelemetry::{
     KeyValue,
-    metrics::{Counter, Gauge, Histogram, Meter, MeterProvider as _},
+    metrics::{Counter, Gauge, Histogram, Meter, MeterProvider as _, UpDownCounter},
 };
 use opentelemetry_otlp::{MetricExporter, WithExportConfig, WithHttpConfig};
 use opentelemetry_sdk::{
@@ -36,6 +36,8 @@ pub struct BotMetrics {
 
     // Active state gauges
     active_voice_connections: Gauge<u64>,
+    audio_streams: UpDownCounter<i64>,
+    websockets: UpDownCounter<i64>,
 }
 
 impl BotMetrics {
@@ -111,6 +113,20 @@ impl BotMetrics {
             .with_unit("connections")
             .build();
 
+        let audio_streams = meter
+            .i64_up_down_counter("active_audio_streams")
+            .with_description("Number of connected browser audio streams")
+            .with_unit("connections")
+            .build();
+        audio_streams.add(0, &[]);
+
+        let websockets = meter
+            .i64_up_down_counter("active_websockets")
+            .with_description("Number of connected websockets")
+            .with_unit("connections")
+            .build();
+        websockets.add(0, &[]);
+
         Self {
             _meter: meter,
             dj_state_transitions,
@@ -123,6 +139,8 @@ impl BotMetrics {
             file_cache_failures,
             heartbeat,
             active_voice_connections,
+            audio_streams,
+            websockets,
         }
     }
 
@@ -274,6 +292,29 @@ pub fn render_prometheus() -> Option<anyhow::Result<String>> {
 }
 
 static METRICS: OnceLock<BotMetrics> = OnceLock::new();
+
+pub struct ConnectionGuard(UpDownCounter<i64>);
+
+impl ConnectionGuard {
+    fn new(counter: &UpDownCounter<i64>) -> Self {
+        counter.add(1, &[]);
+        Self(counter.clone())
+    }
+}
+
+impl Drop for ConnectionGuard {
+    fn drop(&mut self) {
+        self.0.add(-1, &[]);
+    }
+}
+
+pub fn track_audio_stream() -> Option<ConnectionGuard> {
+    get().map(|metrics| ConnectionGuard::new(&metrics.audio_streams))
+}
+
+pub fn track_websocket() -> Option<ConnectionGuard> {
+    get().map(|metrics| ConnectionGuard::new(&metrics.websockets))
+}
 
 /// The bot metrics, or `None` when metrics are not configured or failed to initialize
 pub fn get() -> Option<&'static BotMetrics> {

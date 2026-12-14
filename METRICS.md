@@ -53,6 +53,12 @@ The Prometheus names follow Prometheus conventions: dots become underscores, cou
 - **active_voice_connections** (gauge): Number of active voice connections
   - No labels
 
+- **active_audio_streams** (gauge): Number of connected browser audio streams
+  - No labels
+
+- **active_websockets** (gauge): Number of connected websockets
+  - No labels
+
 ## Implementation Details
 
 The metrics implementation:
