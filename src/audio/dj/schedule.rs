@@ -35,8 +35,7 @@ pub enum ScheduleCommand {
 
 impl Trigger {
     fn rule_set(&self, timezone: Tz) -> anyhow::Result<RRuleSet> {
-        // A fixed start keeps INTERVAL phases stable, and a recent one bounds the
-        // iteration from it. A DTSTART in the rule replaces it.
+        // Without a DTSTART, the start only bounds where iteration begins.
         let start = timezone
             .with_ymd_and_hms(DEFAULT_START_YEAR, 1, 1, 0, 0, 0)
             .earliest()
@@ -52,6 +51,17 @@ impl Trigger {
             .any(|rule| matches!(rule.get_freq(), Frequency::Secondly | Frequency::Minutely))
         {
             anyhow::bail!("RRULE {:?} repeats more often than hourly", self.rrule);
+        }
+        if !self.rrule.to_uppercase().contains("DTSTART")
+            && rule_set
+                .get_rrule()
+                .iter()
+                .any(|rule| rule.get_interval() > 1 || rule.get_count().is_some())
+        {
+            anyhow::bail!(
+                "RRULE {:?} with INTERVAL or COUNT needs a DTSTART",
+                self.rrule
+            );
         }
         Ok(rule_set)
     }
