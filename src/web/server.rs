@@ -152,6 +152,7 @@ pub async fn run_web_server(bot_state: Data, port: u16, bot_name: &str) -> anyho
             "/api/files/folders",
             post(routes::files::create_folder).delete(routes::files::delete_folder),
         )
+        .route("/api/files/cache/reload", post(routes::files::reload_cache))
         .route(
             "/api/activity/set",
             post(routes::activity::set_bot_activity),

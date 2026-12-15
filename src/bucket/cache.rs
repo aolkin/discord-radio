@@ -342,6 +342,10 @@ impl Bucket {
         Ok(())
     }
 
+    pub fn invalidate_all(&self) {
+        self.present.invalidate_all();
+    }
+
     pub async fn delete(&self, key: &str) -> anyhow::Result<()> {
         let _guard = self.locks.lock(key).await;
         self.backend.delete(key).await?;

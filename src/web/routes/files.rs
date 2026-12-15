@@ -250,6 +250,15 @@ pub struct DeleteFolderParams {
     pub prefix: String,
 }
 
+pub async fn reload_cache(State(bot_state): State<Data>) -> Result<StatusCode, ApiError> {
+    bot_state
+        .file_resolver
+        .bucket()
+        .map_err(ApiError::object_store)?
+        .invalidate_all();
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub async fn delete_folder(
     State(bot_state): State<Data>,
     Query(params): Query<DeleteFolderParams>,

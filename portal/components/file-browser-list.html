@@ -29,6 +29,15 @@
                     ></button>
                 </span>
             </template>
+            <button
+                type="button"
+                class="btn btn-secondary"
+                title="Make the bot download changed files again"
+                :disabled="reloadingFileCache"
+                @click="reloadFileCache()"
+            >
+                Reload cache
+            </button>
         </div>
 
         <div class="loading" x-show="fileBrowser.loading">Loading...</div>

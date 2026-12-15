@@ -35,6 +35,7 @@ export function fileBrowser() {
             dragging: false,
             picked: [],
         },
+        reloadingFileCache: false,
         fileBrowserOnSelect: null,
         fileKinds: {
             tracks: audioFileKind,
@@ -161,6 +162,16 @@ export function fileBrowser() {
             } finally {
                 this.fileBrowser.deleting = false;
             }
+        },
+
+        async reloadFileCache() {
+            await this.runAction({
+                saving: 'reloadingFileCache',
+                request: () => apiRequest('/api/files/cache/reload', { method: 'POST', errorMessage: bodyOrStatus }),
+                success: 'Cached files will reload on next use',
+                failure: 'Failed to reload cached files',
+                label: 'reloading cached files',
+            });
         },
 
         dropOnFileBrowser(event) {
