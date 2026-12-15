@@ -47,7 +47,7 @@ pub struct ObjectInfo {
 /// credentials.
 #[async_trait]
 pub(crate) trait ObjectBackend: Send + Sync {
-    async fn download_to(
+    async fn download(
         &self,
         key: &str,
         writer: &mut (dyn AsyncWrite + Send + Unpin),
@@ -56,7 +56,7 @@ pub(crate) trait ObjectBackend: Send + Sync {
     /// Lists the single level directly under `prefix`.
     async fn list_dir(&self, prefix: &str) -> anyhow::Result<DirListing>;
 
-    async fn upload_stream(
+    async fn upload(
         &self,
         key: &str,
         reader: &mut (dyn AsyncRead + Send + Unpin),
@@ -73,16 +73,16 @@ pub(crate) trait ObjectBackend: Send + Sync {
 }
 
 impl dyn ObjectBackend + '_ {
-    pub(crate) async fn download(&self, key: &str) -> anyhow::Result<Vec<u8>> {
+    pub(crate) async fn download_bytes(&self, key: &str) -> anyhow::Result<Vec<u8>> {
         let mut bytes = Vec::new();
-        self.download_to(key, &mut bytes).await?;
+        self.download(key, &mut bytes).await?;
         Ok(bytes)
     }
 }
 
 #[async_trait]
 impl ObjectBackend for s3::Bucket {
-    async fn download_to(
+    async fn download(
         &self,
         key: &str,
         writer: &mut (dyn AsyncWrite + Send + Unpin),
@@ -142,7 +142,7 @@ impl ObjectBackend for s3::Bucket {
         Ok(listing)
     }
 
-    async fn upload_stream(
+    async fn upload(
         &self,
         key: &str,
         mut reader: &mut (dyn AsyncRead + Send + Unpin),
@@ -343,7 +343,7 @@ impl Bucket {
             let mut file = tokio::fs::File::create(&temp_dest)
                 .await
                 .with_context(|| format!("creating {temp_dest:?}"))?;
-            self.backend.download_to(key, &mut file).await?;
+            self.backend.download(key, &mut file).await?;
             file.flush()
                 .await
                 .with_context(|| format!("writing {temp_dest:?}"))
@@ -384,9 +384,7 @@ impl Bucket {
         reader: &mut (dyn AsyncRead + Send + Unpin),
         content_type: &str,
     ) -> anyhow::Result<()> {
-        self.backend
-            .upload_stream(key, reader, content_type)
-            .await?;
+        self.backend.upload(key, reader, content_type).await?;
         self.present.invalidate(key).await;
         Ok(())
     }

@@ -160,7 +160,7 @@ impl FileResolver {
 
     pub async fn resolve_contents(&self, filename: &str) -> anyhow::Result<Vec<u8>> {
         if let Some(key) = filename.strip_prefix("s3://") {
-            self.backend()?.download(key).await
+            self.backend()?.download_bytes(key).await
         } else {
             let path = format!("{}/{filename}", self.content_path);
             tokio::fs::read(&path)

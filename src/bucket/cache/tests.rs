@@ -20,7 +20,7 @@ impl StubBackend {
 
 #[async_trait]
 impl ObjectBackend for StubBackend {
-    async fn download_to(
+    async fn download(
         &self,
         _key: &str,
         writer: &mut (dyn AsyncWrite + Send + Unpin),
@@ -34,7 +34,7 @@ impl ObjectBackend for StubBackend {
         Ok(DirListing::default())
     }
 
-    async fn upload_stream(
+    async fn upload(
         &self,
         _key: &str,
         _reader: &mut (dyn AsyncRead + Send + Unpin),
@@ -60,7 +60,7 @@ struct FailingBackend;
 
 #[async_trait]
 impl ObjectBackend for FailingBackend {
-    async fn download_to(
+    async fn download(
         &self,
         key: &str,
         _writer: &mut (dyn AsyncWrite + Send + Unpin),
@@ -72,7 +72,7 @@ impl ObjectBackend for FailingBackend {
         Err(anyhow::anyhow!("listing failed"))
     }
 
-    async fn upload_stream(
+    async fn upload(
         &self,
         key: &str,
         _reader: &mut (dyn AsyncRead + Send + Unpin),
@@ -98,7 +98,7 @@ struct NotFoundBackend;
 
 #[async_trait]
 impl ObjectBackend for NotFoundBackend {
-    async fn download_to(
+    async fn download(
         &self,
         _key: &str,
         _writer: &mut (dyn AsyncWrite + Send + Unpin),
@@ -110,7 +110,7 @@ impl ObjectBackend for NotFoundBackend {
         Ok(DirListing::default())
     }
 
-    async fn upload_stream(
+    async fn upload(
         &self,
         _key: &str,
         _reader: &mut (dyn AsyncRead + Send + Unpin),
