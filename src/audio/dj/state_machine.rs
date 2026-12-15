@@ -107,6 +107,7 @@ pub struct DJState {
     pub announcement_channels: BTreeSet<ChannelId>,
     pub playlist_selector: WeightedSelector,
     pub entry_selectors: BTreeMap<String, WeightedSelector>,
+    pub announcement_selectors: BTreeMap<String, WeightedSelector>,
     pub playing_playlist: Option<PlayingPlaylist>,
     pub config_name: String,
 }
@@ -136,6 +137,7 @@ impl Default for DJState {
             announcement_channels: BTreeSet::new(),
             playlist_selector: WeightedSelector::default(),
             entry_selectors: BTreeMap::new(),
+            announcement_selectors: BTreeMap::new(),
             playing_playlist: None,
             config_name: DEFAULT_DJ_CONFIG.to_string(),
         }
@@ -187,6 +189,21 @@ impl DJState {
             }
         };
         selector.choose(playlist.playback, playlist.order, &playlist.file.entries)
+    }
+
+    fn pick_announcement(
+        &mut self,
+        playlist: &ConfiguredPlaylist,
+        entry: &PlaylistEntry,
+    ) -> Option<String> {
+        if entry.announcement().is_some() {
+            return None;
+        }
+        self.announcement_selectors
+            .entry(playlist.file.name.clone())
+            .or_default()
+            .choose_weighted(&playlist.segment_defaults.announcements)
+            .map(|announcement| announcement.message.clone())
     }
 
     pub fn shift_back(&mut self, by: Duration) {
@@ -509,8 +526,11 @@ impl DJStateMachine {
                 (playlist, entry)
             }
         };
+        let announcement = state.pick_announcement(playlist, entry);
         drop(state);
-        let segment = entry.segment(&playlist.segment_defaults, &bot_state).await;
+        let segment = entry
+            .segment(&playlist.segment_defaults, announcement, &bot_state)
+            .await;
         Ok(SegmentContainer::new(
             segment,
             Some(playlist.file.name.clone()),
@@ -543,6 +563,9 @@ impl DJStateMachine {
         state.config_name = config.name.clone();
         state
             .entry_selectors
+            .retain(|name, _| playlists.iter().any(|playlist| playlist.file.name == *name));
+        state
+            .announcement_selectors
             .retain(|name, _| playlists.iter().any(|playlist| playlist.file.name == *name));
         state.signal_preset.set_pool(&config.signal_presets);
         state.channel_status.set_pool(&config.channel_statuses);

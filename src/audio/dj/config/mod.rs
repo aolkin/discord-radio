@@ -13,7 +13,6 @@ use crate::state::Data;
 use ambassador::Delegate;
 use field_trait::field_trait_impl;
 use rand::RngExt;
-use rand::seq::IndexedRandom;
 use serde::{Deserialize, Serialize};
 use signal_presets::SignalPresets;
 use std::collections::BTreeMap;
@@ -106,7 +105,7 @@ pub struct SegmentDefaults {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub channel_status: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub announcements: Vec<String>,
+    pub announcements: Vec<AnnouncementEntry>,
 }
 
 static BUILT_IN_TTS_DEFAULTS: LazyLock<TtsMessageDefaults> = LazyLock::new(Default::default);
@@ -116,10 +115,6 @@ impl SegmentDefaults {
         self.tts_config.as_ref().unwrap_or(&BUILT_IN_TTS_DEFAULTS)
     }
 
-    pub fn pick_announcement(&self, own: Option<String>) -> Option<String> {
-        own.or_else(|| self.announcements.choose(&mut rand::rng()).cloned())
-    }
-
     pub fn playback_config(&self, entry: EntryPlaybackConfig) -> CommonSegmentPlaybackConfig {
         CommonSegmentPlaybackConfig {
             signal_preset: entry
@@ -127,9 +122,7 @@ impl SegmentDefaults {
                 .or_else(|| self.signal_preset.clone())
                 .map(Into::into),
             channel_status: entry.channel_status.or_else(|| self.channel_status.clone()),
-            announcement: self
-                .pick_announcement(entry.announcement)
-                .map(Announcement::new),
+            announcement: entry.announcement.map(Announcement::new),
         }
     }
 
@@ -186,27 +179,39 @@ pub enum PlaylistEntry {
 }
 
 impl PlaylistEntry {
+    pub fn announcement(&self) -> Option<&str> {
+        let playback = match self {
+            PlaylistEntry::Track(track) => &track.playback,
+            PlaylistEntry::Tts(message) => &message.playback,
+            PlaylistEntry::Noise(noise) => &noise.playback,
+        };
+        playback.announcement.as_deref()
+    }
+
     pub async fn segment(
         &self,
         segment_defaults: &SegmentDefaults,
+        announcement: Option<String>,
         bot_state: &Data,
     ) -> Box<dyn Segment> {
         match self {
-            PlaylistEntry::Track(track) => Box::new(
-                TrackSegment::from_entry(
-                    track.clone(),
-                    segment_defaults,
-                    &bot_state.duration_cache,
+            PlaylistEntry::Track(track) => {
+                let mut track = track.clone();
+                track.playback.announcement = track.playback.announcement.or(announcement);
+                Box::new(
+                    TrackSegment::from_entry(track, segment_defaults, &bot_state.duration_cache)
+                        .await,
                 )
-                .await,
-            ),
-            PlaylistEntry::Tts(message) => Box::new(TtsSegment::from_entry(
-                message.clone(),
-                segment_defaults,
-                bot_state,
-            )),
+            }
+            PlaylistEntry::Tts(message) => {
+                let mut message = message.clone();
+                message.playback.announcement = message.playback.announcement.or(announcement);
+                Box::new(TtsSegment::from_entry(message, segment_defaults, bot_state))
+            }
             PlaylistEntry::Noise(noise) => {
-                Box::new(NoiseSegment::from_entry(noise, segment_defaults))
+                let mut noise = noise.clone();
+                noise.playback.announcement = noise.playback.announcement.or(announcement);
+                Box::new(NoiseSegment::from_entry(&noise, segment_defaults))
             }
         }
     }

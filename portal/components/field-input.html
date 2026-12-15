@@ -77,4 +77,46 @@
             <button type="button" class="btn btn-text btn-sm" @click="{{row}}[field.key].push('')">+ Add</button>
         </div>
     </template>
+    <template x-if="field.type === 'announcements'">
+        <div>
+            <template x-for="(entry, entryIndex) in {{row}}[field.key]" :key="entryIndex">
+                <div class="row-center-8 mt-8">
+                    <input
+                        type="text"
+                        class="form-input"
+                        aria-label="Message"
+                        x-model="entry.message"
+                        :aria-invalid="entry.message === ''"
+                        required
+                    >
+                    <input
+                        type="number"
+                        class="form-input"
+                        aria-label="Weight"
+                        step="1"
+                        min="0"
+                        x-model.number="entry.weight"
+                        :aria-invalid="fieldInvalid(field, [entry])"
+                        required
+                    >
+                    <button
+                        type="button"
+                        class="btn btn-icon"
+                        aria-label="Remove"
+                        title="Remove"
+                        @click="{{row}}[field.key].splice(entryIndex, 1)"
+                    >
+                        ×
+                    </button>
+                </div>
+            </template>
+            <button
+                type="button"
+                class="btn btn-text btn-sm"
+                @click="{{row}}[field.key].push({ message: '', weight: 1 })"
+            >
+                + Add
+            </button>
+        </div>
+    </template>
 </div>

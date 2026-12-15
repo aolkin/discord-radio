@@ -26,6 +26,9 @@ export function fieldFromServer(field, value) {
     if (field.type === 'strings') {
         return [...(value ?? [])];
     }
+    if (field.type === 'announcements') {
+        return (value ?? []).map((entry) => ({ ...entry }));
+    }
     if (value === null || value === undefined) {
         return '';
     }
@@ -33,7 +36,7 @@ export function fieldFromServer(field, value) {
 }
 
 export function fieldToServer(field, value) {
-    if (field.type === 'strings') {
+    if (field.type === 'strings' || field.type === 'announcements') {
         return value;
     }
     if (value === '') {
@@ -45,6 +48,9 @@ export function fieldToServer(field, value) {
 export function fieldInvalid(field, value) {
     if (field.type === 'strings') {
         return value.some((item) => item === '');
+    }
+    if (field.type === 'announcements') {
+        return value.some((entry) => entry.message === '' || !Number.isInteger(entry.weight) || entry.weight < 0);
     }
     if (value === '') {
         return !field.optional;
@@ -66,7 +72,7 @@ export function convertObject(fields, source, convert) {
 }
 
 function blankValue(field) {
-    if (field.type === 'strings') {
+    if (field.type === 'strings' || field.type === 'announcements') {
         return [];
     }
     if (field.optional) {
@@ -84,7 +90,7 @@ const loops = (key, label) => ({ key, label, type: 'number', step: 1, min: 0, de
 const segmentDefaultsFields = [
     presetText('signal_preset', 'Signal Preset', true),
     optionalText('channel_status', 'Channel Status'),
-    { key: 'announcements', label: 'Announcements', type: 'strings' },
+    { key: 'announcements', label: 'Announcements', type: 'announcements' },
 ];
 
 export const defaultTtsEncoding = 'hex';
