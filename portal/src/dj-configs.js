@@ -1,4 +1,4 @@
-import { apiRequest } from './api.js';
+import { apiRequest, bodyOrStatus } from './api.js';
 import {
     blankRow,
     blankSegmentDefaults,
@@ -172,10 +172,13 @@ export function djConfigs() {
             const entries = await Promise.all(
                 this.djConfigs.map(async (name) => {
                     try {
-                        const response = await apiRequest(`/api/dj-configs/${encodeURIComponent(name)}`);
+                        const response = await apiRequest(`/api/dj-configs/${encodeURIComponent(name)}`, {
+                            errorMessage: bodyOrStatus,
+                        });
                         return [name, Object.keys((await response.json()).playlists)];
                     } catch (error) {
                         console.error(`Failed to load DJ config ${name}:`, error);
+                        this.showToast(`Failed to load DJ config ${name}: ${error.message}`, 'error');
                         return [name, []];
                     }
                 }),
@@ -203,10 +206,13 @@ export function djConfigs() {
             await Promise.all(
                 missing.map(async (name) => {
                     try {
-                        const response = await apiRequest(`/api/playlists/${encodeURIComponent(name)}`);
+                        const response = await apiRequest(`/api/playlists/${encodeURIComponent(name)}`, {
+                            errorMessage: bodyOrStatus,
+                        });
                         this.djConfigSavedPlaylists[name] = playlistToForm(name, await response.json());
                     } catch (error) {
                         console.error(`Failed to load playlist ${name}:`, error);
+                        this.showToast(`Failed to load playlist ${name}: ${error.message}`, 'error');
                     }
                 }),
             );
