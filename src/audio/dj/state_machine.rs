@@ -306,7 +306,7 @@ impl DJStateMachine {
                 }
                 _ = self.state_completed() => {
                     let advanced = async {
-                        let next_state = self.next_segment(None, false, bot_state).await?;
+                        let next_state = self.next_segment(None, bot_state).await?;
                         tracing::info!("DJ transitioning to state: {}", next_state.typetag_name());
                         self.enter_state(next_state, &bot_state).await
                     }
@@ -471,7 +471,6 @@ impl DJStateMachine {
     async fn next_segment(
         &mut self,
         playlist_name: Option<&str>,
-        forced: bool,
         bot_state: Data,
     ) -> anyhow::Result<SegmentContainer> {
         let requested = playlist_name
@@ -499,7 +498,7 @@ impl DJStateMachine {
                             &SegmentDefaults::default(),
                         )),
                         None,
-                        forced,
+                        false,
                     ));
                 };
                 let name = playlist.file.name.clone();
@@ -514,7 +513,7 @@ impl DJStateMachine {
         Ok(SegmentContainer::new(
             segment,
             Some(playlist.file.name.clone()),
-            forced,
+            false,
         ))
     }
 
@@ -685,9 +684,10 @@ impl DJStateMachine {
         let result = match command {
             DJCommand::ForceAdvance(playlist_name) => {
                 async {
-                    let next_state = self
-                        .next_segment(playlist_name.as_deref(), true, bot_state)
+                    let mut next_state = self
+                        .next_segment(playlist_name.as_deref(), bot_state)
                         .await?;
+                    next_state.forced = true;
                     tracing::info!("DJ transitioning to state: {}", next_state.typetag_name());
                     self.enter_state(next_state, &bot_state).await
                 }
