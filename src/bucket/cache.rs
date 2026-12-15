@@ -47,8 +47,6 @@ pub struct ObjectInfo {
 /// credentials.
 #[async_trait]
 pub(crate) trait ObjectBackend: Send + Sync {
-    async fn download(&self, key: &str) -> anyhow::Result<Vec<u8>>;
-
     async fn download_to(
         &self,
         key: &str,
@@ -57,8 +55,6 @@ pub(crate) trait ObjectBackend: Send + Sync {
 
     /// Lists the single level directly under `prefix`.
     async fn list_dir(&self, prefix: &str) -> anyhow::Result<DirListing>;
-
-    async fn upload(&self, key: &str, bytes: &[u8], content_type: &str) -> anyhow::Result<()>;
 
     async fn upload_stream(
         &self,
@@ -76,25 +72,16 @@ pub(crate) trait ObjectBackend: Send + Sync {
     async fn presign_get(&self, key: &str, expiry_secs: u32) -> anyhow::Result<String>;
 }
 
+impl dyn ObjectBackend + '_ {
+    pub(crate) async fn download(&self, key: &str) -> anyhow::Result<Vec<u8>> {
+        let mut bytes = Vec::new();
+        self.download_to(key, &mut bytes).await?;
+        Ok(bytes)
+    }
+}
+
 #[async_trait]
 impl ObjectBackend for s3::Bucket {
-    async fn download(&self, key: &str) -> anyhow::Result<Vec<u8>> {
-        let response = self
-            .get_object(key)
-            .await
-            .with_context(|| format!("fetching {key}"))?;
-
-        let status = response.status_code();
-        if status == 404 {
-            return Err(NotFound.into());
-        }
-        if !(200..300).contains(&status) {
-            bail!("unexpected status {status} fetching {key}");
-        }
-
-        Ok(response.bytes().to_vec())
-    }
-
     async fn download_to(
         &self,
         key: &str,
@@ -153,19 +140,6 @@ impl ObjectBackend for s3::Bucket {
         }
 
         Ok(listing)
-    }
-
-    async fn upload(&self, key: &str, bytes: &[u8], content_type: &str) -> anyhow::Result<()> {
-        let response = self
-            .put_object_with_content_type(key, bytes, content_type)
-            .await
-            .with_context(|| format!("uploading {key}"))?;
-
-        let status = response.status_code();
-        if !(200..300).contains(&status) {
-            bail!("unexpected status {status} uploading {key}");
-        }
-        Ok(())
     }
 
     async fn upload_stream(
@@ -393,7 +367,8 @@ impl Bucket {
     /// Writes `bytes` to `key` in object storage, replacing any object already
     /// there, and forgets any cached copy of it.
     pub async fn upload(&self, key: &str, bytes: &[u8], content_type: &str) -> anyhow::Result<()> {
-        self.backend.upload(key, bytes, content_type).await?;
+        self.upload_stream(key, &mut &bytes[..], content_type)
+            .await?;
         // The stale file stays on disk until the next download overwrites it;
         // deleting it here would race a concurrent `fill` that just renamed a
         // fresh copy into place.

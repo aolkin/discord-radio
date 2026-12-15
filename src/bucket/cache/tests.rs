@@ -20,11 +20,6 @@ impl StubBackend {
 
 #[async_trait]
 impl ObjectBackend for StubBackend {
-    async fn download(&self, _key: &str) -> anyhow::Result<Vec<u8>> {
-        self.calls.fetch_add(1, Ordering::SeqCst);
-        Ok(self.payload.clone())
-    }
-
     async fn download_to(
         &self,
         _key: &str,
@@ -37,10 +32,6 @@ impl ObjectBackend for StubBackend {
 
     async fn list_dir(&self, _prefix: &str) -> anyhow::Result<DirListing> {
         Ok(DirListing::default())
-    }
-
-    async fn upload(&self, _key: &str, _bytes: &[u8], _content_type: &str) -> anyhow::Result<()> {
-        Ok(())
     }
 
     async fn upload_stream(
@@ -69,10 +60,6 @@ struct FailingBackend;
 
 #[async_trait]
 impl ObjectBackend for FailingBackend {
-    async fn download(&self, key: &str) -> anyhow::Result<Vec<u8>> {
-        Err(anyhow::anyhow!("no such object: {key}"))
-    }
-
     async fn download_to(
         &self,
         key: &str,
@@ -83,10 +70,6 @@ impl ObjectBackend for FailingBackend {
 
     async fn list_dir(&self, _prefix: &str) -> anyhow::Result<DirListing> {
         Err(anyhow::anyhow!("listing failed"))
-    }
-
-    async fn upload(&self, key: &str, _bytes: &[u8], _content_type: &str) -> anyhow::Result<()> {
-        Err(anyhow::anyhow!("upload failed: {key}"))
     }
 
     async fn upload_stream(
@@ -115,10 +98,6 @@ struct NotFoundBackend;
 
 #[async_trait]
 impl ObjectBackend for NotFoundBackend {
-    async fn download(&self, _key: &str) -> anyhow::Result<Vec<u8>> {
-        Err(NotFound.into())
-    }
-
     async fn download_to(
         &self,
         _key: &str,
@@ -129,10 +108,6 @@ impl ObjectBackend for NotFoundBackend {
 
     async fn list_dir(&self, _prefix: &str) -> anyhow::Result<DirListing> {
         Ok(DirListing::default())
-    }
-
-    async fn upload(&self, _key: &str, _bytes: &[u8], _content_type: &str) -> anyhow::Result<()> {
-        Ok(())
     }
 
     async fn upload_stream(
