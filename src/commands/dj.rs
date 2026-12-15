@@ -644,8 +644,10 @@ pub async fn status(ctx: Context<'_>) -> anyhow::Result<()> {
         None => String::new(),
     };
 
+    let forced_info = if state.segment.forced { "\nForced" } else { "" };
+
     ctx.say(format!(
-        "DJ State: {state_description}{playlist_info}{preset_info}{announcement_info}"
+        "DJ State: {state_description}{playlist_info}{forced_info}{preset_info}{announcement_info}"
     ))
     .await?;
 
