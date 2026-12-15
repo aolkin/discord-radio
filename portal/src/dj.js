@@ -246,6 +246,7 @@ export function dj() {
                 request: () =>
                     apiRequest(`/api/guilds/${this.route.name}/dj/channel-status`, {
                         method: 'POST',
+                        errorMessage: bodyOrStatus,
                         body,
                     }),
                 success: 'Channel status changed successfully!',

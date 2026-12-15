@@ -202,6 +202,7 @@ export function signalPresets() {
                 request: () =>
                     apiRequest(`/api/guilds/${guildId}/dj/signal-preset`, {
                         method: 'POST',
+                        errorMessage: bodyOrStatus,
                         body: { tier: 'override', preset: null },
                     }),
                 success: 'Signal preset reverted.',
@@ -228,6 +229,7 @@ export function signalPresets() {
                 request: () =>
                     apiRequest(`/api/guilds/${this.route.name}/dj/signal-preset`, {
                         method: 'POST',
+                        errorMessage: bodyOrStatus,
                         body,
                     }),
                 success: 'Signal preset changed successfully!',

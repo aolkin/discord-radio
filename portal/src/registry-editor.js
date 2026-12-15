@@ -176,7 +176,7 @@ export function registryEditor({
         methods: {
             async [loadList]() {
                 try {
-                    const response = await apiRequest(path);
+                    const response = await apiRequest(path, { errorMessage: bodyOrStatus });
                     const data = await response.json();
                     if (defaults) {
                         this[defaults] = data.filter((item) => item.default).map((item) => item.name);
