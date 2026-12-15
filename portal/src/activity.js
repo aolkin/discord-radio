@@ -1,4 +1,4 @@
-import { apiRequest } from './api.js';
+import { apiRequest, bodyOrStatus } from './api.js';
 
 export const modals = {
     activity: {
@@ -34,6 +34,7 @@ export function activity() {
                 request: () =>
                     apiRequest(endpoint, {
                         method: 'POST',
+                        errorMessage: bodyOrStatus,
                         body: {
                             activity_type: activityType,
                             status,
