@@ -102,16 +102,8 @@ export function logs() {
             if (details.forced) {
                 parts.push('Forced');
             }
-            const preset = details.signal_preset;
-            if (preset) {
-                const fades = [];
-                if (preset.fade_in_duration_secs !== null) {
-                    fades.push(`in ${preset.fade_in_duration_secs}s`);
-                }
-                if (preset.fade_out_duration_secs !== null) {
-                    fades.push(`out ${preset.fade_out_duration_secs}s`);
-                }
-                parts.push(`Preset: ${preset.name}${fades.length ? ` (fade ${fades.join(', ')})` : ''}`);
+            if (details.signal_preset) {
+                parts.push(`Preset: ${details.signal_preset}`);
             }
             if (details.channel_status) {
                 parts.push(`Status: ${details.channel_status}`);

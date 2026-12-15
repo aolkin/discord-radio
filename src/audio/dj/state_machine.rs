@@ -744,13 +744,7 @@ impl DJStateMachine {
                 state
                     .segment
                     .signal_preset()
-                    .map(|preset| {
-                        serde_json::json!({
-                            "name": preset.name,
-                            "fade_in_duration_secs": preset.fade_in_duration.map(|d| d.as_secs_f32()),
-                            "fade_out_duration_secs": preset.fade_out_duration.map(|d| d.as_secs_f32()),
-                        })
-                    })
+                    .map(|preset| preset.name)
                     .into(),
             );
             details.insert(
