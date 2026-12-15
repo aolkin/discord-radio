@@ -107,6 +107,7 @@ pub struct DJState {
     pub announcement_channels: BTreeSet<ChannelId>,
     pub playlist_selector: WeightedSelector,
     pub entry_selectors: BTreeMap<String, WeightedSelector>,
+    #[serde(default)]
     pub announcement_selectors: BTreeMap<String, WeightedSelector>,
     pub playing_playlist: Option<PlayingPlaylist>,
     pub config_name: String,
