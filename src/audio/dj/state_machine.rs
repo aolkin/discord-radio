@@ -305,7 +305,13 @@ impl DJStateMachine {
                     }
                 }
                 _ = self.state_completed() => {
-                    if let Err(e) = self.force_advance(&bot_state, None, false).await {
+                    let advanced = async {
+                        let next_state = self.next_segment(None, false, bot_state).await?;
+                        tracing::info!("DJ transitioning to state: {}", next_state.typetag_name());
+                        self.enter_state(next_state, &bot_state).await
+                    }
+                    .await;
+                    if let Err(e) = advanced {
                         tracing::error!("Failed to advance to next state: {e:#}");
                         tokio::time::sleep(ADVANCE_RETRY_DELAY).await;
                     }
@@ -458,17 +464,6 @@ impl DJStateMachine {
                 serde_json::json!({}),
             )
             .await;
-    }
-
-    pub async fn force_advance(
-        &mut self,
-        bot_state: &Data,
-        playlist_name: Option<&str>,
-        forced: bool,
-    ) -> anyhow::Result<()> {
-        let next_state = self.next_segment(playlist_name, forced, bot_state).await?;
-        tracing::info!("DJ transitioning to state: {}", next_state.typetag_name());
-        self.enter_state(next_state, bot_state).await
     }
 
     /// Picks a segment from the playlist named `playlist_name`, or else from a playlist
@@ -689,8 +684,14 @@ impl DJStateMachine {
         let cmd_name: &'static str = (&command).into();
         let result = match command {
             DJCommand::ForceAdvance(playlist_name) => {
-                self.force_advance(&bot_state, playlist_name.as_deref(), true)
-                    .await
+                async {
+                    let next_state = self
+                        .next_segment(playlist_name.as_deref(), true, bot_state)
+                        .await?;
+                    tracing::info!("DJ transitioning to state: {}", next_state.typetag_name());
+                    self.enter_state(next_state, &bot_state).await
+                }
+                .await
             }
             DJCommand::ForceTtsMessage(request) => {
                 self.force_tts_message(&bot_state, request).await
