@@ -6,7 +6,7 @@ export const logTypes = [
 ];
 
 const memberEmoji = { joined: '➕', left: '➖', moved: '↔️' };
-const djEmoji = { track: '🎵', tts_message: '📡', noise: '🔊', stopped: '⏹️', interrupted: '⏭️' };
+const djEmoji = { track: '🎵', tts_message: '📡', noise: '🔊', stopped: '⏹️' };
 
 export function logs() {
     return {
@@ -86,9 +86,6 @@ export function logs() {
         djLogDetail(content) {
             const details = content.details;
             const parts = [];
-            if (details.segment_type) {
-                parts.push(`Segment: ${details.segment_type}`);
-            }
             if (details.filename) {
                 parts.push(`Track: ${details.filename} (${details.duration_secs}s)`);
             } else if (details.message) {

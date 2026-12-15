@@ -308,7 +308,7 @@ impl DJStateMachine {
                     let advanced = async {
                         let next_state = self.next_segment(None, bot_state).await?;
                         tracing::info!("DJ transitioning to state: {}", next_state.typetag_name());
-                        self.enter_state(next_state, &bot_state, false).await
+                        self.enter_state(next_state, &bot_state).await
                     }
                     .await;
                     if let Err(e) = advanced {
@@ -581,7 +581,7 @@ impl DJStateMachine {
             bot_state,
         )
         .into_requested();
-        self.enter_state(next_state, bot_state, true).await
+        self.enter_state(next_state, bot_state).await
     }
 
     pub async fn force_track(&self, bot_state: &Data, request: TrackRequest) -> anyhow::Result<()> {
@@ -606,7 +606,7 @@ impl DJStateMachine {
             CommonSegmentPlaybackConfig::default(),
         )
         .into_requested();
-        self.enter_state(next_state, bot_state, true).await
+        self.enter_state(next_state, bot_state).await
     }
 
     pub async fn force_idle(&self, bot_state: &Data, request: IdleRequest) -> anyhow::Result<()> {
@@ -631,19 +631,11 @@ impl DJStateMachine {
             (None, Some(duration)) => NoiseSegment::quiet(duration),
             (None, None) => NoiseSegment::idle(),
         };
-        self.enter_state(next_state.into_requested(), bot_state, true)
+        self.enter_state(next_state.into_requested(), bot_state)
             .await
     }
 
-    async fn enter_state(
-        &self,
-        segment: SegmentContainer,
-        bot_state: &Data,
-        interrupting: bool,
-    ) -> anyhow::Result<()> {
-        if interrupting {
-            self.log_segment(bot_state, "interrupted").await;
-        }
+    async fn enter_state(&self, segment: SegmentContainer, bot_state: &Data) -> anyhow::Result<()> {
         // Record the previous state before transitioning
         let from_state = self
             .current_state()
@@ -665,13 +657,7 @@ impl DJStateMachine {
             metrics.record_dj_state_transition(self.guild_id.get(), &from_state, &to_state);
         }
 
-        let event_type = self
-            .current_state()
-            .await
-            .segment
-            .typetag_name()
-            .to_string();
-        self.log_segment(bot_state, &event_type).await;
+        self.log_state_transition(bot_state).await;
 
         Ok(())
     }
@@ -701,7 +687,7 @@ impl DJStateMachine {
                         .next_segment(playlist_name.as_deref(), bot_state)
                         .await?;
                     tracing::info!("DJ transitioning to state: {}", next_state.typetag_name());
-                    self.enter_state(next_state, &bot_state, true).await
+                    self.enter_state(next_state, &bot_state).await
                 }
                 .await
             }
@@ -760,16 +746,11 @@ impl DJStateMachine {
         false
     }
 
-    async fn log_segment(&self, bot_state: &Data, event_type: &str) {
+    async fn log_state_transition(&self, bot_state: &Data) {
         let state = self.state.read().await;
+        let event_type = state.segment.typetag_name().to_string();
         let mut details = state.segment.loggable_properties();
         if let Some(details) = details.as_object_mut() {
-            if event_type == "interrupted" {
-                details.insert(
-                    "segment_type".to_string(),
-                    state.segment.typetag_name().into(),
-                );
-            }
             details.insert("requested".to_string(), state.segment.requested.into());
             details.insert(
                 "signal_preset".to_string(),
@@ -806,7 +787,7 @@ impl DJStateMachine {
         drop(state);
 
         bot_state
-            .log_dj_activity(self.guild_id.get(), event_type.to_string(), details)
+            .log_dj_activity(self.guild_id.get(), event_type, details)
             .await
     }
 }
