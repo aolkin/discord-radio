@@ -380,6 +380,15 @@ impl Bucket {
         Ok(())
     }
 
+    pub async fn upload_bytes(
+        &self,
+        key: &str,
+        bytes: &[u8],
+        content_type: &str,
+    ) -> anyhow::Result<()> {
+        self.upload(key, &mut &bytes[..], content_type).await
+    }
+
     pub async fn delete(&self, key: &str) -> anyhow::Result<()> {
         let _guard = self.locks.lock(key).await;
         self.backend.delete(key).await?;

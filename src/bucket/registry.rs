@@ -145,7 +145,7 @@ impl<T: RegistryEntry> JsonRegistry<T> {
         let bytes = serde_json::to_vec_pretty(&entry).expect("a registry entry always serializes");
         self.file_resolver
             .bucket()?
-            .upload(&key, &mut &bytes[..], "application/json")
+            .upload_bytes(&key, &bytes, "application/json")
             .await?;
 
         self.publish(name, Arc::new(entry));
