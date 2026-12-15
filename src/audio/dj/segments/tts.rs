@@ -272,6 +272,7 @@ impl Segment for TtsSegment {
         serde_json::json!({
             "message": self.message,
             "target_loops": self.target_loops,
+            "encoding": self.encoding,
         })
     }
 
