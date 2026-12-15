@@ -34,7 +34,7 @@ pub struct SegmentContainer {
     #[serde(serialize_with = "ser_instant", deserialize_with = "deser_instant")]
     pub started_at: Instant,
     pub playlist: Option<String>,
-    #[serde(skip)]
+    #[serde(default)]
     pub forced: bool,
 }
 
