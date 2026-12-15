@@ -39,14 +39,13 @@ pub struct SegmentContainer {
 }
 
 impl SegmentContainer {
-    pub fn with_playlist(mut self, playlist: Option<String>) -> Self {
-        self.playlist = playlist;
-        self
-    }
-
-    pub fn into_forced(mut self) -> Self {
-        self.forced = true;
-        self
+    fn new(segment: Box<dyn Segment>, playlist: Option<String>, forced: bool) -> Self {
+        SegmentContainer {
+            segment,
+            started_at: Instant::now(),
+            playlist,
+            forced,
+        }
     }
 
     pub fn elapsed(&self) -> Duration {
@@ -77,12 +76,17 @@ impl<S: Segment + 'static> From<S> for SegmentContainer {
 
 impl From<Box<dyn Segment>> for SegmentContainer {
     fn from(segment: Box<dyn Segment>) -> Self {
-        SegmentContainer {
-            segment,
-            started_at: Instant::now(),
-            playlist: None,
-            forced: false,
-        }
+        SegmentContainer::new(segment, None, false)
+    }
+}
+
+pub trait IntoForced {
+    fn into_forced(self) -> SegmentContainer;
+}
+
+impl<S: Segment + 'static> IntoForced for S {
+    fn into_forced(self) -> SegmentContainer {
+        SegmentContainer::new(Box::new(self), None, true)
     }
 }
 
@@ -462,12 +466,7 @@ impl DJStateMachine {
         playlist_name: Option<&str>,
         forced: bool,
     ) -> anyhow::Result<()> {
-        let next_state = self.next_segment(playlist_name, bot_state).await?;
-        let next_state = if forced {
-            next_state.into_forced()
-        } else {
-            next_state
-        };
+        let next_state = self.next_segment(playlist_name, forced, bot_state).await?;
         tracing::info!("DJ transitioning to state: {}", next_state.typetag_name());
         self.enter_state(next_state, bot_state).await
     }
@@ -477,6 +476,7 @@ impl DJStateMachine {
     async fn next_segment(
         &mut self,
         playlist_name: Option<&str>,
+        forced: bool,
         bot_state: Data,
     ) -> anyhow::Result<SegmentContainer> {
         let requested = playlist_name
@@ -498,11 +498,14 @@ impl DJStateMachine {
                 state.playing_playlist = None;
                 let Some(playlist) = state.playlist_selector.choose_weighted(&loaded.playlists)
                 else {
-                    return Ok(NoiseSegment::from_entry(
-                        &DEFAULT_NOISE_PERIOD,
-                        &SegmentDefaults::default(),
-                    )
-                    .into());
+                    return Ok(SegmentContainer::new(
+                        Box::new(NoiseSegment::from_entry(
+                            &DEFAULT_NOISE_PERIOD,
+                            &SegmentDefaults::default(),
+                        )),
+                        None,
+                        forced,
+                    ));
                 };
                 let name = playlist.file.name.clone();
                 let entry = state
@@ -513,7 +516,11 @@ impl DJStateMachine {
         };
         drop(state);
         let segment = entry.segment(&playlist.segment_defaults, &bot_state).await;
-        Ok(SegmentContainer::from(segment).with_playlist(Some(playlist.file.name.clone())))
+        Ok(SegmentContainer::new(
+            segment,
+            Some(playlist.file.name.clone()),
+            forced,
+        ))
     }
 
     fn playlist_named(&self, name: &str) -> anyhow::Result<ConfiguredPlaylist> {
@@ -566,21 +573,23 @@ impl DJStateMachine {
         let loops = request
             .loops
             .unwrap_or_else(|| defaults.pick_loops(None, None)) as usize;
-        let next_state: SegmentContainer = TtsSegment::new(
-            request.message,
-            request.volume.unwrap_or(1.0),
-            loops,
-            EntryPlaybackConfig::default(),
-            TtsOverrides {
-                encoding: request.encoding,
-                channel_status_hint: None,
-            },
-            &segment_defaults,
-            bot_state,
-        )
-        .into();
-        let next_state = next_state.with_playlist(request.playlist);
-        self.enter_state(next_state.into_forced(), bot_state).await
+        let next_state = SegmentContainer::new(
+            Box::new(TtsSegment::new(
+                request.message,
+                request.volume.unwrap_or(1.0),
+                loops,
+                EntryPlaybackConfig::default(),
+                TtsOverrides {
+                    encoding: request.encoding,
+                    channel_status_hint: None,
+                },
+                &segment_defaults,
+                bot_state,
+            )),
+            request.playlist,
+            true,
+        );
+        self.enter_state(next_state, bot_state).await
     }
 
     pub async fn force_track(&self, bot_state: &Data, request: TrackRequest) -> anyhow::Result<()> {
@@ -597,15 +606,15 @@ impl DJStateMachine {
                 .await
                 .unwrap_or(Duration::from_secs(60)),
         };
-        let next_state: SegmentContainer = TrackSegment::new(
+        let next_state = TrackSegment::new(
             request.filename,
             request.volume.unwrap_or(1.0),
             start_position,
             duration,
             CommonSegmentPlaybackConfig::default(),
         )
-        .into();
-        self.enter_state(next_state.into_forced(), bot_state).await
+        .into_forced();
+        self.enter_state(next_state, bot_state).await
     }
 
     pub async fn force_idle(&self, bot_state: &Data, request: IdleRequest) -> anyhow::Result<()> {
@@ -630,8 +639,7 @@ impl DJStateMachine {
             (None, Some(duration)) => NoiseSegment::quiet(duration),
             (None, None) => NoiseSegment::idle(),
         };
-        self.enter_state(SegmentContainer::from(next_state).into_forced(), bot_state)
-            .await
+        self.enter_state(next_state.into_forced(), bot_state).await
     }
 
     async fn enter_state(&self, segment: SegmentContainer, bot_state: &Data) -> anyhow::Result<()> {
