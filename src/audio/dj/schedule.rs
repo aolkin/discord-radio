@@ -119,20 +119,23 @@ impl TriggerQueue {
         }
         due
     }
+}
 
+impl Schedule {
     pub fn upcoming(&self, after: DateTime<Utc>, count: usize) -> Vec<ScheduledEvent<'_>> {
         let mut events: Vec<_> = self
             .triggers
             .iter()
             .flat_map(|trigger| {
                 let timezone = trigger.rrule.get_dt_start().timezone();
-                trigger
-                    .occurrences(after, None, count as u16)
-                    .into_iter()
-                    .map(move |time| ScheduledEvent {
-                        time: time.with_timezone(&timezone),
-                        trigger,
-                    })
+                std::iter::successors(trigger.next_from(after), |time| {
+                    trigger.next_from(*time + TimeDelta::nanoseconds(1))
+                })
+                .take(count)
+                .map(move |time| ScheduledEvent {
+                    time: time.with_timezone(&timezone),
+                    trigger,
+                })
             })
             .collect();
         events.sort_by_key(|event| event.time);
