@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 /// Evicting an entry costs a redundant download, since this cache is the only
 /// record of what is on disk.
@@ -48,10 +49,36 @@ pub struct ObjectInfo {
 pub(crate) trait ObjectBackend: Send + Sync {
     async fn download(&self, key: &str) -> anyhow::Result<Vec<u8>>;
 
+    async fn download_to(
+        &self,
+        key: &str,
+        writer: &mut (dyn AsyncWrite + Send + Unpin),
+    ) -> anyhow::Result<()> {
+        let bytes = self.download(key).await?;
+        writer
+            .write_all(&bytes)
+            .await
+            .with_context(|| format!("writing {key}"))
+    }
+
     /// Lists the single level directly under `prefix`.
     async fn list_dir(&self, prefix: &str) -> anyhow::Result<DirListing>;
 
     async fn upload(&self, key: &str, bytes: &[u8], content_type: &str) -> anyhow::Result<()>;
+
+    async fn upload_stream(
+        &self,
+        key: &str,
+        reader: &mut (dyn AsyncRead + Send + Unpin),
+        content_type: &str,
+    ) -> anyhow::Result<()> {
+        let mut bytes = Vec::new();
+        reader
+            .read_to_end(&mut bytes)
+            .await
+            .with_context(|| format!("reading {key}"))?;
+        self.upload(key, &bytes, content_type).await
+    }
 
     async fn delete(&self, key: &str) -> anyhow::Result<()>;
 
@@ -79,6 +106,24 @@ impl ObjectBackend for s3::Bucket {
         }
 
         Ok(response.bytes().to_vec())
+    }
+
+    async fn download_to(
+        &self,
+        key: &str,
+        writer: &mut (dyn AsyncWrite + Send + Unpin),
+    ) -> anyhow::Result<()> {
+        let status = self
+            .get_object_to_writer(key, writer)
+            .await
+            .with_context(|| format!("fetching {key}"))?;
+        if status == 404 {
+            return Err(NotFound.into());
+        }
+        if !(200..300).contains(&status) {
+            bail!("unexpected status {status} fetching {key}");
+        }
+        Ok(())
     }
 
     async fn list_dir(&self, prefix: &str) -> anyhow::Result<DirListing> {
@@ -126,6 +171,24 @@ impl ObjectBackend for s3::Bucket {
     async fn upload(&self, key: &str, bytes: &[u8], content_type: &str) -> anyhow::Result<()> {
         let response = self
             .put_object_with_content_type(key, bytes, content_type)
+            .await
+            .with_context(|| format!("uploading {key}"))?;
+
+        let status = response.status_code();
+        if !(200..300).contains(&status) {
+            bail!("unexpected status {status} uploading {key}");
+        }
+        Ok(())
+    }
+
+    async fn upload_stream(
+        &self,
+        key: &str,
+        mut reader: &mut (dyn AsyncRead + Send + Unpin),
+        content_type: &str,
+    ) -> anyhow::Result<()> {
+        let response = self
+            .put_object_stream_with_content_type(&mut reader, key, content_type)
             .await
             .with_context(|| format!("uploading {key}"))?;
 
@@ -303,8 +366,6 @@ impl Bucket {
     /// Downloads `key` and writes it to `dest`, replacing anything already
     /// there.
     async fn fill(&self, key: &str, dest: &Path) -> anyhow::Result<()> {
-        let bytes = self.backend.download(key).await?;
-
         if let Some(parent) = dest.parent() {
             tokio::fs::create_dir_all(parent)
                 .await
@@ -317,13 +378,24 @@ impl Bucket {
         // that construction would adopt as a completed download.
         let temp_dest = temp_path(dest);
 
-        if let Err(e) = tokio::fs::write(&temp_dest, bytes).await {
+        let written = async {
+            let mut file = tokio::fs::File::create(&temp_dest)
+                .await
+                .with_context(|| format!("creating {temp_dest:?}"))?;
+            self.backend.download_to(key, &mut file).await?;
+            file.flush()
+                .await
+                .with_context(|| format!("writing {temp_dest:?}"))
+        }
+        .await;
+
+        if let Err(e) = written {
             if let Err(cleanup_err) = tokio::fs::remove_file(&temp_dest).await
                 && cleanup_err.kind() != std::io::ErrorKind::NotFound
             {
                 tracing::warn!("Failed to clean up temp file {temp_dest:?}: {cleanup_err:#}");
             }
-            return Err(e).with_context(|| format!("writing {temp_dest:?}"));
+            return Err(e);
         }
 
         tokio::fs::rename(&temp_dest, dest)
@@ -338,6 +410,21 @@ impl Bucket {
         // The stale file stays on disk until the next download overwrites it;
         // deleting it here would race a concurrent `fill` that just renamed a
         // fresh copy into place.
+        self.present.invalidate(key).await;
+        Ok(())
+    }
+
+    /// Streams `reader` to `key` in object storage, replacing any object
+    /// already there, and forgets any cached copy of it.
+    pub async fn upload_stream(
+        &self,
+        key: &str,
+        reader: &mut (dyn AsyncRead + Send + Unpin),
+        content_type: &str,
+    ) -> anyhow::Result<()> {
+        self.backend
+            .upload_stream(key, reader, content_type)
+            .await?;
         self.present.invalidate(key).await;
         Ok(())
     }

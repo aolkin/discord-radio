@@ -12,6 +12,7 @@ use axum::extract::multipart::MultipartError;
 use axum::extract::{Multipart, Query, State};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
+use tokio::io::AsyncWriteExt;
 
 const TRACKS_ROOT: &str = "tracks/";
 const IMAGE_ROOT: &str = "images/";
@@ -98,75 +99,95 @@ pub async fn upload_file(
     let root = upload_root(&params.prefix).ok_or_else(|| invalid_prefix(&params.prefix))?;
 
     let multipart_error = |e: MultipartError| ApiError::new(e.status(), e);
-    let (filename, bytes) = loop {
+    let mut field = loop {
         let field = multipart
             .next_field()
             .await
             .map_err(multipart_error)?
             .ok_or_else(|| ApiError::bad_request("Missing \"file\" field"))?;
         if field.name() == Some("file") {
-            let filename = field.file_name().map(str::to_string);
-            let bytes = field.bytes().await.map_err(multipart_error)?;
-            break (filename, bytes);
+            break field;
         }
     };
 
-    let filename = filename
+    let filename = field
+        .file_name()
+        .map(str::to_string)
         .filter(|name| !name.is_empty() && !name.contains(['/', '\\']) && name != "..")
         .ok_or_else(|| ApiError::bad_request("The file needs a plain filename"))?;
     let extension = filename
         .rsplit_once('.')
         .map(|(_, ext)| ext.to_ascii_lowercase())
         .unwrap_or_default();
-    let (filename, bytes, content_type) = if root != IMAGE_ROOT {
-        let (extension, content_type) = match extension.as_str() {
-            "mp3" => ("mp3", "audio/mpeg"),
-            "ogg" => ("ogg", "audio/ogg"),
-            "wav" => ("wav", "audio/wav"),
-            _ => {
-                return Err(ApiError::bad_request(
-                    "Only .mp3, .ogg and .wav files are accepted",
-                ));
-            }
-        };
-        let check_bytes = bytes.to_vec();
-        let converted = tokio::task::spawn_blocking(move || {
-            convert_upload(check_bytes, extension, SAMPLE_RATE)
-        })
+    let is_image = root == IMAGE_ROOT;
+    let (extension, content_type) = match (is_image, extension.as_str()) {
+        (false, "mp3") => ("mp3", "audio/mpeg"),
+        (false, "ogg") => ("ogg", "audio/ogg"),
+        (false, "wav") => ("wav", "audio/wav"),
+        (false, _) => {
+            return Err(ApiError::bad_request(
+                "Only .mp3, .ogg and .wav files are accepted",
+            ));
+        }
+        (true, "png") => ("png", "image/png"),
+        (true, "jpg" | "jpeg") => ("jpg", "image/jpeg"),
+        (true, "gif") => ("gif", "image/gif"),
+        (true, _) => {
+            return Err(ApiError::bad_request(
+                "Only .png, .jpg and .gif files are accepted",
+            ));
+        }
+    };
+
+    let spool = tempfile::NamedTempFile::new().context("Creating the upload spool file")?;
+    let mut spool_writer =
+        tokio::fs::File::from_std(spool.reopen().context("Opening the upload spool file")?);
+    while let Some(chunk) = field.chunk().await.map_err(multipart_error)? {
+        spool_writer
+            .write_all(&chunk)
+            .await
+            .context("Writing the upload spool file")?;
+    }
+    spool_writer
+        .flush()
         .await
-        .context("Sample rate conversion failed to run")?
-        .status(StatusCode::UNPROCESSABLE_ENTITY)?;
+        .context("Writing the upload spool file")?;
+    drop(spool_writer);
+
+    let (filename, converted, content_type) = if is_image {
+        (filename, None, content_type)
+    } else {
+        let source = spool.reopen().context("Opening the upload spool file")?;
+        let converted =
+            tokio::task::spawn_blocking(move || convert_upload(source, extension, SAMPLE_RATE))
+                .await
+                .context("Sample rate conversion failed to run")?
+                .status(StatusCode::UNPROCESSABLE_ENTITY)?;
         match converted {
             Some(ogg) => {
                 let stem = filename
                     .rsplit_once('.')
                     .map_or(&*filename, |(stem, _)| stem);
-                (format!("{stem}.ogg"), ogg.into(), "audio/ogg")
+                (format!("{stem}.ogg"), Some(ogg), "audio/ogg")
             }
-            None => (filename, bytes, content_type),
+            None => (filename, None, content_type),
         }
-    } else {
-        let content_type = match extension.as_str() {
-            "png" => "image/png",
-            "jpg" | "jpeg" => "image/jpeg",
-            "gif" => "image/gif",
-            _ => {
-                return Err(ApiError::bad_request(
-                    "Only .png, .jpg and .gif files are accepted",
-                ));
-            }
-        };
-        (filename, bytes, content_type)
     };
 
     let key = format!("{}{filename}", params.prefix);
-    bot_state
+    let bucket = bot_state
         .file_resolver
         .bucket()
-        .map_err(ApiError::object_store)?
-        .upload(&key, &bytes, content_type)
-        .await
         .map_err(ApiError::object_store)?;
+    match converted {
+        Some(ogg) => bucket.upload(&key, &ogg, content_type).await,
+        None => {
+            let mut source =
+                tokio::fs::File::from_std(spool.reopen().context("Opening the upload spool file")?);
+            bucket.upload_stream(&key, &mut source, content_type).await
+        }
+    }
+    .map_err(ApiError::object_store)?;
     Ok(AxumJson(FileKeyResponse { key }))
 }
 

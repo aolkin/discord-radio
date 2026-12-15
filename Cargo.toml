@@ -11,7 +11,7 @@ rust-version = "1.100"
 serenity = { version = "0.12", default-features = false, features = ["client", "gateway", "rustls_backend", "model", "cache"] }
 poise = "0.7"
 songbird = { version = "0.6", features = ["builtin-queue"] }
-tokio = { version = "1.0", features = ["macros", "rt-multi-thread", "signal", "fs", "sync", "time"] }
+tokio = { version = "1.0", features = ["io-util", "macros", "rt-multi-thread", "signal", "fs", "sync", "time"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
 anyhow = "1"
 tracing = "0.1"
@@ -63,8 +63,6 @@ garde = { version = "0.23", features = ["derive"] }
 axum-valid = { version = "0.25.0", default-features = false, features = ["garde", "json"] }
 opentelemetry-prometheus = "0.33.1"
 prometheus = "0.14.0"
-
-[dev-dependencies]
 tempfile = "3.0"
 
 [target.'cfg(target_os = "linux")'.dependencies]

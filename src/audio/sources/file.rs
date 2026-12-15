@@ -225,12 +225,12 @@ mod tests {
     fn decodes_seeks_and_resets_wav() {
         let frames = 4800;
         assert!(
-            convert_upload(wav_bytes(frames), "wav", RATE)
+            convert_upload(std::io::Cursor::new(wav_bytes(frames)), "wav", RATE)
                 .unwrap()
                 .is_none()
         );
         assert!(
-            convert_upload(wav_bytes(frames), "wav", 44100)
+            convert_upload(std::io::Cursor::new(wav_bytes(frames)), "wav", 44100)
                 .unwrap()
                 .is_some()
         );
