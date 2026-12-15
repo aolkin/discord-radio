@@ -292,7 +292,7 @@ impl DJStateMachine {
                     }
                 }
                 _ = self.state_completed() => {
-                    if let Err(e) = self.force_advance(&bot_state, None).await {
+                    if let Err(e) = self.force_advance(&bot_state, None, false).await {
                         tracing::error!("Failed to advance to next state: {e:#}");
                         tokio::time::sleep(ADVANCE_RETRY_DELAY).await;
                     }
@@ -451,10 +451,11 @@ impl DJStateMachine {
         &mut self,
         bot_state: &Data,
         playlist_name: Option<&str>,
+        forced: bool,
     ) -> anyhow::Result<()> {
         let next_state = self.next_segment(playlist_name, bot_state).await?;
         tracing::info!("DJ transitioning to state: {}", next_state.typetag_name());
-        self.enter_state(next_state, bot_state).await
+        self.enter_state(next_state, bot_state, forced).await
     }
 
     /// Picks a segment from the playlist named `playlist_name`, or else from a playlist
@@ -569,7 +570,7 @@ impl DJStateMachine {
             )),
             request.playlist,
         );
-        self.enter_state(next_state, bot_state).await
+        self.enter_state(next_state, bot_state, true).await
     }
 
     pub async fn force_track(&self, bot_state: &Data, request: TrackRequest) -> anyhow::Result<()> {
@@ -594,7 +595,7 @@ impl DJStateMachine {
             CommonSegmentPlaybackConfig::default(),
         )
         .into();
-        self.enter_state(next_state, bot_state).await
+        self.enter_state(next_state, bot_state, true).await
     }
 
     pub async fn force_idle(&self, bot_state: &Data, request: IdleRequest) -> anyhow::Result<()> {
@@ -619,10 +620,15 @@ impl DJStateMachine {
             (None, Some(duration)) => NoiseSegment::quiet(duration),
             (None, None) => NoiseSegment::idle(),
         };
-        self.enter_state(next_state.into(), bot_state).await
+        self.enter_state(next_state.into(), bot_state, true).await
     }
 
-    async fn enter_state(&self, segment: SegmentContainer, bot_state: &Data) -> anyhow::Result<()> {
+    async fn enter_state(
+        &self,
+        segment: SegmentContainer,
+        bot_state: &Data,
+        forced: bool,
+    ) -> anyhow::Result<()> {
         // Record the previous state before transitioning
         let from_state = self
             .current_state()
@@ -644,7 +650,7 @@ impl DJStateMachine {
             metrics.record_dj_state_transition(self.guild_id.get(), &from_state, &to_state);
         }
 
-        self.log_state_transition(bot_state).await;
+        self.log_state_transition(bot_state, forced).await;
 
         Ok(())
     }
@@ -669,7 +675,7 @@ impl DJStateMachine {
         let cmd_name: &'static str = (&command).into();
         let result = match command {
             DJCommand::ForceAdvance(playlist_name) => {
-                self.force_advance(&bot_state, playlist_name.as_deref())
+                self.force_advance(&bot_state, playlist_name.as_deref(), true)
                     .await
             }
             DJCommand::ForceTtsMessage(request) => {
@@ -727,10 +733,39 @@ impl DJStateMachine {
         false
     }
 
-    async fn log_state_transition(&self, bot_state: &Data) {
+    async fn log_state_transition(&self, bot_state: &Data, forced: bool) {
         let state = self.state.read().await;
         let event_type = state.segment.typetag_name().to_string();
         let mut details = state.segment.loggable_properties();
+        if let Some(details) = details.as_object_mut() {
+            details.insert("forced".to_string(), forced.into());
+            details.insert(
+                "signal_preset".to_string(),
+                state
+                    .segment
+                    .signal_preset()
+                    .map(|preset| {
+                        serde_json::json!({
+                            "name": preset.name,
+                            "fade_in_duration_secs": preset.fade_in_duration.map(|d| d.as_secs_f32()),
+                            "fade_out_duration_secs": preset.fade_out_duration.map(|d| d.as_secs_f32()),
+                        })
+                    })
+                    .into(),
+            );
+            details.insert(
+                "channel_status".to_string(),
+                state.segment.channel_status().into(),
+            );
+            details.insert(
+                "announcement".to_string(),
+                state
+                    .segment
+                    .announcement()
+                    .map(|announcement| announcement.message)
+                    .into(),
+            );
+        }
         if let Some(playlist) = state.segment.playlist.as_deref()
             && let Some(details) = details.as_object_mut()
         {

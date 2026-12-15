@@ -1,7 +1,4 @@
-use super::{
-    CommonSegmentPlaybackConfig, Segment, SegmentCtx, SegmentPlaybackConfig, StateDisplay,
-    TrackSlot,
-};
+use super::{CommonSegmentPlaybackConfig, Segment, SegmentCtx, StateDisplay, TrackSlot};
 use crate::audio::dj::config::{EntryPlaybackConfig, SegmentDefaults};
 use crate::audio::dj::segments::signals::{ChangedSignal, Completed, CompletedSignal};
 use crate::audio::dj::tts::{EncodedMessage, EncodedStep, HEX};
@@ -275,7 +272,6 @@ impl Segment for TtsSegment {
         serde_json::json!({
             "message": self.message,
             "target_loops": self.target_loops,
-            "signal_preset": self.signal_preset().map(|preset| preset.name),
         })
     }
 

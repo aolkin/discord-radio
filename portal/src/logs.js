@@ -85,20 +85,41 @@ export function logs() {
 
         djLogDetail(content) {
             const details = content.details;
-            const preset = details.signal_preset ? ` | Preset: ${details.signal_preset}` : '';
+            const parts = [];
             if (details.filename) {
-                return `Track: ${details.filename} (${details.duration_secs}s)${preset}`;
+                parts.push(`Track: ${details.filename} (${details.duration_secs}s)`);
+            } else if (details.message) {
+                parts.push(`Message: "${details.message}" (${details.target_loops} loops)`);
+            } else if (details.duration_secs) {
+                parts.push(`Duration: ${details.duration_secs}s`);
             }
-            if (details.message) {
-                return `Message: "${details.message}" (${details.target_loops} loops)${preset}`;
+            if (details.playlist) {
+                const progress = details.playlist_total
+                    ? ` (${details.playlist_played}/${details.playlist_total})`
+                    : '';
+                parts.push(`Playlist: ${details.playlist}${progress}`);
             }
-            if (details.signal_preset) {
-                return `Preset: ${details.signal_preset} (${details.duration_secs}s)`;
+            if (details.forced) {
+                parts.push('Forced');
             }
-            if (details.duration_secs) {
-                return `Duration: ${details.duration_secs}s`;
+            const preset = details.signal_preset;
+            if (preset) {
+                const fades = [];
+                if (preset.fade_in_duration_secs !== null) {
+                    fades.push(`in ${preset.fade_in_duration_secs}s`);
+                }
+                if (preset.fade_out_duration_secs !== null) {
+                    fades.push(`out ${preset.fade_out_duration_secs}s`);
+                }
+                parts.push(`Preset: ${preset.name}${fades.length ? ` (fade ${fades.join(', ')})` : ''}`);
             }
-            return '';
+            if (details.channel_status) {
+                parts.push(`Status: ${details.channel_status}`);
+            }
+            if (details.announcement) {
+                parts.push(`Announcement: "${details.announcement}"`);
+            }
+            return parts.join(' | ');
         },
     };
 }
