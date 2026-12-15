@@ -178,6 +178,7 @@ export function djConfigs() {
                         return [name, Object.keys((await response.json()).playlists)];
                     } catch (error) {
                         console.error(`Failed to load DJ config ${name}:`, error);
+                        this.showToast(`Failed to load DJ config ${name}: ${error.message}`, 'error');
                         return [name, []];
                     }
                 }),
@@ -211,6 +212,7 @@ export function djConfigs() {
                         this.djConfigSavedPlaylists[name] = playlistToForm(name, await response.json());
                     } catch (error) {
                         console.error(`Failed to load playlist ${name}:`, error);
+                        this.showToast(`Failed to load playlist ${name}: ${error.message}`, 'error');
                     }
                 }),
             );

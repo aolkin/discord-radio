@@ -186,6 +186,7 @@ export function registryEditor({
                     }
                 } catch (error) {
                     console.error(`Failed to load ${label}s:`, error);
+                    this.showToast(`Failed to load ${label}s: ${error.message}`, 'error');
                 }
             },
 
