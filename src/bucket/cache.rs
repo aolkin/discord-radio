@@ -364,27 +364,18 @@ impl Bucket {
             .with_context(|| format!("renaming {temp_dest:?} into place"))
     }
 
-    /// Writes `bytes` to `key` in object storage, replacing any object already
-    /// there, and forgets any cached copy of it.
-    pub async fn upload(&self, key: &str, bytes: &[u8], content_type: &str) -> anyhow::Result<()> {
-        self.upload_stream(key, &mut &bytes[..], content_type)
-            .await?;
-        // The stale file stays on disk until the next download overwrites it;
-        // deleting it here would race a concurrent `fill` that just renamed a
-        // fresh copy into place.
-        self.present.invalidate(key).await;
-        Ok(())
-    }
-
     /// Streams `reader` to `key` in object storage, replacing any object
     /// already there, and forgets any cached copy of it.
-    pub async fn upload_stream(
+    pub async fn upload(
         &self,
         key: &str,
         reader: &mut (dyn AsyncRead + Send + Unpin),
         content_type: &str,
     ) -> anyhow::Result<()> {
         self.backend.upload(key, reader, content_type).await?;
+        // The stale file stays on disk until the next download overwrites it;
+        // deleting it here would race a concurrent `fill` that just renamed a
+        // fresh copy into place.
         self.present.invalidate(key).await;
         Ok(())
     }

@@ -250,7 +250,7 @@ async fn ensure_cached_re_downloads_after_upload() {
 
     cache.ensure_cached("tracks/song.ogg").await.unwrap();
     cache
-        .upload("tracks/song.ogg", b"new", "audio/ogg")
+        .upload("tracks/song.ogg", &mut &b"new"[..], "audio/ogg")
         .await
         .unwrap();
     cache.ensure_cached("tracks/song.ogg").await.unwrap();

@@ -180,11 +180,11 @@ pub async fn upload_file(
         .bucket()
         .map_err(ApiError::object_store)?;
     match converted {
-        Some(ogg) => bucket.upload(&key, &ogg, content_type).await,
+        Some(ogg) => bucket.upload(&key, &mut &ogg[..], content_type).await,
         None => {
             let mut source =
                 tokio::fs::File::from_std(spool.reopen().context("Opening the upload spool file")?);
-            bucket.upload_stream(&key, &mut source, content_type).await
+            bucket.upload(&key, &mut source, content_type).await
         }
     }
     .map_err(ApiError::object_store)?;
@@ -260,7 +260,7 @@ pub async fn create_folder(
         .file_resolver
         .bucket()
         .map_err(ApiError::object_store)?
-        .upload(&key, &[], "application/x-directory")
+        .upload(&key, &mut &[][..], "application/x-directory")
         .await
         .map_err(ApiError::object_store)?;
     Ok(AxumJson(FileKeyResponse { key }))
