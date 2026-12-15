@@ -1,7 +1,4 @@
-use super::{
-    CommonSegmentPlaybackConfig, Segment, SegmentCtx, SegmentPlaybackConfig, StateDisplay,
-    TrackSlot,
-};
+use super::{CommonSegmentPlaybackConfig, Segment, SegmentCtx, StateDisplay, TrackSlot};
 use crate::audio::dj::config::{EntryPlaybackConfig, SegmentDefaults};
 use crate::audio::dj::segments::signals::{Completed, CompletedSignal};
 use crate::audio::dj::weighted_choice::{Identity, Weighted};
@@ -230,7 +227,6 @@ impl Segment for TrackSegment {
         serde_json::json!({
             "filename": self.filename,
             "duration_secs": self.duration.as_secs_f32(),
-            "signal_preset": self.signal_preset().map(|preset| preset.name),
         })
     }
 

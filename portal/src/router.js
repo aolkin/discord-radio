@@ -29,7 +29,7 @@ function parseRoute(hash) {
     if (view !== 'edit') {
         const guild = /^\d+$/.test(kind ?? '');
         const tab = guildTabs.some((candidate) => candidate.id === rest[0]) ? rest[0] : 'status';
-        const logType = logTypes.some((candidate) => candidate.id === rest[1]) ? rest[1] : 'members';
+        const logType = logTypes.some((candidate) => candidate.id === rest[1]) ? rest[1] : 'dj';
         return {
             view: 'live',
             kind: null,

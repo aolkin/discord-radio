@@ -42,7 +42,7 @@
             No log entries found
         </div>
         <div class="log-list">
-            <template x-for="entry in logResult?.entries ?? []" :key="entry.start_offset">
+            <template x-for="entry in [...(logResult?.entries ?? [])].reverse()" :key="entry.start_offset">
                 <div class="log-entry" :class="route.logType">
                     <div class="log-time" x-text="logTime(entry.content)"></div>
                     <div class="log-content">

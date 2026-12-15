@@ -111,7 +111,6 @@ impl Segment for NoiseSegment {
 
     fn loggable_properties(&self) -> serde_json::Value {
         serde_json::json!({
-            "signal_preset": self.signal_preset().map(|preset| preset.name),
             "duration_secs": self.duration().map(|duration| duration.as_secs_f32()),
         })
     }
