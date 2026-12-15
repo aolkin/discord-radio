@@ -2,6 +2,7 @@ use super::*;
 use std::fs::FileTimes;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::SystemTime;
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 
 struct StubBackend {
     calls: Arc<AtomicUsize>,
@@ -24,11 +25,30 @@ impl ObjectBackend for StubBackend {
         Ok(self.payload.clone())
     }
 
+    async fn download_to(
+        &self,
+        _key: &str,
+        writer: &mut (dyn AsyncWrite + Send + Unpin),
+    ) -> anyhow::Result<()> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        writer.write_all(&self.payload).await?;
+        Ok(())
+    }
+
     async fn list_dir(&self, _prefix: &str) -> anyhow::Result<DirListing> {
         Ok(DirListing::default())
     }
 
     async fn upload(&self, _key: &str, _bytes: &[u8], _content_type: &str) -> anyhow::Result<()> {
+        Ok(())
+    }
+
+    async fn upload_stream(
+        &self,
+        _key: &str,
+        _reader: &mut (dyn AsyncRead + Send + Unpin),
+        _content_type: &str,
+    ) -> anyhow::Result<()> {
         Ok(())
     }
 
@@ -53,11 +73,28 @@ impl ObjectBackend for FailingBackend {
         Err(anyhow::anyhow!("no such object: {key}"))
     }
 
+    async fn download_to(
+        &self,
+        key: &str,
+        _writer: &mut (dyn AsyncWrite + Send + Unpin),
+    ) -> anyhow::Result<()> {
+        Err(anyhow::anyhow!("no such object: {key}"))
+    }
+
     async fn list_dir(&self, _prefix: &str) -> anyhow::Result<DirListing> {
         Err(anyhow::anyhow!("listing failed"))
     }
 
     async fn upload(&self, key: &str, _bytes: &[u8], _content_type: &str) -> anyhow::Result<()> {
+        Err(anyhow::anyhow!("upload failed: {key}"))
+    }
+
+    async fn upload_stream(
+        &self,
+        key: &str,
+        _reader: &mut (dyn AsyncRead + Send + Unpin),
+        _content_type: &str,
+    ) -> anyhow::Result<()> {
         Err(anyhow::anyhow!("upload failed: {key}"))
     }
 
@@ -82,11 +119,28 @@ impl ObjectBackend for NotFoundBackend {
         Err(NotFound.into())
     }
 
+    async fn download_to(
+        &self,
+        _key: &str,
+        _writer: &mut (dyn AsyncWrite + Send + Unpin),
+    ) -> anyhow::Result<()> {
+        Err(NotFound.into())
+    }
+
     async fn list_dir(&self, _prefix: &str) -> anyhow::Result<DirListing> {
         Ok(DirListing::default())
     }
 
     async fn upload(&self, _key: &str, _bytes: &[u8], _content_type: &str) -> anyhow::Result<()> {
+        Ok(())
+    }
+
+    async fn upload_stream(
+        &self,
+        _key: &str,
+        _reader: &mut (dyn AsyncRead + Send + Unpin),
+        _content_type: &str,
+    ) -> anyhow::Result<()> {
         Ok(())
     }
 

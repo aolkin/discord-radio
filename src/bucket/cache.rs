@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 
 /// Evicting an entry costs a redundant download, since this cache is the only
 /// record of what is on disk.
@@ -53,13 +53,7 @@ pub(crate) trait ObjectBackend: Send + Sync {
         &self,
         key: &str,
         writer: &mut (dyn AsyncWrite + Send + Unpin),
-    ) -> anyhow::Result<()> {
-        let bytes = self.download(key).await?;
-        writer
-            .write_all(&bytes)
-            .await
-            .with_context(|| format!("writing {key}"))
-    }
+    ) -> anyhow::Result<()>;
 
     /// Lists the single level directly under `prefix`.
     async fn list_dir(&self, prefix: &str) -> anyhow::Result<DirListing>;
@@ -71,14 +65,7 @@ pub(crate) trait ObjectBackend: Send + Sync {
         key: &str,
         reader: &mut (dyn AsyncRead + Send + Unpin),
         content_type: &str,
-    ) -> anyhow::Result<()> {
-        let mut bytes = Vec::new();
-        reader
-            .read_to_end(&mut bytes)
-            .await
-            .with_context(|| format!("reading {key}"))?;
-        self.upload(key, &bytes, content_type).await
-    }
+    ) -> anyhow::Result<()>;
 
     async fn delete(&self, key: &str) -> anyhow::Result<()>;
 
