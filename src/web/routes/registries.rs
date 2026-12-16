@@ -156,7 +156,7 @@ fn registry_error(e: RegistryError) -> ApiError {
         RegistryError::InvalidName => ApiError::new(StatusCode::BAD_REQUEST, e),
         RegistryError::Invalid(e) => ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, e),
         RegistryError::Storage(e) => ApiError::object_store(e),
-        RegistryError::Parse(e) => ApiError::new(StatusCode::SERVICE_UNAVAILABLE, e),
+        RegistryError::Parse(e) => ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e),
         RegistryError::Default => ApiError::conflict(e.to_string()),
     }
 }
