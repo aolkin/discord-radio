@@ -111,7 +111,7 @@ impl TrackManager {
         };
 
         tracing::info!(
-            "Starting track '{}' (file: {}, duration: {:.2}s, volume: {}, fade: {:?}, loops: {}{})",
+            "Starting track '{}' (file: {}, duration: {:.2}s, volume: {}, fade: {:.2?}, loops: {}{})",
             args.name,
             resolved_filename,
             duration.map(|d| d.as_secs_f64()).unwrap_or(-1.0),
@@ -208,14 +208,14 @@ impl TrackManager {
                 .await
                 .context("Failed to start track")?;
                 Ok(format!(
-                    "Started track '{name}' with volume {volume}, {fade:?} fade, looping: {loops}"
+                    "Started track '{name}' with volume {volume}, {fade:.2?} fade, looping: {loops}"
                 ))
             }
             Some(TrackState::Stop) => {
                 self.stop_track(&name, fade)
                     .await
                     .context("Failed to stop track")?;
-                Ok(format!("Stopped track '{name}' with {fade:?} fade"))
+                Ok(format!("Stopped track '{name}' with {fade:.2?} fade"))
             }
             None => {
                 if !self.has_track(&name).await {
@@ -263,7 +263,7 @@ impl TrackManager {
             .with_context(|| format!("Track '{name}' not found"))?;
 
         tracing::info!(
-            "Updating track '{}' volume from {} to {} (fade: {:?})",
+            "Updating track '{}' volume from {} to {} (fade: {:.2?})",
             name,
             track_info.volume,
             volume,
@@ -350,7 +350,7 @@ impl TrackManager {
             .get(name)
             .with_context(|| format!("Track '{name}' not found"))?;
 
-        tracing::info!("Stopping track '{}' (fade: {:?})", name, fade);
+        tracing::info!("Stopping track '{}' (fade: {:.2?})", name, fade);
 
         let stop = TrackCommand::Stop { fade, at: None };
         if !track_info
