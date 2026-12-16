@@ -41,9 +41,24 @@ impl serenity::EventHandler for Handler {
             return;
         }
 
-        let (role_ids, role_names) = match (msg.guild_id, msg.member.as_ref()) {
-            (Some(guild_id), Some(member)) => {
-                let guild = ctx.cache.guild(guild_id);
+        let guild = msg.guild_id.and_then(|guild_id| ctx.cache.guild(guild_id));
+
+        let channel_name = guild.as_ref().and_then(|guild| {
+            guild
+                .channels
+                .get(&msg.channel_id)
+                .map(|channel| channel.name.clone())
+                .or_else(|| {
+                    guild
+                        .threads
+                        .iter()
+                        .find(|thread| thread.id == msg.channel_id)
+                        .map(|thread| thread.name.clone())
+                })
+        });
+
+        let (role_ids, role_names) = match msg.member.as_ref() {
+            Some(member) => {
                 let names: Vec<String> = member
                     .roles
                     .iter()
@@ -57,12 +72,13 @@ impl serenity::EventHandler for Handler {
                 let ids: Vec<u64> = member.roles.iter().map(|id| id.get()).collect();
                 (ids, names)
             }
-            _ => (Vec::new(), Vec::new()),
+            None => (Vec::new(), Vec::new()),
         };
 
         tracing::info!(
             guild_id = msg.guild_id.map(|id| id.get()),
             channel_id = msg.channel_id.get(),
+            channel_name = ?channel_name,
             author_id = msg.author.id.get(),
             author = %msg.author.name,
             role_ids = ?role_ids,
