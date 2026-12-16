@@ -12,6 +12,7 @@ use axum::extract::multipart::MultipartError;
 use axum::extract::{Multipart, Query, State};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
+use tokio::io::{AsyncRead, AsyncWriteExt};
 
 const TRACKS_ROOT: &str = "tracks/";
 const IMAGE_ROOT: &str = "images/";
@@ -98,16 +99,25 @@ pub async fn upload_file(
     let root = upload_root(&params.prefix).ok_or_else(|| invalid_prefix(&params.prefix))?;
 
     let multipart_error = |e: MultipartError| ApiError::new(e.status(), e);
-    let (filename, bytes) = loop {
-        let field = multipart
+    let (filename, spool) = loop {
+        let mut field = multipart
             .next_field()
             .await
             .map_err(multipart_error)?
             .ok_or_else(|| ApiError::bad_request("Missing \"file\" field"))?;
         if field.name() == Some("file") {
             let filename = field.file_name().map(str::to_string);
-            let bytes = field.bytes().await.map_err(multipart_error)?;
-            break (filename, bytes);
+            let spool = tempfile::NamedTempFile::new().context("Creating the upload spool file")?;
+            let mut writer =
+                tokio::fs::File::from_std(spool.reopen().context("Opening the spool file")?);
+            while let Some(chunk) = field.chunk().await.map_err(multipart_error)? {
+                writer
+                    .write_all(&chunk)
+                    .await
+                    .context("Writing the spool file")?;
+            }
+            writer.flush().await.context("Writing the spool file")?;
+            break (filename, spool);
         }
     };
 
@@ -118,7 +128,10 @@ pub async fn upload_file(
         .rsplit_once('.')
         .map(|(_, ext)| ext.to_ascii_lowercase())
         .unwrap_or_default();
-    let (filename, bytes, content_type) = if root != IMAGE_ROOT {
+    let file = tokio::fs::File::from_std(spool.reopen().context("Opening the spool file")?);
+    let (filename, mut body, content_type): (_, Box<dyn AsyncRead + Send + Unpin>, _) = if root
+        != IMAGE_ROOT
+    {
         let (extension, content_type) = match extension.as_str() {
             "mp3" => ("mp3", "audio/mpeg"),
             "ogg" => ("ogg", "audio/ogg"),
@@ -129,21 +142,24 @@ pub async fn upload_file(
                 ));
             }
         };
-        let check_bytes = bytes.to_vec();
-        let converted = tokio::task::spawn_blocking(move || {
-            convert_upload(check_bytes, extension, SAMPLE_RATE)
-        })
-        .await
-        .context("Sample rate conversion failed to run")?
-        .status(StatusCode::UNPROCESSABLE_ENTITY)?;
+        let check_file = spool.reopen().context("Opening the spool file")?;
+        let converted =
+            tokio::task::spawn_blocking(move || convert_upload(check_file, extension, SAMPLE_RATE))
+                .await
+                .context("Sample rate conversion failed to run")?
+                .status(StatusCode::UNPROCESSABLE_ENTITY)?;
         match converted {
             Some(ogg) => {
                 let stem = filename
                     .rsplit_once('.')
                     .map_or(&*filename, |(stem, _)| stem);
-                (format!("{stem}.ogg"), ogg.into(), "audio/ogg")
+                (
+                    format!("{stem}.ogg"),
+                    Box::new(std::io::Cursor::new(ogg)),
+                    "audio/ogg",
+                )
             }
-            None => (filename, bytes, content_type),
+            None => (filename, Box::new(file), content_type),
         }
     } else {
         let content_type = match extension.as_str() {
@@ -156,7 +172,7 @@ pub async fn upload_file(
                 ));
             }
         };
-        (filename, bytes, content_type)
+        (filename, Box::new(file), content_type)
     };
 
     let key = format!("{}{filename}", params.prefix);
@@ -164,7 +180,7 @@ pub async fn upload_file(
         .file_resolver
         .bucket()
         .map_err(ApiError::object_store)?
-        .upload(&key, &bytes, content_type)
+        .upload(&key, &mut body, content_type)
         .await
         .map_err(ApiError::object_store)?;
     Ok(AxumJson(FileKeyResponse { key }))
@@ -239,7 +255,7 @@ pub async fn create_folder(
         .file_resolver
         .bucket()
         .map_err(ApiError::object_store)?
-        .upload(&key, &[], "application/x-directory")
+        .upload_bytes(&key, &[], "application/x-directory")
         .await
         .map_err(ApiError::object_store)?;
     Ok(AxumJson(FileKeyResponse { key }))

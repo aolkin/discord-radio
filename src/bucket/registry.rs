@@ -145,7 +145,7 @@ impl<T: RegistryEntry> JsonRegistry<T> {
         let bytes = serde_json::to_vec_pretty(&entry).expect("a registry entry always serializes");
         self.file_resolver
             .bucket()?
-            .upload(&key, &bytes, "application/json")
+            .upload_bytes(&key, &bytes, "application/json")
             .await?;
 
         self.publish(name, Arc::new(entry));
@@ -159,7 +159,7 @@ impl<T: RegistryEntry> JsonRegistry<T> {
             return Ok(entry);
         }
         let key = self.remote_key(name)?;
-        let bytes = self.file_resolver.backend()?.download(&key).await?;
+        let bytes = self.file_resolver.backend()?.download_bytes(&key).await?;
         let entry = Arc::new(parse::<T>(&bytes, name).map_err(RegistryError::Parse)?);
         self.publish(name, entry.clone());
         Ok(entry)

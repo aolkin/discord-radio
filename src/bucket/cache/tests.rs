@@ -2,6 +2,7 @@ use super::*;
 use std::fs::FileTimes;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::SystemTime;
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 
 struct StubBackend {
     calls: Arc<AtomicUsize>,
@@ -19,16 +20,26 @@ impl StubBackend {
 
 #[async_trait]
 impl ObjectBackend for StubBackend {
-    async fn download(&self, _key: &str) -> anyhow::Result<Vec<u8>> {
+    async fn download(
+        &self,
+        _key: &str,
+        writer: &mut (dyn AsyncWrite + Send + Unpin),
+    ) -> anyhow::Result<()> {
         self.calls.fetch_add(1, Ordering::SeqCst);
-        Ok(self.payload.clone())
+        writer.write_all(&self.payload).await?;
+        Ok(())
     }
 
     async fn list_dir(&self, _prefix: &str) -> anyhow::Result<DirListing> {
         Ok(DirListing::default())
     }
 
-    async fn upload(&self, _key: &str, _bytes: &[u8], _content_type: &str) -> anyhow::Result<()> {
+    async fn upload(
+        &self,
+        _key: &str,
+        _reader: &mut (dyn AsyncRead + Send + Unpin),
+        _content_type: &str,
+    ) -> anyhow::Result<()> {
         Ok(())
     }
 
@@ -49,7 +60,11 @@ struct FailingBackend;
 
 #[async_trait]
 impl ObjectBackend for FailingBackend {
-    async fn download(&self, key: &str) -> anyhow::Result<Vec<u8>> {
+    async fn download(
+        &self,
+        key: &str,
+        _writer: &mut (dyn AsyncWrite + Send + Unpin),
+    ) -> anyhow::Result<()> {
         Err(anyhow::anyhow!("no such object: {key}"))
     }
 
@@ -57,7 +72,12 @@ impl ObjectBackend for FailingBackend {
         Err(anyhow::anyhow!("listing failed"))
     }
 
-    async fn upload(&self, key: &str, _bytes: &[u8], _content_type: &str) -> anyhow::Result<()> {
+    async fn upload(
+        &self,
+        key: &str,
+        _reader: &mut (dyn AsyncRead + Send + Unpin),
+        _content_type: &str,
+    ) -> anyhow::Result<()> {
         Err(anyhow::anyhow!("upload failed: {key}"))
     }
 
@@ -78,7 +98,11 @@ struct NotFoundBackend;
 
 #[async_trait]
 impl ObjectBackend for NotFoundBackend {
-    async fn download(&self, _key: &str) -> anyhow::Result<Vec<u8>> {
+    async fn download(
+        &self,
+        _key: &str,
+        _writer: &mut (dyn AsyncWrite + Send + Unpin),
+    ) -> anyhow::Result<()> {
         Err(NotFound.into())
     }
 
@@ -86,7 +110,12 @@ impl ObjectBackend for NotFoundBackend {
         Ok(DirListing::default())
     }
 
-    async fn upload(&self, _key: &str, _bytes: &[u8], _content_type: &str) -> anyhow::Result<()> {
+    async fn upload(
+        &self,
+        _key: &str,
+        _reader: &mut (dyn AsyncRead + Send + Unpin),
+        _content_type: &str,
+    ) -> anyhow::Result<()> {
         Ok(())
     }
 
@@ -221,7 +250,7 @@ async fn ensure_cached_re_downloads_after_upload() {
 
     cache.ensure_cached("tracks/song.ogg").await.unwrap();
     cache
-        .upload("tracks/song.ogg", b"new", "audio/ogg")
+        .upload_bytes("tracks/song.ogg", b"new", "audio/ogg")
         .await
         .unwrap();
     cache.ensure_cached("tracks/song.ogg").await.unwrap();

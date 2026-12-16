@@ -3,20 +3,21 @@ use anyhow::{Context, bail};
 use rubato::audioadapter_buffers::direct::{InterleavedSlice, SequentialSliceOfVecs};
 use rubato::{Fft, FixedSync, Indexing, Resampler};
 use std::num::{NonZeroU8, NonZeroU32};
+use symphonia::core::io::MediaSource;
 use vorbis_rs::{VorbisBitrateManagementStrategy, VorbisEncoder, VorbisEncoderBuilder};
 
 const CHUNK_FRAMES: usize = 1024;
 const VORBIS_QUALITY: f32 = 0.6;
 
-/// Checks that `bytes` decode as `extension`-format audio. Returns `None` if
+/// Checks that `source` decodes as `extension`-format audio. Returns `None` if
 /// the audio is already at `sample_rate`, or else the audio resampled to
 /// `sample_rate` and encoded as Ogg Vorbis.
 pub fn convert_upload(
-    bytes: Vec<u8>,
+    source: impl MediaSource + 'static,
     extension: &str,
     sample_rate: u32,
 ) -> anyhow::Result<Option<Vec<u8>>> {
-    let mut audio = OpenedAudio::open(Box::new(std::io::Cursor::new(bytes)), Some(extension))?;
+    let mut audio = OpenedAudio::open(Box::new(source), Some(extension))?;
     if audio.sample_rate()? == sample_rate {
         audio.decode_first_packet()?;
         return Ok(None);
