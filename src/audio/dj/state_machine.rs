@@ -344,7 +344,7 @@ impl DJStateMachine {
                     let loaded = self.config.borrow_and_update().clone();
                     self.set_config(&loaded).await;
                 }
-                _ = sleep_for(schedule_wake) => {}
+                _ = schedule_wake => {}
                 changed = schedule_changed(&mut schedule) => {
                     self.run_due_triggers().await;
                     if changed.is_err() {
@@ -376,10 +376,12 @@ impl DJStateMachine {
             .map(|schedule| TriggerQueue::new(schedule.borrow_and_update().clone(), after));
     }
 
-    fn schedule_wake(&self) -> Option<Duration> {
-        let next = self.triggers.as_ref()?.next_time()?;
+    fn schedule_wake(&self) -> Completed {
+        let Some(next) = self.triggers.as_ref().and_then(TriggerQueue::next_time) else {
+            return Completed::never();
+        };
         let until_next = (next - Utc::now()).to_std().unwrap_or_default();
-        Some(until_next.min(MAX_SCHEDULE_SLEEP))
+        Completed::at(Instant::now() + until_next.min(MAX_SCHEDULE_SLEEP))
     }
 
     async fn run_due_triggers(&mut self) {
@@ -918,13 +920,6 @@ impl DJStateMachine {
 }
 
 const MAX_SCHEDULE_SLEEP: Duration = Duration::from_secs(60);
-
-async fn sleep_for(duration: Option<Duration>) {
-    match duration {
-        Some(duration) => tokio::time::sleep(duration).await,
-        None => std::future::pending().await,
-    }
-}
 
 async fn schedule_changed(
     schedule: &mut Option<watch::Receiver<Arc<Schedule>>>,

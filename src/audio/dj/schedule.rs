@@ -56,6 +56,9 @@ impl std::fmt::Display for ScheduleCommand {
 }
 
 impl Trigger {
+    // The rrule crate iterates from DTSTART, so a rule started years ago would
+    // walk every period since. Each rule is searched from a start rebased close
+    // to `from` instead. RDATEs are searched from the original start.
     pub fn next_from(&self, from: DateTime<Utc>) -> Option<DateTime<Utc>> {
         let dt_start = *self.rrule.get_dt_start();
         let exdates = self.rrule.get_exdate().clone();
@@ -83,8 +86,15 @@ impl Trigger {
     }
 }
 
+// Backs `from` off before counting periods so that a UTC offset change near
+// `from` cannot put the rebased start after an occurrence that is still ahead.
 const DST_MARGIN: TimeDelta = TimeDelta::hours(3);
 
+// Returns a start for `rule` at the beginning of a period shortly before `from`.
+// Skipping a multiple of INTERVAL periods keeps the rule's INTERVAL phase.
+// COUNT counts from the original start, so those rules keep it. The period one
+// INTERVAL earlier is the fallback when the local start time does not exist
+// (a DST gap).
 fn rebased_start(rule: &RRule, dt_start: DateTime<Tz>, from: DateTime<Utc>) -> DateTime<Tz> {
     if rule.get_count().is_some() {
         return dt_start;
@@ -112,6 +122,8 @@ fn week_start(rule: &RRule, date: NaiveDate) -> NaiveDate {
     date - Days::new(date.weekday().days_since(rule.get_week_start()).into())
 }
 
+// Numbers the rule's periods (years, months, weeks, days, hours, ...) so the
+// difference of two indexes is the number of periods between them.
 fn period_index(rule: &RRule, time: NaiveDateTime) -> i64 {
     let seconds = time.and_utc().timestamp();
     match rule.get_freq() {
@@ -127,6 +139,8 @@ fn period_index(rule: &RRule, time: NaiveDateTime) -> i64 {
     }
 }
 
+// Midnight, or the top of the hour or minute, that begins the period `periods`
+// after the one containing `start`.
 fn period_start(rule: &RRule, start: NaiveDateTime, periods: i64) -> Option<NaiveDateTime> {
     let midnight = |date: NaiveDate| date.and_hms_opt(0, 0, 0);
     match rule.get_freq() {
@@ -163,6 +177,9 @@ fn period_start(rule: &RRule, start: NaiveDateTime, periods: i64) -> Option<Naiv
 
 const MAX_LATENESS: TimeDelta = TimeDelta::minutes(5);
 
+// Holds each trigger's next occurrence, earliest first. A trigger more than
+// MAX_LATENESS past its time is skipped instead of run, so a stalled DJ task or
+// a clock jump does not fire a burst of old triggers.
 pub struct TriggerQueue {
     schedule: Arc<Schedule>,
     pending: BinaryHeap<Reverse<(DateTime<Utc>, usize)>>,
