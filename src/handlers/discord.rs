@@ -1,4 +1,4 @@
-use crate::state::Data;
+use crate::state::{Data, MessageActivity, MessageRole};
 use poise::serenity_prelude as serenity;
 
 pub struct Handler {
@@ -75,16 +75,18 @@ impl serenity::EventHandler for Handler {
             return;
         }
 
-        let guild = msg.guild_id.and_then(|guild_id| ctx.cache.guild(guild_id));
-        let guild = guild.as_deref();
-
-        let (channel_name, thread_name) = guild.map_or((None, None), |guild| {
-            get_channel_name(guild, msg.channel_id)
-        });
-        let roles = msg
-            .member
-            .as_ref()
-            .map_or_else(Vec::new, |member| get_author_roles(guild, member));
+        let (channel_name, thread_name, roles) = {
+            let guild = msg.guild_id.and_then(|guild_id| ctx.cache.guild(guild_id));
+            let guild = guild.as_deref();
+            let (channel_name, thread_name) = guild.map_or((None, None), |guild| {
+                get_channel_name(guild, msg.channel_id)
+            });
+            let roles = msg
+                .member
+                .as_ref()
+                .map_or_else(Vec::new, |member| get_author_roles(guild, member));
+            (channel_name, thread_name, roles)
+        };
 
         tracing::info!(
             guild_id = msg.guild_id.map(|id| id.get()),
@@ -97,6 +99,25 @@ impl serenity::EventHandler for Handler {
             content = %msg.content,
             "Received message for bot"
         );
+
+        if let Some(guild_id) = msg.guild_id {
+            self.data
+                .log_message_activity(
+                    guild_id.get(),
+                    MessageActivity {
+                        channel_name,
+                        thread_name,
+                        author_id: msg.author.id.get(),
+                        author: msg.author.name.clone(),
+                        roles: roles
+                            .into_iter()
+                            .map(|(id, name)| MessageRole { id, name })
+                            .collect(),
+                        content: msg.content.clone(),
+                    },
+                )
+                .await;
+        }
     }
 
     #[tracing::instrument(skip_all, fields(guild_id = new.guild_id.map(|id| id.get())))]

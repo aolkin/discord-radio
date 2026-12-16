@@ -38,6 +38,7 @@ pub async fn get_logs(
     let log_filename = match log_type.as_str() {
         "members" => "members.jsonl",
         "dj" => "dj.jsonl",
+        "messages" => "messages.jsonl",
         _ => {
             return Err(ApiError::bad_request(format!(
                 "Unknown log type {log_type:?}"
