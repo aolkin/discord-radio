@@ -332,8 +332,11 @@ async fn main() -> anyhow::Result<()> {
         })
         .build();
 
-    let intents =
-        GatewayIntents::GUILDS | GatewayIntents::GUILD_VOICE_STATES | GatewayIntents::GUILD_MEMBERS;
+    let intents = GatewayIntents::GUILDS
+        | GatewayIntents::GUILD_VOICE_STATES
+        | GatewayIntents::GUILD_MEMBERS
+        | GatewayIntents::GUILD_MESSAGES
+        | GatewayIntents::DIRECT_MESSAGES;
 
     let mut client = serenity::Client::builder(&discord_token, intents)
         .framework(framework)

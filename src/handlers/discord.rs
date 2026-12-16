@@ -5,6 +5,40 @@ pub struct Handler {
     pub data: Data,
 }
 
+fn get_channel_name(
+    guild: &serenity::Guild,
+    channel_id: serenity::ChannelId,
+) -> (Option<String>, Option<String>) {
+    if let Some(channel) = guild.channels.get(&channel_id) {
+        return (Some(channel.name.clone()), None);
+    }
+
+    let Some(thread) = guild.threads.iter().find(|thread| thread.id == channel_id) else {
+        return (None, None);
+    };
+    let parent_name = thread
+        .parent_id
+        .and_then(|parent_id| guild.channels.get(&parent_id))
+        .map(|parent| parent.name.clone());
+    (parent_name, Some(thread.name.clone()))
+}
+
+fn get_author_roles(
+    guild: Option<&serenity::Guild>,
+    member: &serenity::PartialMember,
+) -> Vec<(u64, Option<String>)> {
+    member
+        .roles
+        .iter()
+        .map(|role_id| {
+            let name = guild
+                .and_then(|guild| guild.roles.get(role_id))
+                .map(|role| role.name.clone());
+            (role_id.get(), name)
+        })
+        .collect()
+}
+
 #[serenity::async_trait]
 impl serenity::EventHandler for Handler {
     async fn ready(&self, ctx: serenity::Context, ready: serenity::Ready) {
@@ -25,6 +59,44 @@ impl serenity::EventHandler for Handler {
         if let Err(e) = crate::startup::restore_voice_channels(self.data).await {
             tracing::error!("Failed to restore voice channels: {e:#}");
         }
+    }
+
+    async fn message(&self, ctx: serenity::Context, msg: serenity::Message) {
+        if msg.author.bot {
+            return;
+        }
+
+        if msg.guild_id.is_some()
+            && !msg
+                .mentions
+                .iter()
+                .any(|user| user.id == ctx.cache.current_user().id)
+        {
+            return;
+        }
+
+        let guild = msg.guild_id.and_then(|guild_id| ctx.cache.guild(guild_id));
+        let guild = guild.as_deref();
+
+        let (channel_name, thread_name) = guild.map_or((None, None), |guild| {
+            get_channel_name(guild, msg.channel_id)
+        });
+        let roles = msg
+            .member
+            .as_ref()
+            .map_or_else(Vec::new, |member| get_author_roles(guild, member));
+
+        tracing::info!(
+            guild_id = msg.guild_id.map(|id| id.get()),
+            channel_id = msg.channel_id.get(),
+            channel_name = ?channel_name,
+            thread_name = ?thread_name,
+            author_id = msg.author.id.get(),
+            author = %msg.author.name,
+            roles = ?roles,
+            content = %msg.content,
+            "Received message for bot"
+        );
     }
 
     #[tracing::instrument(skip_all, fields(guild_id = new.guild_id.map(|id| id.get())))]
