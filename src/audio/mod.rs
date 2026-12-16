@@ -13,18 +13,17 @@ pub mod ramp;
 pub mod sources;
 
 pub const SAMPLE_RATE: u32 = 48000;
-
-const NANOS_PER_SEC: u128 = 1_000_000_000;
+const NANOS_PER_SEC: u64 = 1_000_000_000;
 
 pub fn duration_to_frames(duration: std::time::Duration) -> u64 {
-    let rate = u128::from(SAMPLE_RATE);
-    ((duration.as_nanos() * rate + NANOS_PER_SEC / 2) / NANOS_PER_SEC) as u64
+    let rate = u64::from(SAMPLE_RATE);
+    let whole = duration.as_secs().saturating_mul(rate);
+    let partial = (u64::from(duration.subsec_nanos()) * rate + NANOS_PER_SEC / 2) / NANOS_PER_SEC;
+    whole.saturating_add(partial)
 }
 
 pub fn frames_to_duration(frames: u64) -> std::time::Duration {
     let rate = u64::from(SAMPLE_RATE);
-    let secs = frames / rate;
-    let nanos =
-        (u128::from(frames % rate) * NANOS_PER_SEC + u128::from(rate) / 2) / u128::from(rate);
-    std::time::Duration::new(secs, nanos as u32)
+    let nanos = ((frames % rate) * NANOS_PER_SEC + rate / 2) / rate;
+    std::time::Duration::new(frames / rate, nanos as u32)
 }
