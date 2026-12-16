@@ -130,9 +130,10 @@ impl TrackSegment {
                 if total_duration > Duration::from_secs(240) {
                     let mut rng = rand::rng();
                     let subsection_duration =
-                        rng.random_range(Duration::from_secs(120)..Duration::from_secs(240));
+                        Duration::from_secs_f32(rng.random_range(120.0..240.0));
                     let latest_start = total_duration.saturating_sub(subsection_duration);
-                    let start = rng.random_range(Duration::ZERO..latest_start);
+                    let start =
+                        Duration::from_secs_f32(rng.random_range(0.0..latest_start.as_secs_f32()));
                     (Some(start), subsection_duration)
                 } else {
                     (None, duration.unwrap_or(Duration::from_secs(60)))

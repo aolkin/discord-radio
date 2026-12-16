@@ -25,16 +25,6 @@ pub struct Dropout {
     rng: SmallRng,
 }
 
-impl DropoutParams {
-    fn min(&self) -> Duration {
-        Duration::from_secs_f32(self.min_ms / 1000.0)
-    }
-
-    fn max(&self) -> Duration {
-        Duration::from_secs_f32(self.max_ms / 1000.0)
-    }
-}
-
 impl Dropout {
     fn should_dropout(&mut self) -> bool {
         if self.dropout_frames_remaining > 0 {
@@ -52,7 +42,10 @@ impl Dropout {
         let probability = self.params.probability / 10.0;
 
         if self.rng.random::<f32>() < probability {
-            let duration = self.rng.random_range(self.params.min()..=self.params.max());
+            let duration_ms = self
+                .rng
+                .random_range(self.params.min_ms..=self.params.max_ms);
+            let duration = Duration::from_secs_f32(duration_ms / 1000.0);
             self.dropout_frames_remaining = duration_to_frames(duration);
             return true;
         }
