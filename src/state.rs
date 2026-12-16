@@ -29,10 +29,6 @@ pub type Data = &'static BotState;
 #[error("guild {0} is not active")]
 pub struct GuildInactive(pub GuildId);
 
-#[derive(Debug, thiserror::Error)]
-#[error(transparent)]
-pub struct VoiceConnectError(pub anyhow::Error);
-
 #[derive(Clone)]
 pub struct GuildRadio {
     pub audio_processor: ProcessorRef,
@@ -195,7 +191,7 @@ impl BotState {
                 }
                 radio.start_clock(guild_id);
             }
-            return Err(VoiceConnectError(e).into());
+            return Err(e);
         }
         tracing::info!("Joined voice channel {}", channel_id);
         if let Err(e) = self

@@ -36,13 +36,13 @@ impl ApiError {
 
     pub fn object_store(error: anyhow::Error) -> Self {
         let status = if error.is::<NoBucket>() {
-            StatusCode::INTERNAL_SERVER_ERROR
+            StatusCode::SERVICE_UNAVAILABLE
         } else if error.is::<NotFound>() {
             StatusCode::NOT_FOUND
         } else if error.is::<NotEmpty>() {
             StatusCode::CONFLICT
         } else {
-            StatusCode::SERVICE_UNAVAILABLE
+            StatusCode::INTERNAL_SERVER_ERROR
         };
         Self::new(status, error)
     }
