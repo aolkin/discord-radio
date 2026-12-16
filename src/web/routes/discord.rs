@@ -1,5 +1,5 @@
 use crate::bot_profile::ProfileEdit;
-use crate::state::Data;
+use crate::state::{Data, VoiceConnectError};
 use crate::web::error::{ApiError, WithStatus};
 use anyhow::Context as _;
 use axum::Json as AxumJson;
@@ -203,8 +203,13 @@ pub async fn join_voice_channel(
         .join_voice_channel(guild_id, channel_id)
         .await
         .map_err(|e| {
+            let status = if e.is::<VoiceConnectError>() {
+                StatusCode::SERVICE_UNAVAILABLE
+            } else {
+                StatusCode::INTERNAL_SERVER_ERROR
+            };
             ApiError::new(
-                StatusCode::SERVICE_UNAVAILABLE,
+                status,
                 e.context(format!("Failed to join voice channel {channel_id}")),
             )
         })?;
