@@ -92,7 +92,7 @@ jobs:
       - name: Check compilation
         env:
           CARGO_LOG: cargo::core::compiler::fingerprint=trace
-        run: ls -la target; du -sh target/*; cat ~/.cargo/config.toml; env | grep -i cargo; cargo check -v --workspace --all-targets --all-features 2>&1 | grep -E "Dirty" | head -20; cargo check --workspace --all-targets --all-features
+        run: ls -la target/debug; ls -a target/debug/* | head -20; cargo check -v --workspace --all-targets --all-features 2>&1 | grep -E "Dirty" | head -20; cargo check --workspace --all-targets --all-features
 
       - name: Run clippy
         if: github.event_name != 'pull_request' || needs.changes.outputs.full == 'true'
