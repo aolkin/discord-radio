@@ -27,6 +27,51 @@ impl serenity::EventHandler for Handler {
         }
     }
 
+    async fn message(&self, ctx: serenity::Context, msg: serenity::Message) {
+        if msg.author.bot {
+            return;
+        }
+
+        if msg.guild_id.is_some()
+            && !msg
+                .mentions
+                .iter()
+                .any(|user| user.id == ctx.cache.current_user().id)
+        {
+            return;
+        }
+
+        let (role_ids, role_names) = match (msg.guild_id, msg.member.as_ref()) {
+            (Some(guild_id), Some(member)) => {
+                let guild = ctx.cache.guild(guild_id);
+                let names: Vec<String> = member
+                    .roles
+                    .iter()
+                    .map(|role_id| {
+                        guild
+                            .as_ref()
+                            .and_then(|g| g.roles.get(role_id))
+                            .map_or_else(|| "unknown".to_string(), |role| role.name.clone())
+                    })
+                    .collect();
+                let ids: Vec<u64> = member.roles.iter().map(|id| id.get()).collect();
+                (ids, names)
+            }
+            _ => (Vec::new(), Vec::new()),
+        };
+
+        tracing::info!(
+            guild_id = msg.guild_id.map(|id| id.get()),
+            channel_id = msg.channel_id.get(),
+            author_id = msg.author.id.get(),
+            author = %msg.author.name,
+            role_ids = ?role_ids,
+            role_names = ?role_names,
+            content = %msg.content,
+            "Received message for bot"
+        );
+    }
+
     #[tracing::instrument(skip_all, fields(guild_id = new.guild_id.map(|id| id.get())))]
     async fn voice_state_update(
         &self,
