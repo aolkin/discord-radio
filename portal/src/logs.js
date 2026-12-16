@@ -6,7 +6,7 @@ export const logTypes = [
 ];
 
 const memberEmoji = { joined: '➕', left: '➖', moved: '↔️' };
-const djEmoji = { track: '🎵', tts_message: '📡', noise: '🔊', stopped: '⏹️' };
+const djEmoji = { track: '🎵', tts_message: '📡', noise: '🔊', stopped: '⏹️', skip: '⏭️' };
 
 export function logs() {
     return {

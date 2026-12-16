@@ -686,7 +686,19 @@ impl DJStateMachine {
                     let next_state = self
                         .next_segment(playlist_name.as_deref(), bot_state)
                         .await?;
-                    tracing::info!("DJ transitioning to state: {}", next_state.typetag_name());
+                    if playlist_name.is_none() {
+                        bot_state
+                            .log_dj_activity(
+                                self.guild_id.get(),
+                                "skip".to_string(),
+                                serde_json::json!({}),
+                            )
+                            .await;
+                    }
+                    tracing::info!(
+                        "DJ force transitioning to next segment: {}",
+                        next_state.typetag_name()
+                    );
                     self.enter_state(next_state, &bot_state).await
                 }
                 .await
