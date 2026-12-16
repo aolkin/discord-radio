@@ -99,8 +99,8 @@ export function logs() {
                     : '';
                 parts.push(`Playlist: ${details.playlist}${progress}`);
             }
-            if (details.forced) {
-                parts.push('Forced');
+            if (details.requested) {
+                parts.push('Requested');
             }
             if (details.signal_preset) {
                 parts.push(`Preset: ${details.signal_preset}`);
