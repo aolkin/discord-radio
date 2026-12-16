@@ -3,6 +3,7 @@ use crate::audio::dj::signal_preset::{SignalPresetPlayback, default_preset_fade}
 use crate::audio::dj::state_machine::{ChannelStatus, DJState, DJStateMachine};
 use crate::audio::dj::tiered::{ConfigurableTier, TimedValue};
 use crate::audio::processor::ProcessorRef;
+use crate::audio::secs_to_frames;
 use crate::logging::guild_span;
 use crate::state::Data;
 use anyhow::{Context, bail};
@@ -137,15 +138,15 @@ impl From<SignalPresetRequest> for DJCommand {
     fn from(request: SignalPresetRequest) -> Self {
         let fade = request
             .fade_duration
-            .map(Duration::from_secs_f32)
+            .map(|secs| secs_to_frames(f64::from(secs)))
             .or(default_preset_fade(request.tier));
         let duration = request.duration.map(Duration::from_secs_f32);
         let playback = request.preset.map(|name| {
             TimedValue::new(
                 SignalPresetPlayback {
                     name,
-                    fade_in_duration: fade,
-                    fade_out_duration: fade,
+                    fade_in_frames: fade,
+                    fade_out_frames: fade,
                 },
                 duration,
             )

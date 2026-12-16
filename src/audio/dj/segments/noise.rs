@@ -5,6 +5,7 @@ use crate::audio::dj::segments::{
 };
 use crate::audio::dj::signal_preset::SignalPresetPlayback;
 use crate::audio::dj::weighted_choice::{Identity, Weighted};
+use crate::audio::{duration_to_frames, secs_to_frames};
 use async_trait::async_trait;
 use field_trait::field_trait_impl;
 use serde::{Deserialize, Serialize};
@@ -50,13 +51,14 @@ pub enum NoiseSegment {
 impl NoiseSegment {
     pub fn new(
         duration: Option<Duration>,
-        fade: Option<Duration>,
+        fade_frames: Option<u64>,
         config: CommonSegmentPlaybackConfig,
     ) -> Self {
-        let fade_in_duration = fade.or_else(|| duration.map(|duration| duration.div_f32(2.0)));
+        let fade_in_frames = fade_frames
+            .or_else(|| duration.map(|duration| duration_to_frames(duration.div_f32(2.0))));
         let config = CommonSegmentPlaybackConfig {
             signal_preset: config.signal_preset.map(|preset| SignalPresetPlayback {
-                fade_in_duration,
+                fade_in_frames,
                 ..preset
             }),
             ..config
@@ -130,7 +132,7 @@ impl NoiseSegment {
             Some(noise_entry.duration.sample()),
             noise_entry
                 .fade_duration_seconds
-                .map(Duration::from_secs_f32),
+                .map(|secs| secs_to_frames(f64::from(secs))),
             segment_defaults.playback_config(noise_entry.playback.clone()),
         )
     }

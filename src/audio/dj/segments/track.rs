@@ -3,6 +3,7 @@ use crate::audio::dj::config::{EntryPlaybackConfig, SegmentDefaults};
 use crate::audio::dj::segments::signals::{Completed, CompletedSignal};
 use crate::audio::dj::weighted_choice::{Identity, Weighted};
 use crate::audio::duration::DurationCache;
+use crate::audio::secs_to_frames;
 use crate::audio::sources::file::open_track_source;
 use crate::audio::sources::track::TrackCommand;
 use async_trait::async_trait;
@@ -12,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::ops::Deref;
 use std::time::Duration;
 
-const FADE_TIME: Duration = Duration::from_secs(1);
+const FADE_SECS: f64 = 1.0;
 
 #[derive(Deserialize, Serialize, Clone, Debug, garde::Validate)]
 #[garde(allow_unvalidated)]
@@ -102,7 +103,7 @@ impl TrackSegment {
             vec![
                 TrackCommand::SetVolume {
                     volume: self.volume,
-                    fade: FADE_TIME,
+                    fade: secs_to_frames(FADE_SECS),
                     at: None,
                 },
                 TrackCommand::AddTrigger {
@@ -110,7 +111,7 @@ impl TrackSegment {
                     callback: self.done.clone().into(),
                 },
                 TrackCommand::Stop {
-                    fade: FADE_TIME,
+                    fade: secs_to_frames(FADE_SECS),
                     at: Some(play_duration),
                 },
             ],
@@ -215,7 +216,7 @@ impl Segment for TrackSegment {
 
     async fn exit(&self, _ctx: &SegmentCtx) {
         if !self.done.is_completed() {
-            self.track.stop(FADE_TIME);
+            self.track.stop(secs_to_frames(FADE_SECS));
         }
     }
 

@@ -1,6 +1,7 @@
 use crate::audio::processor::ProcessorRef;
 use crate::audio::sources::file::open_track_source;
 use crate::audio::sources::track::{StopReason, TrackCallback, TrackCommand, TrackHandle};
+use crate::audio::{frames_to_duration, secs_to_frames};
 use crate::logging::guild_span;
 use crate::state::Data;
 use anyhow::{Context, bail};
@@ -38,7 +39,7 @@ pub struct StartTrackArgs {
     pub name: String,
     pub filename: String,
     pub volume: f32,
-    pub fade: Duration,
+    pub fade: u64,
     pub loops: bool,
     pub start_position: Option<Duration>,
 }
@@ -116,7 +117,7 @@ impl TrackManager {
             resolved_filename,
             duration.map(|d| d.as_secs_f64()).unwrap_or(-1.0),
             args.volume,
-            args.fade,
+            frames_to_duration(args.fade),
             args.loops,
             position_info
         );
@@ -182,7 +183,8 @@ impl TrackManager {
         request: ChangeTrackStateRequest,
     ) -> Result<String, ChangeTrackStateError> {
         let name = request.name;
-        let fade = Duration::from_secs_f32(request.fade_time.unwrap_or(1.0).max(0.0));
+        let fade_secs = request.fade_time.unwrap_or(1.0).max(0.0);
+        let fade = secs_to_frames(f64::from(fade_secs));
 
         match request.state {
             Some(TrackState::Start) => {
@@ -208,14 +210,16 @@ impl TrackManager {
                 .await
                 .context("Failed to start track")?;
                 Ok(format!(
-                    "Started track '{name}' with volume {volume}, {fade:.2?} fade, looping: {loops}"
+                    "Started track '{name}' with volume {volume}, {fade_secs} second fade, looping: {loops}"
                 ))
             }
             Some(TrackState::Stop) => {
                 self.stop_track(&name, fade)
                     .await
                     .context("Failed to stop track")?;
-                Ok(format!("Stopped track '{name}' with {fade:.2?} fade"))
+                Ok(format!(
+                    "Stopped track '{name}' with {fade_secs} second fade"
+                ))
             }
             None => {
                 if !self.has_track(&name).await {
@@ -255,7 +259,7 @@ impl TrackManager {
         &self,
         name: &str,
         volume: f32,
-        fade: Duration,
+        fade: u64,
     ) -> anyhow::Result<()> {
         let mut tracks = self.tracks.lock().await;
         let track_info = tracks
@@ -267,7 +271,7 @@ impl TrackManager {
             name,
             track_info.volume,
             volume,
-            fade
+            frames_to_duration(fade)
         );
 
         track_info.volume = volume;
@@ -335,7 +339,7 @@ impl TrackManager {
         }
     }
 
-    pub async fn stop_track(&self, name: &str, fade: Duration) -> anyhow::Result<()> {
+    pub async fn stop_track(&self, name: &str, fade: u64) -> anyhow::Result<()> {
         let mut tracks = self.tracks.lock().await;
         self.stop_locked(&mut tracks, name, fade).await
     }
@@ -344,13 +348,17 @@ impl TrackManager {
         &self,
         tracks: &mut HashMap<String, TrackInfo>,
         name: &str,
-        fade: Duration,
+        fade: u64,
     ) -> anyhow::Result<()> {
         let track_info = tracks
             .get(name)
             .with_context(|| format!("Track '{name}' not found"))?;
 
-        tracing::info!("Stopping track '{}' (fade: {:.2?})", name, fade);
+        tracing::info!(
+            "Stopping track '{}' (fade: {:.2?})",
+            name,
+            frames_to_duration(fade)
+        );
 
         let stop = TrackCommand::Stop { fade, at: None };
         if !track_info

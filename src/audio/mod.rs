@@ -20,6 +20,10 @@ pub fn duration_to_frames(duration: Duration) -> u64 {
     (duration.as_secs_f64() * f64::from(SAMPLE_RATE)).round() as u64
 }
 
+pub fn secs_to_frames(secs: f64) -> u64 {
+    (secs * f64::from(SAMPLE_RATE)).round() as u64
+}
+
 pub fn ms_to_frames(ms: f64) -> u64 {
     (ms / 1000.0 * f64::from(SAMPLE_RATE)).round() as u64
 }

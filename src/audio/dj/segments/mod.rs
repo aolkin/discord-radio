@@ -118,7 +118,7 @@ impl TrackSlot {
         *self.0.lock().unwrap() = Some(handle);
     }
 
-    pub fn stop(&self, fade: Duration) {
+    pub fn stop(&self, fade: u64) {
         if let Some(handle) = self.0.lock().unwrap().take() {
             let _ = handle.send(TrackCommand::Stop { fade, at: None });
         }

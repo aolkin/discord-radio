@@ -5,11 +5,11 @@ use crate::audio::dsp::sources::SignalSources;
 use crate::audio::dsp::sources::SourceEdit;
 use crate::audio::frame::Frame;
 use crate::audio::frame_counter::FrameCounter;
+use crate::audio::frames_to_duration;
 use crate::audio::presets::SignalParameters;
 use crate::audio::ramp::Ramp;
 use crate::audio::sources::AudioSource;
 use crate::audio::sources::track::{Track, TrackCommand, TrackHandle};
-use crate::audio::{duration_to_frames, frames_to_duration};
 use crate::logging::LogThrottle;
 use anyhow::Context;
 use serde::Deserialize;
@@ -86,8 +86,8 @@ impl AudioProcessor {
         handle
     }
 
-    pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration: Duration) {
-        let fade_frames = duration_to_frames(duration).max(1);
+    pub fn start_preset_transition(&mut self, to_preset: SignalParameters, fade_frames: u64) {
+        let fade_frames = fade_frames.max(1);
         let start = self.clock.get();
         for outgoing in &mut self.outgoing {
             outgoing.ramp = Ramp {
