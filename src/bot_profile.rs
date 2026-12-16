@@ -2,24 +2,17 @@ use crate::bucket::FileResolver;
 use anyhow::{Context, bail};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use serde_json::{Map, Value};
 
-/// A field left out is not sent. A field set to `null` is sent as `null`, which resets it
-/// to the bot's global profile. `avatar` and `banner` are file references resolved like
-/// track filenames.
+/// Fields left as `None` are not sent. An empty string is sent as `null`, which resets the
+/// field to the bot's global profile. `avatar` and `banner` are file references resolved
+/// like track filenames.
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct ProfileEdit {
-    #[serde(default, deserialize_with = "present")]
-    pub nick: Option<Option<String>>,
-    #[serde(default, deserialize_with = "present")]
-    pub avatar: Option<Option<String>>,
-    #[serde(default, deserialize_with = "present")]
-    pub banner: Option<Option<String>>,
-}
-
-fn present<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Option<String>>, D::Error> {
-    Option::<String>::deserialize(deserializer).map(Some)
+    pub nick: Option<String>,
+    pub avatar: Option<String>,
+    pub banner: Option<String>,
 }
 
 impl ProfileEdit {
@@ -33,7 +26,14 @@ impl ProfileEdit {
     ) -> anyhow::Result<Map<String, Value>> {
         let mut body = Map::new();
         if let Some(nick) = self.nick {
-            body.insert("nick".into(), nick.into());
+            body.insert(
+                "nick".into(),
+                if nick.is_empty() {
+                    Value::Null
+                } else {
+                    nick.into()
+                },
+            );
         }
         if let Some(avatar) = self.avatar {
             body.insert("avatar".into(), image_value(file_resolver, avatar).await?);
@@ -45,10 +45,11 @@ impl ProfileEdit {
     }
 }
 
-async fn image_value(file_resolver: &FileResolver, file: Option<String>) -> anyhow::Result<Value> {
-    match file {
-        Some(file) => image_data(file_resolver, &file).await,
-        None => Ok(Value::Null),
+async fn image_value(file_resolver: &FileResolver, file: String) -> anyhow::Result<Value> {
+    if file.is_empty() {
+        Ok(Value::Null)
+    } else {
+        image_data(file_resolver, &file).await
     }
 }
 

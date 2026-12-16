@@ -68,13 +68,13 @@ export function botProfile() {
             const body = {};
             const { reset } = this.botProfileForm;
             if (reset.nick) {
-                body.nick = null;
+                body.nick = '';
             } else if (this.botProfileForm.nick !== (this.botProfileCurrent.nick || '')) {
                 body.nick = this.botProfileForm.nick;
             }
             for (const field of ['avatar', 'banner']) {
                 if (reset[field]) {
-                    body[field] = null;
+                    body[field] = '';
                 } else if (this.botProfileForm[field]) {
                     body[field] = this.botProfileForm[field];
                 }
