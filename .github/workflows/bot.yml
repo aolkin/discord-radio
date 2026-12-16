@@ -90,6 +90,8 @@ jobs:
         uses: actions-rust-lang/rustfmt@v1
 
       - name: Check compilation
+        env:
+          CARGO_LOG: cargo::core::compiler::fingerprint=info
         run: cargo check --workspace --all-targets --all-features
 
       - name: Run clippy
