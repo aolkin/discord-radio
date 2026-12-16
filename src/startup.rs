@@ -1,5 +1,4 @@
 use crate::audio::multitrack::StartTrackArgs;
-use crate::audio::secs_to_frames;
 use crate::logging::guild_span;
 use crate::persistence::MultiTrackPlaybackState;
 use crate::state::Data;
@@ -135,7 +134,7 @@ async fn restore_guild_multitrack(
                 name,
                 filename,
                 volume,
-                fade: secs_to_frames(1.0),
+                fade: Duration::from_secs(1),
                 loops,
                 start_position,
             })

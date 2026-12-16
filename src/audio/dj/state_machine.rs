@@ -16,7 +16,6 @@ use crate::audio::dj::serde::{ShiftBack, deser_instant, ser_instant};
 use crate::audio::dj::signal_preset::SignalPresetPlayback;
 use crate::audio::dj::tiered::{TieredChange, TieredStateMachine, TieredValue, TimedValue};
 use crate::audio::dj::weighted_choice::WeightedSelector;
-use crate::audio::frames_to_duration;
 use crate::audio::presets::SignalParameters;
 use crate::audio::processor::ProcessorRef;
 use crate::state::Data;
@@ -339,7 +338,7 @@ impl DJStateMachine {
             return;
         };
         let fade = match previous {
-            None => 0,
+            None => Duration::ZERO,
             Some(previous) if target.tier <= previous.tier => target.value.fade_in(),
             Some(previous) => previous.value.fade_out(),
         };
@@ -355,7 +354,7 @@ impl DJStateMachine {
             tracing::info!(
                 "DJ transitioning to preset '{}' over {:.1?}",
                 target.value.name,
-                frames_to_duration(fade),
+                fade,
             );
         }
     }

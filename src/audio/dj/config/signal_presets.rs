@@ -1,8 +1,7 @@
 use crate::audio::dj::config::DurationRange;
-use crate::audio::dj::signal_preset::{DEFAULT_PRESET_FADE_SECS, SignalPresetPlayback};
+use crate::audio::dj::signal_preset::{DEFAULT_PRESET_FADE, SignalPresetPlayback};
 use crate::audio::dj::tiered::TimedValue;
 use crate::audio::dj::weighted_choice::{Entries, Identity, Weighted, WeightedPool};
-use crate::audio::secs_to_frames;
 use field_trait::field_trait_impl;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -52,12 +51,11 @@ impl Default for SignalPresetEntry {
 
 impl From<&SignalPresetEntry> for TimedValue<SignalPresetPlayback> {
     fn from(entry: &SignalPresetEntry) -> Self {
-        let fade_secs = entry
+        let fade = entry
             .fade_duration_seconds
-            .map_or(DEFAULT_PRESET_FADE_SECS, f64::from);
-        let fade = Duration::from_secs_f64(fade_secs);
+            .map_or(DEFAULT_PRESET_FADE, Duration::from_secs_f32);
         let preset = SignalPresetPlayback {
-            fade_in_frames: Some(secs_to_frames(fade_secs)),
+            fade_in_duration: Some(fade),
             ..entry.signal_preset.clone().into()
         };
         TimedValue::temporary(preset, fade + entry.duration.sample())

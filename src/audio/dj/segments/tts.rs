@@ -261,7 +261,7 @@ impl Segment for TtsSegment {
             handle.abort();
             let _ = handle.await;
         }
-        self.progress.current_track.stop(0);
+        self.progress.current_track.stop(Duration::ZERO);
         if let Some(metrics) = crate::metrics::get() {
             let loops_played = self.progress.loops.load(Ordering::Relaxed) as u64;
             metrics.record_tts_message_loops(ctx.guild_id.get(), &self.encoding, loops_played);

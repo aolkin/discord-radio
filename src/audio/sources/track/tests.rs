@@ -50,7 +50,7 @@ fn volume_ramp_started_late_ends_after_its_own_length() {
     handle
         .send(TrackCommand::SetVolume {
             volume: 0.0,
-            fade: 1000,
+            fade: frames_to_duration(1000),
             at: None,
         })
         .unwrap();
@@ -64,7 +64,7 @@ fn stop_fades_then_removes_the_track() {
     let (mut tracks, handle, mut ended) = playing_track();
     handle
         .send(TrackCommand::Stop {
-            fade: 100,
+            fade: frames_to_duration(100),
             at: Some(frames_to_duration(200)),
         })
         .unwrap();
@@ -79,7 +79,7 @@ fn stop_fades_then_removes_the_track() {
     pull(&mut tracks, 500);
     handle
         .send(TrackCommand::Stop {
-            fade: 100,
+            fade: frames_to_duration(100),
             at: Some(frames_to_duration(100)),
         })
         .unwrap();
@@ -92,7 +92,10 @@ fn stop_fades_then_removes_the_track() {
     let (mut tracks, handle, mut ended) = playing_track();
     pull(&mut tracks, 10);
     handle
-        .send(TrackCommand::Stop { fade: 0, at: None })
+        .send(TrackCommand::Stop {
+            fade: Duration::ZERO,
+            at: None,
+        })
         .unwrap();
     assert_eq!(pull(&mut tracks, 1), [0.0]);
     assert_eq!(ended.try_recv(), Ok(StopReason::Stopped));
@@ -124,7 +127,7 @@ fn trigger_fires_at_its_frame_even_when_a_stop_lands_there() {
         .unwrap();
     handle
         .send(TrackCommand::Stop {
-            fade: 0,
+            fade: Duration::ZERO,
             at: Some(frames_to_duration(100)),
         })
         .unwrap();

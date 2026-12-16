@@ -59,7 +59,7 @@ pub enum TrackCommand {
     /// Replaces any volume ramp in progress on the track.
     SetVolume {
         volume: f32,
-        fade: u64,
+        fade: Duration,
         at: Option<Duration>,
     },
     SetLoops(bool),
@@ -68,7 +68,7 @@ pub enum TrackCommand {
     /// `fade`, then stops, overwriting any in-progress volume ramp at the
     /// time.
     Stop {
-        fade: u64,
+        fade: Duration,
         at: Option<Duration>,
     },
     /// Runs `callback` once the track has played for `at` (see [`Self::Stop`]).
@@ -298,13 +298,13 @@ impl Track {
                 self.automation.start_frame(at.map(duration_to_frames)),
                 Keyframe::StartFade {
                     target: volume,
-                    frames: fade,
+                    frames: duration_to_frames(fade),
                 },
             ),
             TrackCommand::SetLoops(loops) => self.loops = loops,
-            TrackCommand::Stop { fade, at } => {
-                self.automation.stop(fade, at.map(duration_to_frames))
-            }
+            TrackCommand::Stop { fade, at } => self
+                .automation
+                .stop(duration_to_frames(fade), at.map(duration_to_frames)),
             TrackCommand::AddTrigger { at, callback } => self
                 .automation
                 .add_keyframe(duration_to_frames(at), Keyframe::Trigger(callback)),
