@@ -2,16 +2,24 @@ use crate::bucket::FileResolver;
 use anyhow::{Context, bail};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
 
-/// Fields left as `None` are not sent. `avatar` and `banner` are file references
-/// resolved like track filenames.
+/// A field left out is not sent. A field set to `null` is sent as `null`, which resets it
+/// to the bot's global profile. `avatar` and `banner` are file references resolved like
+/// track filenames.
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct ProfileEdit {
-    pub nick: Option<String>,
-    pub avatar: Option<String>,
-    pub banner: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    pub nick: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
+    pub avatar: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
+    pub banner: Option<Option<String>>,
+}
+
+fn present<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Option<String>>, D::Error> {
+    Option::<String>::deserialize(deserializer).map(Some)
 }
 
 impl ProfileEdit {
@@ -28,12 +36,19 @@ impl ProfileEdit {
             body.insert("nick".into(), nick.into());
         }
         if let Some(avatar) = self.avatar {
-            body.insert("avatar".into(), image_data(file_resolver, &avatar).await?);
+            body.insert("avatar".into(), image_value(file_resolver, avatar).await?);
         }
         if let Some(banner) = self.banner {
-            body.insert("banner".into(), image_data(file_resolver, &banner).await?);
+            body.insert("banner".into(), image_value(file_resolver, banner).await?);
         }
         Ok(body)
+    }
+}
+
+async fn image_value(file_resolver: &FileResolver, file: Option<String>) -> anyhow::Result<Value> {
+    match file {
+        Some(file) => image_data(file_resolver, &file).await,
+        None => Ok(Value::Null),
     }
 }
 

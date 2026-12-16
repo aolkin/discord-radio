@@ -329,9 +329,9 @@
         guildRoute('PUT', 'bot-profile', ({ body }, guildId) => {
             const current = store.botProfiles[guildId] ?? {};
             store.botProfiles[guildId] = {
-                nick: body.nick ?? current.nick,
-                avatar_url: body.avatar ?? current.avatar_url,
-                banner_url: body.banner ?? current.banner_url,
+                nick: 'nick' in body ? body.nick : current.nick,
+                avatar_url: 'avatar' in body ? body.avatar : current.avatar_url,
+                banner_url: 'banner' in body ? body.banner : current.banner_url,
             };
             return respond(store.botProfiles[guildId]);
         }),

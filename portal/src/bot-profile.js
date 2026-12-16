@@ -56,6 +56,25 @@ export function botProfile() {
             });
         },
 
+        async resetBotProfileField(field) {
+            await this.runAction({
+                saving: 'botProfileSaving',
+                label: 'resetting bot profile',
+                request: () =>
+                    apiRequest(`/api/guilds/${this.botProfileGuildId}/bot-profile`, {
+                        method: 'PUT',
+                        body: { [field]: null },
+                        errorMessage: bodyOrStatus,
+                    }),
+                onSuccess: async () => {
+                    this.botProfileForm[field] = '';
+                    await this.loadBotProfile(this.botProfileGuildId);
+                },
+                success: 'Reset to default',
+                failure: 'Failed to reset the profile',
+            });
+        },
+
         async saveBotProfile() {
             const body = {};
             if (this.botProfileForm.nick !== (this.botProfileCurrent.nick || '')) {

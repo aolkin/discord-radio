@@ -9,6 +9,15 @@
             maxlength="32"
             placeholder="Empty uses the bot's username"
         >
+        <button
+            type="button"
+            class="btn btn-secondary mt-8"
+            x-show="botProfileCurrent.nick"
+            :disabled="botProfileSaving"
+            @click="resetBotProfileField('nick')"
+        >
+            Reset to default
+        </button>
     </div>
     <template x-for="field in ['avatar', 'banner']" :key="field">
         <div class="form-group">
@@ -24,6 +33,15 @@
             <div class="row-center-8 mt-8">
                 <button type="button" class="btn btn-secondary" @click="pickBotProfileImage(field)">
                     Choose Image
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    x-show="botProfileCurrent[field + '_url']"
+                    :disabled="botProfileSaving"
+                    @click="resetBotProfileField(field)"
+                >
+                    Reset to default
                 </button>
                 <span class="track-details" x-text="botProfileForm[field] || 'Unchanged'"></span>
             </div>

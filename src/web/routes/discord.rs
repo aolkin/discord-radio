@@ -276,7 +276,7 @@ pub async fn set_bot_profile(
 ) -> Result<StatusCode, ApiError> {
     if edit.is_empty() {
         return Err(ApiError::bad_request(
-            "Provide at least one of nick, avatar, banner",
+            "Provide at least one of nick, avatar, banner (null resets it)",
         ));
     }
     let body = edit
