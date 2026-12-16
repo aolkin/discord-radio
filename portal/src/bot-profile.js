@@ -7,9 +7,11 @@ export const modals = {
     },
 };
 
+const noResets = () => ({ nick: false, avatar: false, banner: false });
+
 export const botProfileForms = () => ({
     botProfileMessage: emptyMessage(),
-    botProfileForm: { nick: '', avatar: '', banner: '' },
+    botProfileForm: { nick: '', avatar: '', banner: '', reset: noResets() },
 });
 
 export function botProfile() {
@@ -52,39 +54,30 @@ export function botProfile() {
                 prefix: 'images/',
                 onSelect: (key) => {
                     this.botProfileForm[field] = `s3://${key}`;
+                    this.botProfileForm.reset[field] = false;
                 },
             });
         },
 
-        async resetBotProfileField(field) {
-            await this.runAction({
-                saving: 'botProfileSaving',
-                label: 'resetting bot profile',
-                request: () =>
-                    apiRequest(`/api/guilds/${this.botProfileGuildId}/bot-profile`, {
-                        method: 'PUT',
-                        body: { [field]: null },
-                        errorMessage: bodyOrStatus,
-                    }),
-                onSuccess: async () => {
-                    this.botProfileForm[field] = '';
-                    await this.loadBotProfile(this.botProfileGuildId);
-                },
-                success: 'Reset to default',
-                failure: 'Failed to reset the profile',
-            });
+        resetBotProfileField(field) {
+            this.botProfileForm.reset[field] = true;
+            this.botProfileForm[field] = '';
         },
 
         async saveBotProfile() {
             const body = {};
-            if (this.botProfileForm.nick !== (this.botProfileCurrent.nick || '')) {
+            const { reset } = this.botProfileForm;
+            if (reset.nick) {
+                body.nick = null;
+            } else if (this.botProfileForm.nick !== (this.botProfileCurrent.nick || '')) {
                 body.nick = this.botProfileForm.nick;
             }
-            if (this.botProfileForm.avatar) {
-                body.avatar = this.botProfileForm.avatar;
-            }
-            if (this.botProfileForm.banner) {
-                body.banner = this.botProfileForm.banner;
+            for (const field of ['avatar', 'banner']) {
+                if (reset[field]) {
+                    body[field] = null;
+                } else if (this.botProfileForm[field]) {
+                    body[field] = this.botProfileForm[field];
+                }
             }
             if (Object.keys(body).length === 0) {
                 this.botProfileMessage = { text: 'Nothing changed', type: 'error' };
@@ -103,6 +96,7 @@ export function botProfile() {
                 onSuccess: async () => {
                     this.botProfileForm.avatar = '';
                     this.botProfileForm.banner = '';
+                    this.botProfileForm.reset = noResets();
                     await this.loadBotProfile(this.botProfileGuildId);
                 },
                 success: 'Profile saved',

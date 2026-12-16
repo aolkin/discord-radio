@@ -6,14 +6,14 @@
             type="text"
             class="form-input"
             x-model="botProfileForm.nick"
+            @input="botProfileForm.reset.nick = false"
             maxlength="32"
             placeholder="Empty uses the bot's username"
         >
         <button
             type="button"
             class="btn btn-secondary mt-8"
-            x-show="botProfileCurrent.nick"
-            :disabled="botProfileSaving"
+            x-show="botProfileCurrent.nick && !botProfileForm.reset.nick"
             @click="resetBotProfileField('nick')"
         >
             Reset to default
@@ -37,13 +37,15 @@
                 <button
                     type="button"
                     class="btn btn-secondary"
-                    x-show="botProfileCurrent[field + '_url']"
-                    :disabled="botProfileSaving"
+                    x-show="botProfileCurrent[field + '_url'] && !botProfileForm.reset[field]"
                     @click="resetBotProfileField(field)"
                 >
                     Reset to default
                 </button>
-                <span class="track-details" x-text="botProfileForm[field] || 'Unchanged'"></span>
+                <span
+                    class="track-details"
+                    x-text="botProfileForm[field] || (botProfileForm.reset[field] ? 'Will reset to default' : 'Unchanged')"
+                ></span>
             </div>
         </div>
     </template>
