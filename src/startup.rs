@@ -89,8 +89,8 @@ async fn restore_guild_multitrack(
 
                     let position = if let Some(track_duration) = duration {
                         if track.loops && track_duration >= Duration::from_secs(1) {
-                            let seek_position = Duration::from_nanos(
-                                (elapsed.as_nanos() % track_duration.as_nanos()) as u64,
+                            let seek_position = Duration::from_nanos_u128(
+                                elapsed.as_nanos() % track_duration.as_nanos(),
                             );
                             tracing::info!(
                                 "Track '{}' was playing for {:.2?}, seeking to {:.2?} (duration: {:.2?})",

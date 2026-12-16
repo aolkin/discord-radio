@@ -1,6 +1,6 @@
 use crate::audio::dsp::{Configurable, FrameProcessor};
-use crate::audio::duration_to_frames;
 use crate::audio::frame::Frame;
+use crate::audio::{duration_to_frames, ms_to_frames};
 use rand::{RngExt, rngs::SmallRng};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -45,8 +45,7 @@ impl Dropout {
             let duration_ms = self
                 .rng
                 .random_range(self.params.min_ms..=self.params.max_ms);
-            let duration = Duration::from_secs_f32(duration_ms / 1000.0);
-            self.dropout_frames_remaining = duration_to_frames(duration);
+            self.dropout_frames_remaining = ms_to_frames(f64::from(duration_ms));
             return true;
         }
 
