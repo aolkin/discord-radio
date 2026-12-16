@@ -13,10 +13,12 @@ use tracing::Span;
 
 const CHANNELS: u16 = 2;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
-const CHUNK_DURATION_MS: f64 = FRAME_SIZE as f64 * 1000.0 / SAMPLE_RATE as f64;
-const MAX_DRIFT: Duration = Duration::from_millis(40);
 const FRAME_BYTES: usize = CHANNELS as usize * size_of::<f32>();
 const CHUNK_BYTES: usize = FRAME_SIZE * FRAME_BYTES;
+
+fn chunk_duration() -> Duration {
+    frames_to_duration(FRAME_SIZE as u64)
+}
 
 pub struct ProcessedAudioAdapter {
     processor: Arc<RwLock<AudioProcessor>>,
@@ -99,7 +101,7 @@ impl AudioChannelReader {
         let elapsed = now.duration_since(baseline_time);
         let generated = frames_to_duration(self.total_frames_generated - baseline_frames);
 
-        if elapsed.abs_diff(generated) > MAX_DRIFT {
+        if elapsed.abs_diff(generated) > 2 * chunk_duration() {
             if let Some(suppressed) = self.drift_warnings.allow() {
                 tracing::warn!(
                     suppressed,
@@ -131,8 +133,8 @@ impl AudioChannelReader {
                 if let Some(suppressed) = self.locked_warnings.allow() {
                     tracing::warn!(
                         suppressed,
-                        "Audio processor locked during generation, returning silence for {:.0}ms",
-                        CHUNK_DURATION_MS
+                        "Audio processor locked during generation, returning silence for {:?}",
+                        chunk_duration()
                     );
                 }
                 self.buffer.fill(0);
