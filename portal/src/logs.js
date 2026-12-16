@@ -3,10 +3,12 @@ import { apiRequest, bodyOrStatus } from './api.js';
 export const logTypes = [
     { id: 'members', icon: '👥', label: 'Members' },
     { id: 'dj', icon: '🎧', label: 'DJ' },
+    { id: 'messages', icon: '💬', label: 'Messages' },
 ];
 
 const memberEmoji = { joined: '➕', left: '➖', moved: '↔️' };
 const djEmoji = { track: '🎵', tts_message: '📡', noise: '🔊', stopped: '⏹️', skip: '⏭️' };
+const messageEmoji = '💬';
 
 export function logs() {
     return {
@@ -64,8 +66,41 @@ export function logs() {
         },
 
         logIcon(content) {
-            const emoji = this.route.logType === 'dj' ? djEmoji[content.event_type] : memberEmoji[content.action];
+            const emoji = {
+                dj: djEmoji[content.event_type],
+                members: memberEmoji[content.action],
+                messages: messageEmoji,
+            }[this.route.logType];
             return emoji || '•';
+        },
+
+        logTitle(content) {
+            const titles = {
+                dj: () => this.djLogTitle(content),
+                members: () => this.memberLogTitle(content),
+                messages: () => this.messageLogTitle(content),
+            };
+            return titles[this.route.logType]();
+        },
+
+        logDetail(content) {
+            const details = {
+                dj: () => this.djLogDetail(content),
+                members: () => this.memberLogDetail(content),
+                messages: () => this.messageLogDetail(content),
+            };
+            return details[this.route.logType]();
+        },
+
+        messageLogTitle(content) {
+            const channel = content.channel_name ? `#${content.channel_name}` : 'unknown channel';
+            const thread = content.thread_name ? ` / ${content.thread_name}` : '';
+            return `${content.author} in ${channel}${thread}`;
+        },
+
+        messageLogDetail(content) {
+            const roles = content.roles.map((role) => role.name ?? role.id).join(', ');
+            return `Roles: ${roles || 'none'} | ${content.content}`;
         },
 
         memberLogTitle(content) {

@@ -25,6 +25,25 @@ use tokio::sync::{Mutex, RwLock};
 
 pub type Data = &'static BotState;
 
+#[derive(Debug, Serialize)]
+pub struct MessageRole {
+    pub id: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct MessageActivity {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub channel_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thread_name: Option<String>,
+    pub author_id: u64,
+    pub author: String,
+    pub roles: Vec<MessageRole>,
+    pub content: String,
+}
+
 #[derive(Debug, thiserror::Error)]
 #[error("guild {0} is not active")]
 pub struct GuildInactive(pub GuildId);
@@ -381,6 +400,31 @@ impl BotState {
             timestamp: chrono::Utc::now().to_rfc3339(),
             event_type,
             details,
+        };
+
+        if let Err(e) = logger.log(&entry).await {
+            tracing::error!("{e:#}");
+        }
+    }
+
+    /// Log a guild message that mentions the bot
+    pub async fn log_message_activity(&self, guild_id: u64, message: MessageActivity) {
+        #[derive(Serialize)]
+        struct MessageActivityEntry {
+            timestamp: String,
+            #[serde(flatten)]
+            message: MessageActivity,
+        }
+
+        let log_path = self
+            .state_store
+            .guild_logs_dir(guild_id)
+            .join("messages.jsonl");
+        let logger = JsonLogger::new(log_path);
+
+        let entry = MessageActivityEntry {
+            timestamp: chrono::Utc::now().to_rfc3339(),
+            message,
         };
 
         if let Err(e) = logger.log(&entry).await {
