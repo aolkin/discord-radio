@@ -298,14 +298,24 @@ pub async fn set_bot_profile(
 }
 
 fn discord_error(e: serenity::Error) -> ApiError {
-    if let serenity::Error::Http(http_error) = &e
-        && http_error.status_code() == Some(StatusCode::TOO_MANY_REQUESTS)
-    {
-        return ApiError::new(
-            StatusCode::TOO_MANY_REQUESTS,
-            anyhow::Error::new(e)
-                .context("Discord is rate limiting this request; wait a bit and retry"),
-        );
+    match e {
+        serenity::Error::Http(e) => {
+            let (status, context) = match e.status_code() {
+                Some(StatusCode::TOO_MANY_REQUESTS) => (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    "Discord is rate limiting this request; wait a bit and retry",
+                ),
+                Some(status) if status.is_client_error() => {
+                    (StatusCode::BAD_REQUEST, "Discord rejected the request")
+                }
+                _ => (StatusCode::SERVICE_UNAVAILABLE, "Discord request failed"),
+            };
+            ApiError::new(status, anyhow::Error::new(e).context(context))
+        }
+        serenity::Error::Model(e) => ApiError::new(StatusCode::BAD_REQUEST, e),
+        e => ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            anyhow::Error::msg(e.to_string()).context("Discord request failed"),
+        ),
     }
-    ApiError::new(StatusCode::BAD_GATEWAY, e)
 }
