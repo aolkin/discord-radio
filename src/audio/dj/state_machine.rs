@@ -695,7 +695,10 @@ impl DJStateMachine {
                             )
                             .await;
                     }
-                    tracing::info!("DJ transitioning to state: {}", next_state.typetag_name());
+                    tracing::info!(
+                        "DJ force transitioning to next segment: {}",
+                        next_state.typetag_name()
+                    );
                     self.enter_state(next_state, &bot_state).await
                 }
                 .await
