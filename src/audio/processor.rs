@@ -1,4 +1,3 @@
-use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::opus_encoder::OpusOutput;
 use crate::audio::dsp::FrameProcessor;
 use crate::audio::dsp::chain::{ChainEdit, SignalChain};
@@ -10,6 +9,7 @@ use crate::audio::presets::SignalParameters;
 use crate::audio::ramp::Ramp;
 use crate::audio::sources::AudioSource;
 use crate::audio::sources::track::{Track, TrackCommand, TrackHandle};
+use crate::audio::{duration_to_frames, frames_to_duration};
 use crate::logging::LogThrottle;
 use anyhow::Context;
 use serde::Deserialize;
@@ -86,8 +86,8 @@ impl AudioProcessor {
         handle
     }
 
-    pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration_ms: f32) {
-        let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u64).max(1);
+    pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration: Duration) {
+        let fade_frames = duration_to_frames(duration).max(1);
         let start = self.clock.get();
         for outgoing in &mut self.outgoing {
             outgoing.ramp = Ramp {
@@ -215,19 +215,18 @@ impl AudioProcessor {
 
         // Check if generation is keeping up with real-time
         let elapsed = start.elapsed();
-        let audio_duration_ms = (FRAME_SIZE as f64 / SAMPLE_RATE as f64) * 1000.0;
-        let generation_time_ms = elapsed.as_secs_f64() * 1000.0;
+        let audio_duration = frames_to_duration(FRAME_SIZE as u64);
 
         // Warn if we're taking longer than the audio duration (not keeping up with real-time)
-        if generation_time_ms > audio_duration_ms
+        if elapsed > audio_duration
             && let Some(suppressed) = self.slow_warnings.allow()
         {
             tracing::warn!(
                 suppressed,
-                "Audio generation too slow: took {:.2}ms to generate {:.2}ms of audio ({}% real-time)",
-                generation_time_ms,
-                audio_duration_ms,
-                (audio_duration_ms / generation_time_ms * 100.0) as u32
+                "Audio generation too slow: took {:.2?} to generate {:.2?} of audio ({}% real-time)",
+                elapsed,
+                audio_duration,
+                (audio_duration.as_secs_f64() / elapsed.as_secs_f64() * 100.0) as u32
             );
         }
 

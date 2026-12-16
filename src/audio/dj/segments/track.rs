@@ -127,17 +127,13 @@ impl TrackSegment {
         let duration = duration_cache.get_duration(&track_entry.filename).await;
         let (start_position, play_duration) = if track_entry.allow_subsection.unwrap_or(false) {
             if let Some(total_duration) = duration {
-                if total_duration.as_secs_f32() > 240.0 {
+                if total_duration > Duration::from_secs(240) {
                     let mut rng = rand::rng();
                     let subsection_duration =
                         Duration::from_secs_f32(rng.random_range(120.0..240.0));
-                    let latest_start =
-                        total_duration.as_secs_f32() - subsection_duration.as_secs_f32();
-                    let start_secs = rng.random_range(0.0..latest_start.max(0.0));
-                    (
-                        Some(Duration::from_secs_f32(start_secs)),
-                        subsection_duration,
-                    )
+                    let latest_start = total_duration.saturating_sub(subsection_duration);
+                    let start = rng.random_range(Duration::ZERO..latest_start);
+                    (Some(start), subsection_duration)
                 } else {
                     (None, duration.unwrap_or(Duration::from_secs(60)))
                 }
@@ -182,10 +178,10 @@ impl Segment for TrackSegment {
     async fn restore(&self, ctx: &SegmentCtx, elapsed: Duration) -> anyhow::Result<()> {
         if elapsed >= self.duration {
             tracing::info!(
-                "DJ track '{}' has already finished (elapsed: {:.1}s, duration: {:.1}s), will advance to next state",
+                "DJ track '{}' has already finished (elapsed: {:.1?}, duration: {:.1?}), will advance to next state",
                 self.filename,
-                elapsed.as_secs_f32(),
-                self.duration.as_secs_f32()
+                elapsed,
+                self.duration
             );
             self.done.complete();
             return Ok(());
@@ -199,9 +195,9 @@ impl Segment for TrackSegment {
             return Err(e);
         }
         tracing::info!(
-            "Restored DJ track '{}' at {:.1}s into the segment",
+            "Restored DJ track '{}' at {:.1?} into the segment",
             self.filename,
-            elapsed.as_secs_f32()
+            elapsed
         );
         Ok(())
     }
@@ -210,9 +206,9 @@ impl Segment for TrackSegment {
         self.start_at(ctx, self.start_position, self.duration)
             .await?;
         tracing::info!(
-            "DJ starting track '{}' (duration: {:.1}s)",
+            "DJ starting track '{}' (duration: {:.1?})",
             self.filename,
-            self.duration.as_secs_f32()
+            self.duration
         );
         Ok(())
     }

@@ -161,7 +161,7 @@ impl BotMetrics {
         guild_id: u64,
         state: &str,
         signal_preset: Option<&str>,
-        duration_secs: f64,
+        duration: Duration,
     ) {
         let mut attributes = vec![
             KeyValue::new("guild_id", guild_id.to_string()),
@@ -170,7 +170,8 @@ impl BotMetrics {
         if let Some(signal_preset) = signal_preset {
             attributes.push(KeyValue::new("signal_preset", signal_preset.to_string()));
         }
-        self.dj_state_duration.record(duration_secs, &attributes);
+        self.dj_state_duration
+            .record(duration.as_secs_f64(), &attributes);
     }
 
     // TTS message metrics

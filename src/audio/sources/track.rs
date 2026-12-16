@@ -1,4 +1,4 @@
-use crate::audio::SAMPLE_RATE;
+use crate::audio::duration_to_frames;
 use crate::audio::frame::Frame;
 use crate::audio::frame_counter::FrameCounter;
 use crate::audio::ramp::Ramp;
@@ -293,21 +293,21 @@ impl Track {
     }
 
     fn apply(&mut self, command: TrackCommand) {
-        let frames =
-            |duration: Duration| (duration.as_secs_f64() * f64::from(SAMPLE_RATE)).round() as u64;
         match command {
             TrackCommand::SetVolume { volume, fade, at } => self.automation.add_keyframe(
-                self.automation.start_frame(at.map(frames)),
+                self.automation.start_frame(at.map(duration_to_frames)),
                 Keyframe::StartFade {
                     target: volume,
-                    frames: frames(fade),
+                    frames: duration_to_frames(fade),
                 },
             ),
             TrackCommand::SetLoops(loops) => self.loops = loops,
-            TrackCommand::Stop { fade, at } => self.automation.stop(frames(fade), at.map(frames)),
+            TrackCommand::Stop { fade, at } => self
+                .automation
+                .stop(duration_to_frames(fade), at.map(duration_to_frames)),
             TrackCommand::AddTrigger { at, callback } => self
                 .automation
-                .add_keyframe(frames(at), Keyframe::Trigger(callback)),
+                .add_keyframe(duration_to_frames(at), Keyframe::Trigger(callback)),
             TrackCommand::AddStopTrigger(callback) => self.automation.stop_triggers.push(callback),
         }
     }

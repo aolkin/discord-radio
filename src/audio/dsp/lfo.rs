@@ -1,4 +1,4 @@
-use crate::audio::SAMPLE_RATE;
+use crate::audio::{SAMPLE_RATE, ms_to_frames};
 use rand::{RngExt, rngs::SmallRng};
 
 #[allow(clippy::upper_case_acronyms)]
@@ -48,8 +48,8 @@ impl LFO {
             let random_offset = (self.rng.random::<f64>() - 0.5) * 2.0 * jitter_range;
             self.phase_increment = self.base_phase_increment + random_offset;
 
-            let jitter_interval_ms = self.rng.random_range(50.0..=200.0);
-            self.frames_until_jitter = (jitter_interval_ms / 1000.0 * SAMPLE_RATE as f64) as u64;
+            let jitter_interval_ms: f64 = self.rng.random_range(50.0..=200.0);
+            self.frames_until_jitter = ms_to_frames(jitter_interval_ms);
         } else {
             self.frames_until_jitter -= 1;
         }
@@ -62,9 +62,8 @@ impl LFO {
             self.current_amplitude_scale = (1.0 + random_variation).clamp(0.5, 1.5);
 
             // Update amplitude jitter at a different rate (30-150ms intervals)
-            let amplitude_jitter_interval_ms = self.rng.random_range(30.0..=150.0);
-            self.frames_until_amplitude_jitter =
-                (amplitude_jitter_interval_ms / 1000.0 * SAMPLE_RATE as f64) as u64;
+            let amplitude_jitter_interval_ms: f64 = self.rng.random_range(30.0..=150.0);
+            self.frames_until_amplitude_jitter = ms_to_frames(amplitude_jitter_interval_ms);
         } else {
             self.frames_until_amplitude_jitter -= 1;
         }

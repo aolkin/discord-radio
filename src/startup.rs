@@ -88,31 +88,31 @@ async fn restore_guild_multitrack(
                     let duration = bot_state.duration_cache.get_duration(&track.filename).await;
 
                     let position = if let Some(track_duration) = duration {
-                        if track.loops && track_duration.as_secs() > 0 {
-                            let position_in_loop =
-                                elapsed.as_secs_f64() % track_duration.as_secs_f64();
-                            let seek_position = Duration::from_secs_f64(position_in_loop);
+                        if track.loops && track_duration >= Duration::from_secs(1) {
+                            let seek_position = Duration::from_nanos_u128(
+                                elapsed.as_nanos() % track_duration.as_nanos(),
+                            );
                             tracing::info!(
-                                "Track '{}' was playing for {:.2}s, seeking to {:.2}s (duration: {:.2}s)",
+                                "Track '{}' was playing for {:.2?}, seeking to {:.2?} (duration: {:.2?})",
                                 track.name,
-                                elapsed.as_secs_f64(),
-                                position_in_loop,
-                                track_duration.as_secs_f64()
+                                elapsed,
+                                seek_position,
+                                track_duration
                             );
                             seek_position
                         } else {
                             tracing::info!(
-                                "Track '{}' was playing for {:.2}s before restart",
+                                "Track '{}' was playing for {:.2?} before restart",
                                 track.name,
-                                elapsed.as_secs_f64()
+                                elapsed
                             );
                             elapsed
                         }
                     } else {
                         tracing::info!(
-                            "Track '{}' was playing for {:.2}s before restart (duration unknown)",
+                            "Track '{}' was playing for {:.2?} before restart (duration unknown)",
                             track.name,
-                            elapsed.as_secs_f64()
+                            elapsed
                         );
                         elapsed
                     };
@@ -134,7 +134,7 @@ async fn restore_guild_multitrack(
                 name,
                 filename,
                 volume,
-                fade_time: 1.0,
+                fade: Duration::from_secs(1),
                 loops,
                 start_position,
             })
