@@ -5,6 +5,40 @@ pub struct Handler {
     pub data: Data,
 }
 
+fn get_channel_name(
+    guild: &serenity::Guild,
+    channel_id: serenity::ChannelId,
+) -> (Option<String>, Option<String>) {
+    if let Some(channel) = guild.channels.get(&channel_id) {
+        return (Some(channel.name.clone()), None);
+    }
+
+    let Some(thread) = guild.threads.iter().find(|thread| thread.id == channel_id) else {
+        return (None, None);
+    };
+    let parent_name = thread
+        .parent_id
+        .and_then(|parent_id| guild.channels.get(&parent_id))
+        .map(|parent| parent.name.clone());
+    (parent_name, Some(thread.name.clone()))
+}
+
+fn get_author_roles(
+    guild: Option<&serenity::Guild>,
+    member: &serenity::PartialMember,
+) -> Vec<(u64, Option<String>)> {
+    member
+        .roles
+        .iter()
+        .map(|role_id| {
+            let name = guild
+                .and_then(|guild| guild.roles.get(role_id))
+                .map(|role| role.name.clone());
+            (role_id.get(), name)
+        })
+        .collect()
+}
+
 #[serenity::async_trait]
 impl serenity::EventHandler for Handler {
     async fn ready(&self, ctx: serenity::Context, ready: serenity::Ready) {
@@ -42,47 +76,24 @@ impl serenity::EventHandler for Handler {
         }
 
         let guild = msg.guild_id.and_then(|guild_id| ctx.cache.guild(guild_id));
+        let guild = guild.as_deref();
 
-        let channel_name = guild.as_ref().and_then(|guild| {
-            guild
-                .channels
-                .get(&msg.channel_id)
-                .map(|channel| channel.name.clone())
-                .or_else(|| {
-                    guild
-                        .threads
-                        .iter()
-                        .find(|thread| thread.id == msg.channel_id)
-                        .map(|thread| thread.name.clone())
-                })
+        let (channel_name, thread_name) = guild.map_or((None, None), |guild| {
+            get_channel_name(guild, msg.channel_id)
         });
-
-        let (role_ids, role_names) = match msg.member.as_ref() {
-            Some(member) => {
-                let names: Vec<String> = member
-                    .roles
-                    .iter()
-                    .map(|role_id| {
-                        guild
-                            .as_ref()
-                            .and_then(|g| g.roles.get(role_id))
-                            .map_or_else(|| "unknown".to_string(), |role| role.name.clone())
-                    })
-                    .collect();
-                let ids: Vec<u64> = member.roles.iter().map(|id| id.get()).collect();
-                (ids, names)
-            }
-            None => (Vec::new(), Vec::new()),
-        };
+        let roles = msg
+            .member
+            .as_ref()
+            .map_or_else(Vec::new, |member| get_author_roles(guild, member));
 
         tracing::info!(
             guild_id = msg.guild_id.map(|id| id.get()),
             channel_id = msg.channel_id.get(),
             channel_name = ?channel_name,
+            thread_name = ?thread_name,
             author_id = msg.author.id.get(),
             author = %msg.author.name,
-            role_ids = ?role_ids,
-            role_names = ?role_names,
+            roles = ?roles,
             content = %msg.content,
             "Received message for bot"
         );
