@@ -202,12 +202,7 @@ pub async fn join_voice_channel(
     bot_state
         .join_voice_channel(guild_id, channel_id)
         .await
-        .map_err(|e| {
-            ApiError::new(
-                StatusCode::BAD_GATEWAY,
-                e.context(format!("Failed to join voice channel {channel_id}")),
-            )
-        })?;
+        .with_context(|| format!("Failed to join voice channel {channel_id}"))?;
 
     Ok(StatusCode::OK)
 }
