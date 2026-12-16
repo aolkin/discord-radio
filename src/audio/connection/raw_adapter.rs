@@ -69,7 +69,7 @@ struct AudioChannelReader {
     buffer: Box<[u8]>,
     position: usize,
     last_generation_time: Option<Instant>,
-    total_frames_generated: u64,
+    total_frames_generated: usize,
     span: Span,
     read_interval_warnings: LogThrottle,
     locked_warnings: LogThrottle,
@@ -114,7 +114,7 @@ impl AudioChannelReader {
         match self.processor.try_write() {
             Ok(mut processor) => {
                 let frames = processor.process_next_chunk();
-                self.total_frames_generated += frames.len() as u64;
+                self.total_frames_generated += frames.len();
 
                 for (bytes, frame) in self
                     .buffer

@@ -3,8 +3,8 @@ use crate::audio::frame_counter::FrameCounter;
 pub struct Ramp {
     pub from: f32,
     pub to: f32,
-    pub start: u64,
-    pub end: u64,
+    pub start: usize,
+    pub end: usize,
     pub clock: FrameCounter,
 }
 

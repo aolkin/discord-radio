@@ -17,8 +17,8 @@ pub struct DropoutParams {
 #[derive(Clone)]
 pub struct Dropout {
     params: DropoutParams,
-    frames_until_next_check: u32,
-    dropout_frames_remaining: u32,
+    frames_until_next_check: usize,
+    dropout_frames_remaining: usize,
     rng: SmallRng,
 }
 
@@ -35,7 +35,7 @@ impl Dropout {
         }
 
         let check_interval_frames = SAMPLE_RATE as f32 / 10.0;
-        self.frames_until_next_check = check_interval_frames as u32;
+        self.frames_until_next_check = check_interval_frames as usize;
 
         let probability = self.params.probability / 10.0;
 
@@ -43,7 +43,7 @@ impl Dropout {
             let duration_ms = self
                 .rng
                 .random_range(self.params.min_ms..=self.params.max_ms);
-            let duration_frames = (duration_ms / 1000.0 * SAMPLE_RATE as f32) as u32;
+            let duration_frames = (duration_ms / 1000.0 * SAMPLE_RATE as f32) as usize;
             self.dropout_frames_remaining = duration_frames;
             return true;
         }

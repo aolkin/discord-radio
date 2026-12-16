@@ -44,7 +44,7 @@ pub struct AudioProcessor {
     live_ramp: Ramp,
     clock: FrameCounter,
     edited: bool,
-    samples_processed: u64, // Total stereo frames processed (not individual samples)
+    samples_processed: usize, // Total stereo frames processed (not individual samples)
     pub output: OpusOutput,
     slow_warnings: LogThrottle,
 }
@@ -87,7 +87,7 @@ impl AudioProcessor {
     }
 
     pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration_ms: f32) {
-        let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as u64).max(1);
+        let fade_frames = ((duration_ms / 1000.0 * SAMPLE_RATE as f32).round() as usize).max(1);
         let start = self.clock.get();
         for outgoing in &mut self.outgoing {
             outgoing.ramp = Ramp {
@@ -208,7 +208,7 @@ impl AudioProcessor {
         }
 
         // Track total frames processed (stereo frames, not individual samples)
-        self.samples_processed += FRAME_SIZE as u64;
+        self.samples_processed += FRAME_SIZE;
 
         // Encode to Opus and broadcast to web clients
         self.output.send(&buffer);
