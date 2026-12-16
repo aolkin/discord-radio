@@ -91,8 +91,8 @@ jobs:
 
       - name: Check compilation
         env:
-          CARGO_LOG: cargo::core::compiler::fingerprint=info
-        run: cargo check --workspace --all-targets --all-features
+          CARGO_LOG: cargo::core::compiler::fingerprint=trace
+        run: du -sh target target/debug/* ~/.cargo/registry; ls target/debug/.fingerprint | wc -l; cargo check -v --workspace --all-targets --all-features 2>&1 | grep -E "Dirty|Fresh|dirty|stale" | head -40; cargo check --workspace --all-targets --all-features
 
       - name: Run clippy
         if: github.event_name != 'pull_request' || needs.changes.outputs.full == 'true'
