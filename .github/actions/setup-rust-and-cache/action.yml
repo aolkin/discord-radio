@@ -17,7 +17,8 @@ runs:
         sudo apt-get install -y libopus-dev pkg-config
 
     - name: Setup Rust
-      uses: actions-rust-lang/setup-rust-toolchain@v1
+      uses: actions-rust-lang/setup-rust-toolchain@v2
       with:
         toolchain: stable
         components: ${{ inputs.components }}
+        cache-key: build-dir-v2
