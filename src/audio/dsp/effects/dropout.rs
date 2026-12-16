@@ -1,8 +1,11 @@
-use crate::audio::SAMPLE_RATE;
 use crate::audio::dsp::{Configurable, FrameProcessor};
+use crate::audio::duration_to_frames;
 use crate::audio::frame::Frame;
 use rand::{RngExt, rngs::SmallRng};
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
+
+const CHECK_INTERVAL: Duration = Duration::from_millis(100);
 
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, garde::Validate)]
 pub struct DropoutParams {
@@ -22,6 +25,16 @@ pub struct Dropout {
     rng: SmallRng,
 }
 
+impl DropoutParams {
+    fn min(&self) -> Duration {
+        Duration::from_secs_f32(self.min_ms / 1000.0)
+    }
+
+    fn max(&self) -> Duration {
+        Duration::from_secs_f32(self.max_ms / 1000.0)
+    }
+}
+
 impl Dropout {
     fn should_dropout(&mut self) -> bool {
         if self.dropout_frames_remaining > 0 {
@@ -34,17 +47,13 @@ impl Dropout {
             return false;
         }
 
-        let check_interval_frames = SAMPLE_RATE as f32 / 10.0;
-        self.frames_until_next_check = check_interval_frames as u64;
+        self.frames_until_next_check = duration_to_frames(CHECK_INTERVAL);
 
         let probability = self.params.probability / 10.0;
 
         if self.rng.random::<f32>() < probability {
-            let duration_ms = self
-                .rng
-                .random_range(self.params.min_ms..=self.params.max_ms);
-            let duration_frames = (duration_ms / 1000.0 * SAMPLE_RATE as f32) as u64;
-            self.dropout_frames_remaining = duration_frames;
+            let duration = self.rng.random_range(self.params.min()..=self.params.max());
+            self.dropout_frames_remaining = duration_to_frames(duration);
             return true;
         }
 

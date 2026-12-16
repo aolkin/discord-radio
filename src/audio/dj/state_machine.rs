@@ -348,13 +348,13 @@ impl DJStateMachine {
             if self.applied_preset.as_ref() == Some(&new_preset) && !processor.is_edited() {
                 return;
             }
-            processor.start_preset_transition((*new_preset).clone(), fade.as_secs_f32() * 1000.0);
+            processor.start_preset_transition((*new_preset).clone(), fade);
             self.applied_preset = Some(new_preset.clone());
 
             tracing::info!(
-                "DJ transitioning to preset '{}' over {:.1}s",
+                "DJ transitioning to preset '{}' over {:.1?}",
                 target.value.name,
-                fade.as_secs_f32(),
+                fade,
             );
         }
     }
@@ -670,7 +670,7 @@ impl DJStateMachine {
                 self.guild_id.get(),
                 segment.typetag_name(),
                 segment.signal_preset().as_ref().map(|p| p.name.as_str()),
-                current.segment.started_at.elapsed().as_secs_f64(),
+                current.segment.started_at.elapsed(),
             );
         }
         segment.exit(&self.segment_ctx()).await;

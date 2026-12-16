@@ -10,6 +10,7 @@ use crate::audio::dsp::effects::lowpass::LowpassParams;
 use crate::audio::dsp::sources::SourceParams;
 use crate::audio::frame::Frame;
 use crate::audio::processor::AudioProcessor;
+use std::time::Duration;
 
 fn entry(params: EffectParams) -> EffectEntry {
     EffectEntry { mix: 1.0, params }
@@ -125,7 +126,7 @@ fn live_edits_apply_as_one_transaction() {
     let edited =
         |from: &SignalParameters, json: serde_json::Value| -> anyhow::Result<AudioProcessor> {
             let mut processor = AudioProcessor::new();
-            processor.start_preset_transition(from.clone(), 0.0);
+            processor.start_preset_transition(from.clone(), Duration::ZERO);
             processor.edit_signal(serde_json::from_value(json)?)?;
             Ok(processor)
         };

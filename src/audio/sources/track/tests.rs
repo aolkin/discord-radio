@@ -1,4 +1,5 @@
 use super::*;
+use crate::audio::frames_to_duration;
 use crate::audio::sources::Seekable;
 use tokio::sync::oneshot;
 
@@ -17,10 +18,6 @@ impl Seekable for Constant {
         Ok(())
     }
     fn reset(&mut self) {}
-}
-
-fn frames(n: u64) -> Duration {
-    Duration::from_secs_f64(n as f64 / f64::from(SAMPLE_RATE))
 }
 
 fn playing_track() -> (Vec<Track>, TrackHandle, oneshot::Receiver<StopReason>) {
@@ -53,7 +50,7 @@ fn volume_ramp_started_late_ends_after_its_own_length() {
     handle
         .send(TrackCommand::SetVolume {
             volume: 0.0,
-            fade: frames(1000),
+            fade: frames_to_duration(1000),
             at: None,
         })
         .unwrap();
@@ -67,8 +64,8 @@ fn stop_fades_then_removes_the_track() {
     let (mut tracks, handle, mut ended) = playing_track();
     handle
         .send(TrackCommand::Stop {
-            fade: frames(100),
-            at: Some(frames(200)),
+            fade: frames_to_duration(100),
+            at: Some(frames_to_duration(200)),
         })
         .unwrap();
     let out = pull(&mut tracks, 300);
@@ -82,8 +79,8 @@ fn stop_fades_then_removes_the_track() {
     pull(&mut tracks, 500);
     handle
         .send(TrackCommand::Stop {
-            fade: frames(100),
-            at: Some(frames(100)),
+            fade: frames_to_duration(100),
+            at: Some(frames_to_duration(100)),
         })
         .unwrap();
     let out = pull(&mut tracks, 100);
@@ -111,7 +108,7 @@ fn trigger_fires_at_its_frame_even_when_a_stop_lands_there() {
     let (callback, mut fired) = TrackCallback::oneshot();
     handle
         .send(TrackCommand::AddTrigger {
-            at: frames(100),
+            at: frames_to_duration(100),
             callback,
         })
         .unwrap();
@@ -124,14 +121,14 @@ fn trigger_fires_at_its_frame_even_when_a_stop_lands_there() {
     let (callback, mut fired) = TrackCallback::oneshot();
     handle
         .send(TrackCommand::AddTrigger {
-            at: frames(100),
+            at: frames_to_duration(100),
             callback,
         })
         .unwrap();
     handle
         .send(TrackCommand::Stop {
             fade: Duration::ZERO,
-            at: Some(frames(100)),
+            at: Some(frames_to_duration(100)),
         })
         .unwrap();
     pull(&mut tracks, 101);

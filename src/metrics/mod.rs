@@ -161,7 +161,7 @@ impl BotMetrics {
         guild_id: u64,
         state: &str,
         signal_preset: Option<&str>,
-        duration_secs: f64,
+        duration: Duration,
     ) {
         let mut attributes = vec![
             KeyValue::new("guild_id", guild_id.to_string()),
@@ -170,7 +170,8 @@ impl BotMetrics {
         if let Some(signal_preset) = signal_preset {
             attributes.push(KeyValue::new("signal_preset", signal_preset.to_string()));
         }
-        self.dj_state_duration.record(duration_secs, &attributes);
+        self.dj_state_duration
+            .record(duration.as_secs_f64(), &attributes);
     }
 
     // TTS message metrics
@@ -187,10 +188,11 @@ impl BotMetrics {
     // File cache sweep metrics
     pub fn record_file_cache_sweep(
         &self,
-        duration_secs: f64,
+        duration: Duration,
         stats: &crate::bucket::cache::SweepStats,
     ) {
-        self.file_cache_sweep_duration.record(duration_secs, &[]);
+        self.file_cache_sweep_duration
+            .record(duration.as_secs_f64(), &[]);
         for (reason, count) in [("expired", stats.expired), ("size_cap", stats.size_capped)] {
             self.file_cache_evictions
                 .add(count, &[KeyValue::new("reason", reason)]);
