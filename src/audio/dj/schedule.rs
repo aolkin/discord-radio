@@ -1,6 +1,6 @@
 use crate::audio::dj::manager::ConfigureRequest;
 use crate::bucket::registry::RegistryEntry;
-use rrule::{Frequency, RRuleSet};
+use rrule::RRuleSet;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, garde::Validate)]
@@ -29,15 +29,6 @@ pub enum ScheduleCommand {
 fn validate_rule(rule_set: &RRuleSet, _: &()) -> garde::Result {
     if rule_set.get_dt_start().timezone().is_local() {
         return Err(garde::Error::new("needs a DTSTART with a TZID or Z"));
-    }
-    // Finding an occurrence iterates every period since the start, which takes
-    // seconds for a per-minute rule.
-    if rule_set
-        .get_rrule()
-        .iter()
-        .any(|rule| matches!(rule.get_freq(), Frequency::Secondly | Frequency::Minutely))
-    {
-        return Err(garde::Error::new("repeats more often than hourly"));
     }
     Ok(())
 }
