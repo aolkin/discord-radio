@@ -12,12 +12,11 @@ use axum::extract::multipart::MultipartError;
 use axum::extract::{Multipart, Query, State};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
-use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWriteExt};
 
 const TRACKS_ROOT: &str = "tracks/";
 const IMAGE_ROOT: &str = "images/";
-const THUMBNAIL_URL_EXPIRY: Duration = Duration::from_secs(15 * 60);
+const THUMBNAIL_URL_EXPIRY_SECS: u32 = 15 * 60;
 pub const MAX_UPLOAD_BYTES: usize = 100 * 1024 * 1024;
 
 /// The root that `prefix` sits under, if `prefix` is a valid folder to upload
@@ -71,7 +70,7 @@ pub async fn browse_files(
         let url = if info.key.starts_with(IMAGE_ROOT) {
             Some(
                 backend
-                    .presign_get(&info.key, THUMBNAIL_URL_EXPIRY)
+                    .presign_get(&info.key, THUMBNAIL_URL_EXPIRY_SECS)
                     .await
                     .map_err(ApiError::object_store)?,
             )

@@ -69,7 +69,7 @@ pub(crate) trait ObjectBackend: Send + Sync {
     /// `NotEmpty` if anything else sits under it.
     async fn delete_dir(&self, prefix: &str) -> anyhow::Result<()>;
 
-    async fn presign_get(&self, key: &str, expiry: Duration) -> anyhow::Result<String>;
+    async fn presign_get(&self, key: &str, expiry_secs: u32) -> anyhow::Result<String>;
 }
 
 impl dyn ObjectBackend + '_ {
@@ -212,14 +212,10 @@ impl ObjectBackend for s3::Bucket {
         Ok(())
     }
 
-    async fn presign_get(&self, key: &str, expiry: Duration) -> anyhow::Result<String> {
-        self.presign_get(
-            key,
-            u32::try_from(expiry.as_secs()).unwrap_or(u32::MAX),
-            None,
-        )
-        .await
-        .with_context(|| format!("presigning {key}"))
+    async fn presign_get(&self, key: &str, expiry_secs: u32) -> anyhow::Result<String> {
+        self.presign_get(key, expiry_secs, None)
+            .await
+            .with_context(|| format!("presigning {key}"))
     }
 }
 
