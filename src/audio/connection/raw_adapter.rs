@@ -1,5 +1,5 @@
-use crate::audio::SAMPLE_RATE;
 use crate::audio::processor::{AudioProcessor, FRAME_SIZE};
+use crate::audio::{SAMPLE_RATE, frames_to_duration};
 use crate::logging::LogThrottle;
 use async_trait::async_trait;
 use songbird::events::{Event, EventContext, EventHandler, TrackEvent};
@@ -13,9 +13,10 @@ use tracing::Span;
 
 const CHANNELS: u16 = 2;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
-const CHUNK_DURATION_MS: f64 = FRAME_SIZE as f64 * 1000.0 / SAMPLE_RATE as f64;
 const FRAME_BYTES: usize = CHANNELS as usize * size_of::<f32>();
 const CHUNK_BYTES: usize = FRAME_SIZE * FRAME_BYTES;
+
+const CHUNK_DURATION: Duration = frames_to_duration(FRAME_SIZE as u64);
 
 pub struct ProcessedAudioAdapter {
     processor: Arc<RwLock<AudioProcessor>>,
@@ -68,10 +69,10 @@ struct AudioChannelReader {
     processor: Arc<RwLock<AudioProcessor>>,
     buffer: Box<[u8]>,
     position: usize,
-    last_generation_time: Option<Instant>,
+    baseline: Option<(Instant, u64)>,
     total_frames_generated: u64,
     span: Span,
-    read_interval_warnings: LogThrottle,
+    drift_warnings: LogThrottle,
     locked_warnings: LogThrottle,
 }
 
@@ -81,10 +82,10 @@ impl AudioChannelReader {
             processor,
             buffer: vec![0; CHUNK_BYTES].into_boxed_slice(),
             position: CHUNK_BYTES,
-            last_generation_time: None,
+            baseline: None,
             total_frames_generated: 0,
             span,
-            read_interval_warnings: LogThrottle::new(WARN_INTERVAL),
+            drift_warnings: LogThrottle::new(WARN_INTERVAL),
             locked_warnings: LogThrottle::new(WARN_INTERVAL),
         }
     }
@@ -92,24 +93,23 @@ impl AudioChannelReader {
     fn generate_audio_chunk(&mut self) {
         let now = Instant::now();
 
-        if let Some(last_time) = self.last_generation_time {
-            let interval_ms = now.duration_since(last_time).as_secs_f64() * 1000.0;
-            let interval_error_ms = interval_ms - CHUNK_DURATION_MS;
+        let (baseline_time, baseline_frames) = *self
+            .baseline
+            .get_or_insert((now, self.total_frames_generated));
+        let elapsed = now.duration_since(baseline_time);
+        let generated = frames_to_duration(self.total_frames_generated - baseline_frames);
 
-            if interval_error_ms.abs() > 10.0
-                && let Some(suppressed) = self.read_interval_warnings.allow()
-            {
+        if elapsed.abs_diff(generated) > 2 * CHUNK_DURATION {
+            if let Some(suppressed) = self.drift_warnings.allow() {
                 tracing::warn!(
                     suppressed,
-                    "Audio read interval off target: {:.2}ms between reads (expected {:.2}ms), error: {:.2}ms, total_frames: {}",
-                    interval_ms,
-                    CHUNK_DURATION_MS,
-                    interval_error_ms,
+                    "Audio generation drifted from real time: {:.2}ms, total_frames: {}",
+                    (elapsed.as_secs_f64() - generated.as_secs_f64()) * 1000.0,
                     self.total_frames_generated
                 );
             }
+            self.baseline = Some((now, self.total_frames_generated));
         }
-        self.last_generation_time = Some(now);
 
         match self.processor.try_write() {
             Ok(mut processor) => {
@@ -131,8 +131,8 @@ impl AudioChannelReader {
                 if let Some(suppressed) = self.locked_warnings.allow() {
                     tracing::warn!(
                         suppressed,
-                        "Audio processor locked during generation, returning silence for {:.0}ms",
-                        CHUNK_DURATION_MS
+                        "Audio processor locked during generation, returning silence for {:?}",
+                        CHUNK_DURATION
                     );
                 }
                 self.buffer.fill(0);
