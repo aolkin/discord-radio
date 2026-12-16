@@ -42,7 +42,7 @@ impl ApiError {
         } else if error.is::<NotEmpty>() {
             StatusCode::CONFLICT
         } else {
-            StatusCode::BAD_GATEWAY
+            StatusCode::SERVICE_UNAVAILABLE
         };
         Self::new(status, error)
     }
