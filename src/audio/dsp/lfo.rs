@@ -9,10 +9,10 @@ pub struct LFO {
     base_phase_increment: f64,
     jitter_amount: f64,
     rng: SmallRng,
-    frames_until_jitter: usize,
+    frames_until_jitter: u64,
     // Amplitude jitter for tremolo effect
     amplitude_jitter_amount: f64,
-    frames_until_amplitude_jitter: usize,
+    frames_until_amplitude_jitter: u64,
     current_amplitude_scale: f64,
 }
 
@@ -49,7 +49,7 @@ impl LFO {
             self.phase_increment = self.base_phase_increment + random_offset;
 
             let jitter_interval_ms = self.rng.random_range(50.0..=200.0);
-            self.frames_until_jitter = (jitter_interval_ms / 1000.0 * SAMPLE_RATE as f64) as usize;
+            self.frames_until_jitter = (jitter_interval_ms / 1000.0 * SAMPLE_RATE as f64) as u64;
         } else {
             self.frames_until_jitter -= 1;
         }
@@ -64,7 +64,7 @@ impl LFO {
             // Update amplitude jitter at a different rate (30-150ms intervals)
             let amplitude_jitter_interval_ms = self.rng.random_range(30.0..=150.0);
             self.frames_until_amplitude_jitter =
-                (amplitude_jitter_interval_ms / 1000.0 * SAMPLE_RATE as f64) as usize;
+                (amplitude_jitter_interval_ms / 1000.0 * SAMPLE_RATE as f64) as u64;
         } else {
             self.frames_until_amplitude_jitter -= 1;
         }

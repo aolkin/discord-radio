@@ -1,15 +1,15 @@
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Clone, Debug, Default)]
-pub struct FrameCounter(Arc<AtomicUsize>);
+pub struct FrameCounter(Arc<AtomicU64>);
 
 impl FrameCounter {
     pub fn new() -> Self {
-        Self(Arc::new(AtomicUsize::new(0)))
+        Self(Arc::new(AtomicU64::new(0)))
     }
 
-    pub fn get(&self) -> usize {
+    pub fn get(&self) -> u64 {
         self.0.load(Ordering::Relaxed)
     }
 

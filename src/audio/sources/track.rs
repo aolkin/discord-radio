@@ -110,13 +110,13 @@ impl TrackHandle {
 }
 
 enum Keyframe {
-    StartFade { target: f32, frames: usize },
+    StartFade { target: f32, frames: u64 },
     Trigger(TrackCallback<()>),
 }
 
 struct Stop {
-    start: usize,
-    end: usize,
+    start: u64,
+    end: u64,
 }
 
 impl Stop {
@@ -133,7 +133,7 @@ struct Automation {
     played_frames: FrameCounter,
     /// Keyed by the played frame at which the keyframe applies, then by the
     /// order the keyframes were added.
-    keyframes: BTreeMap<(usize, u64), Keyframe>,
+    keyframes: BTreeMap<(u64, u64), Keyframe>,
     next_keyframe_id: u64,
     stop: Option<Stop>,
     ramp: Option<Ramp>,
@@ -153,12 +153,12 @@ impl Automation {
             stop_triggers: Vec::new(),
         }
     }
-    fn start_frame(&self, at: Option<usize>) -> usize {
+    fn start_frame(&self, at: Option<u64>) -> u64 {
         let played_frames = self.played_frames.get();
         at.map_or(played_frames, |at| at.max(played_frames))
     }
 
-    fn stop(&mut self, fade: usize, at: Option<usize>) {
+    fn stop(&mut self, fade: u64, at: Option<u64>) {
         let start = self.start_frame(at);
         let new_stop = Stop {
             start,
@@ -180,7 +180,7 @@ impl Automation {
         }
     }
 
-    fn add_keyframe(&mut self, frame: usize, keyframe: Keyframe) {
+    fn add_keyframe(&mut self, frame: u64, keyframe: Keyframe) {
         self.keyframes
             .insert((frame, self.next_keyframe_id), keyframe);
         self.next_keyframe_id += 1;
@@ -294,7 +294,7 @@ impl Track {
 
     fn apply(&mut self, command: TrackCommand) {
         let frames =
-            |duration: Duration| (duration.as_secs_f64() * f64::from(SAMPLE_RATE)).round() as usize;
+            |duration: Duration| (duration.as_secs_f64() * f64::from(SAMPLE_RATE)).round() as u64;
         match command {
             TrackCommand::SetVolume { volume, fade, at } => self.automation.add_keyframe(
                 self.automation.start_frame(at.map(frames)),
