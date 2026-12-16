@@ -527,7 +527,7 @@ impl Sweeper {
             stats.read_failures += 1;
         }
         if let Some(metrics) = crate::metrics::get() {
-            metrics.record_file_cache_sweep(started.elapsed(), &stats);
+            metrics.record_file_cache_sweep(started.elapsed().as_secs_f64(), &stats);
         }
         result
     }

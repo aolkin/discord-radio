@@ -188,11 +188,10 @@ impl BotMetrics {
     // File cache sweep metrics
     pub fn record_file_cache_sweep(
         &self,
-        duration: Duration,
+        duration_secs: f64,
         stats: &crate::bucket::cache::SweepStats,
     ) {
-        self.file_cache_sweep_duration
-            .record(duration.as_secs_f64(), &[]);
+        self.file_cache_sweep_duration.record(duration_secs, &[]);
         for (reason, count) in [("expired", stats.expired), ("size_cap", stats.size_capped)] {
             self.file_cache_evictions
                 .add(count, &[KeyValue::new("reason", reason)]);
