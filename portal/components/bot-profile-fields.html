@@ -6,9 +6,18 @@
             type="text"
             class="form-input"
             x-model="botProfileForm.nick"
+            @input="botProfileForm.reset.nick = false"
             maxlength="32"
             placeholder="Empty uses the bot's username"
         >
+        <button
+            type="button"
+            class="btn btn-secondary mt-8"
+            x-show="botProfileCurrent.nick && !botProfileForm.reset.nick"
+            @click="resetBotProfileField('nick')"
+        >
+            Reset to default
+        </button>
     </div>
     <template x-for="field in ['avatar', 'banner']" :key="field">
         <div class="form-group">
@@ -25,7 +34,18 @@
                 <button type="button" class="btn btn-secondary" @click="pickBotProfileImage(field)">
                     Choose Image
                 </button>
-                <span class="track-details" x-text="botProfileForm[field] || 'Unchanged'"></span>
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    x-show="botProfileCurrent[field + '_url'] && !botProfileForm.reset[field]"
+                    @click="resetBotProfileField(field)"
+                >
+                    Reset to default
+                </button>
+                <span
+                    class="track-details"
+                    x-text="botProfileForm[field] || (botProfileForm.reset[field] ? 'Will reset to default' : 'Unchanged')"
+                ></span>
             </div>
         </div>
     </template>

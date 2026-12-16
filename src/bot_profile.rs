@@ -5,8 +5,9 @@ use base64::prelude::BASE64_STANDARD;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-/// Fields left as `None` are not sent. `avatar` and `banner` are file references
-/// resolved like track filenames.
+/// Fields left as `None` are not sent. An empty string is sent as `null`, which resets the
+/// field to the bot's global profile. `avatar` and `banner` are file references resolved
+/// like track filenames.
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct ProfileEdit {
     pub nick: Option<String>,
@@ -25,15 +26,30 @@ impl ProfileEdit {
     ) -> anyhow::Result<Map<String, Value>> {
         let mut body = Map::new();
         if let Some(nick) = self.nick {
-            body.insert("nick".into(), nick.into());
+            body.insert(
+                "nick".into(),
+                if nick.is_empty() {
+                    Value::Null
+                } else {
+                    nick.into()
+                },
+            );
         }
         if let Some(avatar) = self.avatar {
-            body.insert("avatar".into(), image_data(file_resolver, &avatar).await?);
+            body.insert("avatar".into(), image_value(file_resolver, avatar).await?);
         }
         if let Some(banner) = self.banner {
-            body.insert("banner".into(), image_data(file_resolver, &banner).await?);
+            body.insert("banner".into(), image_value(file_resolver, banner).await?);
         }
         Ok(body)
+    }
+}
+
+async fn image_value(file_resolver: &FileResolver, file: String) -> anyhow::Result<Value> {
+    if file.is_empty() {
+        Ok(Value::Null)
+    } else {
+        image_data(file_resolver, &file).await
     }
 }
 
