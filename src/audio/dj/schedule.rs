@@ -54,7 +54,11 @@ impl std::fmt::Display for ScheduleCommand {
     }
 }
 
-// Holds each trigger's next occurrence, earliest first.
+const MAX_LATENESS: TimeDelta = TimeDelta::minutes(5);
+
+// Holds each trigger's next occurrence, earliest first. A trigger more than
+// MAX_LATENESS past its time is skipped instead of run, so a long stall or
+// downtime does not fire a burst of old triggers.
 pub struct TriggerQueue {
     schedule: Arc<Schedule>,
     pending: BinaryHeap<Reverse<(DateTime<Utc>, usize)>>,
@@ -83,19 +87,27 @@ impl TriggerQueue {
         self.pending.peek().map(|Reverse((time, _))| *time)
     }
 
-    // Returns every occurrence due by `now` in time order, so a queue built
-    // from a time in the past catches up on all the occurrences since.
     pub fn pop_due(&mut self, now: DateTime<Utc>) -> Vec<usize> {
+        let cutoff = now - MAX_LATENESS;
         let mut due = Vec::new();
         while let Some(&Reverse((time, index))) = self.pending.peek()
             && time <= now
         {
             self.pending.pop();
-            due.push(index);
+            if time < cutoff {
+                tracing::warn!(
+                    "Skipping trigger {index} of schedule {:?} due at {time}: more than {} minutes late",
+                    self.schedule.name,
+                    MAX_LATENESS.num_minutes()
+                );
+            } else {
+                due.push(index);
+            }
             let trigger = &self.schedule.triggers[index];
-            if let Some(next) =
-                recent_rrule::next_from(&trigger.rrule, time + TimeDelta::nanoseconds(1))
-            {
+            if let Some(next) = recent_rrule::next_from(
+                &trigger.rrule,
+                (time + TimeDelta::nanoseconds(1)).max(cutoff),
+            ) {
                 self.pending.push(Reverse((next, index)));
             }
         }
