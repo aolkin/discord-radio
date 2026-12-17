@@ -21,7 +21,7 @@ use crate::audio::presets::SignalParameters;
 use crate::audio::processor::ProcessorRef;
 use crate::state::Data;
 use anyhow::Context;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serenity::model::id::{ChannelId, GuildId};
 use std::collections::{BTreeMap, BTreeSet};
@@ -113,6 +113,7 @@ pub struct DJState {
     pub config_name: String,
     #[serde(default)]
     pub schedule_name: Option<String>,
+    pub schedule_run_through: DateTime<Utc>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -143,6 +144,7 @@ impl Default for DJState {
             playing_playlist: None,
             config_name: DEFAULT_DJ_CONFIG.to_string(),
             schedule_name: None,
+            schedule_run_through: Utc::now(),
         }
     }
 }
@@ -284,7 +286,7 @@ impl DJStateMachine {
             applied_channel_status: None,
             applied_preset: Some(Arc::new(SignalParameters::default())),
         };
-        state_machine.rebuild_triggers();
+        state_machine.rebuild_triggers().await;
         state_machine.set_config(&loaded).await;
         state_machine
     }
@@ -349,7 +351,7 @@ impl DJStateMachine {
                         tracing::info!("DJ dropping its schedule because its channel closed");
                         self.set_schedule(None).await;
                     } else {
-                        self.rebuild_triggers();
+                        self.rebuild_triggers().await;
                     }
                 }
             }
@@ -360,7 +362,7 @@ impl DJStateMachine {
 
     async fn set_schedule(&mut self, schedule: Option<watch::Receiver<Arc<Schedule>>>) {
         self.schedule = schedule;
-        self.rebuild_triggers();
+        self.rebuild_triggers().await;
         let name = self
             .schedule
             .as_ref()
@@ -368,11 +370,8 @@ impl DJStateMachine {
         self.state.write().await.schedule_name = name;
     }
 
-    fn rebuild_triggers(&mut self) {
-        let after = self
-            .triggers
-            .as_ref()
-            .map_or_else(Utc::now, |queue| queue.run_through().max(Utc::now()));
+    async fn rebuild_triggers(&mut self) {
+        let after = self.state.read().await.schedule_run_through;
         self.triggers = self
             .schedule
             .as_mut()
@@ -388,11 +387,16 @@ impl DJStateMachine {
     }
 
     async fn run_due_triggers(&mut self) {
+        let now = {
+            let mut state = self.state.write().await;
+            state.schedule_run_through = state.schedule_run_through.max(Utc::now());
+            state.schedule_run_through
+        };
         let Some(triggers) = &mut self.triggers else {
             return;
         };
         let schedule = triggers.schedule().clone();
-        for index in triggers.pop_due(Utc::now()) {
+        for index in triggers.pop_due(now) {
             self.run_trigger(&schedule, &schedule.triggers[index]).await;
         }
     }

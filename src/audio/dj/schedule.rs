@@ -54,17 +54,10 @@ impl std::fmt::Display for ScheduleCommand {
     }
 }
 
-const MAX_LATENESS: TimeDelta = TimeDelta::minutes(5);
-
-// Holds each trigger's next occurrence, earliest first. A trigger more than
-// MAX_LATENESS past its time is skipped instead of run, so a stalled DJ task or
-// a clock jump does not fire a burst of old triggers. `run_through` is the
-// latest time triggers were collected for; it never moves backwards, so a
-// clock step back does not run a trigger twice.
+// Holds each trigger's next occurrence, earliest first.
 pub struct TriggerQueue {
     schedule: Arc<Schedule>,
     pending: BinaryHeap<Reverse<(DateTime<Utc>, usize)>>,
-    run_through: DateTime<Utc>,
 }
 
 impl TriggerQueue {
@@ -79,48 +72,30 @@ impl TriggerQueue {
                 Some(Reverse((next, index)))
             })
             .collect();
-        Self {
-            schedule,
-            pending,
-            run_through: after,
-        }
+        Self { schedule, pending }
     }
 
     pub fn schedule(&self) -> &Arc<Schedule> {
         &self.schedule
     }
 
-    pub fn run_through(&self) -> DateTime<Utc> {
-        self.run_through
-    }
-
     pub fn next_time(&self) -> Option<DateTime<Utc>> {
         self.pending.peek().map(|Reverse((time, _))| *time)
     }
 
+    // Returns every occurrence due by `now` in time order, so a queue built
+    // from a time in the past catches up on all the occurrences since.
     pub fn pop_due(&mut self, now: DateTime<Utc>) -> Vec<usize> {
-        self.run_through = self.run_through.max(now);
-        let now = self.run_through;
-        let cutoff = now - MAX_LATENESS;
         let mut due = Vec::new();
         while let Some(&Reverse((time, index))) = self.pending.peek()
             && time <= now
         {
             self.pending.pop();
-            if time < cutoff {
-                tracing::warn!(
-                    "Skipping trigger {index} of schedule {:?} due at {time}: more than {} minutes late",
-                    self.schedule.name,
-                    MAX_LATENESS.num_minutes()
-                );
-            } else {
-                due.push(index);
-            }
+            due.push(index);
             let trigger = &self.schedule.triggers[index];
-            if let Some(next) = recent_rrule::next_from(
-                &trigger.rrule,
-                (time + TimeDelta::nanoseconds(1)).max(cutoff),
-            ) {
+            if let Some(next) =
+                recent_rrule::next_from(&trigger.rrule, time + TimeDelta::nanoseconds(1))
+            {
                 self.pending.push(Reverse((next, index)));
             }
         }
