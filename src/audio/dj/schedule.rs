@@ -128,8 +128,8 @@ impl Schedule {
             .iter()
             .flat_map(|trigger| {
                 let timezone = trigger.rrule.get_dt_start().timezone();
-                std::iter::successors(trigger.next_from(after), |time| {
-                    trigger.next_from(*time + TimeDelta::nanoseconds(1))
+                std::iter::successors(recent_rrule::next_from(&trigger.rrule, after), |time| {
+                    recent_rrule::next_from(&trigger.rrule, *time + TimeDelta::nanoseconds(1))
                 })
                 .take(count)
                 .map(move |time| ScheduledEvent {
