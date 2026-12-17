@@ -1,0 +1,879 @@
+{
+  "apiVersion": "dashboard.grafana.app/v1",
+  "kind": "Dashboard",
+  "metadata": {
+    "name": "discord-radio-dj-activity"
+  },
+  "spec": {
+    "title": "Discord Radio: DJ activity",
+    "description": "DJ state changes, time in each state, TTS messages and file cache sweeps for one bot environment.",
+    "tags": ["discord-radio"],
+    "editable": true,
+    "graphTooltip": 1,
+    "refresh": "5m",
+    "time": {
+      "from": "now-24h",
+      "to": "now"
+    },
+    "timepicker": {},
+    "timezone": "browser",
+    "schemaVersion": 41,
+    "links": [
+      {
+        "title": "Health",
+        "type": "link",
+        "url": "/d/discord-radio-health",
+        "icon": "dashboard",
+        "keepTime": true,
+        "includeVars": true
+      }
+    ],
+    "annotations": {
+      "list": [
+        {
+          "builtIn": 1,
+          "datasource": {
+            "type": "grafana",
+            "uid": "-- Grafana --"
+          },
+          "enable": true,
+          "hide": true,
+          "iconColor": "rgba(0, 211, 255, 1)",
+          "name": "Annotations & Alerts",
+          "type": "dashboard"
+        }
+      ]
+    },
+    "templating": {
+      "list": [
+        {
+          "name": "datasource",
+          "label": "Data source",
+          "type": "datasource",
+          "query": "prometheus",
+          "current": {
+            "text": "grafanacloud-olkin-prom",
+            "value": "grafanacloud-prom"
+          },
+          "hide": 0,
+          "refresh": 1,
+          "includeAll": false,
+          "multi": false,
+          "options": [],
+          "regex": ""
+        },
+        {
+          "name": "job",
+          "label": "Environment",
+          "type": "custom",
+          "query": "prod : pitchpine-forest,dev : pitchpine-forest-dev",
+          "current": {
+            "text": "prod",
+            "value": "pitchpine-forest"
+          },
+          "options": [
+            {
+              "selected": true,
+              "text": "prod",
+              "value": "pitchpine-forest"
+            },
+            {
+              "selected": false,
+              "text": "dev",
+              "value": "pitchpine-forest-dev"
+            }
+          ],
+          "hide": 0,
+          "includeAll": false,
+          "multi": false
+        },
+        {
+          "name": "state",
+          "label": "DJ state",
+          "type": "query",
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "definition": "label_values(dj_state_duration_seconds_count{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}, state)",
+          "query": {
+            "qryType": 1,
+            "query": "label_values(dj_state_duration_seconds_count{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}, state)",
+            "refId": "PrometheusVariableQueryEditor-VariableQuery"
+          },
+          "current": {
+            "text": ["All"],
+            "value": ["$__all"]
+          },
+          "hide": 0,
+          "includeAll": true,
+          "multi": true,
+          "refresh": 2,
+          "sort": 1,
+          "options": [],
+          "regex": ""
+        }
+      ]
+    },
+    "panels": [
+      {
+        "id": 1,
+        "type": "stat",
+        "title": "State transitions",
+        "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "round(sum(increase(dj_state_transitions_total{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[$__range])))",
+            "instant": true,
+            "range": false
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "noValue": "0",
+            "color": { "mode": "fixed", "fixedColor": "text" },
+            "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "value",
+          "graphMode": "none",
+          "justifyMode": "center",
+          "textMode": "value",
+          "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+        }
+      },
+      {
+        "id": 2,
+        "type": "stat",
+        "title": "Tracks played",
+        "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "round(sum(increase(dj_state_duration_seconds_count{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\", state=\"track\"}[$__range])))",
+            "instant": true,
+            "range": false
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "noValue": "0",
+            "color": { "mode": "fixed", "fixedColor": "green" },
+            "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "value",
+          "graphMode": "none",
+          "justifyMode": "center",
+          "textMode": "value",
+          "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+        }
+      },
+      {
+        "id": 3,
+        "type": "stat",
+        "title": "TTS messages",
+        "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "round(sum(increase(tts_message_loops_count{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[$__range])))",
+            "instant": true,
+            "range": false
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "noValue": "0",
+            "color": { "mode": "fixed", "fixedColor": "blue" },
+            "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "value",
+          "graphMode": "none",
+          "justifyMode": "center",
+          "textMode": "value",
+          "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+        }
+      },
+      {
+        "id": 4,
+        "type": "stat",
+        "title": "Cache sweeps",
+        "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "round(sum(increase(file_cache_sweep_duration_seconds_count{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[$__range])))",
+            "instant": true,
+            "range": false
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "noValue": "0",
+            "color": { "mode": "fixed", "fixedColor": "text" },
+            "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "value",
+          "graphMode": "none",
+          "justifyMode": "center",
+          "textMode": "value",
+          "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+        }
+      },
+      {
+        "id": 5,
+        "type": "stat",
+        "title": "Files evicted",
+        "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "round(sum(increase(file_cache_evictions_total{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[$__range])))",
+            "instant": true,
+            "range": false
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "noValue": "0",
+            "color": { "mode": "fixed", "fixedColor": "text" },
+            "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "value",
+          "graphMode": "none",
+          "justifyMode": "center",
+          "textMode": "value",
+          "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+        }
+      },
+      {
+        "id": 6,
+        "type": "stat",
+        "title": "Cache failures",
+        "description": "Files a sweep failed to read or delete in the selected time range.",
+        "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "round(sum(increase(file_cache_failures_total{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[$__range])))",
+            "instant": true,
+            "range": false
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "noValue": "0",
+            "color": { "mode": "thresholds" },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                { "color": "green", "value": null },
+                { "color": "red", "value": 1 }
+              ]
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "background",
+          "graphMode": "none",
+          "justifyMode": "center",
+          "textMode": "value",
+          "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+        }
+      },
+      {
+        "id": 100,
+        "type": "row",
+        "title": "DJ state",
+        "collapsed": false,
+        "gridPos": { "h": 1, "w": 24, "x": 0, "y": 4 },
+        "panels": []
+      },
+      {
+        "id": 7,
+        "type": "timeseries",
+        "title": "Transitions by new state",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+        "interval": "15m",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum by (to_state) (increase(dj_state_transitions_total{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[$__interval]))",
+            "legendFormat": "{{to_state}}",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "min": 0,
+            "color": { "mode": "palette-classic" },
+            "custom": {
+              "drawStyle": "bars",
+              "barAlignment": 0,
+              "lineWidth": 1,
+              "fillOpacity": 70,
+              "showPoints": "never",
+              "stacking": { "mode": "normal", "group": "A" }
+            }
+          },
+          "overrides": [
+            {
+              "matcher": { "id": "byName", "options": "track" },
+              "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }]
+            },
+            {
+              "matcher": { "id": "byName", "options": "noise" },
+              "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }]
+            },
+            {
+              "matcher": { "id": "byName", "options": "tts_message" },
+              "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }]
+            }
+          ]
+        },
+        "options": {
+          "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+          "tooltip": { "mode": "multi", "sort": "desc" }
+        }
+      },
+      {
+        "id": 8,
+        "type": "bargauge",
+        "title": "Transitions by type",
+        "gridPos": { "h": 8, "w": 6, "x": 12, "y": 5 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sort_desc(round(sum by (from_state, to_state) (increase(dj_state_transitions_total{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[$__range]))))",
+            "legendFormat": "{{from_state}} → {{to_state}}",
+            "instant": true,
+            "range": false
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "min": 0,
+            "color": { "mode": "continuous-BlPu" },
+            "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] }
+          },
+          "overrides": []
+        },
+        "options": {
+          "orientation": "horizontal",
+          "displayMode": "gradient",
+          "valueMode": "color",
+          "namePlacement": "left",
+          "showUnfilled": true,
+          "sizing": "auto",
+          "minVizHeight": 10,
+          "maxVizHeight": 300,
+          "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+        }
+      },
+      {
+        "id": 9,
+        "type": "piechart",
+        "title": "Share of time in each state",
+        "gridPos": { "h": 8, "w": 6, "x": 18, "y": 5 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum by (state) (increase(dj_state_duration_seconds_sum{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[$__range]))",
+            "legendFormat": "{{state}}",
+            "instant": true,
+            "range": false
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "s",
+            "color": { "mode": "palette-classic" }
+          },
+          "overrides": [
+            {
+              "matcher": { "id": "byName", "options": "track" },
+              "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }]
+            },
+            {
+              "matcher": { "id": "byName", "options": "noise" },
+              "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }]
+            },
+            {
+              "matcher": { "id": "byName", "options": "tts_message" },
+              "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }]
+            }
+          ]
+        },
+        "options": {
+          "pieType": "donut",
+          "displayLabels": ["percent"],
+          "legend": { "displayMode": "table", "placement": "bottom", "values": ["value", "percent"], "showLegend": true },
+          "tooltip": { "mode": "single", "sort": "none" },
+          "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+        }
+      },
+      {
+        "id": 10,
+        "type": "timeseries",
+        "title": "Time in state (p50 and p90, 1h window)",
+        "gridPos": { "h": 8, "w": 24, "x": 0, "y": 13 },
+        "interval": "5m",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "histogram_quantile(0.5, sum by (state, le) (rate(dj_state_duration_seconds_bucket{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\", state=~\"$state\"}[1h])))",
+            "legendFormat": "{{state}} p50",
+            "range": true
+          },
+          {
+            "refId": "B",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "histogram_quantile(0.9, sum by (state, le) (rate(dj_state_duration_seconds_bucket{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\", state=~\"$state\"}[1h])))",
+            "legendFormat": "{{state}} p90",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "s",
+            "min": 0,
+            "color": { "mode": "palette-classic" },
+            "custom": {
+              "drawStyle": "line",
+              "lineWidth": 2,
+              "fillOpacity": 0,
+              "showPoints": "never",
+              "spanNulls": false
+            }
+          },
+          "overrides": [
+            {
+              "matcher": { "id": "byRegexp", "options": "^track" },
+              "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }]
+            },
+            {
+              "matcher": { "id": "byRegexp", "options": "^noise" },
+              "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }]
+            },
+            {
+              "matcher": { "id": "byRegexp", "options": "^tts_message" },
+              "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }]
+            },
+            {
+              "matcher": { "id": "byRegexp", "options": "p90$" },
+              "properties": [{ "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } }]
+            }
+          ]
+        },
+        "options": {
+          "legend": { "displayMode": "table", "placement": "right", "calcs": ["mean", "max"], "showLegend": true },
+          "tooltip": { "mode": "multi", "sort": "desc" }
+        }
+      },
+      {
+        "id": 11,
+        "type": "heatmap",
+        "title": "Time in state: $state",
+        "repeat": "state",
+        "repeatDirection": "h",
+        "maxPerRow": 3,
+        "gridPos": { "h": 8, "w": 8, "x": 0, "y": 21 },
+        "interval": "30m",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum by (le) (increase(dj_state_duration_seconds_bucket{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\", state=~\"$state\"}[$__interval]))",
+            "legendFormat": "{{le}}",
+            "format": "heatmap",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "s",
+            "custom": {
+              "scaleDistribution": { "type": "linear" },
+              "hideFrom": { "legend": false, "tooltip": false, "viz": false }
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "calculate": false,
+          "cellGap": 1,
+          "color": {
+            "mode": "scheme",
+            "scheme": "Oranges",
+            "scale": "exponential",
+            "exponent": 0.5,
+            "fill": "dark-orange",
+            "reverse": false,
+            "steps": 64
+          },
+          "exemplars": { "color": "rgba(255,0,255,0.7)" },
+          "filterValues": { "le": 1e-9 },
+          "legend": { "show": true },
+          "rowsFrame": { "layout": "auto" },
+          "tooltip": { "mode": "single", "showColorScale": false, "yHistogram": true },
+          "yAxis": { "axisPlacement": "left", "reverse": false, "unit": "s" }
+        }
+      },
+      {
+        "id": 101,
+        "type": "row",
+        "title": "TTS messages",
+        "collapsed": false,
+        "gridPos": { "h": 1, "w": 24, "x": 0, "y": 29 },
+        "panels": []
+      },
+      {
+        "id": 12,
+        "type": "timeseries",
+        "title": "Messages by encoding",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 30 },
+        "interval": "1h",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "round(sum by (encoding) (increase(tts_message_loops_count{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[$__interval])))",
+            "legendFormat": "{{encoding}}",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "min": 0,
+            "color": { "mode": "palette-classic" },
+            "custom": {
+              "drawStyle": "bars",
+              "lineWidth": 1,
+              "fillOpacity": 70,
+              "showPoints": "never",
+              "stacking": { "mode": "normal", "group": "A" }
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+          "tooltip": { "mode": "multi", "sort": "desc" }
+        }
+      },
+      {
+        "id": 13,
+        "type": "bargauge",
+        "title": "Loops per message",
+        "description": "Messages in the selected time range, grouped by the upper bound of their loop count.",
+        "gridPos": { "h": 8, "w": 6, "x": 12, "y": 30 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum by (le) (increase(tts_message_loops_bucket{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[$__range]))",
+            "legendFormat": "{{le}}",
+            "format": "heatmap",
+            "instant": true,
+            "range": false
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "min": 0,
+            "color": { "mode": "fixed", "fixedColor": "blue" },
+            "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] }
+          },
+          "overrides": []
+        },
+        "options": {
+          "orientation": "horizontal",
+          "displayMode": "basic",
+          "valueMode": "color",
+          "namePlacement": "auto",
+          "showUnfilled": false,
+          "sizing": "auto",
+          "minVizHeight": 10,
+          "maxVizHeight": 300,
+          "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+        }
+      },
+      {
+        "id": 14,
+        "type": "timeseries",
+        "title": "Average loops by encoding",
+        "gridPos": { "h": 8, "w": 6, "x": 18, "y": 30 },
+        "interval": "1h",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum by (encoding) (increase(tts_message_loops_sum{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[$__interval])) / sum by (encoding) (increase(tts_message_loops_count{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[$__interval]))",
+            "legendFormat": "{{encoding}}",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 1,
+            "min": 0,
+            "color": { "mode": "palette-classic" },
+            "custom": {
+              "drawStyle": "points",
+              "pointSize": 8,
+              "showPoints": "always",
+              "lineWidth": 1,
+              "fillOpacity": 0
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+          "tooltip": { "mode": "multi", "sort": "desc" }
+        }
+      },
+      {
+        "id": 102,
+        "type": "row",
+        "title": "File cache",
+        "collapsed": false,
+        "gridPos": { "h": 1, "w": 24, "x": 0, "y": 38 },
+        "panels": []
+      },
+      {
+        "id": 15,
+        "type": "timeseries",
+        "title": "Evictions by reason",
+        "gridPos": { "h": 8, "w": 6, "x": 0, "y": 39 },
+        "interval": "15m",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "round(sum by (reason) (increase(file_cache_evictions_total{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[$__interval])))",
+            "legendFormat": "{{reason}}",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "min": 0,
+            "color": { "mode": "palette-classic" },
+            "custom": {
+              "drawStyle": "bars",
+              "lineWidth": 1,
+              "fillOpacity": 70,
+              "showPoints": "never",
+              "axisSoftMax": 1,
+              "stacking": { "mode": "normal", "group": "A" }
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+          "tooltip": { "mode": "multi", "sort": "desc" }
+        }
+      },
+      {
+        "id": 16,
+        "type": "timeseries",
+        "title": "Bytes freed",
+        "gridPos": { "h": 8, "w": 6, "x": 6, "y": 39 },
+        "interval": "15m",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum(increase(file_cache_freed_total{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[$__interval]))",
+            "legendFormat": "freed",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "bytes",
+            "min": 0,
+            "color": { "mode": "fixed", "fixedColor": "green" },
+            "custom": {
+              "drawStyle": "bars",
+              "lineWidth": 1,
+              "fillOpacity": 70,
+              "showPoints": "never",
+              "axisSoftMax": 1024
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "legend": { "displayMode": "list", "placement": "bottom", "showLegend": false },
+          "tooltip": { "mode": "multi", "sort": "desc" }
+        }
+      },
+      {
+        "id": 17,
+        "type": "timeseries",
+        "title": "Skipped and failed files",
+        "description": "Skipped: files a sweep left alone because they were in use. Failed: files a sweep could not read or delete.",
+        "gridPos": { "h": 8, "w": 6, "x": 12, "y": 39 },
+        "interval": "15m",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "round(sum(increase(file_cache_skipped_in_use_total{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[$__interval])))",
+            "legendFormat": "skipped (in use)",
+            "range": true
+          },
+          {
+            "refId": "B",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "round(sum by (kind) (increase(file_cache_failures_total{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[$__interval])))",
+            "legendFormat": "failed {{kind}}",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "min": 0,
+            "color": { "mode": "palette-classic" },
+            "custom": {
+              "drawStyle": "bars",
+              "lineWidth": 1,
+              "fillOpacity": 70,
+              "showPoints": "never",
+              "axisSoftMax": 1
+            }
+          },
+          "overrides": [
+            {
+              "matcher": { "id": "byName", "options": "skipped (in use)" },
+              "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "yellow" } }]
+            },
+            {
+              "matcher": { "id": "byRegexp", "options": "^failed" },
+              "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }]
+            }
+          ]
+        },
+        "options": {
+          "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+          "tooltip": { "mode": "multi", "sort": "desc" }
+        }
+      },
+      {
+        "id": 18,
+        "type": "timeseries",
+        "title": "Sweep duration (p50 and p99, 1h window)",
+        "gridPos": { "h": 8, "w": 6, "x": 18, "y": 39 },
+        "interval": "5m",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "histogram_quantile(0.5, sum by (le) (rate(file_cache_sweep_duration_seconds_bucket{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[1h])))",
+            "legendFormat": "p50",
+            "range": true
+          },
+          {
+            "refId": "B",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "histogram_quantile(0.99, sum by (le) (rate(file_cache_sweep_duration_seconds_bucket{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[1h])))",
+            "legendFormat": "p99",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "s",
+            "color": { "mode": "palette-classic" },
+            "custom": {
+              "drawStyle": "line",
+              "lineWidth": 2,
+              "fillOpacity": 0,
+              "showPoints": "never",
+              "scaleDistribution": { "type": "log", "log": 10 }
+            }
+          },
+          "overrides": [
+            {
+              "matcher": { "id": "byName", "options": "p99" },
+              "properties": [{ "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } }]
+            }
+          ]
+        },
+        "options": {
+          "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+          "tooltip": { "mode": "multi", "sort": "desc" }
+        }
+      }
+    ]
+  }
+}

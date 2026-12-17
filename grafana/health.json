@@ -1,0 +1,679 @@
+{
+  "apiVersion": "dashboard.grafana.app/v1",
+  "kind": "Dashboard",
+  "metadata": {
+    "name": "discord-radio-health"
+  },
+  "spec": {
+    "title": "Discord Radio: Health",
+    "description": "Liveness, connections, allocator memory and pod resources for one bot environment.",
+    "tags": ["discord-radio"],
+    "editable": true,
+    "graphTooltip": 1,
+    "refresh": "1m",
+    "time": {
+      "from": "now-6h",
+      "to": "now"
+    },
+    "timepicker": {},
+    "timezone": "browser",
+    "schemaVersion": 41,
+    "links": [
+      {
+        "title": "DJ activity",
+        "type": "link",
+        "url": "/d/discord-radio-dj-activity",
+        "icon": "dashboard",
+        "keepTime": true,
+        "includeVars": true
+      }
+    ],
+    "annotations": {
+      "list": [
+        {
+          "builtIn": 1,
+          "datasource": {
+            "type": "grafana",
+            "uid": "-- Grafana --"
+          },
+          "enable": true,
+          "hide": true,
+          "iconColor": "rgba(0, 211, 255, 1)",
+          "name": "Annotations & Alerts",
+          "type": "dashboard"
+        }
+      ]
+    },
+    "templating": {
+      "list": [
+        {
+          "name": "datasource",
+          "label": "Data source",
+          "type": "datasource",
+          "query": "prometheus",
+          "current": {
+            "text": "grafanacloud-olkin-prom",
+            "value": "grafanacloud-prom"
+          },
+          "hide": 0,
+          "refresh": 1,
+          "includeAll": false,
+          "multi": false,
+          "options": [],
+          "regex": ""
+        },
+        {
+          "name": "job",
+          "label": "Environment",
+          "type": "custom",
+          "query": "prod : pitchpine-forest,dev : pitchpine-forest-dev",
+          "current": {
+            "text": "prod",
+            "value": "pitchpine-forest"
+          },
+          "options": [
+            {
+              "selected": true,
+              "text": "prod",
+              "value": "pitchpine-forest"
+            },
+            {
+              "selected": false,
+              "text": "dev",
+              "value": "pitchpine-forest-dev"
+            }
+          ],
+          "hide": 0,
+          "includeAll": false,
+          "multi": false
+        }
+      ]
+    },
+    "panels": [
+      {
+        "id": 1,
+        "type": "stat",
+        "title": "Heartbeats (5m)",
+        "description": "The bot counts one heartbeat a minute while it runs.",
+        "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "round(sum(increase(bot_heartbeat_total{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[5m])))",
+            "instant": true,
+            "range": false
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "noValue": "0",
+            "color": { "mode": "thresholds" },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                { "color": "red", "value": null },
+                { "color": "orange", "value": 1 },
+                { "color": "green", "value": 4 }
+              ]
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "background",
+          "graphMode": "none",
+          "justifyMode": "center",
+          "textMode": "value",
+          "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+        }
+      },
+      {
+        "id": 2,
+        "type": "stat",
+        "title": "Pod uptime",
+        "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "time() - max(kube_pod_start_time{cluster=\"oci\", namespace=\"discord-radio\", pod=~\"$job-[a-z0-9]+-[a-z0-9]+\"})",
+            "instant": true,
+            "range": false
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "dtdurations",
+            "color": { "mode": "fixed", "fixedColor": "text" },
+            "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "value",
+          "graphMode": "none",
+          "justifyMode": "center",
+          "textMode": "value",
+          "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+        }
+      },
+      {
+        "id": 3,
+        "type": "stat",
+        "title": "Voice connections",
+        "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum(active_voice_connections{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"})",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "color": { "mode": "thresholds" },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                { "color": "orange", "value": null },
+                { "color": "green", "value": 1 }
+              ]
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "value",
+          "graphMode": "area",
+          "justifyMode": "center",
+          "textMode": "value",
+          "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+        }
+      },
+      {
+        "id": 4,
+        "type": "stat",
+        "title": "Audio streams",
+        "description": "Browser listeners connected to the audio stream.",
+        "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum(active_audio_streams{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"})",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "color": { "mode": "fixed", "fixedColor": "blue" },
+            "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "value",
+          "graphMode": "area",
+          "justifyMode": "center",
+          "textMode": "value",
+          "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+        }
+      },
+      {
+        "id": 5,
+        "type": "stat",
+        "title": "Websockets",
+        "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum(active_websockets{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"})",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "color": { "mode": "fixed", "fixedColor": "purple" },
+            "thresholds": { "mode": "absolute", "steps": [{ "color": "purple", "value": null }] }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "value",
+          "graphMode": "area",
+          "justifyMode": "center",
+          "textMode": "value",
+          "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+        }
+      },
+      {
+        "id": 6,
+        "type": "stat",
+        "title": "Container restarts",
+        "description": "Restarts of the bot container in the selected time range.",
+        "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "round(sum(increase(kube_pod_container_status_restarts_total{cluster=\"oci\", namespace=\"discord-radio\", container=\"bot\", pod=~\"$job-[a-z0-9]+-[a-z0-9]+\"}[$__range])))",
+            "instant": true,
+            "range": false
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "noValue": "0",
+            "color": { "mode": "thresholds" },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                { "color": "green", "value": null },
+                { "color": "orange", "value": 1 },
+                { "color": "red", "value": 3 }
+              ]
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "background",
+          "graphMode": "none",
+          "justifyMode": "center",
+          "textMode": "value",
+          "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+        }
+      },
+      {
+        "id": 100,
+        "type": "row",
+        "title": "Bot",
+        "collapsed": false,
+        "gridPos": { "h": 1, "w": 24, "x": 0, "y": 4 },
+        "panels": []
+      },
+      {
+        "id": 7,
+        "type": "timeseries",
+        "title": "Heartbeat rate",
+        "description": "Heartbeats per minute, averaged over 5 minutes. A healthy bot sits at 1.",
+        "gridPos": { "h": 8, "w": 8, "x": 0, "y": 5 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum(increase(bot_heartbeat_total{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"}[5m])) / 5",
+            "legendFormat": "heartbeats / min",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 2,
+            "min": 0,
+            "color": { "mode": "fixed", "fixedColor": "green" },
+            "custom": {
+              "drawStyle": "line",
+              "lineWidth": 2,
+              "fillOpacity": 15,
+              "gradientMode": "opacity",
+              "showPoints": "never",
+              "spanNulls": false,
+              "axisSoftMax": 1.5,
+              "thresholdsStyle": { "mode": "line+area" }
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                { "color": "rgba(242, 73, 92, 0.15)", "value": null },
+                { "color": "transparent", "value": 0.5 }
+              ]
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "legend": { "displayMode": "list", "placement": "bottom", "showLegend": false },
+          "tooltip": { "mode": "multi", "sort": "none" }
+        }
+      },
+      {
+        "id": 8,
+        "type": "timeseries",
+        "title": "Connections",
+        "gridPos": { "h": 8, "w": 16, "x": 8, "y": 5 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum(active_voice_connections{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"})",
+            "legendFormat": "voice connections",
+            "range": true
+          },
+          {
+            "refId": "B",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum(active_audio_streams{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"})",
+            "legendFormat": "audio streams",
+            "range": true
+          },
+          {
+            "refId": "C",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum(active_websockets{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"})",
+            "legendFormat": "websockets",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "min": 0,
+            "color": { "mode": "palette-classic" },
+            "custom": {
+              "drawStyle": "line",
+              "lineInterpolation": "stepAfter",
+              "lineWidth": 2,
+              "fillOpacity": 10,
+              "showPoints": "never",
+              "axisSoftMax": 2
+            }
+          },
+          "overrides": [
+            {
+              "matcher": { "id": "byName", "options": "voice connections" },
+              "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }]
+            },
+            {
+              "matcher": { "id": "byName", "options": "audio streams" },
+              "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }]
+            },
+            {
+              "matcher": { "id": "byName", "options": "websockets" },
+              "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "purple" } }]
+            }
+          ]
+        },
+        "options": {
+          "legend": { "displayMode": "table", "placement": "right", "calcs": ["lastNotNull", "max"], "showLegend": true },
+          "tooltip": { "mode": "multi", "sort": "desc" }
+        }
+      },
+      {
+        "id": 101,
+        "type": "row",
+        "title": "Allocator memory (jemalloc)",
+        "collapsed": false,
+        "gridPos": { "h": 1, "w": 24, "x": 0, "y": 13 },
+        "panels": []
+      },
+      {
+        "id": 9,
+        "type": "timeseries",
+        "title": "Allocated, active and resident",
+        "description": "Allocated: bytes the bot holds. Active: pages holding those allocations. Resident: pages in physical memory.",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 14 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum(jemalloc_allocated_bytes{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"})",
+            "legendFormat": "allocated",
+            "range": true
+          },
+          {
+            "refId": "B",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum(jemalloc_active_bytes{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"})",
+            "legendFormat": "active",
+            "range": true
+          },
+          {
+            "refId": "C",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum(jemalloc_resident_bytes{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"})",
+            "legendFormat": "resident",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "bytes",
+            "min": 0,
+            "color": { "mode": "palette-classic" },
+            "custom": {
+              "drawStyle": "line",
+              "lineWidth": 2,
+              "fillOpacity": 0,
+              "showPoints": "never"
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"], "showLegend": true },
+          "tooltip": { "mode": "multi", "sort": "desc" }
+        }
+      },
+      {
+        "id": 10,
+        "type": "timeseries",
+        "title": "Mapped and retained",
+        "description": "Mapped: bytes in active extents. Retained: virtual memory jemalloc keeps instead of returning to the OS.",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 14 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum(jemalloc_mapped_bytes{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"})",
+            "legendFormat": "mapped",
+            "range": true
+          },
+          {
+            "refId": "B",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum(jemalloc_retained_bytes{job=\"$job\", cluster=\"oci\", namespace=\"discord-radio\"})",
+            "legendFormat": "retained",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "bytes",
+            "min": 0,
+            "color": { "mode": "palette-classic" },
+            "custom": {
+              "drawStyle": "line",
+              "lineWidth": 2,
+              "fillOpacity": 0,
+              "showPoints": "never"
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"], "showLegend": true },
+          "tooltip": { "mode": "multi", "sort": "desc" }
+        }
+      },
+      {
+        "id": 102,
+        "type": "row",
+        "title": "Pod",
+        "collapsed": false,
+        "gridPos": { "h": 1, "w": 24, "x": 0, "y": 22 },
+        "panels": []
+      },
+      {
+        "id": 11,
+        "type": "timeseries",
+        "title": "CPU",
+        "gridPos": { "h": 10, "w": 8, "x": 0, "y": 23 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{cluster=\"oci\", namespace=\"discord-radio\", container=\"bot\", pod=~\"$job-[a-z0-9]+-[a-z0-9]+\"}[$__rate_interval]))",
+            "legendFormat": "{{pod}}",
+            "range": true
+          },
+          {
+            "refId": "B",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "max(kube_pod_container_resource_requests{cluster=\"oci\", namespace=\"discord-radio\", container=\"bot\", resource=\"cpu\", pod=~\"$job-[a-z0-9]+-[a-z0-9]+\"})",
+            "legendFormat": "request",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "cores",
+            "min": 0,
+            "color": { "mode": "palette-classic" },
+            "custom": {
+              "drawStyle": "line",
+              "lineWidth": 2,
+              "fillOpacity": 15,
+              "gradientMode": "opacity",
+              "showPoints": "never"
+            }
+          },
+          "overrides": [
+            {
+              "matcher": { "id": "byName", "options": "request" },
+              "properties": [
+                { "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } },
+                { "id": "custom.fillOpacity", "value": 0 },
+                { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } }
+              ]
+            }
+          ]
+        },
+        "options": {
+          "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+          "tooltip": { "mode": "multi", "sort": "desc" }
+        }
+      },
+      {
+        "id": 12,
+        "type": "timeseries",
+        "title": "Memory",
+        "description": "Working set is the figure the kubelet uses for eviction and OOM decisions.",
+        "gridPos": { "h": 10, "w": 8, "x": 8, "y": 23 },
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum by (pod) (container_memory_working_set_bytes{cluster=\"oci\", namespace=\"discord-radio\", container=\"bot\", pod=~\"$job-[a-z0-9]+-[a-z0-9]+\"})",
+            "legendFormat": "working set {{pod}}",
+            "range": true
+          },
+          {
+            "refId": "B",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "sum by (pod) (container_memory_rss{cluster=\"oci\", namespace=\"discord-radio\", container=\"bot\", pod=~\"$job-[a-z0-9]+-[a-z0-9]+\"})",
+            "legendFormat": "rss {{pod}}",
+            "range": true
+          },
+          {
+            "refId": "C",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "max(kube_pod_container_resource_requests{cluster=\"oci\", namespace=\"discord-radio\", container=\"bot\", resource=\"memory\", pod=~\"$job-[a-z0-9]+-[a-z0-9]+\"})",
+            "legendFormat": "request",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "bytes",
+            "min": 0,
+            "color": { "mode": "palette-classic" },
+            "custom": {
+              "drawStyle": "line",
+              "lineWidth": 2,
+              "fillOpacity": 0,
+              "showPoints": "never"
+            }
+          },
+          "overrides": [
+            {
+              "matcher": { "id": "byName", "options": "request" },
+              "properties": [
+                { "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } },
+                { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } }
+              ]
+            }
+          ]
+        },
+        "options": {
+          "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+          "tooltip": { "mode": "multi", "sort": "desc" }
+        }
+      },
+      {
+        "id": 13,
+        "type": "timeseries",
+        "title": "Container restarts",
+        "gridPos": { "h": 10, "w": 8, "x": 16, "y": 23 },
+        "interval": "5m",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": { "type": "prometheus", "uid": "${datasource}" },
+            "expr": "round(sum by (pod) (increase(kube_pod_container_status_restarts_total{cluster=\"oci\", namespace=\"discord-radio\", container=\"bot\", pod=~\"$job-[a-z0-9]+-[a-z0-9]+\"}[$__interval])))",
+            "legendFormat": "{{pod}}",
+            "range": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "none",
+            "decimals": 0,
+            "min": 0,
+            "color": { "mode": "fixed", "fixedColor": "red" },
+            "custom": {
+              "drawStyle": "bars",
+              "lineWidth": 1,
+              "fillOpacity": 80,
+              "showPoints": "never",
+              "axisSoftMax": 1
+            }
+          },
+          "overrides": []
+        },
+        "options": {
+          "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+          "tooltip": { "mode": "multi", "sort": "desc" }
+        }
+      }
+    ]
+  }
+}
