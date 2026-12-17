@@ -61,7 +61,7 @@ fn preset_exists(preset: &str, bot_state: &Data) -> garde::Result {
     }
 }
 
-#[derive(Debug, Deserialize, garde::Validate)]
+#[derive(Debug, Clone, Serialize, Deserialize, garde::Validate)]
 #[garde(allow_unvalidated)]
 #[garde(context(Data))]
 pub struct AdvanceDjStateRequest {
@@ -71,7 +71,7 @@ pub struct AdvanceDjStateRequest {
 
 /// A TTS message for the DJ to play, with TTS defaults from the playlist named
 /// `playlist` when set. `volume`, `loops` and `encoding` replace the defaults when set.
-#[derive(Debug, Deserialize, garde::Validate)]
+#[derive(Debug, Clone, Serialize, Deserialize, garde::Validate)]
 #[garde(allow_unvalidated)]
 #[garde(context(Data))]
 pub struct TtsMessageRequest {
@@ -85,7 +85,7 @@ pub struct TtsMessageRequest {
 }
 
 /// A track for the DJ to play. `start_position` and `duration` are in seconds.
-#[derive(Debug, Deserialize, garde::Validate)]
+#[derive(Debug, Clone, Serialize, Deserialize, garde::Validate)]
 #[garde(allow_unvalidated)]
 pub struct TrackRequest {
     pub filename: String,
@@ -98,7 +98,7 @@ pub struct TrackRequest {
 
 /// An idle segment for the DJ to enter, forcing `signal_preset` when set.
 /// `duration` is in seconds; without it the segment never ends on its own.
-#[derive(Debug, Deserialize, garde::Validate)]
+#[derive(Debug, Clone, Serialize, Deserialize, garde::Validate)]
 #[garde(allow_unvalidated)]
 #[garde(context(Data))]
 pub struct IdleRequest {
@@ -138,7 +138,7 @@ impl ScheduleRequest {
 
 /// Sets (or, with `preset` unset, clears) the signal preset of `tier`.
 /// `fade_duration` and `duration` are in seconds and apply only when setting.
-#[derive(Debug, Deserialize, garde::Validate)]
+#[derive(Debug, Clone, Serialize, Deserialize, garde::Validate)]
 #[garde(allow_unvalidated)]
 #[garde(context(Data))]
 pub struct SignalPresetRequest {
@@ -174,7 +174,7 @@ impl From<SignalPresetRequest> for DJCommand {
 
 /// Sets (or, with `status` unset, clears) the channel status of `tier`.
 /// `duration` is in seconds and applies only when setting.
-#[derive(Debug, Deserialize, garde::Validate)]
+#[derive(Debug, Clone, Serialize, Deserialize, garde::Validate)]
 #[garde(allow_unvalidated)]
 pub struct ChannelStatusRequest {
     pub tier: ConfigurableTier,
