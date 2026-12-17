@@ -1,4 +1,5 @@
 mod executor;
+mod hangman;
 mod runner;
 
 pub use runner::{MessageHandlerCommand, MessageHandlerRunner};
