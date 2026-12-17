@@ -1,5 +1,4 @@
 use crate::bucket::FileResolver;
-use crate::bucket::cache::NotFound;
 use anyhow::{Context, anyhow, bail};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -152,23 +151,13 @@ impl<T: RegistryEntry> JsonRegistry<T> {
     }
 
     /// Re-fetches the entry named `name` from object storage and replaces the
-    /// in-memory copy with it. A default is returned without fetching. An
-    /// entry found neither in object storage nor locally is dropped.
+    /// in-memory copy with it. A default is returned without fetching.
     pub async fn refresh(&self, name: &str) -> Result<Arc<T>, RegistryError> {
         if let Some(entry) = self.get(name).filter(|_| self.is_default(name)) {
             return Ok(entry);
         }
         let key = self.remote_key(name)?;
-        let bytes = match self.file_resolver.backend()?.download_bytes(&key).await {
-            Ok(bytes) => bytes,
-            Err(e) if e.is::<NotFound>() => {
-                if self.file_resolver.resolve_contents(&key).await.is_err() {
-                    self.remove(name);
-                }
-                return Err(e.into());
-            }
-            Err(e) => return Err(e.into()),
-        };
+        let bytes = self.file_resolver.backend()?.download_bytes(&key).await?;
         let entry = Arc::new(parse::<T>(&bytes, name).map_err(RegistryError::Parse)?);
         self.publish(name, entry.clone());
         Ok(entry)
@@ -184,12 +173,6 @@ impl<T: RegistryEntry> JsonRegistry<T> {
             .unwrap()
             .insert(name.to_string(), entry);
         self.changes.send(name.to_string()).ok();
-    }
-
-    fn remove(&self, name: &str) {
-        if self.entries.write().unwrap().remove(name).is_some() {
-            self.changes.send(name.to_string()).ok();
-        }
     }
 }
 

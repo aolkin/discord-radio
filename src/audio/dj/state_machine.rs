@@ -424,7 +424,11 @@ impl DJStateMachine {
             return;
         }
         if let Some(metrics) = crate::metrics::get() {
-            metrics.record_dj_schedule_event(self.guild_id.get(), &schedule.name);
+            metrics.record_dj_schedule_event(
+                self.guild_id.get(),
+                &schedule.name,
+                (&trigger.command).into(),
+            );
         }
         bot_state
             .log_dj_activity(

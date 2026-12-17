@@ -25,8 +25,9 @@ pub struct Trigger {
     pub command: ScheduleCommand,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, strum::IntoStaticStr)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
 pub enum ScheduleCommand {
     SetConfig(ConfigureRequest),
 }

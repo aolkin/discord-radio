@@ -36,7 +36,7 @@ The Prometheus names follow Prometheus conventions: dots become underscores, cou
   - Labels: `guild_id`, `from_state`, `to_state`
   
 - **dj_schedule_events** (counter): Number of schedule triggers the DJ ran
-  - Labels: `guild_id`, `schedule`
+  - Labels: `guild_id`, `schedule`, `trigger` (the command type)
 
 - **dj_state_duration** (histogram): Time spent in each DJ state (in seconds)
   - Labels: `guild_id`, `state`, and `signal_preset` (only when the state has a signal preset)

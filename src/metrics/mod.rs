@@ -185,12 +185,13 @@ impl BotMetrics {
         );
     }
 
-    pub fn record_dj_schedule_event(&self, guild_id: u64, schedule: &str) {
+    pub fn record_dj_schedule_event(&self, guild_id: u64, schedule: &str, trigger: &str) {
         self.dj_schedule_events.add(
             1,
             &[
                 KeyValue::new("guild_id", guild_id.to_string()),
                 KeyValue::new("schedule", schedule.to_string()),
+                KeyValue::new("trigger", trigger.to_string()),
             ],
         );
     }
