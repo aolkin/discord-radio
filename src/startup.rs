@@ -144,3 +144,14 @@ async fn restore_guild_multitrack(
         }
     }
 }
+
+pub async fn restore_message_handlers(bot_state: Data) -> anyhow::Result<()> {
+    let saved = bot_state
+        .state_store
+        .load_message_handlers()
+        .await
+        .context("loading saved message handlers")?;
+    tracing::info!("Restoring message handlers for {} channel(s)", saved.len());
+    *bot_state.message_handlers.lock().await = saved;
+    Ok(())
+}
