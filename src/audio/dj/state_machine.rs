@@ -298,7 +298,6 @@ impl DJStateMachine {
             self.update_preset().await;
             self.update_channel_status().await;
             self.update_announcement().await;
-            self.run_due_triggers().await;
             let (segment_changed, preset_due, channel_status_due) = {
                 let state = self.current_state().await;
                 (
@@ -312,10 +311,21 @@ impl DJStateMachine {
             let mut schedule = self.schedule.clone();
             let schedule_wake = self.schedule_wake();
 
-            tokio::select! {
-                command = command_rx.recv() => {
+            let wake = tokio::select! {
+                command = command_rx.recv() => Wake::Command(command),
+                _ = self.state_completed() => Wake::StateCompleted,
+                _ = segment_changed => Wake::SegmentChanged,
+                _ = preset_due => Wake::PresetDue,
+                _ = channel_status_due => Wake::ChannelStatusDue,
+                Ok(()) = config.changed() => Wake::Config,
+                _ = schedule_wake => Wake::Schedule,
+                changed = schedule_changed(&mut schedule) => Wake::ScheduleChanged(changed),
+            };
+            self.run_due_triggers().await;
+
+            match wake {
+                Wake::Command(command) => {
                     let command = command.unwrap_or(DJCommand::Stop);
-                    self.run_due_triggers().await;
                     match self.handle_command(command).await {
                         Ok(true) => {
                             tracing::info!("DJ task stopped");
@@ -325,7 +335,7 @@ impl DJStateMachine {
                         Err(e) => tracing::error!("{e:#}"),
                     }
                 }
-                _ = self.state_completed() => {
+                Wake::StateCompleted => {
                     let advanced = async {
                         let next_state = self.next_segment(None, bot_state).await?;
                         tracing::info!("DJ transitioning to state: {}", next_state.typetag_name());
@@ -337,16 +347,15 @@ impl DJStateMachine {
                         tokio::time::sleep(ADVANCE_RETRY_DELAY).await;
                     }
                 }
-                _ = segment_changed => self.state.write().await.apply_segment_playback(),
-                _ = preset_due =>self.state.write().await.signal_preset.advance(),
-                _ = channel_status_due => self.state.write().await.channel_status.advance(),
-                Ok(()) = config.changed() => {
+                Wake::SegmentChanged => self.state.write().await.apply_segment_playback(),
+                Wake::PresetDue => self.state.write().await.signal_preset.advance(),
+                Wake::ChannelStatusDue => self.state.write().await.channel_status.advance(),
+                Wake::Config => {
                     let loaded = self.config.borrow_and_update().clone();
                     self.set_config(&loaded).await;
                 }
-                _ = schedule_wake => {}
-                changed = schedule_changed(&mut schedule) => {
-                    self.run_due_triggers().await;
+                Wake::Schedule => {}
+                Wake::ScheduleChanged(changed) => {
                     if changed.is_err() {
                         tracing::info!("DJ dropping its schedule because its channel closed");
                         self.set_schedule(None).await;
@@ -928,6 +937,17 @@ impl DJStateMachine {
 }
 
 const MAX_SCHEDULE_SLEEP: Duration = Duration::from_secs(60);
+
+enum Wake {
+    Command(Option<DJCommand>),
+    StateCompleted,
+    SegmentChanged,
+    PresetDue,
+    ChannelStatusDue,
+    Config,
+    Schedule,
+    ScheduleChanged(Result<(), watch::error::RecvError>),
+}
 
 async fn schedule_changed(
     schedule: &mut Option<watch::Receiver<Arc<Schedule>>>,
