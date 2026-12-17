@@ -7,6 +7,7 @@ use axum::Json as AxumJson;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
+use serenity::model::channel::Channel;
 use serenity::model::id::{ChannelId, GuildId};
 
 #[derive(Debug, Serialize)]
@@ -36,38 +37,71 @@ pub struct BindRequest {
     pub handler: String,
 }
 
-fn channel_target(
+type ChannelNames = (Option<String>, Option<String>);
+
+fn cached_channel_name(
     bot_state: &Data,
     guild_id: GuildId,
     channel_id: ChannelId,
-) -> Result<Option<ChannelTarget>, ApiError> {
+) -> Result<Option<ChannelNames>, ApiError> {
     let guild = ready_cache(bot_state)?
         .guild(guild_id)
         .ok_or_else(|| unknown_guild(guild_id))?;
     let in_guild = guild.channels.contains_key(&channel_id)
         || guild.threads.iter().any(|thread| thread.id == channel_id);
-    if !in_guild {
-        return Ok(None);
-    }
-    let (name, thread_name) = get_channel_name(&guild, channel_id);
-    Ok(Some(ChannelTarget {
-        channel_id: channel_id.to_string(),
-        name,
-        thread_name,
-    }))
+    Ok(in_guild.then(|| get_channel_name(&guild, channel_id)))
 }
 
-fn require_channel(
+fn cached_parent_name(
+    bot_state: &Data,
+    guild_id: GuildId,
+    parent_id: Option<ChannelId>,
+) -> Option<String> {
+    let guild = bot_state.cache.get()?.guild(guild_id)?;
+    guild
+        .channels
+        .get(&parent_id?)
+        .map(|parent| parent.name.clone())
+}
+
+async fn fetched_channel_name(
     bot_state: &Data,
     guild_id: GuildId,
     channel_id: ChannelId,
-) -> Result<(), ApiError> {
-    match channel_target(bot_state, guild_id, channel_id)? {
-        Some(_) => Ok(()),
-        None => Err(ApiError::not_found(format!(
-            "Channel {channel_id} is not in guild {guild_id}"
-        ))),
+) -> ChannelNames {
+    match crate::web::http().get_channel(channel_id).await {
+        Ok(Channel::Guild(channel)) if channel.guild_id == guild_id => {
+            if channel.thread_metadata.is_some() {
+                (
+                    cached_parent_name(bot_state, guild_id, channel.parent_id),
+                    Some(channel.name),
+                )
+            } else {
+                (Some(channel.name), None)
+            }
+        }
+        Ok(_) => (None, None),
+        Err(e) => {
+            tracing::warn!("Failed to fetch channel {channel_id}: {e:#}");
+            (None, None)
+        }
     }
+}
+
+async fn channel_target(
+    bot_state: &Data,
+    guild_id: GuildId,
+    channel_id: ChannelId,
+) -> Result<ChannelTarget, ApiError> {
+    let (name, thread_name) = match cached_channel_name(bot_state, guild_id, channel_id)? {
+        Some(names) => names,
+        None => fetched_channel_name(bot_state, guild_id, channel_id).await,
+    };
+    Ok(ChannelTarget {
+        channel_id: channel_id.to_string(),
+        name,
+        thread_name,
+    })
 }
 
 fn sendable_targets(bot_state: Data, guild_id: GuildId) -> Result<Vec<ChannelTarget>, ApiError> {
@@ -112,10 +146,9 @@ pub async fn get_message_handlers(
     Path(guild_id): Path<GuildId>,
 ) -> Result<AxumJson<MessageHandlersResponse>, ApiError> {
     let mut listed = Vec::new();
-    for (channel_id, handler) in bindings::list(bot_state).await {
-        if let Some(channel) = channel_target(&bot_state, guild_id, channel_id)? {
-            listed.push(BindingResponse { channel, handler });
-        }
+    for (channel_id, handler) in bindings::list(bot_state, guild_id).await {
+        let channel = channel_target(&bot_state, guild_id, channel_id).await?;
+        listed.push(BindingResponse { channel, handler });
     }
     listed.sort_by(|a, b| {
         (&a.channel.name, &a.channel.thread_name, a.handler).cmp(&(
@@ -149,7 +182,7 @@ pub async fn bind_message_handler(
             ),
         ));
     }
-    bindings::add(bot_state, request.channel_id, &request.handler)
+    bindings::add(bot_state, guild_id, request.channel_id, &request.handler)
         .await
         .map_err(binding_error)?;
     Ok(StatusCode::OK)
@@ -159,8 +192,7 @@ pub async fn unbind_message_handler(
     State(bot_state): State<Data>,
     Path((guild_id, channel_id, handler)): Path<(GuildId, ChannelId, String)>,
 ) -> Result<StatusCode, ApiError> {
-    require_channel(&bot_state, guild_id, channel_id)?;
-    bindings::remove(bot_state, channel_id, &handler)
+    bindings::remove(bot_state, guild_id, channel_id, &handler)
         .await
         .map_err(binding_error)?;
     Ok(StatusCode::OK)
@@ -170,8 +202,7 @@ pub async fn reset_message_handler(
     State(bot_state): State<Data>,
     Path((guild_id, channel_id, handler)): Path<(GuildId, ChannelId, String)>,
 ) -> Result<StatusCode, ApiError> {
-    require_channel(&bot_state, guild_id, channel_id)?;
-    bindings::reset(bot_state, channel_id, &handler)
+    bindings::reset(bot_state, guild_id, channel_id, &handler)
         .await
         .map_err(binding_error)?;
     Ok(StatusCode::OK)

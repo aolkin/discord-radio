@@ -1,6 +1,6 @@
 use super::{HandlerBinding, MessageHandler, hangman::Hangman};
 use crate::state::Data;
-use serenity::model::id::ChannelId;
+use serenity::model::id::{ChannelId, GuildId};
 use std::sync::Arc;
 use tokio::sync::Mutex;
 
@@ -15,8 +15,9 @@ pub enum BindingError {
         channel_id: ChannelId,
         handler: String,
     },
-    #[error("{handler} is not bound to channel {channel_id}")]
+    #[error("{handler} is not bound to channel {channel_id} in guild {guild_id}")]
     NotBound {
+        guild_id: GuildId,
         channel_id: ChannelId,
         handler: String,
     },
@@ -40,6 +41,10 @@ fn channel_bindings(data: Data, channel_id: ChannelId) -> Arc<Mutex<Vec<HandlerB
         .clone()
 }
 
+fn matches(binding: &HandlerBinding, guild_id: GuildId, handler: &str) -> bool {
+    binding.guild_id == guild_id && binding.handler.typetag_name() == handler
+}
+
 pub async fn save(
     data: Data,
     channel_id: ChannelId,
@@ -54,7 +59,7 @@ pub async fn save(
     }
 }
 
-pub async fn list(data: Data) -> Vec<(ChannelId, &'static str)> {
+pub async fn list(data: Data, guild_id: GuildId) -> Vec<(ChannelId, &'static str)> {
     let channels: Vec<_> = data
         .message_handlers
         .lock()
@@ -65,13 +70,20 @@ pub async fn list(data: Data) -> Vec<(ChannelId, &'static str)> {
     let mut listed = Vec::new();
     for (channel_id, bindings) in channels {
         for binding in bindings.lock().await.iter() {
-            listed.push((channel_id, binding.handler.typetag_name()));
+            if binding.guild_id == guild_id {
+                listed.push((channel_id, binding.handler.typetag_name()));
+            }
         }
     }
     listed
 }
 
-pub async fn add(data: Data, channel_id: ChannelId, handler: &str) -> Result<(), BindingError> {
+pub async fn add(
+    data: Data,
+    guild_id: GuildId,
+    channel_id: ChannelId,
+    handler: &str,
+) -> Result<(), BindingError> {
     let new = new_handler(handler)?;
     let bindings = channel_bindings(data, channel_id);
     let mut bindings = bindings.lock().await;
@@ -85,6 +97,7 @@ pub async fn add(data: Data, channel_id: ChannelId, handler: &str) -> Result<(),
         });
     }
     bindings.push(HandlerBinding {
+        guild_id,
         handler: new,
         last_ephemeral: None,
     });
@@ -92,13 +105,19 @@ pub async fn add(data: Data, channel_id: ChannelId, handler: &str) -> Result<(),
     Ok(())
 }
 
-pub async fn remove(data: Data, channel_id: ChannelId, handler: &str) -> Result<(), BindingError> {
+pub async fn remove(
+    data: Data,
+    guild_id: GuildId,
+    channel_id: ChannelId,
+    handler: &str,
+) -> Result<(), BindingError> {
     let bindings = channel_bindings(data, channel_id);
     let mut bindings = bindings.lock().await;
     let count = bindings.len();
-    bindings.retain(|binding| binding.handler.typetag_name() != handler);
+    bindings.retain(|binding| !matches(binding, guild_id, handler));
     if bindings.len() == count {
         return Err(BindingError::NotBound {
+            guild_id,
             channel_id,
             handler: handler.to_string(),
         });
@@ -107,14 +126,20 @@ pub async fn remove(data: Data, channel_id: ChannelId, handler: &str) -> Result<
     Ok(())
 }
 
-pub async fn reset(data: Data, channel_id: ChannelId, handler: &str) -> Result<(), BindingError> {
+pub async fn reset(
+    data: Data,
+    guild_id: GuildId,
+    channel_id: ChannelId,
+    handler: &str,
+) -> Result<(), BindingError> {
     let new = new_handler(handler)?;
     let bindings = channel_bindings(data, channel_id);
     let mut bindings = bindings.lock().await;
     let binding = bindings
         .iter_mut()
-        .find(|binding| binding.handler.typetag_name() == handler)
+        .find(|binding| matches(binding, guild_id, handler))
         .ok_or_else(|| BindingError::NotBound {
+            guild_id,
             channel_id,
             handler: handler.to_string(),
         })?;
