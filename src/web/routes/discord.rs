@@ -59,7 +59,7 @@ pub struct ChannelsResponse {
     pub channels: Vec<ChannelResponse>,
 }
 
-fn ready_cache(bot_state: &Data) -> Result<&std::sync::Arc<serenity::cache::Cache>, ApiError> {
+pub fn ready_cache(bot_state: &Data) -> Result<&std::sync::Arc<serenity::cache::Cache>, ApiError> {
     bot_state.cache.get().ok_or_else(|| {
         ApiError::new(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -68,7 +68,7 @@ fn ready_cache(bot_state: &Data) -> Result<&std::sync::Arc<serenity::cache::Cach
     })
 }
 
-fn unknown_guild(guild_id: GuildId) -> ApiError {
+pub fn unknown_guild(guild_id: GuildId) -> ApiError {
     ApiError::not_found(format!("Guild {guild_id} is not known to the bot"))
 }
 

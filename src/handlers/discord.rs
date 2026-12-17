@@ -6,7 +6,7 @@ pub struct Handler {
     pub data: Data,
 }
 
-fn get_channel_name(
+pub fn get_channel_name(
     guild: &serenity::Guild,
     channel_id: serenity::ChannelId,
 ) -> (Option<String>, Option<String>) {

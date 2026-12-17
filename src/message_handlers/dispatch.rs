@@ -21,11 +21,7 @@ fn channel_bindings(
 }
 
 async fn save(data: Data, channel_id: serenity::ChannelId, bindings: &[HandlerBinding]) {
-    if let Err(e) = data
-        .state_store
-        .save_message_handlers(channel_id, bindings)
-        .await
-    {
+    if let Err(e) = super::bindings::save(data, channel_id, bindings).await {
         tracing::error!("Failed to save message handlers: {e:#}");
     }
 }

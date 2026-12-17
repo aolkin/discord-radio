@@ -1,3 +1,4 @@
+pub mod bindings;
 mod dispatch;
 mod hangman;
 
