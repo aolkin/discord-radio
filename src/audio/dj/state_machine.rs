@@ -21,7 +21,7 @@ use crate::audio::presets::SignalParameters;
 use crate::audio::processor::ProcessorRef;
 use crate::state::Data;
 use anyhow::Context;
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serenity::model::id::{ChannelId, GuildId};
 use std::collections::{BTreeMap, BTreeSet};
@@ -232,7 +232,6 @@ pub struct DJStateMachine {
     config: watch::Receiver<Arc<LoadedConfig>>,
     schedule: Option<watch::Receiver<Arc<Schedule>>>,
     triggers: Option<TriggerQueue>,
-    schedule_clock: DateTime<Utc>,
     /// An empty status is how Discord clears it.
     applied_channel_status: Option<String>,
     applied_preset: Option<Arc<SignalParameters>>,
@@ -282,7 +281,6 @@ impl DJStateMachine {
             config,
             schedule,
             triggers: None,
-            schedule_clock: Utc::now(),
             applied_channel_status: None,
             applied_preset: Some(Arc::new(SignalParameters::default())),
         };
@@ -349,10 +347,10 @@ impl DJStateMachine {
                     self.run_due_triggers().await;
                     if changed.is_err() {
                         tracing::info!("DJ dropping its schedule because its channel closed");
-                        self.schedule = None;
+                        self.set_schedule(None).await;
+                    } else {
+                        self.rebuild_triggers();
                     }
-                    self.rebuild_triggers();
-                    self.update_schedule_name().await;
                 }
             }
         }
@@ -360,7 +358,9 @@ impl DJStateMachine {
         tracing::info!("DJ task terminated");
     }
 
-    async fn update_schedule_name(&self) {
+    async fn set_schedule(&mut self, schedule: Option<watch::Receiver<Arc<Schedule>>>) {
+        self.schedule = schedule;
+        self.rebuild_triggers();
         let name = self
             .schedule
             .as_ref()
@@ -369,7 +369,10 @@ impl DJStateMachine {
     }
 
     fn rebuild_triggers(&mut self) {
-        let after = self.schedule_clock;
+        let after = self
+            .triggers
+            .as_ref()
+            .map_or_else(Utc::now, |queue| queue.run_through().max(Utc::now()));
         self.triggers = self
             .schedule
             .as_mut()
@@ -385,12 +388,11 @@ impl DJStateMachine {
     }
 
     async fn run_due_triggers(&mut self) {
-        self.schedule_clock = self.schedule_clock.max(Utc::now());
         let Some(triggers) = &mut self.triggers else {
             return;
         };
         let schedule = triggers.schedule().clone();
-        for index in triggers.pop_due(self.schedule_clock) {
+        for index in triggers.pop_due(Utc::now()) {
             self.run_trigger(&schedule, &schedule.triggers[index]).await;
         }
     }
@@ -832,9 +834,7 @@ impl DJStateMachine {
                         .as_ref()
                         .map(|schedule| schedule.borrow().name.clone())
                 );
-                self.schedule = schedule;
-                self.rebuild_triggers();
-                self.update_schedule_name().await;
+                self.set_schedule(schedule).await;
                 Ok(())
             }
             DJCommand::AddAnnouncementChannel(channel) => {

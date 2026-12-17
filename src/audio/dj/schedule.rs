@@ -54,20 +54,17 @@ impl std::fmt::Display for ScheduleCommand {
     }
 }
 
-impl Trigger {
-    pub fn next_from(&self, from: DateTime<Utc>) -> Option<DateTime<Utc>> {
-        recent_rrule::next_from(&self.rrule, from)
-    }
-}
-
 const MAX_LATENESS: TimeDelta = TimeDelta::minutes(5);
 
 // Holds each trigger's next occurrence, earliest first. A trigger more than
 // MAX_LATENESS past its time is skipped instead of run, so a stalled DJ task or
-// a clock jump does not fire a burst of old triggers.
+// a clock jump does not fire a burst of old triggers. `run_through` is the
+// latest time triggers were collected for; it never moves backwards, so a
+// clock step back does not run a trigger twice.
 pub struct TriggerQueue {
     schedule: Arc<Schedule>,
     pending: BinaryHeap<Reverse<(DateTime<Utc>, usize)>>,
+    run_through: DateTime<Utc>,
 }
 
 impl TriggerQueue {
@@ -77,15 +74,24 @@ impl TriggerQueue {
             .iter()
             .enumerate()
             .filter_map(|(index, trigger)| {
-                let next = trigger.next_from(after + TimeDelta::nanoseconds(1))?;
+                let next =
+                    recent_rrule::next_from(&trigger.rrule, after + TimeDelta::nanoseconds(1))?;
                 Some(Reverse((next, index)))
             })
             .collect();
-        Self { schedule, pending }
+        Self {
+            schedule,
+            pending,
+            run_through: after,
+        }
     }
 
     pub fn schedule(&self) -> &Arc<Schedule> {
         &self.schedule
+    }
+
+    pub fn run_through(&self) -> DateTime<Utc> {
+        self.run_through
     }
 
     pub fn next_time(&self) -> Option<DateTime<Utc>> {
@@ -93,6 +99,8 @@ impl TriggerQueue {
     }
 
     pub fn pop_due(&mut self, now: DateTime<Utc>) -> Vec<usize> {
+        self.run_through = self.run_through.max(now);
+        let now = self.run_through;
         let cutoff = now - MAX_LATENESS;
         let mut due = Vec::new();
         while let Some(&Reverse((time, index))) = self.pending.peek()
@@ -109,7 +117,10 @@ impl TriggerQueue {
                 due.push(index);
             }
             let trigger = &self.schedule.triggers[index];
-            if let Some(next) = trigger.next_from((time + TimeDelta::nanoseconds(1)).max(cutoff)) {
+            if let Some(next) = recent_rrule::next_from(
+                &trigger.rrule,
+                (time + TimeDelta::nanoseconds(1)).max(cutoff),
+            ) {
                 self.pending.push(Reverse((next, index)));
             }
         }
