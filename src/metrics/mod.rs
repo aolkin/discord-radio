@@ -22,7 +22,6 @@ pub struct BotMetrics {
     dj_state_duration: Histogram<f64>,
 
     // Audio generation metrics
-    audio_drift_events: Counter<u64>,
     audio_drift: Histogram<f64>,
     audio_silent_chunks: Counter<u64>,
 
@@ -62,12 +61,6 @@ impl BotMetrics {
             ])
             .with_description("Duration spent in each DJ state")
             .with_unit("s")
-            .build();
-
-        let audio_drift_events = meter
-            .u64_counter("audio_drift_events")
-            .with_description("Times audio generation drifted from real time beyond the threshold")
-            .with_unit("events")
             .build();
 
         let audio_drift = meter
@@ -157,7 +150,6 @@ impl BotMetrics {
             _meter: meter,
             dj_state_transitions,
             dj_state_duration,
-            audio_drift_events,
             audio_drift,
             audio_silent_chunks,
             tts_message_loops,
@@ -206,7 +198,6 @@ impl BotMetrics {
     // Audio generation metrics
     pub fn record_audio_drift(&self, guild_id: u64, drift: Duration) {
         let attributes = [KeyValue::new("guild_id", guild_id.to_string())];
-        self.audio_drift_events.add(1, &attributes);
         self.audio_drift.record(drift.as_secs_f64(), &attributes);
     }
 
