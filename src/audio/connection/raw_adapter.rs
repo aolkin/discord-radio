@@ -139,6 +139,9 @@ impl AudioChannelReader {
                 }
             }
             Err(_) => {
+                if let Some(metrics) = crate::metrics::get() {
+                    metrics.record_audio_silent_chunk(self.guild_id);
+                }
                 if let Some(suppressed) = self.locked_warnings.allow() {
                     tracing::warn!(
                         suppressed,

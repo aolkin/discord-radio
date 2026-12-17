@@ -24,6 +24,7 @@ pub struct BotMetrics {
     // Audio generation metrics
     audio_drift_events: Counter<u64>,
     audio_drift: Histogram<f64>,
+    audio_silent_chunks: Counter<u64>,
 
     // TTS message metrics
     tts_message_loops: Histogram<u64>,
@@ -76,6 +77,12 @@ impl BotMetrics {
             ])
             .with_description("Drift of audio generation from real time at each drift event")
             .with_unit("s")
+            .build();
+
+        let audio_silent_chunks = meter
+            .u64_counter("audio_silent_chunks")
+            .with_description("Audio chunks replaced by silence because the processor was locked")
+            .with_unit("chunks")
             .build();
 
         let tts_message_loops = meter
@@ -152,6 +159,7 @@ impl BotMetrics {
             dj_state_duration,
             audio_drift_events,
             audio_drift,
+            audio_silent_chunks,
             tts_message_loops,
             file_cache_sweep_duration,
             file_cache_evictions,
@@ -200,6 +208,11 @@ impl BotMetrics {
         let attributes = [KeyValue::new("guild_id", guild_id.to_string())];
         self.audio_drift_events.add(1, &attributes);
         self.audio_drift.record(drift.as_secs_f64(), &attributes);
+    }
+
+    pub fn record_audio_silent_chunk(&self, guild_id: u64) {
+        self.audio_silent_chunks
+            .add(1, &[KeyValue::new("guild_id", guild_id.to_string())]);
     }
 
     // TTS message metrics
