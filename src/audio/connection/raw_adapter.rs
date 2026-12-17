@@ -20,17 +20,22 @@ const CHUNK_DURATION: Duration = frames_to_duration(FRAME_SIZE as u64);
 
 pub struct ProcessedAudioAdapter {
     processor: Arc<RwLock<AudioProcessor>>,
+    guild_id: u64,
     span: Span,
 }
 
 impl ProcessedAudioAdapter {
     /// Create a new adapter with an existing processor
-    pub fn new(processor: Arc<RwLock<AudioProcessor>>, span: Span) -> Self {
-        Self { processor, span }
+    pub fn new(processor: Arc<RwLock<AudioProcessor>>, guild_id: u64, span: Span) -> Self {
+        Self {
+            processor,
+            guild_id,
+            span,
+        }
     }
 
     pub async fn start(self, call: Arc<tokio::sync::Mutex<songbird::Call>>) {
-        let reader = AudioChannelReader::new(self.processor, self.span.clone());
+        let reader = AudioChannelReader::new(self.processor, self.guild_id, self.span.clone());
 
         // Create RawAdapter for Songbird (expects interleaved f32 PCM)
         let raw_input = RawAdapter::new(reader, SAMPLE_RATE, CHANNELS as u32);
@@ -71,19 +76,21 @@ struct AudioChannelReader {
     position: usize,
     baseline: Option<(Instant, u64)>,
     total_frames_generated: u64,
+    guild_id: u64,
     span: Span,
     drift_warnings: LogThrottle,
     locked_warnings: LogThrottle,
 }
 
 impl AudioChannelReader {
-    fn new(processor: Arc<RwLock<AudioProcessor>>, span: Span) -> Self {
+    fn new(processor: Arc<RwLock<AudioProcessor>>, guild_id: u64, span: Span) -> Self {
         Self {
             processor,
             buffer: vec![0; CHUNK_BYTES].into_boxed_slice(),
             position: CHUNK_BYTES,
             baseline: None,
             total_frames_generated: 0,
+            guild_id,
             span,
             drift_warnings: LogThrottle::new(WARN_INTERVAL),
             locked_warnings: LogThrottle::new(WARN_INTERVAL),
@@ -99,7 +106,11 @@ impl AudioChannelReader {
         let elapsed = now.duration_since(baseline_time);
         let generated = frames_to_duration(self.total_frames_generated - baseline_frames);
 
-        if elapsed.abs_diff(generated) > 2 * CHUNK_DURATION {
+        let drift = elapsed.abs_diff(generated);
+        if drift > 2 * CHUNK_DURATION {
+            if let Some(metrics) = crate::metrics::get() {
+                metrics.record_audio_drift(self.guild_id, drift);
+            }
             if let Some(suppressed) = self.drift_warnings.allow() {
                 tracing::warn!(
                     suppressed,

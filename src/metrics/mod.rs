@@ -21,6 +21,10 @@ pub struct BotMetrics {
     dj_state_transitions: Counter<u64>,
     dj_state_duration: Histogram<f64>,
 
+    // Audio generation metrics
+    audio_drift_events: Counter<u64>,
+    audio_drift: Histogram<f64>,
+
     // TTS message metrics
     tts_message_loops: Histogram<u64>,
 
@@ -56,6 +60,21 @@ impl BotMetrics {
                 7200.0,
             ])
             .with_description("Duration spent in each DJ state")
+            .with_unit("s")
+            .build();
+
+        let audio_drift_events = meter
+            .u64_counter("audio_drift_events")
+            .with_description("Times audio generation drifted from real time beyond the threshold")
+            .with_unit("events")
+            .build();
+
+        let audio_drift = meter
+            .f64_histogram("audio_drift")
+            .with_boundaries(vec![
+                0.04, 0.05, 0.06, 0.08, 0.1, 0.15, 0.25, 0.5, 1.0, 2.5, 5.0,
+            ])
+            .with_description("Drift of audio generation from real time at each drift event")
             .with_unit("s")
             .build();
 
@@ -131,6 +150,8 @@ impl BotMetrics {
             _meter: meter,
             dj_state_transitions,
             dj_state_duration,
+            audio_drift_events,
+            audio_drift,
             tts_message_loops,
             file_cache_sweep_duration,
             file_cache_evictions,
@@ -172,6 +193,13 @@ impl BotMetrics {
         }
         self.dj_state_duration
             .record(duration.as_secs_f64(), &attributes);
+    }
+
+    // Audio generation metrics
+    pub fn record_audio_drift(&self, guild_id: u64, drift: Duration) {
+        let attributes = [KeyValue::new("guild_id", guild_id.to_string())];
+        self.audio_drift_events.add(1, &attributes);
+        self.audio_drift.record(drift.as_secs_f64(), &attributes);
     }
 
     // TTS message metrics
