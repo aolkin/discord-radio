@@ -515,6 +515,7 @@ impl DJStateMachine {
                         Box::new(NoiseSegment::from_entry(
                             &DEFAULT_NOISE_PERIOD,
                             &SegmentDefaults::default(),
+                            None,
                         )),
                         None,
                         requested,

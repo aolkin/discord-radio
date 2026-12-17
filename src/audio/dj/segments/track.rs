@@ -122,6 +122,7 @@ impl TrackSegment {
     pub async fn from_entry(
         track_entry: TrackEntry,
         segment_defaults: &SegmentDefaults,
+        announcement: Option<String>,
         duration_cache: &DurationCache,
     ) -> Self {
         let duration = duration_cache.get_duration(&track_entry.filename).await;
@@ -162,6 +163,7 @@ impl TrackSegment {
                     .channel_status
                     .as_deref()
                     .map(with_status_emoji),
+                announcement: track_entry.playback.announcement.or(announcement),
                 ..track_entry.playback
             }),
         )

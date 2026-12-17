@@ -195,24 +195,26 @@ impl PlaylistEntry {
         bot_state: &Data,
     ) -> Box<dyn Segment> {
         match self {
-            PlaylistEntry::Track(track) => {
-                let mut track = track.clone();
-                track.playback.announcement = track.playback.announcement.or(announcement);
-                Box::new(
-                    TrackSegment::from_entry(track, segment_defaults, &bot_state.duration_cache)
-                        .await,
+            PlaylistEntry::Track(track) => Box::new(
+                TrackSegment::from_entry(
+                    track.clone(),
+                    segment_defaults,
+                    announcement,
+                    &bot_state.duration_cache,
                 )
-            }
-            PlaylistEntry::Tts(message) => {
-                let mut message = message.clone();
-                message.playback.announcement = message.playback.announcement.or(announcement);
-                Box::new(TtsSegment::from_entry(message, segment_defaults, bot_state))
-            }
-            PlaylistEntry::Noise(noise) => {
-                let mut noise = noise.clone();
-                noise.playback.announcement = noise.playback.announcement.or(announcement);
-                Box::new(NoiseSegment::from_entry(&noise, segment_defaults))
-            }
+                .await,
+            ),
+            PlaylistEntry::Tts(message) => Box::new(TtsSegment::from_entry(
+                message.clone(),
+                segment_defaults,
+                announcement,
+                bot_state,
+            )),
+            PlaylistEntry::Noise(noise) => Box::new(NoiseSegment::from_entry(
+                noise,
+                segment_defaults,
+                announcement,
+            )),
         }
     }
 }

@@ -204,6 +204,7 @@ impl TtsSegment {
     pub fn from_entry(
         tts_entry: TtsMessageEntry,
         segment_defaults: &SegmentDefaults,
+        announcement: Option<String>,
         bot_state: &BotState,
     ) -> Self {
         let defaults = segment_defaults.tts_config();
@@ -212,7 +213,10 @@ impl TtsSegment {
             tts_entry.text,
             1.0,
             loops,
-            tts_entry.playback,
+            EntryPlaybackConfig {
+                announcement: tts_entry.playback.announcement.or(announcement),
+                ..tts_entry.playback
+            },
             TtsOverrides {
                 encoding: tts_entry.encoding,
                 channel_status_hint: tts_entry.channel_status_hint,
