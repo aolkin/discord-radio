@@ -348,7 +348,7 @@ impl DJStateMachine {
                 changed = schedule_changed(&mut schedule) => {
                     self.run_due_triggers().await;
                     if changed.is_err() {
-                        tracing::info!("DJ dropping its schedule because the file is gone");
+                        tracing::info!("DJ dropping its schedule because its channel closed");
                         self.schedule = None;
                     }
                     self.rebuild_triggers();

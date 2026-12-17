@@ -55,10 +55,6 @@ impl<T> WatchedMap<T> {
         }
         Ok(())
     }
-
-    pub fn remove(&self, name: &str) {
-        self.0.lock().unwrap().remove(name);
-    }
 }
 
 pub struct DJConfigRegistry {
@@ -134,10 +130,6 @@ impl DJConfigRegistry {
     }
 
     fn publish_schedule(&self, name: &str) {
-        if self.schedules.get(name).is_none() {
-            self.loaded_schedules.remove(name);
-            return;
-        }
         if let Err(e) = self
             .loaded_schedules
             .publish(name, || self.schedules.require(name))
