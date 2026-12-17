@@ -5,10 +5,16 @@ use std::collections::VecDeque;
 
 pub async fn dispatch(data: Data, http: &serenity::Http, incoming: IncomingMessage) {
     let channel_id = incoming.channel_id;
-    let mut handlers = data.message_handlers.lock().await;
-    let Some(bindings) = handlers.get_mut(&channel_id) else {
+    let Some(bindings) = data
+        .message_handlers
+        .lock()
+        .unwrap()
+        .get(&channel_id)
+        .cloned()
+    else {
         return;
     };
+    let mut bindings = bindings.lock().await;
 
     for binding in bindings.iter_mut() {
         let mut queue: VecDeque<(serenity::MessageId, Response)> = binding
@@ -44,7 +50,7 @@ pub async fn dispatch(data: Data, http: &serenity::Http, incoming: IncomingMessa
 
     if let Err(e) = data
         .state_store
-        .save_message_handlers(channel_id, bindings)
+        .save_message_handlers(channel_id, &bindings)
         .await
     {
         tracing::error!("Failed to save message handlers: {e:#}");

@@ -4,7 +4,9 @@ use crate::persistence::MultiTrackPlaybackState;
 use crate::state::Data;
 use anyhow::Context;
 use serenity::model::id::GuildId;
+use std::sync::Arc;
 use std::time::Duration;
+use tokio::sync::Mutex;
 use tracing::Instrument;
 
 pub async fn restore_voice_channels(bot_state: Data) -> anyhow::Result<()> {
@@ -152,6 +154,9 @@ pub async fn restore_message_handlers(bot_state: Data) -> anyhow::Result<()> {
         .await
         .context("loading saved message handlers")?;
     tracing::info!("Restoring message handlers for {} channel(s)", saved.len());
-    *bot_state.message_handlers.lock().await = saved;
+    *bot_state.message_handlers.lock().unwrap() = saved
+        .into_iter()
+        .map(|(channel_id, bindings)| (channel_id, Arc::new(Mutex::new(bindings))))
+        .collect();
     Ok(())
 }
