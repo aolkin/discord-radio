@@ -141,6 +141,21 @@ async fn run(
                     queue.push_front((sent_id, response));
                 }
             }
+            Action::EditMessage(edit) => {
+                let mut builder = serenity::EditMessage::new().content(edit.content);
+                builder = if edit.title.is_empty() && edit.description.is_empty() {
+                    builder.embeds(Vec::new())
+                } else {
+                    builder.embed(
+                        serenity::CreateEmbed::new()
+                            .title(edit.title)
+                            .description(edit.description),
+                    )
+                };
+                if let Err(e) = channel_id.edit_message(http, target, builder).await {
+                    tracing::error!("Failed to edit message handler message: {e:#}");
+                }
+            }
             Action::AddReaction(emoji) => {
                 if let Err(e) = channel_id.create_reaction(http, target, emoji).await {
                     tracing::error!("Failed to add message handler reaction: {e:#}");
