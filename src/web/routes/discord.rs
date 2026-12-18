@@ -1,6 +1,7 @@
 use crate::bot_profile::ProfileEdit;
 use crate::state::Data;
 use crate::web::error::{ApiError, WithStatus};
+use crate::web::routes::files::IMAGE_ROOT;
 use anyhow::Context as _;
 use axum::Json as AxumJson;
 use axum::extract::{Path, State};
@@ -216,8 +217,6 @@ pub async fn leave_voice_channel(
     StatusCode::OK
 }
 
-const IMAGE_PREFIX: &str = "images/";
-
 #[derive(Debug, Deserialize)]
 pub struct SendChannelMessageRequest {
     pub message: Option<String>,
@@ -235,9 +234,9 @@ async fn load_attachment(
     filename: Option<String>,
     spoiler: bool,
 ) -> Result<CreateAttachment, ApiError> {
-    if !key.starts_with(IMAGE_PREFIX) || key.ends_with('/') {
+    if !key.starts_with(IMAGE_ROOT) {
         return Err(ApiError::bad_request(format!(
-            "Invalid image {key:?}; it must be a file under {IMAGE_PREFIX}"
+            "Invalid image {key:?}; it must be a file under {IMAGE_ROOT}"
         )));
     }
     let filename = filename
