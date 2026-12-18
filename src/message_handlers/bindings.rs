@@ -100,6 +100,7 @@ pub async fn add(
         guild_id,
         handler: new,
         ephemeral_message: None,
+        pending: Vec::new(),
     });
     save(data, channel_id, &bindings).await?;
     Ok(())
