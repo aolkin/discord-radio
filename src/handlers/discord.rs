@@ -56,6 +56,10 @@ impl serenity::EventHandler for Handler {
             tracing::error!("Failed to restore multitrack playback: {e:#}");
         }
 
+        if let Err(e) = crate::startup::restore_message_handlers(self.data).await {
+            tracing::error!("Failed to restore message handlers: {e:#}");
+        }
+
         if let Err(e) = crate::startup::restore_voice_channels(self.data).await {
             tracing::error!("Failed to restore voice channels: {e:#}");
         }
