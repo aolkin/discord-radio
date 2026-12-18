@@ -140,7 +140,7 @@ impl MessageHandler for Hangman {
             return vec![response];
         };
 
-        let correct = match parse_guess(&message.content) {
+        let correct = match parse_guess(&message.raw_content) {
             None => {
                 return vec![reply(
                     "Hangman",
