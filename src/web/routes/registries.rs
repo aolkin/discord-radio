@@ -6,9 +6,8 @@ use crate::state::Data;
 use crate::web::error::{ApiError, WithStatus};
 use axum::Json as AxumJson;
 use axum::Router;
-use axum::extract::{FromRequestParts, Path, Query, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use axum::http::request::Parts;
 use axum::routing::get;
 use serde::Deserialize;
 use std::sync::Arc;
@@ -80,23 +79,14 @@ impl RoutedEntry for TtsEncodingDef {
     }
 }
 
-pub struct Registry<T: RoutedEntry>(pub &'static JsonRegistry<T>);
-
-impl<T: RoutedEntry> FromRequestParts<Data> for Registry<T> {
-    type Rejection = std::convert::Infallible;
-
-    async fn from_request_parts(_: &mut Parts, bot_state: &Data) -> Result<Self, Self::Rejection> {
-        Ok(Self(T::registry(bot_state)))
-    }
-}
-
 #[derive(Debug, Deserialize)]
 pub struct RefreshParams {
     #[serde(default)]
     pub refresh: bool,
 }
 
-pub async fn list<T: RoutedEntry>(Registry(registry): Registry<T>) -> AxumJson<serde_json::Value> {
+pub async fn list<T: RoutedEntry>(State(bot_state): State<Data>) -> AxumJson<serde_json::Value> {
+    let registry = T::registry(bot_state);
     let names = registry.list();
     AxumJson(if T::FLAG_DEFAULTS {
         names
@@ -108,16 +98,17 @@ pub async fn list<T: RoutedEntry>(Registry(registry): Registry<T>) -> AxumJson<s
     })
 }
 
-pub async fn reload<T: RoutedEntry>(Registry(registry): Registry<T>) -> StatusCode {
-    registry.reload().await;
+pub async fn reload<T: RoutedEntry>(State(bot_state): State<Data>) -> StatusCode {
+    T::registry(bot_state).reload().await;
     StatusCode::OK
 }
 
 pub async fn get_entry<T: RoutedEntry>(
-    Registry(registry): Registry<T>,
+    State(bot_state): State<Data>,
     Path(name): Path<String>,
     Query(params): Query<RefreshParams>,
 ) -> Result<AxumJson<Arc<T>>, ApiError> {
+    let registry = T::registry(bot_state);
     if params.refresh {
         return registry
             .refresh(&name)
@@ -133,34 +124,29 @@ pub async fn get_entry<T: RoutedEntry>(
 
 pub async fn put<T: RoutedEntry>(
     State(bot_state): State<Data>,
-    Registry(registry): Registry<T>,
     Path(name): Path<String>,
     AxumJson(body): AxumJson<serde_json::Map<String, serde_json::Value>>,
 ) -> Result<StatusCode, ApiError> {
     T::validate_body(&bot_state, &body)?;
-    registry.save(&name, body).await.map_err(registry_error)?;
+    T::registry(bot_state)
+        .save(&name, body)
+        .await
+        .map_err(registry_error)?;
     Ok(StatusCode::OK)
 }
 
 pub async fn post<T: RoutedEntry>(
     State(bot_state): State<Data>,
-    Registry(registry): Registry<T>,
     Path(name): Path<String>,
     AxumJson(body): AxumJson<serde_json::Map<String, serde_json::Value>>,
 ) -> Result<StatusCode, ApiError> {
-    if registry.get(&name).is_some() {
+    if T::registry(bot_state).get(&name).is_some() {
         return Err(ApiError::conflict(format!(
             "A {} named {name:?} already exists",
             T::KIND
         )));
     }
-    put::<T>(
-        State(bot_state),
-        Registry(registry),
-        Path(name),
-        AxumJson(body),
-    )
-    .await
+    put::<T>(State(bot_state), Path(name), AxumJson(body)).await
 }
 
 pub fn routes<T: RoutedEntry>() -> Router<Data> {
