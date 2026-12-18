@@ -21,6 +21,9 @@ pub struct TtsEncodingDef {
     pub pause_ms: Pauses,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[garde(custom(non_empty_file))]
+    pub character_terminator: Option<String>,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
@@ -33,6 +36,15 @@ pub struct Pauses {
     pub word: Duration,
     #[serde(default, with = "millis")]
     pub repeat: Duration,
+}
+
+fn non_empty_file(file: &Option<String>, _: &()) -> garde::Result {
+    match file {
+        Some(file) if file.trim().is_empty() => Err(garde::Error::new(
+            "character terminator file must not be empty",
+        )),
+        _ => Ok(()),
+    }
 }
 
 fn uses_only(
@@ -93,6 +105,11 @@ impl Encoder for TtsEncodingDef {
             .values()
             .map(|path| format!("{prefix}{path}"))
             .collect();
+        files.extend(
+            self.character_terminator
+                .iter()
+                .map(|path| format!("{prefix}{path}")),
+        );
         files.sort();
         files.dedup();
         files
@@ -130,6 +147,9 @@ impl Encoder for TtsEncodingDef {
                     .character_set
                     .get(&symbol)
                     .with_context(|| format!("{symbol:?} is not in the character set"))?;
+                steps.push(EncodedStep::Sound(format!("{prefix}{path}")));
+            }
+            if let Some(path) = &self.character_terminator {
                 steps.push(EncodedStep::Sound(format!("{prefix}{path}")));
             }
             let pause = if matches!(letters.peek(), Some((_, Some(_)))) {

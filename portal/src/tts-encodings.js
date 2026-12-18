@@ -21,11 +21,13 @@ const settingsFields = [
     pause('word', 'Pause Between Words (ms)', 0),
     pause('repeat', 'Pause Between Repeats (ms)', 0),
     optionalText('folder', 'Folder'),
+    optionalText('character_terminator', 'Character Terminator File'),
 ];
 
 const caseFields = settingsFields.slice(0, 2);
 const pauseFields = settingsFields.slice(2, 6);
-const folderFields = settingsFields.slice(6);
+const folderFields = settingsFields.slice(6, 7);
+const terminatorFields = settingsFields.slice(7);
 
 const characterFields = [
     { key: 'character', label: 'Character', type: 'text' },
@@ -58,6 +60,7 @@ function toForm(name, encoding) {
                 case_sensitive: encoding.case_sensitive,
                 hint_symbols: encoding.hint_symbols,
                 folder: encoding.folder,
+                character_terminator: encoding.character_terminator,
                 ...encoding.pause_ms,
             },
             fieldFromServer,
@@ -92,7 +95,7 @@ function strippedCode(code, characters) {
 
 function toBody(form) {
     const characters = form.characters.map((row) => row.character);
-    const { case_sensitive, hint_symbols, folder, ...pauses } = convertObject(
+    const { case_sensitive, hint_symbols, folder, character_terminator, ...pauses } = convertObject(
         settingsFields,
         form.settings,
         fieldToServer,
@@ -101,6 +104,7 @@ function toBody(form) {
         case_sensitive: case_sensitive === true,
         hint_symbols,
         folder,
+        character_terminator,
         pause_ms: pauses,
         character_set: Object.fromEntries(form.characters.map(({ character, file }) => [character, file])),
         encoding: Object.fromEntries(
@@ -210,6 +214,7 @@ export function ttsEncodings() {
                     })),
                     path: ['settings'],
                 },
+                { row, fields: terminatorFields, path: ['settings'] },
             ];
         },
 
