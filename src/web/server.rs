@@ -109,8 +109,7 @@ pub async fn run_web_server(bot_state: Data, port: u16, bot_name: &str) -> anyho
         .route("/channels", get(routes::discord::get_sendable_channels))
         .route(
             "/channels/{channel_id}/send",
-            post(routes::discord::send_channel_message)
-                .layer(DefaultBodyLimit::max(routes::discord::MAX_SEND_BODY_BYTES)),
+            post(routes::discord::send_channel_message),
         )
         .route("/voice-channels", get(routes::discord::get_voice_channels))
         .route(

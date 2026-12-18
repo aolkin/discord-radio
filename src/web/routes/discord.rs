@@ -3,8 +3,7 @@ use crate::state::Data;
 use crate::web::error::{ApiError, WithStatus};
 use anyhow::Context as _;
 use axum::Json as AxumJson;
-use axum::extract::multipart::MultipartError;
-use axum::extract::{Multipart, Path, State};
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 use serenity::builder::CreateAttachment;
@@ -218,64 +217,69 @@ pub async fn leave_voice_channel(
 }
 
 const MAX_ATTACHMENT_BYTES: usize = 10 * 1024 * 1024;
-pub const MAX_SEND_BODY_BYTES: usize = MAX_ATTACHMENT_BYTES + 1024 * 1024;
+const IMAGE_PREFIX: &str = "images/";
 
-#[derive(Default)]
-struct SendChannelMessageForm {
-    message: Option<String>,
-    title: Option<String>,
-    description: Option<String>,
-    spoiler: bool,
-    image: Option<(String, Vec<u8>)>,
+#[derive(Debug, Deserialize)]
+pub struct SendChannelMessageRequest {
+    pub message: Option<String>,
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub image: Option<String>,
+    #[serde(default)]
+    pub spoiler: bool,
 }
 
-async fn read_send_form(mut multipart: Multipart) -> Result<SendChannelMessageForm, ApiError> {
-    let multipart_error = |e: MultipartError| ApiError::new(e.status(), e);
-    let mut form = SendChannelMessageForm::default();
-    while let Some(field) = multipart.next_field().await.map_err(multipart_error)? {
-        match field.name() {
-            Some("message") => form.message = Some(field.text().await.map_err(multipart_error)?),
-            Some("title") => form.title = Some(field.text().await.map_err(multipart_error)?),
-            Some("description") => {
-                form.description = Some(field.text().await.map_err(multipart_error)?);
-            }
-            Some("spoiler") => {
-                form.spoiler = field.text().await.map_err(multipart_error)? == "true";
-            }
-            Some("image") => {
-                let filename = field
-                    .file_name()
-                    .filter(|name| !name.is_empty() && !name.contains(['/', '\\']) && *name != "..")
-                    .map(str::to_string)
-                    .ok_or_else(|| ApiError::bad_request("The image needs a plain filename"))?;
-                let is_image = field
-                    .content_type()
-                    .is_some_and(|content_type| content_type.starts_with("image/"));
-                if !is_image {
-                    return Err(ApiError::bad_request("The attachment must be an image"));
-                }
-                let data = field.bytes().await.map_err(multipart_error)?;
-                if data.len() > MAX_ATTACHMENT_BYTES {
-                    return Err(ApiError::new(
-                        StatusCode::PAYLOAD_TOO_LARGE,
-                        anyhow::anyhow!(
-                            "The image must be at most {} MiB",
-                            MAX_ATTACHMENT_BYTES / (1024 * 1024)
-                        ),
-                    ));
-                }
-                form.image = Some((filename, data.to_vec()));
-            }
-            _ => {}
-        }
+fn is_image(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"\x89PNG\r\n\x1a\n")
+        || bytes.starts_with(&[0xFF, 0xD8, 0xFF])
+        || bytes.starts_with(b"GIF8")
+}
+
+async fn load_attachment(
+    bot_state: &Data,
+    key: &str,
+    spoiler: bool,
+) -> Result<CreateAttachment, ApiError> {
+    let filename = key
+        .strip_prefix(IMAGE_PREFIX)
+        .and_then(|rest| rest.rsplit('/').next())
+        .filter(|name| !name.is_empty())
+        .ok_or_else(|| {
+            ApiError::bad_request(format!(
+                "Invalid image {key:?}; it must be a file under {IMAGE_PREFIX}"
+            ))
+        })?;
+    let bytes = bot_state
+        .file_resolver
+        .resolve_contents(&format!("s3://{key}"))
+        .await
+        .map_err(ApiError::object_store)?;
+    if bytes.len() > MAX_ATTACHMENT_BYTES {
+        return Err(ApiError::new(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            anyhow::anyhow!(
+                "The image must be at most {} MiB",
+                MAX_ATTACHMENT_BYTES / (1024 * 1024)
+            ),
+        ));
     }
-    Ok(form)
+    if !is_image(&bytes) {
+        return Err(ApiError::bad_request(format!(
+            "{key} is not a PNG, JPEG, or GIF image"
+        )));
+    }
+    let filename = if spoiler {
+        format!("SPOILER_{filename}")
+    } else {
+        filename.to_string()
+    };
+    Ok(CreateAttachment::bytes(bytes, filename))
 }
 
 pub async fn send_channel_message(
     State(bot_state): State<Data>,
     Path((guild_id, channel_id)): Path<(GuildId, ChannelId)>,
-    multipart: Multipart,
+    AxumJson(request): AxumJson<SendChannelMessageRequest>,
 ) -> Result<StatusCode, ApiError> {
     let sendable = sendable_channels(bot_state, guild_id)?
         .iter()
@@ -289,17 +293,14 @@ pub async fn send_channel_message(
         ));
     }
 
-    let form = read_send_form(multipart).await?;
-
-    let mut create_message =
-        crate::commands::message::build_message(form.message, form.title, form.description);
-    if let Some((filename, data)) = form.image {
-        let filename = if form.spoiler {
-            format!("SPOILER_{filename}")
-        } else {
-            filename
-        };
-        create_message = create_message.add_file(CreateAttachment::bytes(data, filename));
+    let mut create_message = crate::commands::message::build_message(
+        request.message,
+        request.title,
+        request.description,
+    );
+    if let Some(key) = request.image {
+        let attachment = load_attachment(&bot_state, &key, request.spoiler).await?;
+        create_message = create_message.add_file(attachment);
     }
 
     channel_id

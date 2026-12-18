@@ -11,7 +11,7 @@ export const modals = {
             channelMessageText: '',
             channelMessageTitle: '',
             channelMessageDescription: '',
-            channelMessageImage: null,
+            channelMessageImage: '',
             channelMessageSpoiler: false,
             channelMessage: emptyMessage(),
         }),
@@ -31,7 +31,7 @@ export function channels() {
         channelMessageText: '',
         channelMessageTitle: '',
         channelMessageDescription: '',
-        channelMessageImage: null,
+        channelMessageImage: '',
         channelMessageSpoiler: false,
         channelMessageSaving: false,
         channelMessage: emptyMessage(),
@@ -84,6 +84,16 @@ export function channels() {
             }
         },
 
+        pickChannelMessageImage() {
+            this.openFileBrowser({
+                mode: 'file',
+                prefix: 'images/',
+                onSelect: (key) => {
+                    this.channelMessageImage = key;
+                },
+            });
+        },
+
         async sendChannelMessage() {
             if (
                 !this.channelMessageText &&
@@ -98,19 +108,19 @@ export function channels() {
                 return;
             }
 
-            const body = new FormData();
+            const body = {};
             if (this.channelMessageText) {
-                body.append('message', this.channelMessageText);
+                body.message = this.channelMessageText;
             }
             if (this.channelMessageTitle) {
-                body.append('title', this.channelMessageTitle);
+                body.title = this.channelMessageTitle;
             }
             if (this.channelMessageDescription) {
-                body.append('description', this.channelMessageDescription);
+                body.description = this.channelMessageDescription;
             }
             if (this.channelMessageImage) {
-                body.append('image', this.channelMessageImage);
-                body.append('spoiler', String(this.channelMessageSpoiler));
+                body.image = this.channelMessageImage;
+                body.spoiler = this.channelMessageSpoiler;
             }
 
             await this.runAction({
@@ -126,9 +136,8 @@ export function channels() {
                     this.channelMessageText = '';
                     this.channelMessageTitle = '';
                     this.channelMessageDescription = '';
-                    this.channelMessageImage = null;
+                    this.channelMessageImage = '';
                     this.channelMessageSpoiler = false;
-                    this.$refs.channelMessageImageInput.value = '';
                 },
                 success: 'Message sent successfully!',
                 failure: 'Failed to send message',
