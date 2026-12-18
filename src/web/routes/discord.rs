@@ -1,7 +1,6 @@
 use crate::bot_profile::ProfileEdit;
 use crate::state::Data;
 use crate::web::error::{ApiError, WithStatus};
-use crate::web::routes::files::IMAGE_ROOT;
 use anyhow::Context as _;
 use axum::Json as AxumJson;
 use axum::extract::{Path, State};
@@ -222,8 +221,10 @@ pub struct SendChannelMessageRequest {
     pub message: Option<String>,
     pub title: Option<String>,
     pub description: Option<String>,
-    pub image: Option<String>,
-    pub filename: Option<String>,
+    #[serde(default)]
+    pub image: String,
+    #[serde(default)]
+    pub filename: String,
     #[serde(default)]
     pub spoiler: bool,
 }
@@ -231,17 +232,12 @@ pub struct SendChannelMessageRequest {
 async fn load_attachment(
     bot_state: &Data,
     key: &str,
-    filename: Option<String>,
+    filename: String,
     spoiler: bool,
 ) -> Result<CreateAttachment, ApiError> {
-    if !key.starts_with(IMAGE_ROOT) {
-        return Err(ApiError::bad_request(format!(
-            "Invalid image {key:?}; it must be a file under {IMAGE_ROOT}"
-        )));
+    if filename.is_empty() {
+        return Err(ApiError::bad_request("An image needs a filename"));
     }
-    let filename = filename
-        .filter(|name| !name.is_empty())
-        .ok_or_else(|| ApiError::bad_request("An image needs a filename"))?;
     let bytes = bot_state
         .file_resolver
         .resolve_contents(&format!("s3://{key}"))
@@ -277,9 +273,14 @@ pub async fn send_channel_message(
         request.title,
         request.description,
     );
-    if let Some(key) = request.image {
-        let attachment =
-            load_attachment(&bot_state, &key, request.filename, request.spoiler).await?;
+    if !request.image.is_empty() {
+        let attachment = load_attachment(
+            &bot_state,
+            &request.image,
+            request.filename,
+            request.spoiler,
+        )
+        .await?;
         create_message = create_message.add_file(attachment);
     }
 
