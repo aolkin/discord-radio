@@ -127,13 +127,18 @@ impl serenity::EventHandler for Handler {
                 .await;
         }
 
+        let author_roles = msg
+            .member
+            .as_ref()
+            .map_or_else(Vec::new, |member| member.roles.clone());
         crate::message_handlers::dispatch(
             self.data,
             &ctx.http,
+            msg.channel_id,
+            msg.id,
             IncomingMessage {
-                channel_id: msg.channel_id,
                 author_id: msg.author.id,
-                message_id: msg.id,
+                author_roles,
                 content: msg.content,
                 replied_to_bot,
             },

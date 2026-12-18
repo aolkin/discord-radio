@@ -1,10 +1,15 @@
-use super::{Action, EphemeralRef, IncomingMessage, Response};
+use super::{Action, EphemeralRecord, IncomingMessage, OutgoingMessage, Response};
 use crate::state::Data;
 use poise::serenity_prelude as serenity;
 use std::collections::VecDeque;
 
-pub async fn dispatch(data: Data, http: &serenity::Http, incoming: IncomingMessage) {
-    let channel_id = incoming.channel_id;
+pub async fn dispatch(
+    data: Data,
+    http: &serenity::Http,
+    channel_id: serenity::ChannelId,
+    message_id: serenity::MessageId,
+    incoming: IncomingMessage,
+) {
     let Some(bindings) = data
         .message_handlers
         .lock()
@@ -21,28 +26,38 @@ pub async fn dispatch(data: Data, http: &serenity::Http, incoming: IncomingMessa
             .handler
             .handle(&incoming)
             .into_iter()
-            .map(|response| (incoming.message_id, response))
+            .map(|response| (message_id, response))
             .collect();
 
         while let Some((target, response)) = queue.pop_front() {
-            let (sent, attached) = match execute(http, channel_id, target, response.action).await {
-                Ok(result) => result,
-                Err(e) => {
-                    tracing::error!("Failed to execute message handler response: {e:#}");
-                    continue;
+            match response.action {
+                Action::Message(message) => {
+                    let (sent_id, attached) = match send(http, channel_id, target, message).await {
+                        Ok(sent) => sent,
+                        Err(e) => {
+                            tracing::error!("Failed to send message handler message: {e:#}");
+                            continue;
+                        }
+                    };
+                    if response.ephemeral {
+                        replace_message(http, channel_id, &mut binding.ephemeral, sent_id).await;
+                    }
+                    for response in attached.into_iter().rev() {
+                        queue.push_front((sent_id, response));
+                    }
                 }
-            };
-
-            if response.ephemeral
-                && let Some(previous) = binding.last_ephemeral.replace(sent.clone())
-                && let Err(e) = delete(http, channel_id, previous).await
-            {
-                tracing::error!("Failed to delete previous ephemeral response: {e:#}");
-            }
-
-            if let EphemeralRef::Message(sent_id) = sent {
-                for response in attached.into_iter().rev() {
-                    queue.push_front((sent_id, response));
+                Action::Reaction(emoji) => {
+                    if let Err(e) = channel_id
+                        .create_reaction(http, target, emoji.clone())
+                        .await
+                    {
+                        tracing::error!("Failed to add message handler reaction: {e:#}");
+                        continue;
+                    }
+                    if response.ephemeral {
+                        replace_reaction(http, channel_id, &mut binding.ephemeral, target, emoji)
+                            .await;
+                    }
                 }
             }
         }
@@ -57,61 +72,65 @@ pub async fn dispatch(data: Data, http: &serenity::Http, incoming: IncomingMessa
     }
 }
 
-async fn execute(
+async fn send(
     http: &serenity::Http,
     channel_id: serenity::ChannelId,
     target: serenity::MessageId,
-    action: Action,
-) -> anyhow::Result<(EphemeralRef, Vec<Response>)> {
-    match action {
-        Action::Message(message) => {
-            let mut builder = serenity::CreateMessage::new();
-            if let Some(content) = message.content {
-                builder = builder.content(content);
-            }
-            if message.title.is_some() || message.description.is_some() {
-                let mut embed = serenity::CreateEmbed::new();
-                if let Some(title) = message.title {
-                    embed = embed.title(title);
-                }
-                if let Some(description) = message.description {
-                    embed = embed.description(description);
-                }
-                builder = builder.embed(embed);
-            }
-            if message.reply {
-                builder = builder.reference_message((channel_id, target));
-            }
-            let sent = channel_id.send_message(http, builder).await?;
-            Ok((EphemeralRef::Message(sent.id), message.attached))
+    message: OutgoingMessage,
+) -> anyhow::Result<(serenity::MessageId, Vec<Response>)> {
+    let mut builder = serenity::CreateMessage::new();
+    if let Some(content) = message.content {
+        builder = builder.content(content);
+    }
+    if message.title.is_some() || message.description.is_some() {
+        let mut embed = serenity::CreateEmbed::new();
+        if let Some(title) = message.title {
+            embed = embed.title(title);
         }
-        Action::Reaction(emoji) => {
-            channel_id
-                .create_reaction(http, target, emoji.clone())
-                .await?;
-            Ok((
-                EphemeralRef::Reaction {
-                    message_id: target,
-                    emoji,
-                },
-                Vec::new(),
-            ))
+        if let Some(description) = message.description {
+            embed = embed.description(description);
         }
+        builder = builder.embed(embed);
+    }
+    if message.reply {
+        builder = builder.reference_message((channel_id, target));
+    }
+    let sent = channel_id.send_message(http, builder).await?;
+    Ok((sent.id, message.attached))
+}
+
+async fn replace_message(
+    http: &serenity::Http,
+    channel_id: serenity::ChannelId,
+    record: &mut EphemeralRecord,
+    sent_id: serenity::MessageId,
+) {
+    let Some(previous) = record.message.replace(sent_id) else {
+        return;
+    };
+    record.reactions.remove(&previous);
+    if let Err(e) = channel_id.delete_message(http, previous).await {
+        tracing::error!("Failed to delete previous ephemeral message: {e:#}");
     }
 }
 
-async fn delete(
+async fn replace_reaction(
     http: &serenity::Http,
     channel_id: serenity::ChannelId,
-    ephemeral: EphemeralRef,
-) -> anyhow::Result<()> {
-    match ephemeral {
-        EphemeralRef::Message(message_id) => channel_id.delete_message(http, message_id).await?,
-        EphemeralRef::Reaction { message_id, emoji } => {
-            channel_id
-                .delete_reaction(http, message_id, None, emoji)
-                .await?
-        }
+    record: &mut EphemeralRecord,
+    target: serenity::MessageId,
+    emoji: serenity::ReactionType,
+) {
+    let Some(previous) = record.reactions.insert(target, emoji.clone()) else {
+        return;
+    };
+    if previous == emoji {
+        return;
     }
-    Ok(())
+    if let Err(e) = channel_id
+        .delete_reaction(http, target, None, previous)
+        .await
+    {
+        tracing::error!("Failed to delete previous ephemeral reaction: {e:#}");
+    }
 }
