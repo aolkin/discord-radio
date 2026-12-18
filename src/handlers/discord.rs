@@ -57,7 +57,8 @@ impl serenity::EventHandler for Handler {
             tracing::error!("Failed to restore multitrack playback: {e:#}");
         }
 
-        if let Err(e) = crate::startup::restore_message_handlers(self.data).await {
+        if let Err(e) = crate::startup::restore_message_handlers(self.data, ctx.http.clone()).await
+        {
             tracing::error!("Failed to restore message handlers: {e:#}");
         }
 
@@ -133,7 +134,7 @@ impl serenity::EventHandler for Handler {
             .map_or_else(Vec::new, |member| member.roles.clone());
         crate::message_handlers::dispatch(
             self.data,
-            &ctx.http,
+            ctx.http.clone(),
             msg.channel_id,
             msg.id,
             IncomingMessage {
