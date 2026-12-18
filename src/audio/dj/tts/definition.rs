@@ -1,5 +1,5 @@
 use super::{EncodedMessage, EncodedStep, Encoder, HEX};
-use crate::audio::dj::serde::{millis, none_if_empty};
+use crate::audio::dj::serde::millis;
 use crate::bucket::registry::{RegistryEntry, garde_error};
 use anyhow::Context;
 use rand::seq::IteratorRandom;
@@ -19,17 +19,9 @@ pub struct TtsEncodingDef {
     #[serde(default)]
     pub hint_symbols: Vec<String>,
     pub pause_ms: Pauses,
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "none_if_empty"
-    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<String>,
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "none_if_empty"
-    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub character_terminator: Option<String>,
 }
 
