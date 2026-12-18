@@ -3,6 +3,7 @@ use rand::seq::IndexedRandom;
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
 use std::collections::BTreeSet;
+use std::time::Duration;
 
 const WORDS: &[&str] = &[
     "antenna",
@@ -28,6 +29,7 @@ const WORDS: &[&str] = &[
 ];
 
 const MAX_MISSES: usize = 6;
+const REACTION_DURATION: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Hangman {
@@ -116,18 +118,22 @@ fn reply(title: &str, description: String) -> Response {
             reply: true,
             ..OutgoingMessage::default()
         }),
-        ephemeral: false,
         delay: None,
     }
 }
 
-fn reaction(correct: bool) -> Response {
-    let emoji = if correct { "✅" } else { "❌" };
-    Response {
-        action: Action::Reaction(ReactionType::Unicode(emoji.to_string())),
-        ephemeral: true,
-        delay: None,
-    }
+fn reaction(correct: bool) -> Vec<Response> {
+    let emoji = ReactionType::Unicode(if correct { "✅" } else { "❌" }.to_string());
+    vec![
+        Response {
+            action: Action::AddReaction(emoji.clone()),
+            delay: None,
+        },
+        Response {
+            action: Action::RemoveReaction(emoji),
+            delay: Some(REACTION_DURATION),
+        },
+    ]
 }
 
 #[typetag::serde]
@@ -183,6 +189,8 @@ impl MessageHandler for Hangman {
             reply("Hangman", game.board())
         };
 
-        vec![reaction(correct), result]
+        let mut responses = reaction(correct);
+        responses.push(result);
+        responses
     }
 }
