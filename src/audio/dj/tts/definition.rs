@@ -1,5 +1,5 @@
 use super::{EncodedMessage, EncodedStep, Encoder, HEX};
-use crate::audio::dj::serde::millis;
+use crate::audio::dj::serde::{millis, none_if_empty};
 use crate::bucket::registry::{RegistryEntry, garde_error};
 use anyhow::Context;
 use rand::seq::IteratorRandom;
@@ -19,9 +19,17 @@ pub struct TtsEncodingDef {
     #[serde(default)]
     pub hint_symbols: Vec<String>,
     pub pause_ms: Pauses,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "none_if_empty"
+    )]
     pub folder: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "none_if_empty"
+    )]
     pub character_terminator: Option<String>,
 }
 
@@ -72,12 +80,6 @@ impl RegistryEntry for TtsEncodingDef {
 }
 
 impl TtsEncodingDef {
-    fn terminator(&self) -> Option<&str> {
-        self.character_terminator
-            .as_deref()
-            .filter(|path| !path.trim().is_empty())
-    }
-
     fn code_for(&self, c: char) -> Option<&str> {
         self.encoding
             .get(&c)
@@ -103,7 +105,11 @@ impl Encoder for TtsEncodingDef {
             .values()
             .map(|path| format!("{prefix}{path}"))
             .collect();
-        files.extend(self.terminator().map(|path| format!("{prefix}{path}")));
+        files.extend(
+            self.character_terminator
+                .as_deref()
+                .map(|path| format!("{prefix}{path}")),
+        );
         files.sort();
         files.dedup();
         files
@@ -143,7 +149,7 @@ impl Encoder for TtsEncodingDef {
                     .with_context(|| format!("{symbol:?} is not in the character set"))?;
                 steps.push(EncodedStep::Sound(format!("{prefix}{path}")));
             }
-            if let Some(path) = self.terminator() {
+            if let Some(path) = self.character_terminator.as_deref() {
                 steps.push(EncodedStep::Pause(self.pause_ms.before_terminator));
                 steps.push(EncodedStep::Sound(format!("{prefix}{path}")));
             }
