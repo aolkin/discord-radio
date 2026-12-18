@@ -84,12 +84,23 @@
                 type="button"
                 class="btn btn-secondary"
                 x-show="channelMessageImage"
-                @click="channelMessageImage = ''"
+                @click="channelMessageImage = ''; channelMessageFilename = ''"
             >
                 Clear
             </button>
             <span class="track-details" x-text="channelMessageImage || 'No image selected'"></span>
         </div>
+    </div>
+
+    <div class="form-group" x-show="channelMessageImage">
+        <label class="form-label" for="channel-message-filename">Attachment Filename *</label>
+        <input
+            id="channel-message-filename"
+            type="text"
+            class="form-input"
+            x-model="channelMessageFilename"
+            :required="!!channelMessageImage"
+        >
     </div>
 
     <div class="form-group">

@@ -12,6 +12,7 @@ export const modals = {
             channelMessageTitle: '',
             channelMessageDescription: '',
             channelMessageImage: '',
+            channelMessageFilename: '',
             channelMessageSpoiler: false,
             channelMessage: emptyMessage(),
         }),
@@ -32,6 +33,7 @@ export function channels() {
         channelMessageTitle: '',
         channelMessageDescription: '',
         channelMessageImage: '',
+        channelMessageFilename: '',
         channelMessageSpoiler: false,
         channelMessageSaving: false,
         channelMessage: emptyMessage(),
@@ -90,6 +92,7 @@ export function channels() {
                 prefix: 'images/',
                 onSelect: (key) => {
                     this.channelMessageImage = key;
+                    this.channelMessageFilename = key.split('/').pop();
                 },
             });
         },
@@ -120,6 +123,7 @@ export function channels() {
             }
             if (this.channelMessageImage) {
                 body.image = this.channelMessageImage;
+                body.filename = this.channelMessageFilename;
                 body.spoiler = this.channelMessageSpoiler;
             }
 
@@ -137,6 +141,7 @@ export function channels() {
                     this.channelMessageTitle = '';
                     this.channelMessageDescription = '';
                     this.channelMessageImage = '';
+                    this.channelMessageFilename = '';
                     this.channelMessageSpoiler = false;
                 },
                 success: 'Message sent successfully!',

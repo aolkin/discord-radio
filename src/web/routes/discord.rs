@@ -216,7 +216,6 @@ pub async fn leave_voice_channel(
     StatusCode::OK
 }
 
-const MAX_ATTACHMENT_BYTES: usize = 10 * 1024 * 1024;
 const IMAGE_PREFIX: &str = "images/";
 
 #[derive(Debug, Deserialize)]
@@ -225,53 +224,34 @@ pub struct SendChannelMessageRequest {
     pub title: Option<String>,
     pub description: Option<String>,
     pub image: Option<String>,
+    pub filename: Option<String>,
     #[serde(default)]
     pub spoiler: bool,
-}
-
-fn is_image(bytes: &[u8]) -> bool {
-    bytes.starts_with(b"\x89PNG\r\n\x1a\n")
-        || bytes.starts_with(&[0xFF, 0xD8, 0xFF])
-        || bytes.starts_with(b"GIF8")
 }
 
 async fn load_attachment(
     bot_state: &Data,
     key: &str,
+    filename: Option<String>,
     spoiler: bool,
 ) -> Result<CreateAttachment, ApiError> {
-    let filename = key
-        .strip_prefix(IMAGE_PREFIX)
-        .and_then(|rest| rest.rsplit('/').next())
+    if !key.starts_with(IMAGE_PREFIX) || key.ends_with('/') {
+        return Err(ApiError::bad_request(format!(
+            "Invalid image {key:?}; it must be a file under {IMAGE_PREFIX}"
+        )));
+    }
+    let filename = filename
         .filter(|name| !name.is_empty())
-        .ok_or_else(|| {
-            ApiError::bad_request(format!(
-                "Invalid image {key:?}; it must be a file under {IMAGE_PREFIX}"
-            ))
-        })?;
+        .ok_or_else(|| ApiError::bad_request("An image needs a filename"))?;
     let bytes = bot_state
         .file_resolver
         .resolve_contents(&format!("s3://{key}"))
         .await
         .map_err(ApiError::object_store)?;
-    if bytes.len() > MAX_ATTACHMENT_BYTES {
-        return Err(ApiError::new(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            anyhow::anyhow!(
-                "The image must be at most {} MiB",
-                MAX_ATTACHMENT_BYTES / (1024 * 1024)
-            ),
-        ));
-    }
-    if !is_image(&bytes) {
-        return Err(ApiError::bad_request(format!(
-            "{key} is not a PNG, JPEG, or GIF image"
-        )));
-    }
     let filename = if spoiler {
         format!("SPOILER_{filename}")
     } else {
-        filename.to_string()
+        filename
     };
     Ok(CreateAttachment::bytes(bytes, filename))
 }
@@ -299,7 +279,8 @@ pub async fn send_channel_message(
         request.description,
     );
     if let Some(key) = request.image {
-        let attachment = load_attachment(&bot_state, &key, request.spoiler).await?;
+        let attachment =
+            load_attachment(&bot_state, &key, request.filename, request.spoiler).await?;
         create_message = create_message.add_file(attachment);
     }
 
