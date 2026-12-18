@@ -1,4 +1,4 @@
-use super::{HandlerBinding, MessageHandler, hangman::Hangman};
+use super::{EphemeralRecord, HandlerBinding, MessageHandler, hangman::Hangman};
 use crate::state::Data;
 use serenity::model::id::{ChannelId, GuildId};
 use std::sync::Arc;
@@ -99,7 +99,7 @@ pub async fn add(
     bindings.push(HandlerBinding {
         guild_id,
         handler: new,
-        last_ephemeral: None,
+        ephemeral: EphemeralRecord::default(),
     });
     save(data, channel_id, &bindings).await?;
     Ok(())
