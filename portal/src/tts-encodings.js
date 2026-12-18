@@ -84,7 +84,14 @@ function savedPath(draft, path) {
     return [list, savedIndex, ...rest];
 }
 
+function strippedCode(code, characters) {
+    return Array.from(code)
+        .filter((symbol) => !/\s/.test(symbol) || characters.includes(symbol))
+        .join('');
+}
+
 function toBody(form) {
+    const characters = form.characters.map((row) => row.character);
     const { case_sensitive, hint_symbols, folder, ...pauses } = convertObject(
         settingsFields,
         form.settings,
@@ -96,7 +103,9 @@ function toBody(form) {
         folder,
         pause_ms: pauses,
         character_set: Object.fromEntries(form.characters.map(({ character, file }) => [character, file])),
-        encoding: Object.fromEntries(form.codes.map(({ character, code }) => [character, code])),
+        encoding: Object.fromEntries(
+            form.codes.map(({ character, code }) => [character, strippedCode(code, characters)]),
+        ),
     };
 }
 
@@ -147,7 +156,11 @@ function formErrors(form) {
     if (duplicates(codeKeys).length > 0) {
         errors.push('Each encoded character must be unique');
     }
-    if (form.codes.some(({ code }) => Array.from(code).some((symbol) => !characters.includes(symbol)))) {
+    if (
+        form.codes.some(({ code }) =>
+            Array.from(strippedCode(code, characters)).some((symbol) => !characters.includes(symbol)),
+        )
+    ) {
         errors.push('Codes may only use characters from the character set');
     }
     return errors;
