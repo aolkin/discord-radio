@@ -43,22 +43,3 @@ pub mod millis {
         u64::deserialize(deserializer).map(Duration::from_millis)
     }
 }
-
-pub mod millis_opt {
-    use super::*;
-
-    pub fn serialize<S: Serializer>(
-        duration: &Option<Duration>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        duration
-            .map(|duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX))
-            .serialize(serializer)
-    }
-
-    pub fn deserialize<'de, D: Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<Option<Duration>, D::Error> {
-        Option::<u64>::deserialize(deserializer).map(|millis| millis.map(Duration::from_millis))
-    }
-}

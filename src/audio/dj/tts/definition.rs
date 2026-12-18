@@ -1,5 +1,5 @@
 use super::{EncodedMessage, EncodedStep, Encoder, HEX};
-use crate::audio::dj::serde::{millis, millis_opt};
+use crate::audio::dj::serde::millis;
 use crate::bucket::registry::{RegistryEntry, garde_error};
 use anyhow::Context;
 use rand::seq::IteratorRandom;
@@ -35,8 +35,8 @@ pub struct Pauses {
     pub word: Duration,
     #[serde(default, with = "millis")]
     pub repeat: Duration,
-    #[serde(default, with = "millis_opt")]
-    pub before_terminator: Option<Duration>,
+    #[serde(default, with = "millis")]
+    pub before_terminator: Duration,
 }
 
 fn uses_only(
@@ -144,11 +144,7 @@ impl Encoder for TtsEncodingDef {
                 steps.push(EncodedStep::Sound(format!("{prefix}{path}")));
             }
             if let Some(path) = self.terminator() {
-                steps.push(EncodedStep::Pause(
-                    self.pause_ms
-                        .before_terminator
-                        .unwrap_or(self.pause_ms.encoded_character),
-                ));
+                steps.push(EncodedStep::Pause(self.pause_ms.before_terminator));
                 steps.push(EncodedStep::Sound(format!("{prefix}{path}")));
             }
             let pause = if matches!(letters.peek(), Some((_, Some(_)))) {

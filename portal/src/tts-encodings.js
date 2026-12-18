@@ -20,14 +20,7 @@ const settingsFields = [
     pause('character', 'Pause Between Characters (ms)', 375),
     pause('word', 'Pause Between Words (ms)', 0),
     pause('repeat', 'Pause Between Repeats (ms)', 0),
-    {
-        key: 'before_terminator',
-        label: 'Pause Before Terminator (ms)',
-        type: 'number',
-        step: 1,
-        min: 0,
-        optional: true,
-    },
+    pause('before_terminator', 'Pause Before Terminator (ms)', 0),
     optionalText('folder', 'Folder'),
     optionalText('character_terminator', 'Character Terminator File'),
 ];
