@@ -147,16 +147,27 @@ async fn restore_guild_multitrack(
     }
 }
 
-pub async fn restore_message_handlers(bot_state: Data) -> anyhow::Result<()> {
+pub async fn restore_message_handlers(
+    bot_state: Data,
+    http: Arc<serenity::http::Http>,
+) -> anyhow::Result<()> {
     let saved = bot_state
         .state_store
         .load_message_handlers()
         .await
         .context("loading saved message handlers")?;
     tracing::info!("Restoring message handlers for {} channel(s)", saved.len());
+    let pending: Vec<_> = saved
+        .values()
+        .flatten()
+        .flat_map(|binding| binding.pending.iter().cloned())
+        .collect();
     *bot_state.message_handlers.lock().unwrap() = saved
         .into_iter()
         .map(|(channel_id, bindings)| (channel_id, Arc::new(Mutex::new(bindings))))
         .collect();
+    for action in &pending {
+        crate::message_handlers::schedule(bot_state, http.clone(), action);
+    }
     Ok(())
 }
