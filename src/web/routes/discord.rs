@@ -3,9 +3,11 @@ use crate::state::Data;
 use crate::web::error::{ApiError, WithStatus};
 use anyhow::Context as _;
 use axum::Json as AxumJson;
-use axum::extract::{Path, State};
+use axum::extract::multipart::MultipartError;
+use axum::extract::{Multipart, Path, State};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
+use serenity::builder::CreateAttachment;
 use serenity::model::channel::ChannelType;
 use serenity::model::id::{ChannelId, GuildId};
 use serenity::model::permissions::Permissions;
@@ -215,17 +217,65 @@ pub async fn leave_voice_channel(
     StatusCode::OK
 }
 
-#[derive(Debug, Deserialize)]
-pub struct SendChannelMessageRequest {
-    pub message: Option<String>,
-    pub title: Option<String>,
-    pub description: Option<String>,
+const MAX_ATTACHMENT_BYTES: usize = 10 * 1024 * 1024;
+pub const MAX_SEND_BODY_BYTES: usize = MAX_ATTACHMENT_BYTES + 1024 * 1024;
+
+#[derive(Default)]
+struct SendChannelMessageForm {
+    message: Option<String>,
+    title: Option<String>,
+    description: Option<String>,
+    spoiler: bool,
+    image: Option<(String, Vec<u8>)>,
+}
+
+async fn read_send_form(mut multipart: Multipart) -> Result<SendChannelMessageForm, ApiError> {
+    let multipart_error = |e: MultipartError| ApiError::new(e.status(), e);
+    let mut form = SendChannelMessageForm::default();
+    while let Some(field) = multipart.next_field().await.map_err(multipart_error)? {
+        match field.name() {
+            Some("message") => form.message = Some(field.text().await.map_err(multipart_error)?),
+            Some("title") => form.title = Some(field.text().await.map_err(multipart_error)?),
+            Some("description") => {
+                form.description = Some(field.text().await.map_err(multipart_error)?);
+            }
+            Some("spoiler") => {
+                form.spoiler = field.text().await.map_err(multipart_error)? == "true";
+            }
+            Some("image") => {
+                let filename = field
+                    .file_name()
+                    .filter(|name| !name.is_empty() && !name.contains(['/', '\\']) && *name != "..")
+                    .map(str::to_string)
+                    .ok_or_else(|| ApiError::bad_request("The image needs a plain filename"))?;
+                let is_image = field
+                    .content_type()
+                    .is_some_and(|content_type| content_type.starts_with("image/"));
+                if !is_image {
+                    return Err(ApiError::bad_request("The attachment must be an image"));
+                }
+                let data = field.bytes().await.map_err(multipart_error)?;
+                if data.len() > MAX_ATTACHMENT_BYTES {
+                    return Err(ApiError::new(
+                        StatusCode::PAYLOAD_TOO_LARGE,
+                        anyhow::anyhow!(
+                            "The image must be at most {} MiB",
+                            MAX_ATTACHMENT_BYTES / (1024 * 1024)
+                        ),
+                    ));
+                }
+                form.image = Some((filename, data.to_vec()));
+            }
+            _ => {}
+        }
+    }
+    Ok(form)
 }
 
 pub async fn send_channel_message(
     State(bot_state): State<Data>,
     Path((guild_id, channel_id)): Path<(GuildId, ChannelId)>,
-    AxumJson(request): AxumJson<SendChannelMessageRequest>,
+    multipart: Multipart,
 ) -> Result<StatusCode, ApiError> {
     let sendable = sendable_channels(bot_state, guild_id)?
         .iter()
@@ -239,11 +289,18 @@ pub async fn send_channel_message(
         ));
     }
 
-    let create_message = crate::commands::message::build_message(
-        request.message,
-        request.title,
-        request.description,
-    );
+    let form = read_send_form(multipart).await?;
+
+    let mut create_message =
+        crate::commands::message::build_message(form.message, form.title, form.description);
+    if let Some((filename, data)) = form.image {
+        let filename = if form.spoiler {
+            format!("SPOILER_{filename}")
+        } else {
+            filename
+        };
+        create_message = create_message.add_file(CreateAttachment::bytes(data, filename));
+    }
 
     channel_id
         .send_message(crate::web::http(), create_message)

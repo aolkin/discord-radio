@@ -6,7 +6,8 @@ export async function bodyOrStatus(response) {
 
 // Sends a request and returns the response. Non-2xx responses and
 // network failures throw an Error carrying `status` (when a response
-// arrived). `body` is sent as JSON. `errorMessage` is the Error
+// arrived). `body` is sent as JSON, or as multipart when it is a
+// FormData. `errorMessage` is the Error
 // message: a string, or a function of the response returning one.
 // With `includeStatus`, the message ends with ` (<status>: <statusText>)`.
 export async function apiRequest(
@@ -14,7 +15,9 @@ export async function apiRequest(
     { method = 'GET', body, errorMessage = 'Request failed', includeStatus = false } = {},
 ) {
     const options = { method };
-    if (body !== undefined) {
+    if (body instanceof FormData) {
+        options.body = body;
+    } else if (body !== undefined) {
         options.headers = { 'Content-Type': 'application/json' };
         options.body = JSON.stringify(body);
     }
