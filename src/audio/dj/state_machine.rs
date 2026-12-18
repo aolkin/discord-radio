@@ -8,6 +8,7 @@ use crate::audio::dj::config::{
 use crate::audio::dj::manager::{
     ADVANCE_RETRY_DELAY, DEFAULT_DJ_CONFIG, DJCommand, IdleRequest, TrackRequest, TtsMessageRequest,
 };
+use crate::audio::dj::schedule::{Schedule, ScheduleCommand, Trigger, TriggerQueue};
 use crate::audio::dj::segments::{
     CommonSegmentPlaybackConfig, NoiseEntry, NoiseSegment, SegmentCtx,
 };
@@ -20,6 +21,7 @@ use crate::audio::presets::SignalParameters;
 use crate::audio::processor::ProcessorRef;
 use crate::state::Data;
 use anyhow::Context;
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serenity::model::id::{ChannelId, GuildId};
 use std::collections::{BTreeMap, BTreeSet};
@@ -109,6 +111,9 @@ pub struct DJState {
     pub entry_selectors: BTreeMap<String, WeightedSelector>,
     pub playing_playlist: Option<PlayingPlaylist>,
     pub config_name: String,
+    #[serde(default)]
+    pub schedule_name: Option<String>,
+    pub schedule_run_through: DateTime<Utc>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -138,6 +143,8 @@ impl Default for DJState {
             entry_selectors: BTreeMap::new(),
             playing_playlist: None,
             config_name: DEFAULT_DJ_CONFIG.to_string(),
+            schedule_name: None,
+            schedule_run_through: Utc::now(),
         }
     }
 }
@@ -225,6 +232,8 @@ pub struct DJStateMachine {
     bot_state: Data,
     audio_processor: ProcessorRef,
     config: watch::Receiver<Arc<LoadedConfig>>,
+    schedule: Option<watch::Receiver<Arc<Schedule>>>,
+    triggers: Option<TriggerQueue>,
     /// An empty status is how Discord clears it.
     applied_channel_status: Option<String>,
     applied_preset: Option<Arc<SignalParameters>>,
@@ -236,6 +245,7 @@ impl DJStateMachine {
         saved: Option<crate::persistence::DJState>,
         state: Arc<RwLock<DJState>>,
         mut config: watch::Receiver<Arc<LoadedConfig>>,
+        schedule: Option<watch::Receiver<Arc<Schedule>>>,
         bot_state: Data,
         audio_processor: ProcessorRef,
     ) -> Self {
@@ -271,9 +281,12 @@ impl DJStateMachine {
             bot_state,
             audio_processor,
             config,
+            schedule,
+            triggers: None,
             applied_channel_status: None,
             applied_preset: Some(Arc::new(SignalParameters::default())),
         };
+        state_machine.rebuild_triggers().await;
         state_machine.set_config(&loaded).await;
         state_machine
     }
@@ -295,16 +308,34 @@ impl DJStateMachine {
             };
             self.persist_state(false).await;
             let mut config = self.config.clone();
+            let mut schedule = self.schedule.clone();
+            let schedule_wake = self.schedule_wake();
 
-            tokio::select! {
-                command = command_rx.recv() => {
+            let wake = tokio::select! {
+                command = command_rx.recv() => Wake::Command(command),
+                _ = self.state_completed() => Wake::StateCompleted,
+                _ = segment_changed => Wake::SegmentChanged,
+                _ = preset_due => Wake::PresetDue,
+                _ = channel_status_due => Wake::ChannelStatusDue,
+                Ok(()) = config.changed() => Wake::Config,
+                _ = schedule_wake => Wake::Schedule,
+                changed = schedule_changed(&mut schedule) => Wake::ScheduleChanged(changed),
+            };
+            self.run_due_triggers().await;
+
+            match wake {
+                Wake::Command(command) => {
                     let command = command.unwrap_or(DJCommand::Stop);
-                    if self.handle_command(command).await {
-                        tracing::info!("DJ task stopped");
-                        break 'dj;
+                    match self.handle_command(command).await {
+                        Ok(true) => {
+                            tracing::info!("DJ task stopped");
+                            break 'dj;
+                        }
+                        Ok(false) => {}
+                        Err(e) => tracing::error!("{e:#}"),
                     }
                 }
-                _ = self.state_completed() => {
+                Wake::StateCompleted => {
                     let advanced = async {
                         let next_state = self.next_segment(None, bot_state).await?;
                         tracing::info!("DJ transitioning to state: {}", next_state.typetag_name());
@@ -316,17 +347,109 @@ impl DJStateMachine {
                         tokio::time::sleep(ADVANCE_RETRY_DELAY).await;
                     }
                 }
-                _ = segment_changed => self.state.write().await.apply_segment_playback(),
-                _ = preset_due =>self.state.write().await.signal_preset.advance(),
-                _ = channel_status_due => self.state.write().await.channel_status.advance(),
-                Ok(()) = config.changed() => {
+                Wake::SegmentChanged => self.state.write().await.apply_segment_playback(),
+                Wake::PresetDue => self.state.write().await.signal_preset.advance(),
+                Wake::ChannelStatusDue => self.state.write().await.channel_status.advance(),
+                Wake::Config => {
                     let loaded = self.config.borrow_and_update().clone();
                     self.set_config(&loaded).await;
+                }
+                Wake::Schedule => {}
+                Wake::ScheduleChanged(changed) => {
+                    if changed.is_err() {
+                        tracing::info!("DJ dropping its schedule because its channel closed");
+                        self.set_schedule(None).await;
+                    } else {
+                        self.rebuild_triggers().await;
+                    }
                 }
             }
         }
 
         tracing::info!("DJ task terminated");
+    }
+
+    async fn set_schedule(&mut self, schedule: Option<watch::Receiver<Arc<Schedule>>>) {
+        self.schedule = schedule;
+        self.rebuild_triggers().await;
+        let name = self
+            .schedule
+            .as_ref()
+            .map(|schedule| schedule.borrow().name.clone());
+        self.state.write().await.schedule_name = name;
+    }
+
+    async fn rebuild_triggers(&mut self) {
+        let after = self.state.read().await.schedule_run_through;
+        self.triggers = self
+            .schedule
+            .as_mut()
+            .map(|schedule| TriggerQueue::new(schedule.borrow_and_update().clone(), after));
+    }
+
+    fn schedule_wake(&self) -> Completed {
+        let Some(next) = self.triggers.as_ref().and_then(TriggerQueue::next_time) else {
+            return Completed::never();
+        };
+        let until_next = (next - Utc::now()).to_std().unwrap_or_default();
+        Completed::at(Instant::now() + until_next.min(MAX_SCHEDULE_SLEEP))
+    }
+
+    async fn run_due_triggers(&mut self) {
+        let now = {
+            let mut state = self.state.write().await;
+            state.schedule_run_through = state.schedule_run_through.max(Utc::now());
+            state.schedule_run_through
+        };
+        let Some(triggers) = &mut self.triggers else {
+            return;
+        };
+        let schedule = triggers.schedule().clone();
+        for index in triggers.pop_due(now) {
+            self.run_trigger(&schedule, &schedule.triggers[index]).await;
+        }
+    }
+
+    async fn run_trigger(&mut self, schedule: &Schedule, trigger: &Trigger) {
+        let bot_state = self.bot_state;
+        tracing::info!(
+            "DJ running trigger of schedule {:?}: {}",
+            schedule.name,
+            trigger.command
+        );
+        let command = match &trigger.command {
+            ScheduleCommand::SetConfig(request) => request.clone().into_command(bot_state),
+        };
+        let result = match command {
+            Ok(command) => self.handle_command(command).await,
+            Err(e) => Err(e),
+        };
+        if let Err(e) = result {
+            tracing::error!(
+                "Schedule {:?} trigger {}: {e:#}",
+                schedule.name,
+                trigger.command
+            );
+            return;
+        }
+        if let Some(metrics) = crate::metrics::get() {
+            metrics.record_dj_schedule_event(
+                self.guild_id.get(),
+                &schedule.name,
+                (&trigger.command).into(),
+            );
+        }
+        bot_state
+            .log_dj_activity(
+                self.guild_id.get(),
+                "schedule_trigger".to_string(),
+                serde_json::json!({
+                    "schedule": schedule.name,
+                    "rrule": trigger.rrule,
+                    "command": trigger.command,
+                }),
+            )
+            .await;
     }
 
     async fn update_preset(&mut self) {
@@ -677,7 +800,7 @@ impl DJStateMachine {
     }
 
     /// Handle the command and return true if the DJ should be stopped
-    pub async fn handle_command(&mut self, command: DJCommand) -> bool {
+    pub async fn handle_command(&mut self, command: DJCommand) -> anyhow::Result<bool> {
         let bot_state = self.bot_state;
         let cmd_name: &'static str = (&command).into();
         let result = match command {
@@ -712,13 +835,23 @@ impl DJStateMachine {
                 tracing::info!("Processing stop command for DJ");
                 self.persist_state(true).await;
                 self.stop(&bot_state).await;
-                return true;
+                return Ok(true);
             }
             DJCommand::SetConfig(mut config) => {
                 let loaded = config.borrow_and_update().clone();
                 tracing::info!("DJ switching to config {:?}", loaded.config.name);
                 self.config = config;
                 self.set_config(&loaded).await;
+                Ok(())
+            }
+            DJCommand::SetSchedule(schedule) => {
+                tracing::info!(
+                    "DJ switching to schedule {:?}",
+                    schedule
+                        .as_ref()
+                        .map(|schedule| schedule.borrow().name.clone())
+                );
+                self.set_schedule(schedule).await;
                 Ok(())
             }
             DJCommand::AddAnnouncementChannel(channel) => {
@@ -752,10 +885,9 @@ impl DJStateMachine {
                 Ok(())
             }
         };
-        if let Err(e) = result {
-            tracing::error!("DJ command {cmd_name} failed: {e:#}");
-        }
-        false
+        result
+            .with_context(|| format!("DJ command {cmd_name} failed"))
+            .map(|()| false)
     }
 
     async fn log_state_transition(&self, bot_state: &Data) {
@@ -801,6 +933,31 @@ impl DJStateMachine {
         bot_state
             .log_dj_activity(self.guild_id.get(), event_type, details)
             .await
+    }
+}
+
+const MAX_SCHEDULE_SLEEP: Duration = Duration::from_secs(60);
+
+enum Wake {
+    Command(Option<DJCommand>),
+    StateCompleted,
+    SegmentChanged,
+    PresetDue,
+    ChannelStatusDue,
+    Config,
+    Schedule,
+    ScheduleChanged(Result<(), watch::error::RecvError>),
+}
+
+async fn schedule_changed(
+    schedule: &mut Option<watch::Receiver<Arc<Schedule>>>,
+) -> Result<(), watch::error::RecvError> {
+    match schedule {
+        Some(schedule) => {
+            schedule.changed().await?;
+            Ok(())
+        }
+        None => std::future::pending().await,
     }
 }
 

@@ -1,6 +1,6 @@
 use crate::audio::dj::manager::{
     AdvanceDjStateRequest, ChannelStatusRequest, ConfigureRequest, DJCommand, DjBusy, IdleRequest,
-    SignalPresetRequest, TrackRequest, TtsMessageRequest,
+    ScheduleRequest, SignalPresetRequest, TrackRequest, TtsMessageRequest,
 };
 use crate::state::{Data, GuildInactive};
 use crate::web::error::ApiError;
@@ -89,6 +89,15 @@ pub async fn configure_dj(
     State(bot_state): State<Data>,
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<ConfigureRequest>,
+) -> Result<StatusCode, ApiError> {
+    let command = request.into_command(bot_state).map_err(invalid_request)?;
+    send_dj_command(&bot_state, guild_id, command)
+}
+
+pub async fn set_dj_schedule(
+    State(bot_state): State<Data>,
+    Path(guild_id): Path<GuildId>,
+    AxumJson(request): AxumJson<ScheduleRequest>,
 ) -> Result<StatusCode, ApiError> {
     let command = request.into_command(bot_state).map_err(invalid_request)?;
     send_dj_command(&bot_state, guild_id, command)
