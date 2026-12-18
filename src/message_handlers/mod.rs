@@ -14,7 +14,7 @@ pub trait MessageHandler: Send + Sync + Debug {
 pub struct IncomingMessage {
     pub author_id: UserId,
     pub author_roles: Vec<RoleId>,
-    pub content: String,
+    pub raw_content: String,
     pub replied_to_bot: bool,
 }
 
@@ -37,19 +37,13 @@ pub struct OutgoingMessage {
     pub title: Option<String>,
     pub description: Option<String>,
     pub reply: bool,
-    pub attached: Vec<Response>,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct EphemeralRecord {
-    pub message: Option<MessageId>,
-    pub reactions: HashMap<MessageId, ReactionType>,
+    pub chained: Vec<Response>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct HandlerBinding {
     pub handler: Box<dyn MessageHandler>,
-    pub ephemeral: EphemeralRecord,
+    pub ephemeral_message: Option<MessageId>,
 }
 
 pub type ChannelHandlers = HashMap<ChannelId, Vec<HandlerBinding>>;
