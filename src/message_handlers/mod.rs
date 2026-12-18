@@ -1,4 +1,5 @@
 mod dispatch;
+mod hangman;
 
 pub use dispatch::{dispatch, schedule};
 use serde::{Deserialize, Serialize};
