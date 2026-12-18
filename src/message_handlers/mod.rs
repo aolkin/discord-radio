@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
-use serenity::model::id::{ChannelId, MessageId, UserId};
+use serenity::model::id::{ChannelId, MessageId, RoleId, UserId};
 use std::collections::HashMap;
 use std::fmt::Debug;
 use std::time::Duration;
@@ -12,9 +12,8 @@ pub trait MessageHandler: Send + Sync + Debug {
 
 #[derive(Debug, Clone)]
 pub struct IncomingMessage {
-    pub channel_id: ChannelId,
     pub author_id: UserId,
-    pub message_id: MessageId,
+    pub author_roles: Vec<RoleId>,
     pub content: String,
     pub replied_to_bot: bool,
 }
@@ -41,19 +40,16 @@ pub struct OutgoingMessage {
     pub attached: Vec<Response>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum EphemeralRef {
-    Message(MessageId),
-    Reaction {
-        message_id: MessageId,
-        emoji: ReactionType,
-    },
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct EphemeralRecord {
+    pub message: Option<MessageId>,
+    pub reactions: HashMap<MessageId, ReactionType>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct HandlerBinding {
     pub handler: Box<dyn MessageHandler>,
-    pub last_ephemeral: Option<EphemeralRef>,
+    pub ephemeral: EphemeralRecord,
 }
 
 pub type ChannelHandlers = HashMap<ChannelId, Vec<HandlerBinding>>;
