@@ -11,6 +11,24 @@
         class="modal-section"}}
 
         <div class="modal-section">
+            <div class="section-title">Character Terminator</div>
+            <template x-for="field in ttsEncodingTerminatorFields" :key="field.key">
+                <div class="row-center-8">
+                    {{> field-input row="ttsEncodingForm.settings" path="['settings', field.key]" kind="tts-encodings"
+                    list=""}}
+                    <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        :disabled="ttsEncodingFolder() === ''"
+                        @click="pickTtsEncodingFile(ttsEncodingForm.settings, field.key)"
+                    >
+                        Browse
+                    </button>
+                </div>
+            </template>
+        </div>
+
+        <div class="modal-section">
             <div class="section-title">Character Set</div>
             <div class="compact-row compact-row-file form-label" aria-hidden="true">
                 <template x-for="field in ttsEncodingCharacterFields" :key="field.key">

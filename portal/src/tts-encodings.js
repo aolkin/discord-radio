@@ -196,6 +196,7 @@ export function ttsEncodings() {
         ttsEncodingFileWarning: '',
         ttsEncodingCharacterFields: characterFields,
         ttsEncodingCodeFields: codeFields,
+        ttsEncodingTerminatorFields: terminatorFields,
 
         ttsEncodingNames() {
             return [defaultTtsEncoding, ...this.ttsEncodings];
@@ -214,7 +215,6 @@ export function ttsEncodings() {
                     })),
                     path: ['settings'],
                 },
-                { row, fields: terminatorFields, path: ['settings'] },
             ];
         },
 
@@ -231,14 +231,14 @@ export function ttsEncodings() {
             this.ttsEncodingForm[list].splice(index, 1);
         },
 
-        pickTtsEncodingFile(row) {
+        pickTtsEncodingFile(row, field = 'file') {
             const prefix = this.ttsEncodingFolder();
             this.openFileBrowser({
                 mode: 'file',
                 prefix,
                 onSelect: (key) => {
                     if (key.startsWith(prefix)) {
-                        row.file = key.slice(prefix.length);
+                        row[field] = key.slice(prefix.length);
                     } else {
                         this.showToast(`Pick a file inside ${prefix}`, 'error');
                     }
