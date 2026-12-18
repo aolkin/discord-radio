@@ -139,7 +139,7 @@ impl serenity::EventHandler for Handler {
             IncomingMessage {
                 author_id: msg.author.id,
                 author_roles,
-                content: msg.content,
+                raw_content: msg.content,
                 replied_to_bot,
             },
         )
