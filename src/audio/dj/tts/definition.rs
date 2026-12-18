@@ -1,5 +1,5 @@
 use super::{EncodedMessage, EncodedStep, Encoder, HEX};
-use crate::audio::dj::serde::millis;
+use crate::audio::dj::serde::{millis, millis_opt};
 use crate::bucket::registry::{RegistryEntry, garde_error};
 use anyhow::Context;
 use rand::seq::IteratorRandom;
@@ -22,7 +22,6 @@ pub struct TtsEncodingDef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[garde(custom(non_empty_file))]
     pub character_terminator: Option<String>,
 }
 
@@ -36,15 +35,8 @@ pub struct Pauses {
     pub word: Duration,
     #[serde(default, with = "millis")]
     pub repeat: Duration,
-}
-
-fn non_empty_file(file: &Option<String>, _: &()) -> garde::Result {
-    match file {
-        Some(file) if file.trim().is_empty() => Err(garde::Error::new(
-            "character terminator file must not be empty",
-        )),
-        _ => Ok(()),
-    }
+    #[serde(default, with = "millis_opt")]
+    pub before_terminator: Option<Duration>,
 }
 
 fn uses_only(
@@ -80,6 +72,12 @@ impl RegistryEntry for TtsEncodingDef {
 }
 
 impl TtsEncodingDef {
+    fn terminator(&self) -> Option<&str> {
+        self.character_terminator
+            .as_deref()
+            .filter(|path| !path.trim().is_empty())
+    }
+
     fn code_for(&self, c: char) -> Option<&str> {
         self.encoding
             .get(&c)
@@ -105,11 +103,7 @@ impl Encoder for TtsEncodingDef {
             .values()
             .map(|path| format!("{prefix}{path}"))
             .collect();
-        files.extend(
-            self.character_terminator
-                .iter()
-                .map(|path| format!("{prefix}{path}")),
-        );
+        files.extend(self.terminator().map(|path| format!("{prefix}{path}")));
         files.sort();
         files.dedup();
         files
@@ -149,7 +143,12 @@ impl Encoder for TtsEncodingDef {
                     .with_context(|| format!("{symbol:?} is not in the character set"))?;
                 steps.push(EncodedStep::Sound(format!("{prefix}{path}")));
             }
-            if let Some(path) = &self.character_terminator {
+            if let Some(path) = self.terminator() {
+                steps.push(EncodedStep::Pause(
+                    self.pause_ms
+                        .before_terminator
+                        .unwrap_or(self.pause_ms.encoded_character),
+                ));
                 steps.push(EncodedStep::Sound(format!("{prefix}{path}")));
             }
             let pause = if matches!(letters.peek(), Some((_, Some(_)))) {

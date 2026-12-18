@@ -20,14 +20,22 @@ const settingsFields = [
     pause('character', 'Pause Between Characters (ms)', 375),
     pause('word', 'Pause Between Words (ms)', 0),
     pause('repeat', 'Pause Between Repeats (ms)', 0),
+    {
+        key: 'before_terminator',
+        label: 'Pause Before Terminator (ms)',
+        type: 'number',
+        step: 1,
+        min: 0,
+        optional: true,
+    },
     optionalText('folder', 'Folder'),
     optionalText('character_terminator', 'Character Terminator File'),
 ];
 
 const caseFields = settingsFields.slice(0, 2);
-const pauseFields = settingsFields.slice(2, 6);
-const folderFields = settingsFields.slice(6, 7);
-const terminatorFields = settingsFields.slice(7);
+const pauseFields = settingsFields.slice(2, 7);
+const folderFields = settingsFields.slice(7, 8);
+const terminatorFields = settingsFields.slice(8);
 
 const characterFields = [
     { key: 'character', label: 'Character', type: 'text' },
