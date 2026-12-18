@@ -27,6 +27,7 @@ pub struct Response {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Action {
     Message(OutgoingMessage),
+    EditMessage(MessageEdit),
     AddReaction(ReactionType),
     RemoveReaction(ReactionType),
 }
@@ -39,6 +40,13 @@ pub struct OutgoingMessage {
     pub reply: bool,
     pub ephemeral: bool,
     pub chained: Vec<Response>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct MessageEdit {
+    pub content: String,
+    pub title: String,
+    pub description: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
