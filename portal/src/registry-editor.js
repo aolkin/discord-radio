@@ -143,6 +143,7 @@ export function registryEditor({
     const isNew = `${editor}IsNew`;
     const loading = `${editor}Loading`;
     const saving = `${editor}Saving`;
+    const refreshing = `${editor}Refreshing`;
     const loadList = `load${capitalize(list)}`;
     const defaults = flagsDefaults ? `${prefix}Defaults` : null;
 
@@ -160,6 +161,7 @@ export function registryEditor({
         isNew,
         loading,
         saving,
+        refreshing,
         loadList,
     };
 
@@ -170,6 +172,7 @@ export function registryEditor({
             [isNew]: false,
             [loading]: false,
             [saving]: false,
+            [refreshing]: false,
             [form]: blankForm(),
         }),
 
@@ -416,6 +419,26 @@ export function drafts() {
                 },
                 success: `${capitalize(spec.label)} saved as ${name}`,
                 failure: `Failed to save ${spec.label} as ${name}`,
+            });
+        },
+
+        registryRefreshing(kind) {
+            return this[specs[kind].refreshing];
+        },
+
+        async refreshRegistry(kind) {
+            const spec = specs[kind];
+
+            await this.runAction({
+                saving: spec.refreshing,
+                label: `refreshing ${spec.label}s`,
+                request: () => apiRequest(spec.path, { method: 'POST', errorMessage: bodyOrStatus }),
+                onSuccess: async () => {
+                    await this[spec.loadList]();
+                    await spec.afterSave?.call(this);
+                },
+                success: `${capitalize(spec.label)}s refreshed`,
+                failure: `Failed to refresh ${spec.label}s`,
             });
         },
 

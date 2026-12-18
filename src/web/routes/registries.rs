@@ -98,6 +98,11 @@ pub async fn list<T: RoutedEntry>(State(bot_state): State<Data>) -> AxumJson<ser
     })
 }
 
+pub async fn reload<T: RoutedEntry>(State(bot_state): State<Data>) -> StatusCode {
+    T::registry(bot_state).reload().await;
+    StatusCode::OK
+}
+
 pub async fn get_entry<T: RoutedEntry>(
     State(bot_state): State<Data>,
     Path(name): Path<String>,
@@ -145,10 +150,12 @@ pub async fn post<T: RoutedEntry>(
 }
 
 pub fn routes<T: RoutedEntry>() -> Router<Data> {
-    Router::new().route(T::PATH, get(list::<T>)).route(
-        &format!("{}/{{name}}", T::PATH),
-        get(get_entry::<T>).put(put::<T>).post(post::<T>),
-    )
+    Router::new()
+        .route(T::PATH, get(list::<T>).post(reload::<T>))
+        .route(
+            &format!("{}/{{name}}", T::PATH),
+            get(get_entry::<T>).put(put::<T>).post(post::<T>),
+        )
 }
 
 fn registry_error(e: RegistryError) -> ApiError {

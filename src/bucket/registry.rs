@@ -58,7 +58,30 @@ impl<T: RegistryEntry> JsonRegistry<T> {
             entries.insert(entry.name().to_string(), Arc::new(entry));
         }
 
-        let filenames = file_resolver.list(&path).await;
+        entries.extend(Self::load_stored(&path, &file_resolver, &defaults).await);
+
+        if entries.is_empty() {
+            tracing::warn!("No {}s loaded", T::KIND);
+        } else {
+            tracing::info!("Loaded {} {}s", entries.len(), T::KIND);
+        }
+
+        Self {
+            entries: RwLock::new(entries),
+            defaults,
+            changes: broadcast::channel(CHANGE_CAPACITY).0,
+            path,
+            file_resolver,
+        }
+    }
+
+    async fn load_stored(
+        path: &str,
+        file_resolver: &FileResolver,
+        defaults: &HashSet<String>,
+    ) -> HashMap<String, Arc<T>> {
+        let mut entries = HashMap::new();
+        let filenames = file_resolver.list(path).await;
         for filename in filenames.iter().filter(|f| f.ends_with(".json")) {
             let name = file_name_stem(filename);
             let parsed = if defaults.contains(name) {
@@ -77,19 +100,13 @@ impl<T: RegistryEntry> JsonRegistry<T> {
                 Err(e) => tracing::warn!("Failed to load {} from {filename}: {e:#}", T::KIND),
             }
         }
+        entries
+    }
 
-        if entries.is_empty() {
-            tracing::warn!("No {}s loaded", T::KIND);
-        } else {
-            tracing::info!("Loaded {} {}s", entries.len(), T::KIND);
-        }
-
-        Self {
-            entries: RwLock::new(entries),
-            defaults,
-            changes: broadcast::channel(CHANGE_CAPACITY).0,
-            path,
-            file_resolver,
+    pub async fn reload(&self) {
+        let loaded = Self::load_stored(&self.path, &self.file_resolver, &self.defaults).await;
+        for (name, entry) in loaded {
+            self.publish(&name, entry);
         }
     }
 

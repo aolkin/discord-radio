@@ -418,6 +418,12 @@ h1 {
     letter-spacing: 0.5px;
 }
 
+.section-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
 .track-item,
 .info-item {
     background: var(--color-surface-muted);
