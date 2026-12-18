@@ -75,4 +75,43 @@
             placeholder="Optional embed description"
         ></textarea>
     </div>
+
+    <div class="form-group">
+        <span class="form-label">Image</span>
+        <div class="row-center-8">
+            <button type="button" class="btn btn-secondary" @click="pickChannelMessageImage()">Choose Image</button>
+            <button
+                type="button"
+                class="btn btn-secondary"
+                x-show="channelMessageImage"
+                @click="channelMessageImage = ''; channelMessageFilename = ''"
+            >
+                Clear
+            </button>
+            <span class="track-details" x-text="channelMessageImage || 'No image selected'"></span>
+        </div>
+    </div>
+
+    <div class="form-group" x-show="channelMessageImage">
+        <label class="form-label" for="channel-message-filename">Attachment Filename *</label>
+        <input
+            id="channel-message-filename"
+            type="text"
+            class="form-input"
+            x-model="channelMessageFilename"
+            :required="!!channelMessageImage"
+        >
+    </div>
+
+    <div class="form-group">
+        <label class="form-label" for="channel-message-spoiler">
+            <input
+                id="channel-message-spoiler"
+                type="checkbox"
+                x-model="channelMessageSpoiler"
+                :disabled="!channelMessageImage"
+            >
+            Spoiler
+        </label>
+    </div>
 </template>

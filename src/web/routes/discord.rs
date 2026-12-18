@@ -6,6 +6,7 @@ use axum::Json as AxumJson;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
+use serenity::builder::CreateAttachment;
 use serenity::model::channel::ChannelType;
 use serenity::model::id::{ChannelId, GuildId};
 use serenity::model::permissions::Permissions;
@@ -220,6 +221,34 @@ pub struct SendChannelMessageRequest {
     pub message: Option<String>,
     pub title: Option<String>,
     pub description: Option<String>,
+    #[serde(default)]
+    pub image: String,
+    #[serde(default)]
+    pub filename: String,
+    #[serde(default)]
+    pub spoiler: bool,
+}
+
+async fn load_attachment(
+    bot_state: &Data,
+    key: &str,
+    filename: String,
+    spoiler: bool,
+) -> Result<CreateAttachment, ApiError> {
+    if filename.is_empty() {
+        return Err(ApiError::bad_request("An image needs a filename"));
+    }
+    let bytes = bot_state
+        .file_resolver
+        .resolve_contents(&format!("s3://{key}"))
+        .await
+        .map_err(ApiError::object_store)?;
+    let filename = if spoiler {
+        format!("SPOILER_{filename}")
+    } else {
+        filename
+    };
+    Ok(CreateAttachment::bytes(bytes, filename))
 }
 
 pub async fn send_channel_message(
@@ -239,11 +268,21 @@ pub async fn send_channel_message(
         ));
     }
 
-    let create_message = crate::commands::message::build_message(
+    let mut create_message = crate::commands::message::build_message(
         request.message,
         request.title,
         request.description,
     );
+    if !request.image.is_empty() {
+        let attachment = load_attachment(
+            &bot_state,
+            &request.image,
+            request.filename,
+            request.spoiler,
+        )
+        .await?;
+        create_message = create_message.add_file(attachment);
+    }
 
     channel_id
         .send_message(crate::web::http(), create_message)
