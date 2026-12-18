@@ -12,6 +12,7 @@ export const guildTabs = [
     { id: 'signal-preset', label: 'Signal preset' },
     { id: 'channel-status', label: 'Channel status' },
     { id: 'announcements', label: 'Announcements' },
+    { id: 'games', label: 'Games' },
     { id: 'bot-profile', label: 'Bot profile' },
     { id: 'logs', label: 'Logs' },
 ];
@@ -128,6 +129,8 @@ export function router() {
         enterGuildTab() {
             if (this.route.tab === 'announcements') {
                 this.loadAnnouncementOptions();
+            } else if (this.route.tab === 'games') {
+                this.loadGames();
             } else if (this.route.tab === 'bot-profile') {
                 this.loadBotProfile(this.route.name);
             }

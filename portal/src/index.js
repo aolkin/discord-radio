@@ -8,6 +8,7 @@ import { dj } from './dj.js';
 import { djConfigs } from './dj-configs.js';
 import { editTree } from './edit-layout.js';
 import { fileBrowser, modals as fileBrowserModals } from './file-browser.js';
+import { games } from './games.js';
 import { logs } from './logs.js';
 import { modalMethods, modals } from './modal.js';
 import { playlists } from './playlists.js';
@@ -42,6 +43,7 @@ function botPortal() {
         ...botProfile(),
         ...activity(),
         ...channels(),
+        ...games(),
         ...logs(),
         ...toasts(),
         ...actionMethods(),

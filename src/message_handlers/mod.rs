@@ -1,10 +1,11 @@
+pub mod bindings;
 mod dispatch;
 mod hangman;
 
 pub use dispatch::{dispatch, schedule};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
-use serenity::model::id::{ChannelId, MessageId, RoleId, UserId};
+use serenity::model::id::{ChannelId, GuildId, MessageId, RoleId, UserId};
 use std::collections::HashMap;
 use std::fmt::Debug;
 use std::time::{Duration, SystemTime};
@@ -64,6 +65,7 @@ pub struct PendingAction {
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct HandlerBinding {
+    pub guild_id: GuildId,
     pub handler: Box<dyn MessageHandler>,
     pub ephemeral_message: Option<MessageId>,
     pub pending: Vec<PendingAction>,

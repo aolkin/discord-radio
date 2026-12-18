@@ -1,0 +1,55 @@
+<div class="guild-content" x-show="route.tab === 'games'">
+    <div class="section">
+        <div class="section-title">Games</div>
+        <div class="loading" x-show="gamesLoading">Loading...</div>
+        <div x-show="!gamesLoading">
+            <template x-for="binding in gameBindings" :key="binding.channel_id + '/' + binding.handler">
+                <div class="info-item">
+                    <div class="grow track-name" x-text="binding.handler + ' in ' + channelLabel(binding)"></div>
+                    <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        :disabled="gamesSaving"
+                        @click="resetGame(binding)"
+                    >
+                        Reset
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-icon"
+                        :aria-label="'Remove ' + binding.handler + ' from ' + channelLabel(binding)"
+                        title="Remove"
+                        :disabled="gamesSaving"
+                        @click="removeGame(binding)"
+                    >
+                        ×
+                    </button>
+                </div>
+            </template>
+            <div class="hint" x-show="!gameBindings.length">No games. Add one to a channel or thread.</div>
+            <form class="form-group mt-12" @submit.prevent="addGame()">
+                <label class="form-label" for="game-channel-select">Add a game</label>
+                <div class="row-center-8">
+                    <select id="game-channel-select" class="form-input" x-model="gameChannelSelection">
+                        <option value="">Choose a channel or thread</option>
+                        <template x-for="channel in gameChannels" :key="channel.channel_id">
+                            <option :value="channel.channel_id" x-text="channelLabel(channel)"></option>
+                        </template>
+                    </select>
+                    <select class="form-input" aria-label="Game" x-model="gameHandlerSelection">
+                        <template x-for="handler in gameHandlers" :key="handler">
+                            <option :value="handler" x-text="handler"></option>
+                        </template>
+                    </select>
+                    <button
+                        type="submit"
+                        class="btn btn-secondary btn-sm"
+                        :disabled="gamesSaving || !gameChannelSelection || !gameHandlerSelection"
+                    >
+                        Add
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

@@ -33,6 +33,7 @@
         voice: new Map(),
         tracks: new Map(),
         live: new Map(),
+        games: [],
     };
 
     const forcedMode = new URLSearchParams(window.location.search).get('dj');
@@ -419,6 +420,29 @@
             store.radio.announcements = store.radio.announcements.filter((entry) => entry.channel_id !== channelId);
             return ok();
         }),
+        guildRoute('GET', 'message-handlers', () =>
+            respond({
+                bindings: store.games.map((binding) => ({
+                    ...store.channels.channels.find((channel) => channel.channel_id === binding.channel_id),
+                    thread_name: null,
+                    handler: binding.handler,
+                })),
+                channels: store.channels.channels.map((channel) => ({ ...channel, thread_name: null })),
+                handlers: ['Hangman'],
+            }),
+        ),
+        guildRoute('POST', 'message-handlers', ({ body }) => {
+            if (store.games.some((entry) => entry.channel_id === body.channel_id && entry.handler === body.handler)) {
+                return fail(409, `${body.handler} is already bound to channel ${body.channel_id}`);
+            }
+            store.games.push({ channel_id: body.channel_id, handler: body.handler });
+            return ok();
+        }),
+        guildRoute('DELETE', 'message-handlers/([^/]+)/([^/]+)', (_request, _guildId, [channelId, handler]) => {
+            store.games = store.games.filter((entry) => entry.channel_id !== channelId || entry.handler !== handler);
+            return ok();
+        }),
+        guildRoute('POST', 'message-handlers/([^/]+)/([^/]+)/reset', ok),
         guildRoute('POST', 'track/play', ok),
         guildRoute('POST', 'tracks', changeTrackState),
         [
