@@ -25,9 +25,18 @@
         <div class="section">
             <div class="section-title">
                 DJ Configs
-                <button type="button" class="btn btn-text btn-sm" @click="openItem('dj-configs', newItem)">
-                    + New
-                </button>
+                <div class="section-actions">
+                    <button
+                        type="button"
+                        class="btn btn-text btn-sm"
+                        :disabled="registryRefreshing('dj-configs')"
+                        @click.stop="refreshRegistry('dj-configs')"
+                        x-text="registryRefreshing('dj-configs') ? 'Refreshing...' : 'Refresh'"
+                    ></button>
+                    <button type="button" class="btn btn-text btn-sm" @click="openItem('dj-configs', newItem)">
+                        + New
+                    </button>
+                </div>
             </div>
             <template x-for="config in djConfigs" :key="config">
                 <div>
@@ -69,7 +78,18 @@
         <div class="section">
             <div class="section-title">
                 Playlists
-                <button type="button" class="btn btn-text btn-sm" @click="openItem('playlists', newItem)">+ New</button>
+                <div class="section-actions">
+                    <button
+                        type="button"
+                        class="btn btn-text btn-sm"
+                        :disabled="registryRefreshing('playlists')"
+                        @click.stop="refreshRegistry('playlists')"
+                        x-text="registryRefreshing('playlists') ? 'Refreshing...' : 'Refresh'"
+                    ></button>
+                    <button type="button" class="btn btn-text btn-sm" @click="openItem('playlists', newItem)">
+                        + New
+                    </button>
+                </div>
             </div>
             <template x-for="playlist in playlists" :key="playlist">
                 <button
@@ -92,9 +112,18 @@
         <div class="section">
             <div class="section-title">
                 Signal Presets
-                <button type="button" class="btn btn-text btn-sm" @click="openItem('signal-presets', newItem)">
-                    + New
-                </button>
+                <div class="section-actions">
+                    <button
+                        type="button"
+                        class="btn btn-text btn-sm"
+                        :disabled="registryRefreshing('signal-presets')"
+                        @click.stop="refreshRegistry('signal-presets')"
+                        x-text="registryRefreshing('signal-presets') ? 'Refreshing...' : 'Refresh'"
+                    ></button>
+                    <button type="button" class="btn btn-text btn-sm" @click="openItem('signal-presets', newItem)">
+                        + New
+                    </button>
+                </div>
             </div>
             <template x-for="preset in presets" :key="preset">
                 <button
@@ -118,9 +147,18 @@
         <div class="section">
             <div class="section-title">
                 TTS Encodings
-                <button type="button" class="btn btn-text btn-sm" @click="openItem('tts-encodings', newItem)">
-                    + New
-                </button>
+                <div class="section-actions">
+                    <button
+                        type="button"
+                        class="btn btn-text btn-sm"
+                        :disabled="registryRefreshing('tts-encodings')"
+                        @click.stop="refreshRegistry('tts-encodings')"
+                        x-text="registryRefreshing('tts-encodings') ? 'Refreshing...' : 'Refresh'"
+                    ></button>
+                    <button type="button" class="btn btn-text btn-sm" @click="openItem('tts-encodings', newItem)">
+                        + New
+                    </button>
+                </div>
             </div>
             <template x-for="encoding in ttsEncodings" :key="encoding">
                 <button
