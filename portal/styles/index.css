@@ -547,6 +547,7 @@ h1 {
     flex: 0 0 auto;
     width: var(--control-height);
     height: var(--control-height);
+    margin-top: var(--space-1);
     margin-right: calc(-1 * var(--space-2));
     color: var(--color-on-accent);
     font-size: 1.75rem;
@@ -735,14 +736,9 @@ fieldset.form-group {
     grid-template-columns: 5rem minmax(0, 1fr) 8rem;
 }
 
-.compact-row-file > .form-group > .form-label,
-.compact-row-file > .form-group > .form-label .form-input {
-    margin: 0;
-}
-
-.compact-row-file .form-input,
 .compact-row-file .btn {
     height: var(--control-height);
+    margin-top: var(--space-1);
 }
 
 .compact-row-code {
