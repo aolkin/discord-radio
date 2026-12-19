@@ -224,6 +224,11 @@ export function ttsEncodings() {
         },
 
         pickTtsEncodingFile(row, field = 'file') {
+            const settings = this.ttsEncodingForm.settings;
+            const folder = settings.folder.trim();
+            if (folder !== '' && !folder.startsWith('s3://')) {
+                settings.folder = `s3://${folder}`;
+            }
             const prefix = this.ttsEncodingFolder();
             this.openFileBrowser({
                 mode: 'file',
