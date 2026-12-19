@@ -56,6 +56,20 @@
             <button type="button" class="btn btn-text btn-sm" @click="addTtsEncodingRow('characters')">
                 + Add character
             </button>
+            <template x-for="field in ttsEncodingTerminatorFields" :key="field.key">
+                <div class="row-center-8">
+                    {{> field-input row="ttsEncodingForm.settings" path="['settings', field.key]" kind="tts-encodings"
+                    list=""}}
+                    <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        :disabled="ttsEncodingFolder() === ''"
+                        @click="pickTtsEncodingFile(ttsEncodingForm.settings, field.key)"
+                    >
+                        Browse
+                    </button>
+                </div>
+            </template>
         </div>
 
         <div class="modal-section">
@@ -85,20 +99,6 @@
                 </div>
             </template>
             <button type="button" class="btn btn-text btn-sm" @click="addTtsEncodingRow('codes')">+ Add code</button>
-            <template x-for="field in ttsEncodingTerminatorFields" :key="field.key">
-                <div class="row-center-8">
-                    {{> field-input row="ttsEncodingForm.settings" path="['settings', field.key]" kind="tts-encodings"
-                    list=""}}
-                    <button
-                        type="button"
-                        class="btn btn-secondary btn-sm"
-                        :disabled="ttsEncodingFolder() === ''"
-                        @click="pickTtsEncodingFile(ttsEncodingForm.settings, field.key)"
-                    >
-                        Browse
-                    </button>
-                </div>
-            </template>
             <template x-for="field in ttsEncodingHintFields" :key="field.key">
                 {{> field-input row="ttsEncodingForm.settings" path="['settings', field.key]" kind="tts-encodings"
                 list=""}}
