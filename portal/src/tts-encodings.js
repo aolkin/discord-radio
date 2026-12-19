@@ -271,8 +271,7 @@ export function ttsEncodings() {
                     const present = new Set(listings.flat());
                     const missing = [...new Set(files)].filter((file) => !present.has(`${prefix}${file}`));
                     if (key === fileCheckKey) {
-                        this.ttsEncodingFileWarning =
-                            missing.length > 0 ? `Missing: ${missing.join(', ')}.` : '';
+                        this.ttsEncodingFileWarning = missing.length > 0 ? `Missing: ${missing.join(', ')}.` : '';
                     }
                 } catch (error) {
                     if (key === fileCheckKey) {
