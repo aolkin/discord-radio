@@ -1,4 +1,4 @@
-use super::{Action, IncomingMessage, MessageHandler, OutgoingMessage, Response};
+use super::{Action, IncomingMessage, MessageContents, MessageHandler, OutgoingMessage, Response};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
 use std::collections::BTreeSet;
@@ -108,8 +108,11 @@ fn parse_guess(content: &str) -> Option<Guess> {
 fn reply(title: &str, description: String) -> Response {
     Response {
         action: Action::Message(OutgoingMessage {
-            title: title.to_string(),
-            description,
+            contents: MessageContents {
+                title: title.to_string(),
+                description,
+                ..MessageContents::default()
+            },
             reply: true,
             ..OutgoingMessage::default()
         }),
