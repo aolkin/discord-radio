@@ -9,13 +9,19 @@ use std::time::{Duration, SystemTime};
 pub trait MessageHandler: Send + Sync + Debug {
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response>;
 }
-
 #[derive(Debug, Clone)]
 pub struct IncomingMessage {
     pub author_id: UserId,
     pub author_roles: Vec<RoleId>,
     pub raw_content: String,
-    pub replied_to_bot: bool,
+    pub replied_to: RepliedTo,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum RepliedTo {
+    None,
+    Bot,
+    User(UserId),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -28,28 +34,26 @@ pub struct Response {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Action {
     Message(OutgoingMessage),
-    EditMessage(MessageEdit),
+    EditMessage(MessageContents),
     AddReaction(ReactionType),
     RemoveReaction(ReactionType),
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
-pub struct OutgoingMessage {
+pub struct MessageContents {
     pub content: String,
     pub title: String,
     pub description: String,
-    pub reply: bool,
-    pub ephemeral: bool,
-    pub chained: Vec<Response>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
-pub struct MessageEdit {
-    pub content: String,
-    pub title: String,
-    pub description: String,
+pub struct OutgoingMessage {
+    pub contents: MessageContents,
+    pub reply: bool,
+    pub ephemeral: bool,
+    pub chained: Vec<Response>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
