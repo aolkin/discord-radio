@@ -21,7 +21,8 @@ pub struct IncomingMessage {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Response {
     pub action: Action,
-    pub delay: Option<Duration>,
+    #[serde(default)]
+    pub delay: Duration,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -33,16 +34,18 @@ pub enum Action {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct OutgoingMessage {
-    pub content: Option<String>,
-    pub title: Option<String>,
-    pub description: Option<String>,
+    pub content: String,
+    pub title: String,
+    pub description: String,
     pub reply: bool,
     pub ephemeral: bool,
     pub chained: Vec<Response>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct MessageEdit {
     pub content: String,
     pub title: String,
