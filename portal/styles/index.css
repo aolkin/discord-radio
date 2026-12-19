@@ -2921,6 +2921,7 @@ fieldset.form-group {
     font: inherit;
     line-height: 1;
     cursor: pointer;
+    white-space: normal;
 }
 
 .chip-remove:hover {
@@ -2929,7 +2930,7 @@ fieldset.form-group {
 
 .chip-input-field {
     flex: 1;
-    min-width: 4rem;
+    min-width: 1.5rem;
     border: 0;
     outline: none;
     background: none;
