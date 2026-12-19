@@ -768,6 +768,11 @@ fieldset.form-group {
     min-width: 40rem;
 }
 
+.compact-row-signal.form-label,
+.compact-row-status.form-label {
+    white-space: nowrap;
+}
+
 .compact-scroll {
     display: flex;
     flex-direction: column;
@@ -784,7 +789,6 @@ fieldset.form-group {
 
 .compact-row.form-label {
     margin-bottom: var(--space-1);
-    white-space: nowrap;
 }
 
 .compact-row > .form-group {
@@ -1954,12 +1958,12 @@ fieldset.form-group {
         flex: 1 1 0;
     }
 
-    .playlist-grid-config tbody td:last-child {
+    .playlist-grid-config tbody tr:first-child td:last-child {
         flex: 0 0 auto;
     }
 
-    .playlist-grid-entries tbody td:first-child,
-    .playlist-grid-weights tbody td:first-child {
+    .playlist-grid-entries tbody tr:first-child td:first-child,
+    .playlist-grid-weights tbody tr:first-child td:first-child {
         flex: 0 0 auto;
     }
 
