@@ -1,6 +1,17 @@
 import Alpine from 'alpinejs';
 
-Alpine.data('chipInput', (read, write, characters) => ({
+Alpine.data('chipInput', (read, write, characters, options) => ({
+    open: false,
+
+    choices() {
+        return options().filter((option) => option !== '');
+    },
+
+    pick(option, input) {
+        this.add(option);
+        input.focus();
+    },
+
     chips() {
         return characters ? Array.from(read()) : read();
     },
@@ -30,6 +41,9 @@ Alpine.data('chipInput', (read, write, characters) => ({
     },
 
     keydown(event) {
+        if (event.key === 'Escape') {
+            this.open = false;
+        }
         if (!characters && (event.key === 'Enter' || event.key === ',' || event.key === ' ')) {
             event.preventDefault();
             this.commit(event.target);

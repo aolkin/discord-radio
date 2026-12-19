@@ -2875,6 +2875,7 @@ fieldset.form-group {
 }
 
 .chip-input {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-1);
@@ -2923,4 +2924,40 @@ fieldset.form-group {
     color: var(--color-text);
     font-family: inherit;
     font-size: 0.9rem;
+}
+
+.chip-options {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: var(--z-menu);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    box-sizing: border-box;
+    max-width: min(20rem, 90vw);
+    max-height: 12rem;
+    margin-top: var(--space-1);
+    padding: var(--space-2);
+    overflow-y: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+}
+
+.chip-option {
+    min-width: var(--control-height-sm);
+    height: var(--control-height-sm);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.chip-option:hover {
+    border-color: var(--color-primary);
+    background: var(--color-primary-tint);
 }

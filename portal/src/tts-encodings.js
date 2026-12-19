@@ -38,7 +38,13 @@ const characterFields = [
 
 const codeFields = [
     { key: 'character', label: 'Message Character', type: 'text' },
-    { key: 'code', label: 'Encoded Sequence', type: 'text', chips: 'characters' },
+    {
+        key: 'code',
+        label: 'Encoded Sequence',
+        type: 'text',
+        chips: 'characters',
+        options: (app) => app.ttsEncodingForm.characters.map((row) => row.character),
+    },
 ];
 
 const fileCheckDebounceMs = 400;

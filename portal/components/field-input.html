@@ -48,20 +48,37 @@
         <template x-if="field.chips">
             <div
                 class="chip-input"
-                x-data="chipInput(() => {{row}}[field.key], (value) => {{row}}[field.key] = value, field.chips === 'characters')"
+                x-data="chipInput(() => {{row}}[field.key], (value) => {{row}}[field.key] = value, field.chips === 'characters', () => field.options($data))"
+                @click.self="open = true; $refs.field.focus()"
+                @click.outside="open = false"
+                @focusin="open = true"
                 :aria-invalid="fieldInvalid(field, {{row}}[field.key])"
             >
                 <template x-for="(chip, chipIndex) in chips()" :key="chipIndex">
                     <span class="chip" title="Remove" @click="remove(chipIndex)" x-text="chip"></span>
                 </template>
                 <input
+                    x-ref="field"
                     type="text"
                     class="chip-input-field"
                     :aria-label="field.label"
+                    @click="open = true"
                     @keydown="keydown($event)"
                     @input="input($event)"
                     @paste="paste($event)"
                 >
+                <template x-if="field.chips === 'characters'">
+                    <div class="chip-options" x-show="open && choices().length > 0">
+                        <template x-for="option in choices()" :key="option">
+                            <button
+                                type="button"
+                                class="chip-option"
+                                @click="pick(option, $refs.field)"
+                                x-text="option"
+                            ></button>
+                        </template>
+                    </div>
+                </template>
             </div>
         </template>
     </label>
