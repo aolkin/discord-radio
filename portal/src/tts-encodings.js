@@ -22,7 +22,7 @@ const settingsFields = [
     pause('repeat', 'Repeat', 0),
     pause('before_terminator', 'Before Terminator', 0),
     optionalText('folder', 'Folder'),
-    optionalText('character_terminator', 'Terminator'),
+    optionalText('character_terminator', 'Encoded Sequence Terminator'),
 ];
 
 const caseField = settingsFields[0];
@@ -32,13 +32,13 @@ const folderField = settingsFields[7];
 const terminatorField = settingsFields[8];
 
 const characterFields = [
-    { key: 'character', label: 'Character', type: 'text' },
+    { key: 'character', label: 'Encoded Character', type: 'text' },
     { key: 'file', label: 'File', type: 'text' },
 ];
 
 const codeFields = [
-    { key: 'character', label: 'Character', type: 'text' },
-    { key: 'code', label: 'Code', type: 'text' },
+    { key: 'character', label: 'Message Character', type: 'text' },
+    { key: 'code', label: 'Encoded Sequence', type: 'text' },
 ];
 
 const fileCheckDebounceMs = 400;

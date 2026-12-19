@@ -15,11 +15,20 @@
                     list=""}}
                 </template>
             </div>
-            <div class="hint" x-text="'Files are relative to ' + ttsEncodingFolder()"></div>
+            <div class="hint">
+                <span x-text="'Files are relative to ' + ttsEncodingFolder()"></span>
+                <span
+                    class="hint-warning"
+                    role="status"
+                    x-effect="watchTtsEncodingFiles()"
+                    x-show="ttsEncodingFileWarning"
+                    x-text="ttsEncodingFileWarning"
+                ></span>
+            </div>
         </div>
 
         <div class="modal-section">
-            <div class="section-title">Character Set</div>
+            <div class="section-title">Encoded Character Sounds</div>
             <div class="compact-row compact-row-file form-label" aria-hidden="true">
                 <template x-for="field in ttsEncodingCharacterFields" :key="field.key">
                     <span x-text="field.label"></span>
@@ -73,7 +82,7 @@
         </div>
 
         <div class="modal-section">
-            <div class="section-title">Encoding</div>
+            <div class="section-title">Message Encoding</div>
             <div class="compact-row compact-row-code form-label" aria-hidden="true">
                 <template x-for="field in ttsEncodingCodeFields" :key="field.key">
                     <span x-text="field.label"></span>
@@ -114,13 +123,5 @@
                 </template>
             </div>
         </div>
-
-        <div
-            class="hint hint-warning"
-            role="status"
-            x-effect="watchTtsEncodingFiles()"
-            x-show="ttsEncodingFileWarning"
-            x-text="ttsEncodingFileWarning"
-        ></div>
     </form>
 </section>
