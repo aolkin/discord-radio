@@ -2873,3 +2873,68 @@ fieldset.form-group {
 .form-label:has(> input[type="checkbox"]) > input[type="checkbox"] {
     margin: 0;
 }
+
+.chip-input {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    align-items: center;
+    width: 100%;
+    min-height: var(--control-height);
+    margin-top: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-input-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    font-weight: normal;
+    transition:
+        border-color 0.2s,
+        box-shadow 0.2s;
+}
+
+.chip-input:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-primary-shadow);
+}
+
+.chip-input[aria-invalid="true"] {
+    border-color: var(--color-error);
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--color-primary-tint);
+    color: var(--color-text);
+    font-size: 0.9rem;
+    white-space: pre;
+}
+
+.chip-remove {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--color-text-muted);
+    font: inherit;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.chip-remove:hover {
+    color: var(--color-text);
+}
+
+.chip-input-field {
+    flex: 1;
+    min-width: 4rem;
+    border: 0;
+    outline: none;
+    background: none;
+    padding: var(--space-1) 0;
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: 0.9rem;
+}

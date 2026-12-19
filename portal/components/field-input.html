@@ -14,7 +14,7 @@
                 :placeholder="field.optional ? 'Optional' : ''"
             >
         </template>
-        <template x-if="field.type === 'text'">
+        <template x-if="field.type === 'text' && !field.chips">
             <input
                 type="text"
                 class="form-input"
@@ -45,13 +45,43 @@
                 <option value="false">No</option>
             </select>
         </template>
+        <template x-if="field.chips">
+            <div
+                class="chip-input"
+                x-data="chipInput(() => {{row}}[field.key], (value) => {{row}}[field.key] = value, field.chips === 'characters')"
+                :aria-invalid="fieldInvalid(field, {{row}}[field.key])"
+            >
+                <template x-for="(chip, chipIndex) in chips()" :key="chipIndex">
+                    <span class="chip">
+                        <span x-text="chip"></span>
+                        <button
+                            type="button"
+                            class="chip-remove"
+                            aria-label="Remove"
+                            title="Remove"
+                            @click.prevent="remove(chipIndex)"
+                        >
+                            ×
+                        </button>
+                    </span>
+                </template>
+                <input
+                    type="text"
+                    class="chip-input-field"
+                    :aria-label="field.label"
+                    @keydown="keydown($event)"
+                    @input="input($event)"
+                    @paste="paste($event)"
+                >
+            </div>
+        </template>
     </label>
     <span
         class="field-was"
         x-show="isChanged('{{kind}}', {{{path}}})"
         x-text="'was ' + wasValue('{{kind}}', {{{path}}})"
     ></span>
-    <template x-if="field.type === 'strings'">
+    <template x-if="field.type === 'strings' && !field.chips">
         <div>
             <template x-for="(value, valueIndex) in {{row}}[field.key]" :key="valueIndex">
                 <div class="row-center-8 mt-8">
