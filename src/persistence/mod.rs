@@ -35,7 +35,6 @@ pub trait StateStore: Send + Sync {
         bindings: &[HandlerBinding],
     ) -> Result<()>;
     async fn load_message_handlers(&self) -> Result<ChannelHandlers>;
-    async fn remove_message_handlers(&self, channel_id: ChannelId) -> Result<()>;
 
     async fn save_activity_state(&self, state: Option<&ActivityState>) -> Result<()>;
     async fn load_activity_state(&self) -> Result<Option<ActivityState>>;

@@ -144,10 +144,6 @@ impl StateStore for FileStore {
         self.message_handlers().load_all().await
     }
 
-    async fn remove_message_handlers(&self, channel_id: ChannelId) -> Result<()> {
-        self.message_handlers().remove(&channel_id).await
-    }
-
     async fn save_activity_state(&self, state: Option<&super::ActivityState>) -> Result<()> {
         write_json(&state, &self.activity_state_path()).await
     }
