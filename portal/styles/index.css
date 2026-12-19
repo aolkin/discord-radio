@@ -736,7 +736,7 @@ fieldset.form-group {
     gap: 0 var(--space-4);
 }
 
-.compact-row .form-input {
+.compact-row :is(.form-input, .chip-input) {
     margin-top: 0;
 }
 
