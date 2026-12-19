@@ -183,7 +183,7 @@ h1 {
 
 .guild-tab {
     flex: 0 0 auto;
-    padding: var(--space-3) var(--space-3);
+    padding: var(--space-3);
     border-bottom: 3px solid transparent;
     color: var(--color-text-muted);
     font-weight: 500;
@@ -725,10 +725,14 @@ fieldset.form-group {
     gap: 0 var(--space-4);
 }
 
+.compact-row .form-input {
+    margin-top: 0;
+}
+
 .compact-row {
     display: grid;
     gap: var(--space-2);
-    align-items: start;
+    align-items: center;
 }
 
 .compact-row-file {
@@ -737,7 +741,6 @@ fieldset.form-group {
 
 .compact-row-file .btn {
     height: var(--control-height);
-    margin-top: var(--space-1);
 }
 
 .compact-row-code {
@@ -783,10 +786,6 @@ fieldset.form-group {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-}
-
-.button-group {
-    justify-content: flex-end;
 }
 
 .error-message,
@@ -911,7 +910,7 @@ fieldset.form-group {
     display: flex;
     justify-content: flex-start;
     width: 100%;
-    min-height: 36px;
+    min-height: var(--control-height);
     text-align: left;
     font-weight: 500;
     margin-bottom: var(--space-1);
@@ -1189,10 +1188,6 @@ fieldset.form-group {
     width: 4.5rem;
 }
 
-.playlist-grid-col-remove {
-    width: calc(var(--control-height-sm) + 2 * var(--space-2));
-}
-
 .playlist-grid-col-actions {
     width: calc(3 * var(--control-height-sm) + 3 * var(--space-1) + 6.5rem + 2 * var(--space-2));
 }
@@ -1220,12 +1215,6 @@ fieldset.form-group {
 
 .btn-toggle[aria-expanded="true"]::before {
     transform: rotate(90deg);
-}
-
-@media (max-width: 600px) {
-    .btn-toggle {
-        min-height: var(--control-height);
-    }
 }
 
 .playlist-grid th,
@@ -1543,7 +1532,7 @@ fieldset.form-group {
 
 .file-browser-delete {
     flex: none;
-    width: 2rem;
+    width: var(--control-height-sm);
     padding: var(--space-1);
     border: none;
     background: none;
@@ -1691,13 +1680,6 @@ fieldset.form-group {
     margin-bottom: 0;
 }
 
-.btn-link {
-    flex: 1;
-    text-decoration: none;
-    text-align: center;
-    display: flex;
-}
-
 .hint {
     display: block;
     margin-top: var(--space-1);
@@ -1724,13 +1706,6 @@ fieldset.form-group {
     display: flex;
     gap: var(--space-2);
     align-items: center;
-}
-
-.chip-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-bottom: var(--space-4);
 }
 
 .info-item-accent {
@@ -2018,9 +1993,6 @@ fieldset.form-group {
     border: 0;
     cursor: pointer;
     font-family: inherit;
-}
-
-.voice-toggle {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
@@ -2148,6 +2120,9 @@ fieldset.form-group {
     --chain-violet: #a66ee8;
     --chain-screen: #141831;
     --chain-screen-strong: #e6e9ff;
+    --chain-silence: #ef4444;
+    --chain-screen-grid: rgba(190, 200, 255, 0.1);
+    --chain-screen-ink: #9ea6d4;
     --chain-rack: color-mix(in srgb, var(--color-primary-tint) 55%, var(--color-surface-muted));
     --chain-panel: var(--color-surface);
     --chain-panel-head: var(--color-surface-muted);
@@ -2354,7 +2329,7 @@ fieldset.form-group {
 
 .chain-remove:hover:not(:disabled) {
     background: var(--color-button-secondary);
-    color: var(--color-danger);
+    color: var(--color-error);
 }
 
 .chain-power:hover:not(:disabled) {
@@ -2363,7 +2338,7 @@ fieldset.form-group {
 
 .chain-power-off,
 .chain-power-off:hover:not(:disabled) {
-    color: var(--color-danger);
+    color: var(--color-error);
 }
 
 .chain-remove:disabled {
@@ -2685,12 +2660,6 @@ fieldset.form-group {
     .chain-cable {
         padding-left: 14px;
     }
-}
-
-.chain-card {
-    --chain-silence: #ef4444;
-    --chain-screen-grid: rgba(190, 200, 255, 0.1);
-    --chain-screen-ink: #9ea6d4;
 }
 
 .chain-display {
