@@ -18,8 +18,10 @@
                         </div>
                     </template>
                     <div class="track-details">
-                        <span class="icon" aria-hidden="true" x-text="track.loops ? '🔁' : '▶️'"></span>
-                        <span x-text="track.loops ? 'Looping' : 'Once'"></span>
+                        <span class="track-loop-mode">
+                            <span class="icon" aria-hidden="true" x-text="track.loops ? '🔁' : '▶️'"></span>
+                            <span x-text="track.loops ? 'Looping' : 'Once'"></span>
+                        </span>
                         • <span class="icon" aria-hidden="true">🔊</span>
                         <div class="volume-bar volume-bar-inline">
                             <div class="volume-fill" :style="'width: ' + (track.volume * 100) + '%'"></div>
