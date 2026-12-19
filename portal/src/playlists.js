@@ -145,14 +145,8 @@ const ttsFolderDebounceMs = 400;
 const usesTts = (form) =>
     form.segment_defaults.tts_config !== null || form.entries.some((entry) => entry.kind === 'tts');
 
-function ttsFolderWarning(encoding, { folder, missing_files: missingFiles, invalid_files: invalidFiles }) {
-    const where = `${encoding} audio folder "${folder}"`;
-    return [
-        missingFiles.length > 0 ? `${where} is missing ${missingFiles.join(', ')}.` : '',
-        invalidFiles.length > 0 ? `${where} has invalid paths ${invalidFiles.join(', ')}.` : '',
-    ]
-        .filter(Boolean)
-        .join(' ');
+function ttsFolderWarning(encoding, { folder, missing_files: missingFiles }) {
+    return missingFiles.length > 0 ? `${encoding} audio folder "${folder}" is missing ${missingFiles.join(', ')}.` : '';
 }
 
 function ttsFolderChecks(form) {

@@ -1,5 +1,4 @@
 {
   "folder": "tts/hex/",
-  "missing_files": ["hex_E.wav", "hex_F.wav"],
-  "invalid_files": []
+  "missing_files": ["hex_E.wav", "hex_F.wav"]
 }

@@ -43,12 +43,12 @@ const codeFields = [
 
 const fileCheckDebounceMs = 400;
 
-function folderPrefix(form, root) {
-    const folder = form.settings.folder.trim();
+function folderPrefix(form) {
+    const folder = form.settings.folder.trim().replace(/^s3:\/\//, '');
     if (folder !== '') {
         return folder.endsWith('/') ? folder : `${folder}/`;
     }
-    return form.name === '' || root === null ? '' : `${root}${form.name}/`;
+    return form.name === '' ? '' : `tts/${form.name}/`;
 }
 
 const isSingleCharacter = (text) => Array.from(text).length === 1;
@@ -195,7 +195,6 @@ export function ttsEncodings() {
     return {
         ...ttsEncodingEditor.state(),
         ...ttsEncodingEditor.methods,
-        ttsAudioRoot: null,
         ttsEncodingFileWarning: '',
         ttsEncodingCharacterFields: characterFields,
         ttsEncodingCodeFields: codeFields,
@@ -208,20 +207,11 @@ export function ttsEncodings() {
         },
 
         ttsEncodingGeneralFields() {
-            return [
-                {
-                    ...folderField,
-                    placeholder: folderPrefix(
-                        { name: this.ttsEncodingForm.name, settings: { folder: '' } },
-                        this.ttsAudioRoot,
-                    ),
-                },
-                caseField,
-            ];
+            return [{ ...folderField, placeholder: `tts/${this.ttsEncodingForm.name}/` }, caseField];
         },
 
         ttsEncodingFolder() {
-            return folderPrefix(this.ttsEncodingForm, this.ttsAudioRoot);
+            return folderPrefix(this.ttsEncodingForm);
         },
 
         addTtsEncodingRow(list) {
@@ -233,16 +223,6 @@ export function ttsEncodings() {
             this.ttsEncodingForm[list].splice(index, 1);
         },
 
-        async loadTtsAudioRoot() {
-            try {
-                const response = await apiRequest('/api/tts-audio-root', { errorMessage: bodyOrStatus });
-                this.ttsAudioRoot = (await response.json()).folder;
-            } catch (error) {
-                console.error('Failed to load the TTS audio folder:', error);
-                this.showToast(`Failed to load the TTS audio folder: ${error.message}`, 'error');
-            }
-        },
-
         pickTtsEncodingFile(row, field = 'file') {
             const settings = this.ttsEncodingForm.settings;
             const folder = settings.folder.trim();
@@ -250,13 +230,12 @@ export function ttsEncodings() {
                 settings.folder = `s3://${folder}`;
             }
             const prefix = this.ttsEncodingFolder();
-            const browsePrefix = prefix.replace(/^s3:\/\//, '');
             this.openFileBrowser({
                 mode: 'file',
-                prefix: browsePrefix,
+                prefix,
                 onSelect: (key) => {
-                    if (key.startsWith(browsePrefix)) {
-                        row[field] = key.slice(browsePrefix.length);
+                    if (key.startsWith(prefix)) {
+                        row[field] = key.slice(prefix.length);
                     } else {
                         this.showToast(`Pick a file inside ${prefix}`, 'error');
                     }
@@ -267,16 +246,7 @@ export function ttsEncodings() {
         watchTtsEncodingFiles() {
             const active = this.route.view === 'edit' && this.route.kind === kind;
             const prefix = this.ttsEncodingFolder();
-            const files = active
-                ? [
-                      ...new Set(
-                          [
-                              ...this.ttsEncodingForm.characters.map((row) => row.file),
-                              this.ttsEncodingForm.settings.character_terminator,
-                          ].filter(Boolean),
-                      ),
-                  ]
-                : [];
+            const files = active ? this.ttsEncodingForm.characters.map((row) => row.file).filter(Boolean) : [];
             const key = active && prefix !== '' ? `${prefix}\n${JSON.stringify(files)}` : null;
             if (key === fileCheckKey) {
                 return;
@@ -288,20 +258,21 @@ export function ttsEncodings() {
                 return;
             }
             fileCheckTimer = setTimeout(async () => {
+                const folders = [...new Set(files.map((file) => `${prefix}${file}`.replace(/[^/]*$/, '')))];
                 try {
-                    const response = await apiRequest('/api/tts-audio-files', {
-                        method: 'POST',
-                        body: { folder: prefix, files },
-                        errorMessage: bodyOrStatus,
-                    });
-                    const { missing_files: missing, invalid_files: invalid } = await response.json();
+                    const listings = await Promise.all(
+                        folders.map(async (folder) => {
+                            const response = await apiRequest(`/api/files?prefix=${encodeURIComponent(folder)}`, {
+                                errorMessage: bodyOrStatus,
+                            });
+                            return (await response.json()).files.map((file) => file.key);
+                        }),
+                    );
+                    const present = new Set(listings.flat());
+                    const missing = [...new Set(files)].filter((file) => !present.has(`${prefix}${file}`));
                     if (key === fileCheckKey) {
-                        this.ttsEncodingFileWarning = [
-                            missing.length > 0 ? `Missing: ${missing.join(', ')}.` : '',
-                            invalid.length > 0 ? `Invalid: ${invalid.join(', ')}.` : '',
-                        ]
-                            .filter(Boolean)
-                            .join(' ');
+                        this.ttsEncodingFileWarning =
+                            missing.length > 0 ? `Missing: ${missing.join(', ')}.` : '';
                     }
                 } catch (error) {
                     if (key === fileCheckKey) {
