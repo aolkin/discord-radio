@@ -17,7 +17,7 @@ const settingsFields = [
     { key: 'case_sensitive', label: 'Case Sensitive', type: 'bool', default: 'false' },
     { key: 'hint_symbols', label: 'Hint Symbols', type: 'strings' },
     pause('encoded_character', 'Encoded Character', 125),
-    pause('character', 'Character', 375),
+    pause('character', 'Message Character', 375),
     pause('word', 'Word', 0),
     pause('repeat', 'Repeat', 0),
     pause('before_terminator', 'Before Terminator', 0),
