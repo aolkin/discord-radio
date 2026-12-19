@@ -1,5 +1,4 @@
 use super::{Action, IncomingMessage, MessageHandler, OutgoingMessage, Response};
-use rand::seq::IndexedRandom;
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
 use std::collections::BTreeSet;
@@ -50,7 +49,7 @@ enum Guess {
 
 impl Game {
     fn new() -> Self {
-        let word = WORDS.choose(&mut rand::rng()).copied().unwrap_or("radio");
+        let word = WORDS[rand::random_range(0..WORDS.len())];
         Self {
             word: word.to_string(),
             guessed: BTreeSet::new(),
@@ -77,15 +76,11 @@ impl Game {
     }
 
     fn tries_left(&self) -> usize {
-        MAX_MISSES.saturating_sub(self.misses.len())
+        MAX_MISSES - self.misses.len()
     }
 
     fn board(&self) -> String {
-        let misses = if self.misses.is_empty() {
-            "none".to_string()
-        } else {
-            self.misses.join(", ")
-        };
+        let misses = self.misses.join(", ");
         format!(
             "`{}`\nMisses: {misses}\nTries left: {}",
             self.masked(),
@@ -113,12 +108,12 @@ fn parse_guess(content: &str) -> Option<Guess> {
 fn reply(title: &str, description: String) -> Response {
     Response {
         action: Action::Message(OutgoingMessage {
-            title: Some(title.to_string()),
-            description: Some(description),
+            title: title.to_string(),
+            description,
             reply: true,
             ..OutgoingMessage::default()
         }),
-        delay: None,
+        delay: Duration::ZERO,
     }
 }
 
@@ -127,11 +122,11 @@ fn reaction(correct: bool) -> Vec<Response> {
     vec![
         Response {
             action: Action::AddReaction(emoji.clone()),
-            delay: None,
+            delay: Duration::ZERO,
         },
         Response {
             action: Action::RemoveReaction(emoji),
-            delay: Some(REACTION_DURATION),
+            delay: REACTION_DURATION,
         },
     ]
 }
@@ -154,12 +149,7 @@ impl MessageHandler for Hangman {
                 )];
             }
             Some(Guess::Letter(letter)) => {
-                if !game.guessed.insert(letter) {
-                    return vec![reply(
-                        "Hangman",
-                        format!("You already guessed `{letter}`.\n{}", game.board()),
-                    )];
-                }
+                game.guessed.insert(letter);
                 let correct = game.word.contains(letter);
                 if !correct {
                     game.misses.push(letter.to_string());
