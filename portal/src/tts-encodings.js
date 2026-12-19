@@ -43,14 +43,6 @@ const codeFields = [
 
 const fileCheckDebounceMs = 400;
 
-function folderPrefix(form) {
-    const folder = form.settings.folder.trim().replace(/^s3:\/\//, '');
-    if (folder !== '') {
-        return folder.endsWith('/') ? folder : `${folder}/`;
-    }
-    return form.name === '' ? '' : `tts/${form.name}/`;
-}
-
 const isSingleCharacter = (text) => Array.from(text).length === 1;
 
 function toForm(name, encoding) {
@@ -195,6 +187,7 @@ export function ttsEncodings() {
     return {
         ...ttsEncodingEditor.state(),
         ...ttsEncodingEditor.methods,
+        ttsEncodingResolvedFolder: '',
         ttsEncodingFileWarning: '',
         ttsEncodingCharacterFields: characterFields,
         ttsEncodingCodeFields: codeFields,
@@ -207,11 +200,11 @@ export function ttsEncodings() {
         },
 
         ttsEncodingGeneralFields() {
-            return [{ ...folderField, placeholder: `tts/${this.ttsEncodingForm.name}/` }, caseField];
+            return [{ ...folderField, placeholder: this.ttsEncodingFolder() }, caseField];
         },
 
         ttsEncodingFolder() {
-            return folderPrefix(this.ttsEncodingForm);
+            return this.ttsEncodingResolvedFolder;
         },
 
         addTtsEncodingRow(list) {
@@ -230,12 +223,13 @@ export function ttsEncodings() {
                 settings.folder = `s3://${folder}`;
             }
             const prefix = this.ttsEncodingFolder();
+            const browsePrefix = prefix.replace(/^s3:\/\//, '');
             this.openFileBrowser({
                 mode: 'file',
-                prefix,
+                prefix: browsePrefix,
                 onSelect: (key) => {
-                    if (key.startsWith(prefix)) {
-                        row[field] = key.slice(prefix.length);
+                    if (key.startsWith(browsePrefix)) {
+                        row[field] = key.slice(browsePrefix.length);
                     } else {
                         this.showToast(`Pick a file inside ${prefix}`, 'error');
                     }
@@ -245,33 +239,34 @@ export function ttsEncodings() {
 
         watchTtsEncodingFiles() {
             const active = this.route.view === 'edit' && this.route.kind === kind;
-            const prefix = this.ttsEncodingFolder();
-            const files = active ? this.ttsEncodingForm.characters.map((row) => row.file).filter(Boolean) : [];
-            const key = active && prefix !== '' ? `${prefix}\n${JSON.stringify(files)}` : null;
+            const body = active && this.ttsEncodingForm.name !== '' ? toBody(this.ttsEncodingForm) : null;
+            const key = body === null ? null : JSON.stringify([this.ttsEncodingForm.name, body]);
             if (key === fileCheckKey) {
                 return;
             }
             fileCheckKey = key;
             clearTimeout(fileCheckTimer);
             if (key === null) {
+                this.ttsEncodingResolvedFolder = '';
                 this.ttsEncodingFileWarning = '';
                 return;
             }
             fileCheckTimer = setTimeout(async () => {
-                const folders = [...new Set(files.map((file) => `${prefix}${file}`.replace(/[^/]*$/, '')))];
                 try {
-                    const listings = await Promise.all(
-                        folders.map(async (folder) => {
-                            const response = await apiRequest(`/api/files?prefix=${encodeURIComponent(folder)}`, {
-                                errorMessage: bodyOrStatus,
-                            });
-                            return (await response.json()).files.map((file) => file.key);
-                        }),
-                    );
-                    const present = new Set(listings.flat());
-                    const missing = [...new Set(files)].filter((file) => !present.has(`${prefix}${file}`));
+                    const response = await apiRequest('/api/tts-validate', {
+                        method: 'POST',
+                        body: { name: this.ttsEncodingForm.name, ...body },
+                        errorMessage: bodyOrStatus,
+                    });
+                    const { folder, missing_files: missing, invalid_files: invalid } = await response.json();
                     if (key === fileCheckKey) {
-                        this.ttsEncodingFileWarning = missing.length > 0 ? `Missing: ${missing.join(', ')}.` : '';
+                        this.ttsEncodingResolvedFolder = folder;
+                        this.ttsEncodingFileWarning = [
+                            missing.length > 0 ? `Missing: ${missing.join(', ')}.` : '',
+                            invalid.length > 0 ? `Invalid: ${invalid.join(', ')}.` : '',
+                        ]
+                            .filter(Boolean)
+                            .join(' ');
                     }
                 } catch (error) {
                     if (key === fileCheckKey) {

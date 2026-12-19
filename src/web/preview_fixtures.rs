@@ -1,7 +1,6 @@
 use crate::audio::dj::config::{DJConfig, Playlist};
 use crate::web::routes::discord::{ChannelsResponse, GuildsResponse};
 use crate::web::routes::files::BrowseFilesResponse;
-use crate::web::routes::tts_folder::TtsFolderCheck;
 use crate::web::state_snapshot::BotSnapshot;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -52,7 +51,6 @@ fn preview_fixtures_round_trip() {
     fixture!(ChannelsResponse, "voice-channels.json");
     fixture!(BrowseFilesResponse, "files/tracks.json");
     fixture!(BrowseFilesResponse, "files/images.json");
-    fixture!(TtsFolderCheck, "tts-audio-folder.json");
     fixture!(BotSnapshot, "snapshots/playing-track.json");
     fixture!(BotSnapshot, "snapshots/playing-tts.json");
     fixture!(BotSnapshot, "snapshots/playing-noise.json");

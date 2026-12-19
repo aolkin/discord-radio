@@ -7,7 +7,7 @@ pub use definition::TtsEncodingDef;
 
 use crate::audio::dj::config::registry::FileReference;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry};
-use crate::bucket::{FileResolver, with_trailing_slash};
+use crate::bucket::{FileResolver, is_plain_path, with_trailing_slash};
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -79,9 +79,16 @@ impl TtsEncodings {
     }
 
     pub fn audio_folder(&self, name: &str) -> String {
-        match self.registry.get(name).and_then(|def| def.folder.clone()) {
-            Some(folder) => with_trailing_slash(&folder),
+        match self.registry.get(name) {
+            Some(def) => self.definition_folder(&def),
             None => format!("{}{name}/", self.audio_root),
+        }
+    }
+
+    pub fn definition_folder(&self, def: &TtsEncodingDef) -> String {
+        match &def.folder {
+            Some(folder) => with_trailing_slash(folder),
+            None => format!("{}{}/", self.audio_root, def.name),
         }
     }
 
@@ -108,14 +115,18 @@ pub async fn list_missing_files(
     file_resolver: &FileResolver,
     encoder: &dyn Encoder,
     folder: &str,
-) -> anyhow::Result<Vec<String>> {
+) -> anyhow::Result<(Vec<String>, Vec<String>)> {
     let present = file_resolver
         .list_files(folder)
         .await
         .with_context(|| format!("listing audio folder {folder:?}"))?;
-    Ok(encoder
+    let (valid, invalid): (Vec<_>, Vec<_>) = encoder
         .required_files("")
         .into_iter()
+        .partition(|name| is_plain_path(name));
+    let missing = valid
+        .into_iter()
         .filter(|name| !present.contains(name))
-        .collect())
+        .collect();
+    Ok((missing, invalid))
 }
