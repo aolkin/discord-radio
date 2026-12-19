@@ -144,6 +144,14 @@ pub async fn run_web_server(bot_state: Data, port: u16, bot_name: &str) -> anyho
             get(routes::tts_folder::check_tts_folder),
         )
         .route(
+            "/api/tts-audio-root",
+            get(routes::tts_folder::get_tts_audio_root),
+        )
+        .route(
+            "/api/tts-audio-files",
+            post(routes::tts_folder::check_tts_audio_files),
+        )
+        .route(
             "/api/files/upload",
             post(routes::files::upload_file)
                 .layer(DefaultBodyLimit::max(routes::files::MAX_UPLOAD_BYTES)),
