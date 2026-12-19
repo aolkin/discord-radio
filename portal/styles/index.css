@@ -222,23 +222,29 @@ h1 {
 
 .strip-load {
     display: flex;
-    align-items: stretch;
+    align-self: center;
     flex: 0 0 auto;
 }
 
 .strip-load .strip-load-select {
     width: auto;
     min-width: 200px;
-    height: 100%;
+    height: var(--control-height);
     border: 2px solid transparent;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
 }
 
-.strip-card.selected {
-    box-shadow:
-        var(--shadow-sm),
-        inset 0 -4px 0 var(--color-primary);
+.strip-card.selected::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 4px;
+    border-radius: 0 0 calc(var(--radius-lg) - 2px) calc(var(--radius-lg) - 2px);
+    background: var(--color-primary);
+    pointer-events: none;
 }
 
 .strip-open {
@@ -441,6 +447,11 @@ h1 {
     font-weight: 600;
     color: var(--color-text);
     font-size: var(--font-size-base);
+}
+
+.track-loop-mode {
+    display: inline-block;
+    min-width: 5.5rem;
 }
 
 .track-details {
@@ -748,19 +759,23 @@ fieldset.form-group {
 }
 
 .compact-row-signal {
-    grid-template-columns: minmax(10rem, 1fr) repeat(4, 6rem) var(--control-height-sm);
-    min-width: 40rem;
+    grid-template-columns: minmax(10rem, 1fr) repeat(4, 8.5rem) var(--control-height-sm);
+    min-width: 48rem;
 }
 
 .compact-row-status {
-    grid-template-columns: minmax(10rem, 1fr) repeat(3, 6rem) var(--control-height-sm);
-    min-width: 34rem;
+    grid-template-columns: minmax(10rem, 1fr) repeat(3, 8.5rem) var(--control-height-sm);
+    min-width: 40rem;
+}
+
+.compact-row-signal.form-label,
+.compact-row-status.form-label {
+    white-space: nowrap;
 }
 
 .compact-scroll {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
 }
 
 .compact-row > .compact-row-remove {
@@ -771,8 +786,17 @@ fieldset.form-group {
     background: var(--color-surface);
 }
 
+.compact-row ~ .compact-row {
+    margin-top: var(--space-2);
+}
+
 .compact-row.form-label {
+    align-items: end;
     margin-bottom: var(--space-1);
+}
+
+.compact-row .form-label {
+    margin-bottom: 0;
 }
 
 .compact-row > .form-group {
@@ -1149,7 +1173,7 @@ fieldset.form-group {
 }
 
 .playlist-grid-entries {
-    min-width: 720px;
+    min-width: 56rem;
 }
 
 .playlist-grid-weights {
@@ -1169,7 +1193,7 @@ fieldset.form-group {
 }
 
 .playlist-grid-col-preset {
-    width: 9rem;
+    width: 12rem;
 }
 
 .playlist-grid-col-kind {
@@ -1177,7 +1201,7 @@ fieldset.form-group {
 }
 
 .playlist-grid-col-length {
-    width: 10rem;
+    width: 14rem;
 }
 
 .playlist-grid-col-entry {
@@ -1223,6 +1247,18 @@ fieldset.form-group {
     text-align: left;
     vertical-align: top;
     border-bottom: 1px solid var(--color-divider);
+}
+
+@media (min-width: 601px) {
+    .playlist-grid th:first-child,
+    .playlist-grid td:first-child {
+        padding-left: 0;
+    }
+
+    .playlist-grid th:last-child,
+    .playlist-grid td:last-child {
+        padding-right: 0;
+    }
 }
 
 .playlist-grid input[type="checkbox"] {
@@ -1282,6 +1318,26 @@ fieldset.form-group {
 
 .playlist-grid-to {
     color: var(--color-text-muted);
+}
+
+.playlist-grid-lengths {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2) var(--space-6);
+}
+
+.playlist-grid-lengths > .playlist-grid-range {
+    position: relative;
+    min-width: 0;
+}
+
+.playlist-grid-lengths .playlist-grid-to {
+    position: absolute;
+    top: 0;
+    right: 100%;
+    width: var(--space-6);
+    line-height: var(--control-height);
+    text-align: center;
 }
 
 .disclosure > summary {
@@ -1697,9 +1753,24 @@ fieldset.form-group {
     gap: var(--space-2);
 }
 .btn-field-action {
-    align-self: flex-end;
     height: var(--control-height);
-    margin-bottom: calc(var(--space-4) + var(--space-1));
+    margin-bottom: var(--space-1);
+}
+
+.row-center-8:has(> .btn-field-action) {
+    align-items: flex-end;
+    margin-bottom: var(--space-7);
+}
+
+.row-center-8:has(> .btn-field-action) > .form-group {
+    position: relative;
+    margin-bottom: 0;
+}
+
+.row-center-8:has(> .btn-field-action) > .form-group > .field-was {
+    position: absolute;
+    top: 100%;
+    left: 0;
 }
 
 .row-center-8 {
@@ -1910,22 +1981,68 @@ fieldset.form-group {
         flex: 1 1 0;
     }
 
-    .playlist-grid-config tbody td:last-child {
+    .playlist-grid-config tbody tr:first-child td:last-child {
         flex: 0 0 auto;
     }
 
-    .playlist-grid-entries tbody td:first-child,
-    .playlist-grid-weights tbody td:first-child {
+    .playlist-grid-entries tbody tr:first-child td:first-child,
+    .playlist-grid-weights tbody tr:first-child td:first-child {
         flex: 0 0 auto;
     }
 
-    .playlist-grid-entries tbody td:nth-of-type(2),
     .playlist-grid-weights tbody td:nth-of-type(2) {
         flex: 1 1 0;
     }
 
-    .playlist-grid-entries tbody td:empty {
+    .playlist-grid-entries tbody tr:first-child td:last-child {
+        order: 1;
+        flex: 1 1 0;
+    }
+
+    .playlist-grid-entries tbody tr:first-child td:not(:first-child):not(:last-child) {
+        order: 2;
+    }
+
+    .playlist-grid-entries .playlist-grid-actions {
+        justify-content: flex-start;
+    }
+
+    .playlist-grid-entries th:first-child .playlist-grid-line::after,
+    .playlist-grid-weights th:first-child .playlist-grid-line::after {
+        content: "Select all";
+    }
+
+    .compact-row-signal,
+    .compact-row-status {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        min-width: 0;
+        padding: var(--space-2);
+        border: 1px solid var(--color-divider);
+        border-radius: var(--radius-md);
+    }
+
+    .compact-row-signal.form-label,
+    .compact-row-status.form-label {
         display: none;
+    }
+
+    :is(.compact-row-signal, .compact-row-status) > .form-group > .form-label > span {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip-path: none;
+        white-space: normal;
+    }
+
+    :is(.compact-row-signal, .compact-row-status) > .form-group:nth-of-type(1),
+    :is(.compact-row-signal, .compact-row-status) > .compact-row-remove {
+        grid-column: 1 / -1;
+    }
+
+    :is(.compact-row-signal, .compact-row-status) > .compact-row-remove {
+        position: static;
+        justify-content: flex-start;
     }
 
     .playlist-grid td[data-label]::before {
@@ -2741,4 +2858,18 @@ fieldset.form-group {
 
 .chain-handle.hot .chain-handle-dot {
     stroke: #fff;
+}
+
+:is(.modal-section, .disclosure-block, .row-center-8, .form-group > div) > .btn-text.btn-sm {
+    margin-left: calc(-1 * var(--space-3));
+}
+
+.form-label:has(> input[type="checkbox"]) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.form-label:has(> input[type="checkbox"]) > input[type="checkbox"] {
+    margin: 0;
 }

@@ -190,7 +190,7 @@
                                     </template>
                                 </td>
                                 <td data-label="Length">
-                                    <div class="playlist-grid-cell">
+                                    <div class="playlist-grid-cell playlist-grid-lengths">
                                         <template
                                             x-for="(field, fieldIndex) in playlistColumn(entry, 'length')"
                                             :key="field.key"
@@ -260,8 +260,7 @@
                                 </td>
                             </tr>
                             <tr x-show="playlistExpanded[index]">
-                                <td></td>
-                                <td colspan="5">
+                                <td colspan="6">
                                     <div class="form-row">
                                         <template x-for="field in playlistColumn(entry, 'expansion')" :key="field.key">
                                             {{> field-input row="entry" path="['entries', index, field.key]"

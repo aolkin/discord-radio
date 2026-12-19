@@ -40,7 +40,7 @@
                     <option :value="preset" x-text="preset"></option>
                 </template>
                 {{/select-field}} {{> number-field id="idle-duration" label="Duration (seconds)" model="idleDuration"
-                step="1" placeholder="Until advanced"}}
+                step="1" placeholder="No limit"}}
             </div>
             {{> submit-button saving="idleSaving" busy="Going idle..." label="Go Idle"}}
         </form>
