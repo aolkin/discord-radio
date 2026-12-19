@@ -719,6 +719,12 @@ fieldset.form-group {
     gap: 0 var(--space-4);
 }
 
+.form-row-auto {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: 0 var(--space-4);
+}
+
 .compact-row {
     display: grid;
     gap: var(--space-2);

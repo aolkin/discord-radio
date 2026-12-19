@@ -5,27 +5,17 @@
     <form x-show="!ttsEncodingEditorLoading && !draftReviewing" @submit.prevent="reviewDraft('tts-encodings')">
         <button type="submit" hidden></button>
         {{#> name-field id="tts-encoding-editor-name" form="ttsEncodingForm" isNew="ttsEncodingEditorIsNew"
-        kind="tts-encodings"}}
-        <div class="hint" x-text="'Files are relative to ' + ttsEncodingFolder()"></div>
-        {{/name-field}} {{> defaults-blocks blocks="ttsEncodingSettingsBlocks()" kind="tts-encodings" list=""
-        class="modal-section"}}
+        kind="tts-encodings"}}{{/name-field}}
 
         <div class="modal-section">
-            <div class="section-title">Character Terminator</div>
-            <template x-for="field in ttsEncodingTerminatorFields" :key="field.key">
-                <div class="row-center-8">
+            <div class="section-title">General</div>
+            <div class="form-row">
+                <template x-for="field in ttsEncodingGeneralFields()" :key="field.key">
                     {{> field-input row="ttsEncodingForm.settings" path="['settings', field.key]" kind="tts-encodings"
                     list=""}}
-                    <button
-                        type="button"
-                        class="btn btn-secondary btn-sm"
-                        :disabled="ttsEncodingFolder() === ''"
-                        @click="pickTtsEncodingFile(ttsEncodingForm.settings, field.key)"
-                    >
-                        Browse
-                    </button>
-                </div>
-            </template>
+                </template>
+            </div>
+            <div class="hint" x-text="'Files are relative to ' + ttsEncodingFolder()"></div>
         </div>
 
         <div class="modal-section">
@@ -95,6 +85,34 @@
                 </div>
             </template>
             <button type="button" class="btn btn-text btn-sm" @click="addTtsEncodingRow('codes')">+ Add code</button>
+            <template x-for="field in ttsEncodingTerminatorFields" :key="field.key">
+                <div class="row-center-8">
+                    {{> field-input row="ttsEncodingForm.settings" path="['settings', field.key]" kind="tts-encodings"
+                    list=""}}
+                    <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        :disabled="ttsEncodingFolder() === ''"
+                        @click="pickTtsEncodingFile(ttsEncodingForm.settings, field.key)"
+                    >
+                        Browse
+                    </button>
+                </div>
+            </template>
+            <template x-for="field in ttsEncodingHintFields" :key="field.key">
+                {{> field-input row="ttsEncodingForm.settings" path="['settings', field.key]" kind="tts-encodings"
+                list=""}}
+            </template>
+        </div>
+
+        <div class="modal-section">
+            <div class="section-title">Pauses (ms)</div>
+            <div class="form-row-auto">
+                <template x-for="field in ttsEncodingPauseFields" :key="field.key">
+                    {{> field-input row="ttsEncodingForm.settings" path="['settings', field.key]" kind="tts-encodings"
+                    list=""}}
+                </template>
+            </div>
         </div>
 
         <div
