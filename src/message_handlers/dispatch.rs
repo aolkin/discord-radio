@@ -124,7 +124,9 @@ async fn run(
         match response.action {
             Action::Message(message) => {
                 let ephemeral = message.ephemeral;
-                let (sent_id, chained) = match send(http, channel_id, target, message).await {
+                let reply = message.reply && binding.ephemeral_message != Some(target);
+                let (sent_id, chained) = match send(http, channel_id, target, reply, message).await
+                {
                     Ok(sent) => sent,
                     Err(e) => {
                         tracing::error!("Failed to send message handler message: {e:#}");
@@ -178,14 +180,15 @@ async fn send(
     http: &Http,
     channel_id: serenity::ChannelId,
     target: serenity::MessageId,
+    reply: bool,
     message: OutgoingMessage,
 ) -> anyhow::Result<(serenity::MessageId, Vec<Response>)> {
     let mut builder = crate::commands::message::build_message(
-        non_empty(message.content),
-        non_empty(message.title),
-        non_empty(message.description),
+        non_empty(message.contents.content),
+        non_empty(message.contents.title),
+        non_empty(message.contents.description),
     );
-    if message.reply {
+    if reply {
         builder = builder.reference_message((channel_id, target));
     }
     let sent = channel_id.send_message(http, builder).await?;

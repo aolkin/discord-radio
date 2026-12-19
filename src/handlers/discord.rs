@@ -1,4 +1,4 @@
-use crate::message_handlers::IncomingMessage;
+use crate::message_handlers::{IncomingMessage, RepliedTo};
 use crate::state::{Data, MessageActivity, MessageRole};
 use poise::serenity_prelude as serenity;
 
@@ -73,12 +73,13 @@ impl serenity::EventHandler for Handler {
         }
 
         let bot_id = ctx.cache.current_user().id;
-        let replied_to_bot = msg
-            .referenced_message
-            .as_ref()
-            .is_some_and(|referenced| referenced.author.id == bot_id);
+        let replied_to = match &msg.referenced_message {
+            None => RepliedTo::None,
+            Some(referenced) if referenced.author.id == bot_id => RepliedTo::Bot,
+            Some(referenced) => RepliedTo::User(referenced.author.id),
+        };
         if msg.guild_id.is_some()
-            && !replied_to_bot
+            && replied_to != RepliedTo::Bot
             && !msg.mentions.iter().any(|user| user.id == bot_id)
         {
             return;
@@ -141,7 +142,7 @@ impl serenity::EventHandler for Handler {
                 author_id: msg.author.id,
                 author_roles,
                 raw_content: msg.content,
-                replied_to_bot,
+                replied_to,
             },
         )
         .await;
