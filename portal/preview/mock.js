@@ -40,7 +40,7 @@
     const loadJson = async (path) => (await realFetch(`${fixtureBase}/${path}`)).json();
 
     const ready = (async () => {
-        const [guilds, channels, voiceChannels, botProfile, trackListing, imageListing, ttsFolderCheck, memberLogs, djLogs, ...snapshots] =
+        const [guilds, channels, voiceChannels, botProfile, trackListing, imageListing, memberLogs, djLogs, ...snapshots] =
             await Promise.all([
                 loadJson('guilds.json'),
                 loadJson('channels.json'),
@@ -48,7 +48,6 @@
                 loadJson('bot-profile.json'),
                 loadJson('files/tracks.json'),
                 loadJson('files/images.json'),
-                loadJson('tts-audio-folder.json'),
                 loadJson('logs/members.json'),
                 loadJson('logs/dj.json'),
                 ...modes.map((mode) => loadJson(`snapshots/playing-${mode}.json`)),
@@ -56,7 +55,6 @@
         store.guilds = guilds;
         store.channels = channels;
         store.voiceChannels = voiceChannels;
-        store.ttsFolderCheck = ttsFolderCheck;
         store.logs = { members: memberLogs, dj: djLogs };
         for (const guild of guilds.guilds) {
             store.botProfiles[guild.guild_id] = { ...botProfile };
@@ -448,22 +446,15 @@
             },
         ],
         [
-            'GET',
-            /^\/api\/tts-audio-folder\/([\w-]+)$/,
-            ([, encoding], { query }) => {
-                const definition = store.registries['tts-encodings'][encoding];
-                if (encoding !== 'hex' && !definition) {
-                    return fail(404, `TTS encoding "${encoding}" is missing or invalid`);
-                }
-                const requested = query.get('folder') ?? `tts/${encoding}/`;
+            'POST',
+            /^\/api\/tts-validate$/,
+            (_match, { body }) => {
+                const requested = body.folder ?? `tts/${body.name}/`;
                 const folder = requested.endsWith('/') ? requested : `${requested}/`;
                 if (folder === 'audio/complete/') {
-                    return respond({ folder, missing_files: [] });
+                    return respond({ folder, missing_files: [], invalid_files: [] });
                 }
-                const missing = definition
-                    ? Object.values(definition.character_set).slice(-1)
-                    : store.ttsFolderCheck.missing_files;
-                return respond({ folder, missing_files: missing });
+                return respond({ folder, missing_files: Object.values(body.character_set).slice(-1), invalid_files: [] });
             },
         ],
         [

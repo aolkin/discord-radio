@@ -43,14 +43,6 @@ const codeFields = [
 
 const fileCheckDebounceMs = 400;
 
-function folderPrefix(form, root) {
-    const folder = form.settings.folder.trim();
-    if (folder !== '') {
-        return folder.endsWith('/') ? folder : `${folder}/`;
-    }
-    return form.name === '' || root === null ? '' : `${root}${form.name}/`;
-}
-
 const isSingleCharacter = (text) => Array.from(text).length === 1;
 
 function toForm(name, encoding) {
@@ -195,7 +187,7 @@ export function ttsEncodings() {
     return {
         ...ttsEncodingEditor.state(),
         ...ttsEncodingEditor.methods,
-        ttsAudioRoot: null,
+        ttsEncodingResolvedFolder: '',
         ttsEncodingFileWarning: '',
         ttsEncodingCharacterFields: characterFields,
         ttsEncodingCodeFields: codeFields,
@@ -208,20 +200,11 @@ export function ttsEncodings() {
         },
 
         ttsEncodingGeneralFields() {
-            return [
-                {
-                    ...folderField,
-                    placeholder: folderPrefix(
-                        { name: this.ttsEncodingForm.name, settings: { folder: '' } },
-                        this.ttsAudioRoot,
-                    ),
-                },
-                caseField,
-            ];
+            return [{ ...folderField, placeholder: this.ttsEncodingFolder() }, caseField];
         },
 
         ttsEncodingFolder() {
-            return folderPrefix(this.ttsEncodingForm, this.ttsAudioRoot);
+            return this.ttsEncodingResolvedFolder;
         },
 
         addTtsEncodingRow(list) {
@@ -231,16 +214,6 @@ export function ttsEncodings() {
 
         removeTtsEncodingRow(list, index) {
             this.ttsEncodingForm[list].splice(index, 1);
-        },
-
-        async loadTtsAudioRoot() {
-            try {
-                const response = await apiRequest('/api/tts-audio-root', { errorMessage: bodyOrStatus });
-                this.ttsAudioRoot = (await response.json()).folder;
-            } catch (error) {
-                console.error('Failed to load the TTS audio folder:', error);
-                this.showToast(`Failed to load the TTS audio folder: ${error.message}`, 'error');
-            }
         },
 
         pickTtsEncodingFile(row, field = 'file') {
@@ -266,36 +239,28 @@ export function ttsEncodings() {
 
         watchTtsEncodingFiles() {
             const active = this.route.view === 'edit' && this.route.kind === kind;
-            const prefix = this.ttsEncodingFolder();
-            const files = active
-                ? [
-                      ...new Set(
-                          [
-                              ...this.ttsEncodingForm.characters.map((row) => row.file),
-                              this.ttsEncodingForm.settings.character_terminator,
-                          ].filter(Boolean),
-                      ),
-                  ]
-                : [];
-            const key = active && prefix !== '' ? `${prefix}\n${JSON.stringify(files)}` : null;
+            const body = active && this.ttsEncodingForm.name !== '' ? toBody(this.ttsEncodingForm) : null;
+            const key = body === null ? null : JSON.stringify([this.ttsEncodingForm.name, body]);
             if (key === fileCheckKey) {
                 return;
             }
             fileCheckKey = key;
             clearTimeout(fileCheckTimer);
             if (key === null) {
+                this.ttsEncodingResolvedFolder = '';
                 this.ttsEncodingFileWarning = '';
                 return;
             }
             fileCheckTimer = setTimeout(async () => {
                 try {
-                    const response = await apiRequest('/api/tts-audio-files', {
+                    const response = await apiRequest('/api/tts-validate', {
                         method: 'POST',
-                        body: { folder: prefix, files },
+                        body: { name: this.ttsEncodingForm.name, ...body },
                         errorMessage: bodyOrStatus,
                     });
-                    const { missing_files: missing, invalid_files: invalid } = await response.json();
+                    const { folder, missing_files: missing, invalid_files: invalid } = await response.json();
                     if (key === fileCheckKey) {
+                        this.ttsEncodingResolvedFolder = folder;
                         this.ttsEncodingFileWarning = [
                             missing.length > 0 ? `Missing: ${missing.join(', ')}.` : '',
                             invalid.length > 0 ? `Invalid: ${invalid.join(', ')}.` : '',

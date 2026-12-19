@@ -1,10 +1,8 @@
-import { apiRequest, bodyOrStatus } from './api.js';
 import {
     blankRow,
     blankSegmentDefaults,
     channelStatusHintField,
     convertObject,
-    defaultTtsEncoding,
     entryPlaybackFields,
     fieldFromServer,
     fieldToServer,
@@ -140,39 +138,10 @@ const playlistEditor = registryEditor({
     },
 });
 
-const ttsFolderDebounceMs = 400;
-
-const usesTts = (form) =>
-    form.segment_defaults.tts_config !== null || form.entries.some((entry) => entry.kind === 'tts');
-
-function ttsFolderWarning(encoding, { folder, missing_files: missingFiles, invalid_files: invalidFiles }) {
-    const where = `${encoding} audio folder "${folder}"`;
-    return [
-        missingFiles.length > 0 ? `${where} is missing ${missingFiles.join(', ')}.` : '',
-        invalidFiles.length > 0 ? `${where} has invalid paths ${invalidFiles.join(', ')}.` : '',
-    ]
-        .filter(Boolean)
-        .join(' ');
-}
-
-function ttsFolderChecks(form) {
-    const defaults = form.segment_defaults.tts_config;
-    const entries = form.entries.filter((entry) => entry.kind === 'tts');
-    const encodings = (entries.length > 0 ? entries : [{}]).map(
-        (entry) => entry.encoding || defaults?.encoding || defaultTtsEncoding,
-    );
-    return [...new Set(encodings)];
-}
-
 export function playlists() {
-    let ttsFolderKey = null;
-    let ttsFolderName = null;
-    let ttsFolderTimer;
-
     return {
         ...playlistEditor.state(),
         ...playlistEditor.methods,
-        playlistTtsFolderWarning: '',
         playlistMode: 'properties',
         playlistExpanded: {},
         playlistSelected: [],
@@ -185,43 +154,6 @@ export function playlists() {
 
         togglePlaylistTtsConfig() {
             toggleTtsConfig(this.playlistForm.segment_defaults);
-        },
-
-        watchPlaylistTtsFolder() {
-            const active = this.route.view === 'edit' && this.route.kind === 'playlists' && usesTts(this.playlistForm);
-            const checks = active ? ttsFolderChecks(this.playlistForm) : [];
-            const key = active ? `${this.route.name}\n${JSON.stringify(checks)}` : null;
-            if (key === ttsFolderKey) {
-                return;
-            }
-            const opened = ttsFolderName !== this.route.name;
-            ttsFolderKey = key;
-            ttsFolderName = this.route.name;
-            clearTimeout(ttsFolderTimer);
-            if (key === null) {
-                this.playlistTtsFolderWarning = '';
-                return;
-            }
-            ttsFolderTimer = setTimeout(
-                async () => {
-                    const warnings = await Promise.all(
-                        checks.map(async (encoding) => {
-                            try {
-                                const response = await apiRequest(`/api/tts-audio-folder/${encoding}`, {
-                                    errorMessage: bodyOrStatus,
-                                });
-                                return ttsFolderWarning(encoding, await response.json());
-                            } catch (error) {
-                                return `Could not check the ${encoding} audio folder: ${error.message}`;
-                            }
-                        }),
-                    );
-                    if (key === ttsFolderKey) {
-                        this.playlistTtsFolderWarning = warnings.filter(Boolean).join(' ');
-                    }
-                },
-                opened ? 0 : ttsFolderDebounceMs,
-            );
         },
 
         playlistDefaultBlocks() {
