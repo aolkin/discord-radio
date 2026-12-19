@@ -733,11 +733,16 @@ fieldset.form-group {
 
 .compact-row-file {
     grid-template-columns: 5rem minmax(0, 1fr) 8rem;
-    align-items: end;
 }
 
+.compact-row-file > .form-group > .form-label,
+.compact-row-file > .form-group > .form-label .form-input {
+    margin: 0;
+}
+
+.compact-row-file .form-input,
 .compact-row-file .btn {
-    min-height: var(--control-height);
+    height: var(--control-height);
 }
 
 .compact-row-code {
