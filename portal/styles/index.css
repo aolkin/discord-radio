@@ -719,6 +719,12 @@ fieldset.form-group {
     gap: 0 var(--space-4);
 }
 
+.form-row-auto {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: 0 var(--space-4);
+}
+
 .compact-row {
     display: grid;
     gap: var(--space-2);
@@ -727,6 +733,11 @@ fieldset.form-group {
 
 .compact-row-file {
     grid-template-columns: 5rem minmax(0, 1fr) 8rem;
+}
+
+.compact-row-file .btn {
+    height: var(--control-height);
+    margin-top: var(--space-1);
 }
 
 .compact-row-code {
@@ -1703,6 +1714,12 @@ fieldset.form-group {
     flex-wrap: wrap;
     gap: var(--space-2);
 }
+.btn-field-action {
+    align-self: flex-end;
+    height: var(--control-height);
+    margin-bottom: calc(var(--space-4) + var(--space-1));
+}
+
 .row-center-8 {
     display: flex;
     gap: var(--space-2);

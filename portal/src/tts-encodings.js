@@ -16,28 +16,29 @@ const pause = (key, label, value) => ({ key, label, type: 'number', step: 1, min
 const settingsFields = [
     { key: 'case_sensitive', label: 'Case Sensitive', type: 'bool', default: 'false' },
     { key: 'hint_symbols', label: 'Hint Symbols', type: 'strings' },
-    pause('encoded_character', 'Pause Between Encoded Characters (ms)', 125),
-    pause('character', 'Pause Between Characters (ms)', 375),
-    pause('word', 'Pause Between Words (ms)', 0),
-    pause('repeat', 'Pause Between Repeats (ms)', 0),
-    pause('before_terminator', 'Pause Before Terminator (ms)', 0),
+    pause('encoded_character', 'Encoded Character', 125),
+    pause('character', 'Message Character', 375),
+    pause('word', 'Word', 0),
+    pause('repeat', 'Repeat', 0),
+    pause('before_terminator', 'Before Terminator', 0),
     optionalText('folder', 'Folder'),
-    optionalText('character_terminator', 'Character Terminator File'),
+    optionalText('character_terminator', 'Encoded Sequence Terminator'),
 ];
 
-const caseFields = settingsFields.slice(0, 2);
+const caseField = settingsFields[0];
+const hintField = settingsFields[1];
 const pauseFields = settingsFields.slice(2, 7);
-const folderFields = settingsFields.slice(7, 8);
-const terminatorFields = settingsFields.slice(8);
+const folderField = settingsFields[7];
+const terminatorField = settingsFields[8];
 
 const characterFields = [
-    { key: 'character', label: 'Character', type: 'text' },
+    { key: 'character', label: 'Encoded Character', type: 'text' },
     { key: 'file', label: 'File', type: 'text' },
 ];
 
 const codeFields = [
-    { key: 'character', label: 'Character', type: 'text' },
-    { key: 'code', label: 'Code', type: 'text' },
+    { key: 'character', label: 'Message Character', type: 'text' },
+    { key: 'code', label: 'Encoded Sequence', type: 'text' },
 ];
 
 const fileCheckDebounceMs = 400;
@@ -197,26 +198,16 @@ export function ttsEncodings() {
         ttsEncodingFileWarning: '',
         ttsEncodingCharacterFields: characterFields,
         ttsEncodingCodeFields: codeFields,
-        ttsEncodingTerminatorFields: terminatorFields,
+        ttsEncodingTerminatorFields: [terminatorField],
+        ttsEncodingHintFields: [hintField],
+        ttsEncodingPauseFields: pauseFields,
 
         ttsEncodingNames() {
             return [defaultTtsEncoding, ...this.ttsEncodings];
         },
 
-        ttsEncodingSettingsBlocks() {
-            const row = this.ttsEncodingForm.settings;
-            return [
-                { row, fields: caseFields, path: ['settings'] },
-                { row, fields: pauseFields, label: 'Pauses', path: ['settings'] },
-                {
-                    row,
-                    fields: folderFields.map((field) => ({
-                        ...field,
-                        placeholder: `tts/${this.ttsEncodingForm.name}/`,
-                    })),
-                    path: ['settings'],
-                },
-            ];
+        ttsEncodingGeneralFields() {
+            return [{ ...folderField, placeholder: `tts/${this.ttsEncodingForm.name}/` }, caseField];
         },
 
         ttsEncodingFolder() {
@@ -275,12 +266,11 @@ export function ttsEncodings() {
                     const present = new Set(listings.flat());
                     const missing = [...new Set(files)].filter((file) => !present.has(`${prefix}${file}`));
                     if (key === fileCheckKey) {
-                        this.ttsEncodingFileWarning =
-                            missing.length > 0 ? `${prefix} is missing ${missing.join(', ')}.` : '';
+                        this.ttsEncodingFileWarning = missing.length > 0 ? `Missing: ${missing.join(', ')}.` : '';
                     }
                 } catch (error) {
                     if (key === fileCheckKey) {
-                        this.ttsEncodingFileWarning = `Could not check ${prefix}: ${error.message}`;
+                        this.ttsEncodingFileWarning = `Could not check: ${error.message}`;
                     }
                 }
             }, fileCheckDebounceMs);
