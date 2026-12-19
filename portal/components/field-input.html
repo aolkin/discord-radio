@@ -52,18 +52,7 @@
                 :aria-invalid="fieldInvalid(field, {{row}}[field.key])"
             >
                 <template x-for="(chip, chipIndex) in chips()" :key="chipIndex">
-                    <span class="chip">
-                        <span x-text="chip"></span>
-                        <button
-                            type="button"
-                            class="chip-remove"
-                            aria-label="Remove"
-                            title="Remove"
-                            @click.prevent="remove(chipIndex)"
-                        >
-                            ×
-                        </button>
-                    </span>
+                    <span class="chip" title="Remove" @click="remove(chipIndex)" x-text="chip"></span>
                 </template>
                 <input
                     type="text"
