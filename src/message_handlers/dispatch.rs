@@ -3,7 +3,7 @@ use crate::state::Data;
 use poise::serenity_prelude as serenity;
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 use tokio::sync::Mutex;
 
 type Http = Arc<serenity::Http>;
@@ -85,7 +85,7 @@ async fn run_pending(data: Data, http: Http, channel_id: serenity::ChannelId, id
     };
 
     let response = Response {
-        delay: None,
+        delay: Duration::ZERO,
         ..pending.response
     };
     run(
@@ -108,10 +108,10 @@ async fn run(
     mut queue: Queue,
 ) {
     while let Some((target, response)) = queue.pop_front() {
-        if let Some(delay) = response.delay.filter(|delay| !delay.is_zero()) {
+        if !response.delay.is_zero() {
             let pending = PendingAction {
                 id: rand::random(),
-                deadline: SystemTime::now() + delay,
+                deadline: SystemTime::now() + response.delay,
                 channel_id,
                 target,
                 response,
@@ -170,26 +170,21 @@ async fn run(
     }
 }
 
+fn non_empty(text: String) -> Option<String> {
+    (!text.is_empty()).then_some(text)
+}
+
 async fn send(
     http: &Http,
     channel_id: serenity::ChannelId,
     target: serenity::MessageId,
     message: OutgoingMessage,
 ) -> anyhow::Result<(serenity::MessageId, Vec<Response>)> {
-    let mut builder = serenity::CreateMessage::new();
-    if let Some(content) = message.content {
-        builder = builder.content(content);
-    }
-    if message.title.is_some() || message.description.is_some() {
-        let mut embed = serenity::CreateEmbed::new();
-        if let Some(title) = message.title {
-            embed = embed.title(title);
-        }
-        if let Some(description) = message.description {
-            embed = embed.description(description);
-        }
-        builder = builder.embed(embed);
-    }
+    let mut builder = crate::commands::message::build_message(
+        non_empty(message.content),
+        non_empty(message.title),
+        non_empty(message.description),
+    );
     if message.reply {
         builder = builder.reference_message((channel_id, target));
     }
