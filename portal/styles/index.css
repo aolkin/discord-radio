@@ -776,7 +776,6 @@ fieldset.form-group {
 .compact-scroll {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
 }
 
 .compact-row > .compact-row-remove {
@@ -787,7 +786,12 @@ fieldset.form-group {
     background: var(--color-surface);
 }
 
+.compact-row ~ .compact-row {
+    margin-top: var(--space-2);
+}
+
 .compact-row.form-label {
+    align-items: end;
     margin-bottom: var(--space-1);
 }
 
