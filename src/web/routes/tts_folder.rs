@@ -1,5 +1,5 @@
 use crate::audio::dj::tts::{TtsEncodingDef, list_missing_files};
-use crate::bucket::is_plain_path;
+use crate::bucket::{is_plain_path, with_trailing_slash};
 use crate::state::Data;
 use crate::web::error::ApiError;
 use axum::Json as AxumJson;
@@ -17,7 +17,7 @@ pub async fn validate_tts_encoding(
     State(bot_state): State<Data>,
     AxumJson(definition): AxumJson<TtsEncodingDef>,
 ) -> Result<AxumJson<TtsFolderCheck>, ApiError> {
-    let folder = bot_state.tts_encodings.definition_folder(&definition);
+    let folder = with_trailing_slash(definition.folder.as_deref().unwrap_or_default());
     let location = folder.strip_prefix("s3://").unwrap_or(&folder);
     if !is_plain_path(location) {
         return Err(ApiError::bad_request(format!(

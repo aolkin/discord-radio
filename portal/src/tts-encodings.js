@@ -21,7 +21,7 @@ const settingsFields = [
     pause('word', 'Word', 0),
     pause('repeat', 'Repeat', 0),
     pause('before_terminator', 'Before Terminator', 0),
-    optionalText('folder', 'Folder'),
+    { key: 'folder', label: 'Folder', type: 'text' },
     optionalText('character_terminator', 'Encoded Sequence Terminator'),
 ];
 
@@ -183,6 +183,7 @@ const ttsEncodingEditor = registryEditor({
 export function ttsEncodings() {
     let fileCheckKey = null;
     let fileCheckTimer;
+    let defaultFolder = '';
 
     return {
         ...ttsEncodingEditor.state(),
@@ -192,6 +193,7 @@ export function ttsEncodings() {
         ttsEncodingCharacterFields: characterFields,
         ttsEncodingCodeFields: codeFields,
         ttsEncodingTerminatorFields: [terminatorField],
+        ttsEncodingCaseFields: [caseField],
         ttsEncodingHintFields: [hintField],
         ttsEncodingPauseFields: pauseFields,
 
@@ -199,8 +201,17 @@ export function ttsEncodings() {
             return [defaultTtsEncoding, ...this.ttsEncodings];
         },
 
-        ttsEncodingGeneralFields() {
-            return [{ ...folderField, placeholder: this.ttsEncodingFolder() }, caseField];
+        ttsEncodingFolderFields() {
+            return [{ ...folderField, placeholder: this.ttsEncodingFolder() }];
+        },
+
+        syncTtsEncodingFolder() {
+            const { name, settings } = this.ttsEncodingForm;
+            const next = name === '' ? '' : `s3://tts/${name}/`;
+            if (settings.folder === '' || settings.folder === defaultFolder) {
+                settings.folder = next;
+            }
+            defaultFolder = next;
         },
 
         ttsEncodingFolder() {
@@ -214,6 +225,16 @@ export function ttsEncodings() {
 
         removeTtsEncodingRow(list, index) {
             this.ttsEncodingForm[list].splice(index, 1);
+        },
+
+        pickTtsEncodingFolder() {
+            this.openFileBrowser({
+                mode: 'folder',
+                prefix: 'tts/',
+                onSelect: (prefix) => {
+                    this.ttsEncodingForm.settings.folder = `s3://${prefix}`;
+                },
+            });
         },
 
         pickTtsEncodingFile(row, field = 'file') {

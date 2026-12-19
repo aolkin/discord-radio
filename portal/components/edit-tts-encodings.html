@@ -9,8 +9,21 @@
 
         <div class="modal-section">
             <div class="section-title">General</div>
-            <div class="form-row">
-                <template x-for="field in ttsEncodingGeneralFields()" :key="field.key">
+            <div class="form-row" x-effect="syncTtsEncodingFolder()">
+                <div class="row-center-8">
+                    <template x-for="field in ttsEncodingFolderFields()" :key="field.key">
+                        {{> field-input row="ttsEncodingForm.settings" path="['settings', field.key]"
+                        kind="tts-encodings" list=""}}
+                    </template>
+                    <button
+                        type="button"
+                        class="btn btn-secondary btn-sm btn-field-action"
+                        @click="pickTtsEncodingFolder()"
+                    >
+                        Browse
+                    </button>
+                </div>
+                <template x-for="field in ttsEncodingCaseFields" :key="field.key">
                     {{> field-input row="ttsEncodingForm.settings" path="['settings', field.key]" kind="tts-encodings"
                     list=""}}
                 </template>

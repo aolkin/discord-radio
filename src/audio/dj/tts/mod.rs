@@ -79,16 +79,9 @@ impl TtsEncodings {
     }
 
     pub fn audio_folder(&self, name: &str) -> String {
-        match self.registry.get(name) {
-            Some(def) => self.definition_folder(&def),
+        match self.registry.get(name).and_then(|def| def.folder.clone()) {
+            Some(folder) => with_trailing_slash(&folder),
             None => format!("{}{name}/", self.audio_root),
-        }
-    }
-
-    pub fn definition_folder(&self, def: &TtsEncodingDef) -> String {
-        match &def.folder {
-            Some(folder) => with_trailing_slash(folder),
-            None => format!("{}{}/", self.audio_root, def.name),
         }
     }
 
