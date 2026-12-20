@@ -1,0 +1,74 @@
+use serde::{Deserialize, Serialize};
+use serenity::model::channel::ReactionType;
+use serenity::model::id::{ChannelId, MessageId, RoleId, UserId};
+use std::collections::HashMap;
+use std::fmt::Debug;
+use std::time::{Duration, SystemTime};
+
+#[typetag::serde(tag = "type")]
+pub trait MessageHandler: Send + Sync + Debug {
+    fn handle(&mut self, message: &IncomingMessage) -> Vec<Response>;
+}
+#[derive(Debug, Clone)]
+pub struct IncomingMessage {
+    pub message_id: MessageId,
+    pub author_id: UserId,
+    pub author_roles: Vec<RoleId>,
+    pub raw_content: String,
+    pub replied_to: RepliedTo,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum RepliedTo {
+    None,
+    Bot,
+    User(UserId),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Response {
+    pub action: Action,
+    #[serde(default)]
+    pub delay: Duration,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub enum Action {
+    Message(OutgoingMessage),
+    EditMessage(MessageContents),
+    AddReaction(ReactionType),
+    RemoveReaction(ReactionType),
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MessageContents {
+    pub content: String,
+    pub title: String,
+    pub description: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OutgoingMessage {
+    pub contents: MessageContents,
+    pub reply: bool,
+    pub ephemeral: bool,
+    pub chained: Vec<Response>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PendingAction {
+    pub deadline: SystemTime,
+    pub target: MessageId,
+    pub response: Response,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct HandlerBinding {
+    pub handler: Box<dyn MessageHandler>,
+    pub ephemeral_message: Option<MessageId>,
+    pub pending: Vec<PendingAction>,
+}
+
+pub type ChannelHandlers = HashMap<ChannelId, Vec<HandlerBinding>>;
