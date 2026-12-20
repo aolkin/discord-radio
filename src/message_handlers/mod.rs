@@ -1,6 +1,7 @@
-mod dispatch;
+mod executor;
+mod runner;
 
-pub use dispatch::{MessageHandlerCommand, MessageHandlerRunner};
+pub use runner::{MessageHandlerCommand, MessageHandlerRunner};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
 use serenity::model::id::{ChannelId, MessageId, RoleId, UserId};
