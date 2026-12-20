@@ -6,7 +6,6 @@ use anyhow::Context;
 use serenity::model::id::GuildId;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::Mutex;
 use tracing::Instrument;
 
 pub async fn restore_voice_channels(bot_state: Data) -> anyhow::Result<()> {
@@ -157,17 +156,13 @@ pub async fn restore_message_handlers(
         .await
         .context("loading saved message handlers")?;
     tracing::info!("Restoring message handlers for {} channel(s)", saved.len());
-    let pending: Vec<_> = saved
-        .values()
-        .flatten()
-        .flat_map(|binding| binding.pending.iter().cloned())
-        .collect();
     *bot_state.message_handlers.lock().unwrap() = saved
         .into_iter()
-        .map(|(channel_id, bindings)| (channel_id, Arc::new(Mutex::new(bindings))))
+        .map(|(channel_id, bindings)| {
+            let runner =
+                crate::message_handlers::spawn(bot_state, http.clone(), channel_id, bindings);
+            (channel_id, runner)
+        })
         .collect();
-    for action in &pending {
-        crate::message_handlers::schedule(bot_state, http.clone(), action);
-    }
     Ok(())
 }

@@ -78,10 +78,7 @@ impl serenity::EventHandler for Handler {
             Some(referenced) if referenced.author.id == bot_id => RepliedTo::Bot,
             Some(referenced) => RepliedTo::User(referenced.author.id),
         };
-        if msg.guild_id.is_some()
-            && replied_to != RepliedTo::Bot
-            && !msg.mentions.iter().any(|user| user.id == bot_id)
-        {
+        if msg.guild_id.is_some() && !msg.mentions.iter().any(|user| user.id == bot_id) {
             return;
         }
 
@@ -135,7 +132,6 @@ impl serenity::EventHandler for Handler {
             .map_or_else(Vec::new, |member| member.roles.clone());
         crate::message_handlers::dispatch(
             self.data,
-            ctx.http.clone(),
             msg.channel_id,
             msg.id,
             IncomingMessage {
@@ -144,8 +140,7 @@ impl serenity::EventHandler for Handler {
                 raw_content: msg.content,
                 replied_to,
             },
-        )
-        .await;
+        );
     }
 
     #[tracing::instrument(skip_all, fields(guild_id = new.guild_id.map(|id| id.get())))]

@@ -10,7 +10,7 @@ use crate::audio::processor::{AudioProcessor, ProcessorRef};
 use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
-use crate::message_handlers::HandlerBinding;
+use crate::message_handlers::Runner;
 use crate::persistence::StateStore;
 use anyhow::{Context as _, bail};
 use serde::Serialize;
@@ -89,7 +89,7 @@ pub struct BotState {
     pub tts_encodings: TtsEncodings,
     pub bot_user_id: UserId,
     pub cache: OnceLock<Arc<serenity::cache::Cache>>,
-    pub message_handlers: StdMutex<HashMap<ChannelId, Arc<Mutex<Vec<HandlerBinding>>>>>,
+    pub message_handlers: StdMutex<HashMap<ChannelId, Runner>>,
 }
 
 impl BotState {

@@ -4,105 +4,121 @@ use poise::serenity_prelude as serenity;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
-use tokio::sync::Mutex;
+use tokio::sync::mpsc;
 
-type Http = Arc<serenity::Http>;
 type Queue = VecDeque<(serenity::MessageId, Response)>;
 
-fn channel_bindings(
+pub enum Command {
+    Message {
+        message_id: serenity::MessageId,
+        incoming: IncomingMessage,
+    },
+}
+
+pub type Runner = mpsc::UnboundedSender<Command>;
+
+pub fn spawn(
     data: Data,
+    http: Arc<serenity::Http>,
     channel_id: serenity::ChannelId,
-) -> Option<Arc<Mutex<Vec<HandlerBinding>>>> {
-    data.message_handlers
-        .lock()
-        .unwrap()
-        .get(&channel_id)
-        .cloned()
+    bindings: Vec<HandlerBinding>,
+) -> Runner {
+    let (runner, commands) = mpsc::unbounded_channel();
+    tokio::spawn(run_channel(data, http, channel_id, bindings, commands));
+    runner
 }
 
-async fn save(data: Data, channel_id: serenity::ChannelId, bindings: &[HandlerBinding]) {
-    if let Err(e) = data
-        .state_store
-        .save_message_handlers(channel_id, bindings)
-        .await
-    {
-        tracing::error!("Failed to save message handlers: {e:#}");
-    }
-}
-
-pub async fn dispatch(
+pub fn dispatch(
     data: Data,
-    http: Http,
     channel_id: serenity::ChannelId,
     message_id: serenity::MessageId,
     incoming: IncomingMessage,
 ) {
-    let Some(bindings) = channel_bindings(data, channel_id) else {
-        return;
-    };
-    let mut bindings = bindings.lock().await;
-
-    for binding in bindings.iter_mut() {
-        let queue = binding
-            .handler
-            .handle(&incoming)
-            .into_iter()
-            .map(|response| (message_id, response))
-            .collect();
-        run(data, &http, channel_id, binding, queue).await;
+    if let Some(runner) = data.message_handlers.lock().unwrap().get(&channel_id)
+        && runner
+            .send(Command::Message {
+                message_id,
+                incoming,
+            })
+            .is_err()
+    {
+        tracing::error!("The message handler runner for channel {channel_id} has stopped");
     }
-
-    save(data, channel_id, &bindings).await;
 }
 
-pub fn schedule(data: Data, http: Http, pending: &PendingAction) {
-    let wait = pending
-        .deadline
-        .duration_since(SystemTime::now())
-        .unwrap_or_default();
-    let channel_id = pending.channel_id;
-    let id = pending.id;
-    tokio::spawn(async move {
-        tokio::time::sleep(wait).await;
-        run_pending(data, http, channel_id, id).await;
-    });
-}
-
-async fn run_pending(data: Data, http: Http, channel_id: serenity::ChannelId, id: u64) {
-    let Some(bindings) = channel_bindings(data, channel_id) else {
-        return;
-    };
-    let mut bindings = bindings.lock().await;
-    let Some((binding, pending)) = bindings.iter_mut().find_map(|binding| {
-        let index = binding
-            .pending
+async fn run_channel(
+    data: Data,
+    http: Arc<serenity::Http>,
+    channel_id: serenity::ChannelId,
+    mut bindings: Vec<HandlerBinding>,
+    mut commands: mpsc::UnboundedReceiver<Command>,
+) {
+    loop {
+        let next = bindings
             .iter()
-            .position(|pending| pending.id == id)?;
-        let pending = binding.pending.remove(index);
-        Some((binding, pending))
-    }) else {
-        return;
-    };
+            .flat_map(|binding| &binding.pending)
+            .map(|pending| pending.deadline)
+            .min();
+        let wait = async {
+            match next {
+                Some(deadline) => {
+                    let wait = deadline
+                        .duration_since(SystemTime::now())
+                        .unwrap_or_default();
+                    tokio::time::sleep(wait).await;
+                }
+                None => std::future::pending().await,
+            }
+        };
 
-    let response = Response {
-        delay: Duration::ZERO,
-        ..pending.response
-    };
-    run(
-        data,
-        &http,
-        channel_id,
-        binding,
-        VecDeque::from([(pending.target, response)]),
-    )
-    .await;
+        tokio::select! {
+            command = commands.recv() => match command {
+                Some(Command::Message { message_id, incoming }) => {
+                    for binding in &mut bindings {
+                        let queue = binding
+                            .handler
+                            .handle(&incoming)
+                            .into_iter()
+                            .map(|response| (message_id, response))
+                            .collect();
+                        run(&http, channel_id, binding, queue).await;
+                    }
+                }
+                None => return,
+            },
+            () = wait => {
+                let now = SystemTime::now();
+                for binding in &mut bindings {
+                    let due: Queue = binding
+                        .pending
+                        .extract_if(.., |pending| pending.deadline <= now)
+                        .map(|pending| {
+                            (
+                                pending.target,
+                                Response {
+                                    delay: Duration::ZERO,
+                                    ..pending.response
+                                },
+                            )
+                        })
+                        .collect();
+                    run(&http, channel_id, binding, due).await;
+                }
+            }
+        }
 
-    save(data, channel_id, &bindings).await;
+        if let Err(e) = data
+            .state_store
+            .save_message_handlers(channel_id, &bindings)
+            .await
+        {
+            tracing::error!("Failed to save message handlers: {e:#}");
+        }
+    }
 }
 
 async fn run(
-    data: Data,
-    http: &Http,
+    http: &serenity::Http,
     channel_id: serenity::ChannelId,
     binding: &mut HandlerBinding,
     mut queue: Queue,
@@ -116,7 +132,6 @@ async fn run(
                 target,
                 response,
             };
-            schedule(data, http.clone(), &pending);
             binding.pending.push(pending);
             continue;
         }
@@ -177,7 +192,7 @@ fn non_empty(text: String) -> Option<String> {
 }
 
 async fn send(
-    http: &Http,
+    http: &serenity::Http,
     channel_id: serenity::ChannelId,
     target: serenity::MessageId,
     reply: bool,
