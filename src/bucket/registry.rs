@@ -18,6 +18,27 @@ pub trait RegistryEntry: Serialize + DeserializeOwned + garde::Validate<Context 
     fn name(&self) -> &str;
 }
 
+macro_rules! registry_entry {
+    (
+        $type:ty, $kind:literal
+        $(, defaults = [$($default:expr),* $(,)?])?
+        $(, reserved = [$($reserved:expr),* $(,)?])?
+        $(,)?
+    ) => {
+        impl $crate::bucket::registry::RegistryEntry for $type {
+            const KIND: &'static str = $kind;
+            $(const DEFAULTS: &'static [&'static str] = &[$($default),*];)?
+            $(const RESERVED: &'static [&'static str] = &[$($reserved),*];)?
+
+            fn name(&self) -> &str {
+                &self.name
+            }
+        }
+    };
+}
+
+pub(crate) use registry_entry;
+
 #[derive(Debug, thiserror::Error)]
 pub enum RegistryError {
     #[error("names may only contain letters, digits, '-' and '_'")]

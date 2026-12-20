@@ -8,7 +8,7 @@ use crate::audio::dj::tiered::TimedValue;
 use crate::audio::dj::weighted_choice::{
     Entries, Identity, Weighted, WeightedPool, ambassador_impl_Weighted,
 };
-use crate::bucket::registry::RegistryEntry;
+use crate::bucket::registry::registry_entry;
 use crate::state::Data;
 use ambassador::Delegate;
 use field_trait::field_trait_impl;
@@ -163,13 +163,7 @@ impl Weighted for ConfiguredPlaylist {
     }
 }
 
-impl RegistryEntry for Playlist {
-    const KIND: &'static str = "playlist";
-
-    fn name(&self) -> &str {
-        &self.name
-    }
-}
+registry_entry!(Playlist, "playlist");
 
 /// The kind is inferred from which fields are present.
 #[derive(Deserialize, Serialize, Debug, Delegate, garde::Validate)]
@@ -278,13 +272,7 @@ impl From<&AnnouncementEntry> for TimedValue<Option<Announcement>> {
     }
 }
 
-impl RegistryEntry for DJConfig {
-    const KIND: &'static str = "DJ config";
-
-    fn name(&self) -> &str {
-        &self.name
-    }
-}
+registry_entry!(DJConfig, "DJ config");
 
 #[derive(Deserialize, Serialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct EntryPlaybackConfig {

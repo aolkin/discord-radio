@@ -1,6 +1,6 @@
 use crate::audio::dsp::effects::EffectEntry;
 use crate::audio::dsp::sources::SourceEntry;
-use crate::bucket::registry::RegistryEntry;
+use crate::bucket::registry::registry_entry;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 
@@ -51,9 +51,10 @@ pub fn validate_chain(chain: &[String], has_effect: impl Fn(&String) -> bool) ->
     Ok(())
 }
 
-impl RegistryEntry for SignalParameters {
-    const KIND: &'static str = "signal preset";
-    const DEFAULTS: &'static [&'static str] = &[
+registry_entry!(
+    SignalParameters,
+    "signal preset",
+    defaults = [
         include_str!("default_presets/clear_signal.json"),
         include_str!("default_presets/strong_signal.json"),
         include_str!("default_presets/fading_signal.json"),
@@ -61,12 +62,8 @@ impl RegistryEntry for SignalParameters {
         include_str!("default_presets/noise_pink.json"),
         include_str!("default_presets/noise_brown.json"),
         include_str!("default_presets/noise_white.json"),
-    ];
-
-    fn name(&self) -> &str {
-        &self.name
-    }
-}
+    ],
+);
 
 #[cfg(test)]
 mod tests;
