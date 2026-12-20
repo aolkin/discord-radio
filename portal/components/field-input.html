@@ -55,7 +55,13 @@
                 :aria-invalid="fieldInvalid(field, {{row}}[field.key])"
             >
                 <template x-for="(chip, chipIndex) in chips()" :key="chipIndex">
-                    <span class="chip" title="Remove" @click="remove(chipIndex)" x-text="chip"></span>
+                    <span
+                        class="chip"
+                        :class="{ 'chip-selected': selected(chipIndex) }"
+                        title="Remove"
+                        @click="remove(chipIndex)"
+                        x-text="chip"
+                    ></span>
                 </template>
                 <input
                     x-ref="field"
@@ -66,6 +72,8 @@
                     @keydown="keydown($event)"
                     @input="input($event)"
                     @paste="paste($event)"
+                    @copy="copy($event)"
+                    @cut="copy($event, true)"
                 >
                 <template x-if="field.chips === 'characters'">
                     <div class="chip-options" x-show="open && choices().length > 0">

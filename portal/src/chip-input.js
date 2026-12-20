@@ -2,6 +2,8 @@ import Alpine from 'alpinejs';
 
 Alpine.data('chipInput', (read, write, characters, options) => ({
     open: false,
+    anchor: -1,
+    head: -1,
 
     choices() {
         return options().filter((option) => option !== '');
@@ -21,7 +23,7 @@ Alpine.data('chipInput', (read, write, characters, options) => ({
     },
 
     add(text) {
-        const parts = characters ? Array.from(text).filter((symbol) => !/\s/.test(symbol)) : text.split(/[,\s]/);
+        const parts = characters ? Array.from(text).filter((symbol) => !/\s/.test(symbol)) : text.split(/\s/);
         this.store([...this.chips(), ...parts.filter((part) => part !== '')]);
     },
 
@@ -40,11 +42,81 @@ Alpine.data('chipInput', (read, write, characters, options) => ({
         }
     },
 
+    selected(index) {
+        return Math.min(this.anchor, this.head) <= index && index <= Math.max(this.anchor, this.head);
+    },
+
+    select(anchor, head) {
+        this.anchor = anchor;
+        this.head = head;
+    },
+
+    clearSelection() {
+        this.select(-1, -1);
+    },
+
+    selection() {
+        return this.chips().filter((_, index) => this.selected(index));
+    },
+
+    removeSelection() {
+        this.store(this.chips().filter((_, index) => !this.selected(index)));
+        this.clearSelection();
+    },
+
+    copy(event, cut) {
+        if (this.anchor < 0) {
+            return;
+        }
+        event.preventDefault();
+        event.clipboardData.setData('text', this.selection().join(characters ? '' : ' '));
+        if (cut) {
+            this.removeSelection();
+        }
+    },
+
+    navigate(event) {
+        const { key, shiftKey, target } = event;
+        const last = this.chips().length - 1;
+        if (this.anchor < 0) {
+            const atStart = target.selectionStart === 0 && target.selectionEnd === 0;
+            if (key === 'ArrowLeft' && atStart && last >= 0) {
+                this.select(last, last);
+            } else if ((event.metaKey || event.ctrlKey) && key === 'a' && target.value === '' && last >= 0) {
+                this.select(0, last);
+            } else {
+                return false;
+            }
+        } else if (key === 'ArrowLeft') {
+            const head = Math.max(this.head - 1, 0);
+            this.select(shiftKey ? this.anchor : head, head);
+        } else if (key === 'ArrowRight') {
+            const head = Math.min(this.head + 1, last);
+            if (this.head === last && !shiftKey) {
+                this.clearSelection();
+            } else {
+                this.select(shiftKey ? this.anchor : head, head);
+            }
+        } else if (key === 'Backspace' || key === 'Delete') {
+            this.removeSelection();
+        } else {
+            return false;
+        }
+        event.preventDefault();
+        return true;
+    },
+
     keydown(event) {
         if (event.key === 'Escape') {
             this.open = false;
         }
-        if (!characters && (event.key === 'Enter' || event.key === ',' || event.key === ' ')) {
+        if (this.navigate(event)) {
+            return;
+        }
+        if (event.key.length === 1 || event.key === 'Enter') {
+            this.clearSelection();
+        }
+        if (!characters && (event.key === 'Enter' || event.key === ' ')) {
             event.preventDefault();
             this.commit(event.target);
         } else if (event.key === 'Backspace' && event.target.value === '') {
