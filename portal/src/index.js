@@ -3,6 +3,7 @@ import { activity, modals as activityModals } from './activity.js';
 import './audio-stream.js';
 import { botProfile, modals as botProfileModals } from './bot-profile.js';
 import { channels, modals as channelsModals } from './channels.js';
+import './chip-input.js';
 import { connection } from './connection.js';
 import { dj } from './dj.js';
 import { djConfigs } from './dj-configs.js';

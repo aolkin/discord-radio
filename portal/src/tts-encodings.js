@@ -15,7 +15,7 @@ const pause = (key, label, value) => ({ key, label, type: 'number', step: 1, min
 
 const settingsFields = [
     { key: 'case_sensitive', label: 'Case Sensitive', type: 'bool', default: 'false' },
-    { key: 'hint_symbols', label: 'Hint Symbols', type: 'strings' },
+    { key: 'hint_symbols', label: 'Hint Symbols', type: 'strings', chips: true },
     pause('encoded_character', 'Encoded Character', 125),
     pause('character', 'Message Character', 375),
     pause('word', 'Word', 0),
@@ -38,7 +38,13 @@ const characterFields = [
 
 const codeFields = [
     { key: 'character', label: 'Message Character', type: 'text' },
-    { key: 'code', label: 'Encoded Sequence', type: 'text' },
+    {
+        key: 'code',
+        label: 'Encoded Sequence',
+        type: 'text',
+        chips: 'characters',
+        options: (app) => app.ttsEncodingForm.characters.map((row) => row.character),
+    },
 ];
 
 const fileCheckDebounceMs = 400;

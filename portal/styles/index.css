@@ -736,7 +736,7 @@ fieldset.form-group {
     gap: 0 var(--space-4);
 }
 
-.compact-row .form-input {
+.compact-row :is(.form-input, .chip-input) {
     margin-top: 0;
 }
 
@@ -2872,4 +2872,100 @@ fieldset.form-group {
 
 .form-label:has(> input[type="checkbox"]) > input[type="checkbox"] {
     margin: 0;
+}
+
+.chip-input {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    align-items: center;
+    width: 100%;
+    min-height: var(--control-height);
+    margin-top: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-input-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    font-weight: normal;
+    transition:
+        border-color 0.2s,
+        box-shadow 0.2s;
+}
+
+.chip-input:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-primary-shadow);
+}
+
+.chip-input[aria-invalid="true"] {
+    border-color: var(--color-error);
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--color-primary-tint);
+    color: var(--color-text);
+    font-size: 0.9rem;
+    white-space: pre;
+    cursor:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='10' fill='%23dc2626' stroke='white' stroke-width='2'/%3E%3Cpath d='M8 8l8 8M16 8l-8 8' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
+        12 12,
+        not-allowed;
+}
+
+.chip-input-field {
+    flex: 1;
+    min-width: 1.5rem;
+    border: 0;
+    outline: none;
+    background: none;
+    padding: var(--space-1) 0;
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: 0.9rem;
+}
+
+.chip-options {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: var(--z-menu);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    box-sizing: border-box;
+    max-width: min(20rem, 90vw);
+    max-height: 12rem;
+    margin-top: var(--space-1);
+    padding: var(--space-2);
+    overflow-y: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+}
+
+.chip-option {
+    min-width: var(--control-height-sm);
+    height: var(--control-height-sm);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.chip-option:hover {
+    border-color: var(--color-primary);
+    background: var(--color-primary-tint);
+}
+
+.chip-selected {
+    background: var(--color-primary);
+    color: var(--color-on-accent);
 }
