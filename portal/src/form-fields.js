@@ -36,7 +36,7 @@ export function fieldToServer(field, value) {
     if (field.type === 'strings') {
         return value;
     }
-    if (value === '') {
+    if (value === '' || value === null) {
         return null;
     }
     return field.type === 'bool' ? value === 'true' : value;
@@ -46,7 +46,7 @@ export function fieldInvalid(field, value) {
     if (field.type === 'strings') {
         return value.some((item) => item === '');
     }
-    if (value === '') {
+    if (value === '' || value === null) {
         return !field.optional;
     }
     if (field.type !== 'number') {

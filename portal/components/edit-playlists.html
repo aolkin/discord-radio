@@ -139,6 +139,7 @@
                                             :checked="playlistSelected.some((row) => Alpine.raw(row) === Alpine.raw(entry))"
                                             @change="togglePlaylistSelected(entry)"
                                         >
+                                        <span class="playlist-grid-index" x-text="index + 1"></span>
                                     </div>
                                 </td>
                                 <td data-label="Signal Preset">

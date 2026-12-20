@@ -1181,7 +1181,7 @@ fieldset.form-group {
 }
 
 .playlist-grid-col-check {
-    width: 2.75rem;
+    width: 4.5rem;
 }
 
 .playlist-grid-col-playlist {
@@ -2968,4 +2968,9 @@ fieldset.form-group {
 .chip-selected {
     background: var(--color-primary);
     color: var(--color-on-accent);
+}
+
+.playlist-grid-index {
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
 }
