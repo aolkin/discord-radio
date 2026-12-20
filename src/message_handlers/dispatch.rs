@@ -9,10 +9,7 @@ use tokio::sync::mpsc;
 type Queue = VecDeque<(serenity::MessageId, Response)>;
 
 pub enum Command {
-    Message {
-        message_id: serenity::MessageId,
-        incoming: IncomingMessage,
-    },
+    Message(IncomingMessage),
 }
 
 pub type Runner = mpsc::UnboundedSender<Command>;
@@ -28,19 +25,9 @@ pub fn spawn(
     runner
 }
 
-pub fn dispatch(
-    data: Data,
-    channel_id: serenity::ChannelId,
-    message_id: serenity::MessageId,
-    incoming: IncomingMessage,
-) {
+pub fn dispatch(data: Data, channel_id: serenity::ChannelId, incoming: IncomingMessage) {
     if let Some(runner) = data.message_handlers.lock().unwrap().get(&channel_id)
-        && runner
-            .send(Command::Message {
-                message_id,
-                incoming,
-            })
-            .is_err()
+        && runner.send(Command::Message(incoming)).is_err()
     {
         tracing::error!("The message handler runner for channel {channel_id} has stopped");
     }
@@ -73,13 +60,13 @@ async fn run_channel(
 
         tokio::select! {
             command = commands.recv() => match command {
-                Some(Command::Message { message_id, incoming }) => {
+                Some(Command::Message(incoming)) => {
                     for binding in &mut bindings {
                         let queue = binding
                             .handler
                             .handle(&incoming)
                             .into_iter()
-                            .map(|response| (message_id, response))
+                            .map(|response| (incoming.message_id, response))
                             .collect();
                         run(&http, channel_id, binding, queue).await;
                     }
@@ -126,9 +113,7 @@ async fn run(
     while let Some((target, response)) = queue.pop_front() {
         if !response.delay.is_zero() {
             let pending = PendingAction {
-                id: rand::random(),
                 deadline: SystemTime::now() + response.delay,
-                channel_id,
                 target,
                 response,
             };

@@ -133,8 +133,8 @@ impl serenity::EventHandler for Handler {
         crate::message_handlers::dispatch(
             self.data,
             msg.channel_id,
-            msg.id,
             IncomingMessage {
+                message_id: msg.id,
                 author_id: msg.author.id,
                 author_roles,
                 raw_content: msg.content,
