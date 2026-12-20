@@ -1181,7 +1181,7 @@ fieldset.form-group {
 }
 
 .playlist-grid-col-check {
-    width: 2.75rem;
+    width: 4rem;
 }
 
 .playlist-grid-col-playlist {
@@ -1201,7 +1201,7 @@ fieldset.form-group {
 }
 
 .playlist-grid-col-length {
-    width: 14rem;
+    width: 18rem;
 }
 
 .playlist-grid-col-entry {
@@ -1322,13 +1322,14 @@ fieldset.form-group {
 
 .playlist-grid-lengths {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
     gap: var(--space-2) var(--space-6);
 }
 
 .playlist-grid-lengths > .playlist-grid-range {
     position: relative;
     min-width: 0;
+    flex-wrap: nowrap;
 }
 
 .playlist-grid-lengths .playlist-grid-to {
@@ -2968,4 +2969,20 @@ fieldset.form-group {
 .chip-selected {
     background: var(--color-primary);
     color: var(--color-on-accent);
+}
+
+.playlist-grid-index {
+    flex: none;
+    width: 2.5ch;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.playlist-grid-unit {
+    flex: none;
+    color: var(--color-text-muted);
+}
+
+.playlist-grid-lengths .playlist-grid-range > .form-input {
+    min-width: 0;
 }

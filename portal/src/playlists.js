@@ -27,7 +27,11 @@ const kinds = {
         entryFields: [
             { key: 'filename', label: 'Filename', type: 'text' },
             weight,
-            { ...optionalSeconds('max_duration_seconds', 'Max Duration (s)'), placeholder: 'Whole file' },
+            {
+                ...optionalSeconds('max_duration_seconds', 'Limit Length (seconds)'),
+                placeholder: 'Whole file',
+                unit: 'secs',
+            },
             { key: 'allow_subsection', label: 'Allow Subsection', type: 'bool', optional: true },
             { key: 'volume', label: 'Volume (0-2)', type: 'number', step: 'any', min: 0, max: 2, optional: true },
             ...entryPlaybackFields,
@@ -43,7 +47,7 @@ const kinds = {
             { key: 'text', label: 'Text', type: 'text' },
             weight,
             { key: 'loop_min', label: 'Loop Min', type: 'number', step: 1, min: 0, optional: true },
-            { key: 'loop_max', label: 'Loop Max', type: 'number', step: 1, min: 0, optional: true },
+            { key: 'loop_max', label: 'Loop Max', type: 'number', step: 1, min: 0, optional: true, unit: 'loops' },
             { ...ttsEncodingField, optional: true },
             { ...channelStatusHintField, optional: true },
             ...entryPlaybackFields,

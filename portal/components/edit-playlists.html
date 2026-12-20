@@ -139,6 +139,7 @@
                                             :checked="playlistSelected.some((row) => Alpine.raw(row) === Alpine.raw(entry))"
                                             @change="togglePlaylistSelected(entry)"
                                         >
+                                        <span class="playlist-grid-index" x-text="index + 1"></span>
                                     </div>
                                 </td>
                                 <td data-label="Signal Preset">
@@ -208,6 +209,11 @@
                                                     :aria-invalid="fieldInvalid(field, entry[field.key])"
                                                     :placeholder="field.placeholder ?? (fieldIndex === 0 ? 'Min' : 'Max')"
                                                 >
+                                                <span
+                                                    class="playlist-grid-unit"
+                                                    x-show="field.unit"
+                                                    x-text="field.unit"
+                                                ></span>
                                                 <span
                                                     class="field-was"
                                                     x-show="isChanged('playlists', ['entries', index, field.key])"
@@ -314,6 +320,7 @@
                                             :checked="playlistSelected.some((row) => Alpine.raw(row) === Alpine.raw(entry))"
                                             @change="togglePlaylistSelected(entry)"
                                         >
+                                        <span class="playlist-grid-index" x-text="index + 1"></span>
                                     </div>
                                 </td>
                                 <td data-label="Entry">

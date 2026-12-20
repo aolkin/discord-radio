@@ -4,8 +4,8 @@ export const optionalSeconds = (key, label) => ({ ...seconds(key, label), option
 export const presetText = (key, label, optional = false) => ({ key, label, type: 'text', optional, preset: true });
 export const optionalText = (key, label) => ({ key, label, type: 'text', optional: true });
 
-export const minDuration = seconds('min_duration_seconds', 'Min Duration (s)', 60);
-export const maxDuration = seconds('max_duration_seconds', 'Max Duration (s)', 120);
+export const minDuration = { ...seconds('min_duration_seconds', 'Min Duration (s)', 60) };
+export const maxDuration = { ...seconds('max_duration_seconds', 'Max Duration (s)', 120), unit: 'secs' };
 
 export const noisePeriodFields = [
     minDuration,
@@ -36,7 +36,7 @@ export function fieldToServer(field, value) {
     if (field.type === 'strings') {
         return value;
     }
-    if (value === '') {
+    if (value === '' || value === null) {
         return null;
     }
     return field.type === 'bool' ? value === 'true' : value;
@@ -46,7 +46,7 @@ export function fieldInvalid(field, value) {
     if (field.type === 'strings') {
         return value.some((item) => item === '');
     }
-    if (value === '') {
+    if (value === '' || value === null) {
         return !field.optional;
     }
     if (field.type !== 'number') {
