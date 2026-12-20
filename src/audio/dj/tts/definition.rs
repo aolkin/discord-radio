@@ -1,6 +1,6 @@
 use super::{EncodedMessage, EncodedStep, Encoder, HEX};
 use crate::audio::dj::serde::millis;
-use crate::bucket::registry::RegistryEntry;
+use crate::bucket::registry::registry_entry;
 use anyhow::Context;
 use rand::seq::IteratorRandom;
 use serde::{Deserialize, Serialize};
@@ -57,15 +57,12 @@ fn uses_only(
     }
 }
 
-impl RegistryEntry for TtsEncodingDef {
-    const KIND: &'static str = "TTS encoding";
-    const DEFAULTS: &'static [&'static str] = &[include_str!("default_encodings/morse.json")];
-    const RESERVED: &'static [&'static str] = &[HEX];
-
-    fn name(&self) -> &str {
-        &self.name
-    }
-}
+registry_entry!(
+    TtsEncodingDef,
+    "TTS encoding",
+    defaults = [include_str!("default_encodings/morse.json")],
+    reserved = [HEX],
+);
 
 impl TtsEncodingDef {
     fn code_for(&self, c: char) -> Option<&str> {
