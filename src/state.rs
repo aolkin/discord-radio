@@ -12,7 +12,7 @@ use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
 use crate::message_handlers::MessageHandlerCommand;
 use crate::persistence::StateStore;
-use anyhow::{Context as _, bail};
+use anyhow::{Context as _, anyhow, bail};
 use serde::Serialize;
 use serenity::all::{ChannelId, UserId};
 use serenity::model::id::GuildId;
@@ -159,9 +159,9 @@ impl BotState {
         else {
             return Ok(());
         };
-        runner.send(command).map_err(|_| {
-            anyhow::anyhow!("The message handler runner for channel {channel_id} has stopped")
-        })
+        runner
+            .send(command)
+            .map_err(|_| anyhow!("The message handler runner for channel {channel_id} has stopped"))
     }
 
     /// Every guild that has radio state, ordered by guild id.

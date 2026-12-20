@@ -1,4 +1,5 @@
 use super::{Action, HandlerBinding, OutgoingMessage, PendingAction, Response};
+use crate::commands::message::build_message;
 use anyhow::Context as _;
 use poise::serenity_prelude as serenity;
 use std::collections::VecDeque;
@@ -103,7 +104,7 @@ impl Executor<'_> {
         reply: bool,
         message: OutgoingMessage,
     ) -> anyhow::Result<(serenity::MessageId, Vec<Response>)> {
-        let mut builder = crate::commands::message::build_message(
+        let mut builder = build_message(
             non_empty(message.contents.content),
             non_empty(message.contents.title),
             non_empty(message.contents.description),
