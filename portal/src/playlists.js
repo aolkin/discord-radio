@@ -27,7 +27,11 @@ const kinds = {
         entryFields: [
             { key: 'filename', label: 'Filename', type: 'text' },
             weight,
-            { ...optionalSeconds('max_duration_seconds', 'Length (seconds)'), placeholder: 'Whole file (s)' },
+            {
+                ...optionalSeconds('max_duration_seconds', 'Limit Length (seconds)'),
+                placeholder: 'Whole file',
+                unit: 'sec',
+            },
             { key: 'allow_subsection', label: 'Allow Subsection', type: 'bool', optional: true },
             { key: 'volume', label: 'Volume (0-2)', type: 'number', step: 'any', min: 0, max: 2, optional: true },
             ...entryPlaybackFields,

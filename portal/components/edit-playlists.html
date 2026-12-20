@@ -210,6 +210,11 @@
                                                     :placeholder="field.placeholder ?? (fieldIndex === 0 ? 'Min' : 'Max')"
                                                 >
                                                 <span
+                                                    class="playlist-grid-unit"
+                                                    x-show="field.unit"
+                                                    x-text="field.unit"
+                                                ></span>
+                                                <span
                                                     class="field-was"
                                                     x-show="isChanged('playlists', ['entries', index, field.key])"
                                                     x-text="'was ' + wasValue('playlists', ['entries', index, field.key])"

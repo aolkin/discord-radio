@@ -2976,3 +2976,7 @@ fieldset.form-group {
     text-align: right;
     font-variant-numeric: tabular-nums;
 }
+
+.playlist-grid-unit {
+    color: var(--color-text-muted);
+}
