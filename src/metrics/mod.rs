@@ -362,11 +362,6 @@ macro_rules! metrics {
             $body;
         }
     };
-    ($method:ident($($args:tt)*)) => {
-        if let Some(metrics) = $crate::metrics::get() {
-            metrics.$method($($args)*);
-        }
-    };
 }
 
 /// Start the heartbeat task that sends a liveness metric every minute

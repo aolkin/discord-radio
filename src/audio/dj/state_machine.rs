@@ -653,7 +653,7 @@ impl DJStateMachine {
         state.segment = segment;
         state.apply_segment_playback();
         drop(state);
-        metrics!(record_dj_state_transition(
+        metrics!(|metrics| metrics.record_dj_state_transition(
             self.guild_id.get(),
             &from_state,
             &to_state
@@ -667,7 +667,7 @@ impl DJStateMachine {
     async fn cleanup_current_state(&self) {
         let current = self.state.read().await;
         let segment = &current.segment;
-        metrics!(record_dj_state_duration(
+        metrics!(|metrics| metrics.record_dj_state_duration(
             self.guild_id.get(),
             segment.typetag_name(),
             segment.signal_preset().as_ref().map(|p| p.name.as_str()),

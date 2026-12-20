@@ -108,7 +108,7 @@ impl AudioChannelReader {
 
         let drift = elapsed.abs_diff(generated);
         if drift > 2 * CHUNK_DURATION {
-            metrics!(record_audio_drift(self.guild_id, drift));
+            metrics!(|metrics| metrics.record_audio_drift(self.guild_id, drift));
             if let Some(suppressed) = self.drift_warnings.allow() {
                 tracing::warn!(
                     suppressed,
@@ -137,7 +137,7 @@ impl AudioChannelReader {
                 }
             }
             Err(_) => {
-                metrics!(record_audio_silent_chunk(self.guild_id));
+                metrics!(|metrics| metrics.record_audio_silent_chunk(self.guild_id));
                 if let Some(suppressed) = self.locked_warnings.allow() {
                     tracing::warn!(
                         suppressed,
