@@ -319,6 +319,7 @@
                                 </td>
                                 <td data-label="Entry">
                                     <div class="playlist-grid-line playlist-grid-name">
+                                        <span class="playlist-grid-index" x-text="index + 1"></span>
                                         <i class="tall-bar-swatch" :class="'tall-bar-tone-' + (index % 5)"></i>
                                         <span x-text="playlistEntryName(entry)"></span>
                                     </div>

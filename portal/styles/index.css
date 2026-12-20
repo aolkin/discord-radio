@@ -1181,7 +1181,7 @@ fieldset.form-group {
 }
 
 .playlist-grid-col-check {
-    width: 4.5rem;
+    width: 3.75rem;
 }
 
 .playlist-grid-col-playlist {
@@ -1322,7 +1322,7 @@ fieldset.form-group {
 
 .playlist-grid-lengths {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
     gap: var(--space-2) var(--space-6);
 }
 
@@ -2973,4 +2973,5 @@ fieldset.form-group {
 .playlist-grid-index {
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
+    min-width: 2ch;
 }
