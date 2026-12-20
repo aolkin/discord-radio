@@ -1,9 +1,11 @@
 use super::{Action, HandlerBinding, IncomingMessage, OutgoingMessage, PendingAction, Response};
+use crate::audio::dj::segments::Completed;
 use crate::state::Data;
+use anyhow::Context as _;
 use poise::serenity_prelude as serenity;
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::mpsc;
 
 type Queue = VecDeque<(serenity::MessageId, Response)>;
@@ -14,6 +16,14 @@ pub enum Command {
 
 pub type Runner = mpsc::UnboundedSender<Command>;
 
+struct ChannelRunner {
+    data: Data,
+    http: Arc<serenity::Http>,
+    channel_id: serenity::ChannelId,
+    bindings: Vec<HandlerBinding>,
+    commands: mpsc::UnboundedReceiver<Command>,
+}
+
 pub fn spawn(
     data: Data,
     http: Arc<serenity::Http>,
@@ -21,7 +31,16 @@ pub fn spawn(
     bindings: Vec<HandlerBinding>,
 ) -> Runner {
     let (runner, commands) = mpsc::unbounded_channel();
-    tokio::spawn(run_channel(data, http, channel_id, bindings, commands));
+    tokio::spawn(
+        ChannelRunner {
+            data,
+            http,
+            channel_id,
+            bindings,
+            commands,
+        }
+        .run(),
+    );
     runner
 }
 
@@ -33,73 +52,78 @@ pub fn dispatch(data: Data, channel_id: serenity::ChannelId, incoming: IncomingM
     }
 }
 
-async fn run_channel(
-    data: Data,
-    http: Arc<serenity::Http>,
-    channel_id: serenity::ChannelId,
-    mut bindings: Vec<HandlerBinding>,
-    mut commands: mpsc::UnboundedReceiver<Command>,
-) {
-    loop {
-        let next = bindings
+impl ChannelRunner {
+    fn next_deadline(&self) -> Completed {
+        self.bindings
             .iter()
             .flat_map(|binding| &binding.pending)
             .map(|pending| pending.deadline)
-            .min();
-        let wait = async {
-            match next {
-                Some(deadline) => {
-                    let wait = deadline
-                        .duration_since(SystemTime::now())
-                        .unwrap_or_default();
-                    tokio::time::sleep(wait).await;
-                }
-                None => std::future::pending().await,
-            }
-        };
+            .min()
+            .map_or_else(Completed::never, |deadline| {
+                Completed::at(
+                    Instant::now()
+                        + deadline
+                            .duration_since(SystemTime::now())
+                            .unwrap_or_default(),
+                )
+            })
+    }
 
-        tokio::select! {
-            command = commands.recv() => match command {
-                Some(Command::Message(incoming)) => {
-                    for binding in &mut bindings {
-                        let queue = binding
-                            .handler
-                            .handle(&incoming)
-                            .into_iter()
-                            .map(|response| (incoming.message_id, response))
-                            .collect();
-                        run(&http, channel_id, binding, queue).await;
-                    }
-                }
-                None => return,
-            },
-            () = wait => {
-                let now = SystemTime::now();
-                for binding in &mut bindings {
-                    let due: Queue = binding
-                        .pending
-                        .extract_if(.., |pending| pending.deadline <= now)
-                        .map(|pending| {
-                            (
-                                pending.target,
-                                Response {
-                                    delay: Duration::ZERO,
-                                    ..pending.response
-                                },
-                            )
-                        })
+    async fn run(mut self) {
+        loop {
+            let deadline = self.next_deadline();
+            tokio::select! {
+                command = self.commands.recv() => match command {
+                    Some(command) => self.command(command).await,
+                    None => return,
+                },
+                () = deadline => self.run_due().await,
+            }
+
+            if let Err(e) = self
+                .data
+                .state_store
+                .save_message_handlers(self.channel_id, &self.bindings)
+                .await
+            {
+                tracing::error!("Failed to save message handlers: {e:#}");
+            }
+        }
+    }
+
+    async fn command(&mut self, command: Command) {
+        match command {
+            Command::Message(incoming) => {
+                for binding in &mut self.bindings {
+                    let queue = binding
+                        .handler
+                        .handle(&incoming)
+                        .into_iter()
+                        .map(|response| (incoming.message_id, response))
                         .collect();
-                    run(&http, channel_id, binding, due).await;
+                    run(&self.http, self.channel_id, binding, queue).await;
                 }
             }
         }
+    }
 
-        if let Err(e) = data
-            .state_store
-            .save_message_handlers(channel_id, &bindings)
-            .await
-        {
-            tracing::error!("Failed to save message handlers: {e:#}");
+    async fn run_due(&mut self) {
+        let now = SystemTime::now();
+        for binding in &mut self.bindings {
+            let due: Queue = binding
+                .pending
+                .extract_if(.., |pending| pending.deadline <= now)
+                .map(|pending| {
+                    (
+                        pending.target,
+                        Response {
+                            delay: Duration::ZERO,
+                            ..pending.response
+                        },
+                    )
+                })
+                .collect();
+            run(&self.http, self.channel_id, binding, due).await;
         }
     }
 }
@@ -112,64 +136,84 @@ async fn run(
 ) {
     while let Some((target, response)) = queue.pop_front() {
         if !response.delay.is_zero() {
-            let pending = PendingAction {
+            binding.pending.push(PendingAction {
                 deadline: SystemTime::now() + response.delay,
                 target,
                 response,
-            };
-            binding.pending.push(pending);
+            });
             continue;
         }
 
-        match response.action {
-            Action::Message(message) => {
-                let ephemeral = message.ephemeral;
-                let reply = message.reply && binding.ephemeral_message != Some(target);
-                let (sent_id, chained) = match send(http, channel_id, target, reply, message).await
-                {
-                    Ok(sent) => sent,
-                    Err(e) => {
-                        tracing::error!("Failed to send message handler message: {e:#}");
-                        continue;
-                    }
-                };
-                if ephemeral
-                    && let Some(previous) = binding.ephemeral_message.replace(sent_id)
-                    && let Err(e) = channel_id.delete_message(http, previous).await
-                {
-                    tracing::error!("Failed to delete previous ephemeral message: {e:#}");
-                }
-                for response in chained.into_iter().rev() {
-                    queue.push_front((sent_id, response));
-                }
-            }
-            Action::EditMessage(edit) => {
-                let mut builder = serenity::EditMessage::new().content(edit.content);
-                builder = if edit.title.is_empty() && edit.description.is_empty() {
-                    builder.embeds(Vec::new())
-                } else {
-                    builder.embed(
-                        serenity::CreateEmbed::new()
-                            .title(edit.title)
-                            .description(edit.description),
-                    )
-                };
-                if let Err(e) = channel_id.edit_message(http, target, builder).await {
-                    tracing::error!("Failed to edit message handler message: {e:#}");
-                }
-            }
-            Action::AddReaction(emoji) => {
-                if let Err(e) = channel_id.create_reaction(http, target, emoji).await {
-                    tracing::error!("Failed to add message handler reaction: {e:#}");
-                }
-            }
-            Action::RemoveReaction(emoji) => {
-                if let Err(e) = channel_id.delete_reaction(http, target, None, emoji).await {
-                    tracing::error!("Failed to remove message handler reaction: {e:#}");
-                }
-            }
+        if let Err(e) = execute(
+            http,
+            channel_id,
+            binding,
+            &mut queue,
+            target,
+            response.action,
+        )
+        .await
+        {
+            tracing::error!("Failed to run message handler response: {e:#}");
         }
     }
+}
+
+async fn execute(
+    http: &serenity::Http,
+    channel_id: serenity::ChannelId,
+    binding: &mut HandlerBinding,
+    queue: &mut Queue,
+    target: serenity::MessageId,
+    action: Action,
+) -> anyhow::Result<()> {
+    match action {
+        Action::Message(message) => {
+            let ephemeral = message.ephemeral;
+            let reply = message.reply && binding.ephemeral_message != Some(target);
+            let (sent_id, chained) = send(http, channel_id, target, reply, message)
+                .await
+                .context("sending a message")?;
+            for response in chained.into_iter().rev() {
+                queue.push_front((sent_id, response));
+            }
+            if ephemeral && let Some(previous) = binding.ephemeral_message.replace(sent_id) {
+                channel_id
+                    .delete_message(http, previous)
+                    .await
+                    .context("deleting the previous ephemeral message")?;
+            }
+        }
+        Action::EditMessage(edit) => {
+            let mut builder = serenity::EditMessage::new().content(edit.content);
+            builder = if edit.title.is_empty() && edit.description.is_empty() {
+                builder.embeds(Vec::new())
+            } else {
+                builder.embed(
+                    serenity::CreateEmbed::new()
+                        .title(edit.title)
+                        .description(edit.description),
+                )
+            };
+            channel_id
+                .edit_message(http, target, builder)
+                .await
+                .context("editing a message")?;
+        }
+        Action::AddReaction(emoji) => {
+            channel_id
+                .create_reaction(http, target, emoji)
+                .await
+                .context("adding a reaction")?;
+        }
+        Action::RemoveReaction(emoji) => {
+            channel_id
+                .delete_reaction(http, target, None, emoji)
+                .await
+                .context("removing a reaction")?;
+        }
+    }
+    Ok(())
 }
 
 fn non_empty(text: String) -> Option<String> {
