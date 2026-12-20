@@ -10,7 +10,7 @@ use crate::audio::processor::{AudioProcessor, ProcessorRef};
 use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
-use crate::message_handlers::Runner;
+use crate::message_handlers::Command;
 use crate::persistence::StateStore;
 use anyhow::{Context as _, bail};
 use serde::Serialize;
@@ -22,7 +22,7 @@ use std::fmt::{Debug, Formatter};
 use std::sync::{Arc, Mutex as StdMutex, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::sync::broadcast::{self, Receiver};
-use tokio::sync::{Mutex, RwLock};
+use tokio::sync::{Mutex, RwLock, mpsc};
 
 pub type Data = &'static BotState;
 
@@ -89,7 +89,7 @@ pub struct BotState {
     pub tts_encodings: TtsEncodings,
     pub bot_user_id: UserId,
     pub cache: OnceLock<Arc<serenity::cache::Cache>>,
-    pub message_handlers: StdMutex<HashMap<ChannelId, Runner>>,
+    pub message_handlers: StdMutex<HashMap<ChannelId, mpsc::UnboundedSender<Command>>>,
 }
 
 impl BotState {

@@ -14,8 +14,6 @@ pub enum Command {
     Message(IncomingMessage),
 }
 
-pub type Runner = mpsc::UnboundedSender<Command>;
-
 struct ChannelRunner {
     data: Data,
     http: Arc<serenity::Http>,
@@ -29,7 +27,7 @@ pub fn spawn(
     http: Arc<serenity::Http>,
     channel_id: serenity::ChannelId,
     bindings: Vec<HandlerBinding>,
-) -> Runner {
+) -> mpsc::UnboundedSender<Command> {
     let (runner, commands) = mpsc::unbounded_channel();
     tokio::spawn(
         ChannelRunner {
