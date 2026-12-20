@@ -1,5 +1,5 @@
 use crate::audio::dj::manager::ConfigureRequest;
-use crate::bucket::registry::RegistryEntry;
+use crate::bucket::registry::registry_entry;
 use rrule::RRuleSet;
 use serde::{Deserialize, Serialize};
 
@@ -33,10 +33,4 @@ fn validate_rule(rule_set: &RRuleSet, _: &()) -> garde::Result {
     Ok(())
 }
 
-impl RegistryEntry for Schedule {
-    const KIND: &'static str = "schedule";
-
-    fn name(&self) -> &str {
-        &self.name
-    }
-}
+registry_entry!(Schedule, "schedule");
