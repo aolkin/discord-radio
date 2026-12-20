@@ -1,5 +1,6 @@
 use super::utils::{read_json, write_json};
 use super::{DJState, DJStateSnapshot, MultiTrackPlaybackState, StateStore};
+use crate::message_handlers::{ChannelHandlers, HandlerBinding};
 use anyhow::Result;
 use async_trait::async_trait;
 use serde::Serialize;
@@ -84,6 +85,10 @@ impl FileStore {
         PersistedMap::new(self.base_path.clone(), "dj_states.json")
     }
 
+    fn message_handlers(&self) -> PersistedMap<ChannelId, Vec<HandlerBinding>> {
+        PersistedMap::new(self.base_path.clone(), "message_handlers.json")
+    }
+
     fn activity_state_path(&self) -> PathBuf {
         self.base_path.join("activity_state.json")
     }
@@ -125,6 +130,18 @@ impl StateStore for FileStore {
 
     async fn load_dj_states(&self) -> Result<HashMap<GuildId, DJState>> {
         self.dj_states().load_all().await
+    }
+
+    async fn save_message_handlers(
+        &self,
+        channel_id: ChannelId,
+        bindings: &[HandlerBinding],
+    ) -> Result<()> {
+        self.message_handlers().insert(channel_id, bindings).await
+    }
+
+    async fn load_message_handlers(&self) -> Result<ChannelHandlers> {
+        self.message_handlers().load_all().await
     }
 
     async fn save_activity_state(&self, state: Option<&super::ActivityState>) -> Result<()> {
