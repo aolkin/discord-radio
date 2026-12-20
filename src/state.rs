@@ -10,7 +10,7 @@ use crate::audio::processor::{AudioProcessor, ProcessorRef};
 use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
-use crate::message_handlers::Command;
+use crate::message_handlers::MessageHandlerCommand;
 use crate::persistence::StateStore;
 use anyhow::{Context as _, bail};
 use serde::Serialize;
@@ -89,7 +89,8 @@ pub struct BotState {
     pub tts_encodings: TtsEncodings,
     pub bot_user_id: UserId,
     pub cache: OnceLock<Arc<serenity::cache::Cache>>,
-    pub message_handlers: StdMutex<HashMap<ChannelId, mpsc::UnboundedSender<Command>>>,
+    pub message_handlers:
+        StdMutex<HashMap<ChannelId, mpsc::UnboundedSender<MessageHandlerCommand>>>,
 }
 
 impl BotState {
@@ -142,6 +143,25 @@ impl BotState {
             bail!(GuildInactive(guild_id));
         }
         Ok(())
+    }
+
+    pub fn send_to_message_handlers(
+        &self,
+        channel_id: ChannelId,
+        command: MessageHandlerCommand,
+    ) -> anyhow::Result<()> {
+        let Some(runner) = self
+            .message_handlers
+            .lock()
+            .unwrap()
+            .get(&channel_id)
+            .cloned()
+        else {
+            return Ok(());
+        };
+        runner.send(command).map_err(|_| {
+            anyhow::anyhow!("The message handler runner for channel {channel_id} has stopped")
+        })
     }
 
     /// Every guild that has radio state, ordered by guild id.

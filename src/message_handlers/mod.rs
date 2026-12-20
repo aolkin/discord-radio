@@ -1,6 +1,6 @@
 mod dispatch;
 
-pub use dispatch::{Command, dispatch, spawn};
+pub use dispatch::{MessageHandlerCommand, MessageHandlerRunner};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
 use serenity::model::id::{ChannelId, MessageId, RoleId, UserId};
@@ -64,7 +64,7 @@ pub struct OutgoingMessage {
 pub struct PendingAction {
     pub deadline: SystemTime,
     pub target: MessageId,
-    pub response: Response,
+    pub action: Action,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

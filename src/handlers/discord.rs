@@ -1,4 +1,4 @@
-use crate::message_handlers::{IncomingMessage, RepliedTo};
+use crate::message_handlers::{IncomingMessage, MessageHandlerCommand, RepliedTo};
 use crate::state::{Data, MessageActivity, MessageRole};
 use poise::serenity_prelude as serenity;
 
@@ -130,17 +130,18 @@ impl serenity::EventHandler for Handler {
             .member
             .as_ref()
             .map_or_else(Vec::new, |member| member.roles.clone());
-        crate::message_handlers::dispatch(
-            self.data,
+        if let Err(e) = self.data.send_to_message_handlers(
             msg.channel_id,
-            IncomingMessage {
+            MessageHandlerCommand::Message(IncomingMessage {
                 message_id: msg.id,
                 author_id: msg.author.id,
                 author_roles,
                 raw_content: msg.content,
                 replied_to,
-            },
-        );
+            }),
+        ) {
+            tracing::error!("Failed to dispatch a message to message handlers: {e:#}");
+        }
     }
 
     #[tracing::instrument(skip_all, fields(guild_id = new.guild_id.map(|id| id.get())))]

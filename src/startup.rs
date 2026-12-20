@@ -159,8 +159,12 @@ pub async fn restore_message_handlers(
     *bot_state.message_handlers.lock().unwrap() = saved
         .into_iter()
         .map(|(channel_id, bindings)| {
-            let runner =
-                crate::message_handlers::spawn(bot_state, http.clone(), channel_id, bindings);
+            let runner = crate::message_handlers::MessageHandlerRunner::spawn(
+                bot_state,
+                http.clone(),
+                channel_id,
+                bindings,
+            );
             (channel_id, runner)
         })
         .collect();
