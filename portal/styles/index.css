@@ -2911,7 +2911,10 @@ fieldset.form-group {
     color: var(--color-text);
     font-size: 0.9rem;
     white-space: pre;
-    cursor: pointer;
+    cursor:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='10' fill='%23dc2626' stroke='white' stroke-width='2'/%3E%3Cpath d='M8 8l8 8M16 8l-8 8' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
+        12 12,
+        not-allowed;
 }
 
 .chip-input-field {

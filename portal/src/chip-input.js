@@ -4,6 +4,8 @@ Alpine.data('chipInput', (read, write, characters, options) => ({
     open: false,
     anchor: -1,
     head: -1,
+    past: [],
+    future: [],
 
     choices() {
         return options().filter((option) => option !== '');
@@ -18,8 +20,23 @@ Alpine.data('chipInput', (read, write, characters, options) => ({
         return characters ? Array.from(read()) : read();
     },
 
-    store(chips) {
+    put(chips) {
         write(characters ? chips.join('') : chips);
+    },
+
+    store(chips) {
+        this.past.push(this.chips());
+        this.future = [];
+        this.put(chips);
+    },
+
+    travel(from, to) {
+        const chips = from.pop();
+        if (chips !== undefined) {
+            to.push(this.chips());
+            this.put(chips);
+        }
+        this.clearSelection();
     },
 
     add(text) {
@@ -69,7 +86,7 @@ Alpine.data('chipInput', (read, write, characters, options) => ({
             return;
         }
         event.preventDefault();
-        event.clipboardData.setData('text', this.selection().join(characters ? '' : ' '));
+        event.clipboardData.setData('text/plain', this.selection().join(characters ? '' : ' '));
         if (cut) {
             this.removeSelection();
         }
@@ -113,7 +130,17 @@ Alpine.data('chipInput', (read, write, characters, options) => ({
         if (this.navigate(event)) {
             return;
         }
-        if (event.key.length === 1 || event.key === 'Enter') {
+        const modified = event.metaKey || event.ctrlKey;
+        if (modified && event.key.toLowerCase() === 'z') {
+            event.preventDefault();
+            if (event.shiftKey) {
+                this.travel(this.future, this.past);
+            } else {
+                this.travel(this.past, this.future);
+            }
+            return;
+        }
+        if (!modified && (event.key.length === 1 || event.key === 'Enter')) {
             this.clearSelection();
         }
         if (!characters && (event.key === 'Enter' || event.key === ' ')) {
@@ -126,6 +153,9 @@ Alpine.data('chipInput', (read, write, characters, options) => ({
 
     paste(event) {
         event.preventDefault();
+        if (this.anchor >= 0) {
+            this.removeSelection();
+        }
         this.add(event.clipboardData.getData('text'));
     },
 }));
