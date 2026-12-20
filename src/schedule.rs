@@ -1,7 +1,12 @@
-use crate::audio::dj::manager::{ConfigureRequest, DJCommand};
+use crate::audio::dj::manager::{
+    AdvanceDjStateRequest, ChannelStatusRequest, ConfigureRequest, DJCommand, IdleRequest,
+    SignalPresetRequest, TrackRequest, TtsMessageRequest,
+};
+use crate::audio::dj::state_machine::ChannelStatus;
 use crate::bucket::registry::registry_entry;
 use crate::state::Data;
 use chrono::{DateTime, TimeDelta, Utc};
+use garde::Validate;
 use rrule::RRuleSet;
 use serde::{Deserialize, Serialize};
 
@@ -32,6 +37,12 @@ pub struct Trigger {
 #[strum(serialize_all = "snake_case")]
 pub enum ScheduleCommand {
     SetConfig(ConfigureRequest),
+    Advance(AdvanceDjStateRequest),
+    TtsMessage(TtsMessageRequest),
+    PlayTrack(TrackRequest),
+    ForceIdle(IdleRequest),
+    SetSignalPreset(SignalPresetRequest),
+    SetChannelStatus(ChannelStatusRequest),
 }
 
 fn validate_rule(rule_set: &RRuleSet, _: &()) -> garde::Result {
@@ -47,6 +58,59 @@ impl std::fmt::Display for ScheduleCommand {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::SetConfig(request) => write!(f, "set DJ config {:?}", request.config),
+            Self::Advance(request) => match &request.playlist {
+                Some(playlist) => write!(f, "advance to playlist {playlist:?}"),
+                None => write!(f, "advance"),
+            },
+            Self::TtsMessage(request) => write!(f, "say {:?}", request.message),
+            Self::PlayTrack(request) => write!(f, "play track {:?}", request.filename),
+            Self::ForceIdle(_) => write!(f, "go idle"),
+            Self::SetSignalPreset(request) => match &request.preset {
+                Some(preset) => write!(f, "set {:?} signal preset {preset:?}", request.tier),
+                None => write!(f, "clear {:?} signal preset", request.tier),
+            },
+            Self::SetChannelStatus(request) => match &request.status {
+                Some(ChannelStatus::Fixed(text)) => {
+                    write!(f, "set {:?} channel status {text:?}", request.tier)
+                }
+                Some(ChannelStatus::Unmanaged) => {
+                    write!(f, "leave {:?} channel status unmanaged", request.tier)
+                }
+                None => write!(f, "clear {:?} channel status", request.tier),
+            },
+        }
+    }
+}
+
+impl ScheduleCommand {
+    pub async fn to_command(&self, bot_state: Data) -> anyhow::Result<DJCommand> {
+        match self.clone() {
+            Self::SetConfig(request) => request.into_command(bot_state),
+            Self::Advance(request) => {
+                request.validate_with(&bot_state)?;
+                Ok(DJCommand::ForceAdvance(request.playlist))
+            }
+            Self::TtsMessage(request) => {
+                request.validate_with(&bot_state)?;
+                Ok(DJCommand::ForceTtsMessage(request))
+            }
+            Self::PlayTrack(request) => {
+                request.validate()?;
+                bot_state.file_resolver.resolve(&request.filename).await?;
+                Ok(DJCommand::ForceTrack(request))
+            }
+            Self::ForceIdle(request) => {
+                request.validate_with(&bot_state)?;
+                Ok(DJCommand::ForceIdle(request))
+            }
+            Self::SetSignalPreset(request) => {
+                request.validate_with(&bot_state)?;
+                Ok(request.into())
+            }
+            Self::SetChannelStatus(request) => {
+                request.validate()?;
+                Ok(request.into())
+            }
         }
     }
 }
@@ -76,13 +140,5 @@ impl Schedule {
         events.sort_by_key(|event| event.time);
         events.truncate(count);
         events
-    }
-}
-
-impl ScheduleCommand {
-    pub async fn to_command(&self, bot_state: Data) -> anyhow::Result<DJCommand> {
-        match self.clone() {
-            Self::SetConfig(request) => request.into_command(bot_state),
-        }
     }
 }

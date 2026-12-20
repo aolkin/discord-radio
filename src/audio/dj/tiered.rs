@@ -61,7 +61,7 @@ pub enum Tier {
 
 const TIERS: [Tier; 3] = [Tier::Override, Tier::Forced, Tier::Manual];
 
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ConfigurableTier {
     Manual,
