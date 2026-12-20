@@ -1,6 +1,6 @@
 use super::{EncodedMessage, EncodedStep, Encoder, HEX};
 use crate::audio::dj::serde::millis;
-use crate::bucket::registry::{RegistryEntry, garde_error};
+use crate::bucket::registry::RegistryEntry;
 use anyhow::Context;
 use rand::seq::IteratorRandom;
 use serde::{Deserialize, Serialize};
@@ -64,10 +64,6 @@ impl RegistryEntry for TtsEncodingDef {
 
     fn name(&self) -> &str {
         &self.name
-    }
-
-    fn validate(&self) -> anyhow::Result<()> {
-        garde::Validate::validate(self).map_err(garde_error)
     }
 }
 
