@@ -356,6 +356,19 @@ pub fn get() -> Option<&'static BotMetrics> {
     METRICS.get()
 }
 
+macro_rules! metrics {
+    (|$metrics:ident| $body:expr) => {
+        if let Some($metrics) = $crate::metrics::get() {
+            $body;
+        }
+    };
+    ($method:ident($($args:tt)*)) => {
+        if let Some(metrics) = $crate::metrics::get() {
+            metrics.$method($($args)*);
+        }
+    };
+}
+
 /// Start the heartbeat task that sends a liveness metric every minute
 pub fn start_heartbeat_task(metrics: &'static BotMetrics) {
     tokio::spawn(async move {

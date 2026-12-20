@@ -1,3 +1,6 @@
+#[macro_use]
+mod metrics;
+
 mod activity;
 mod audio;
 mod bot_profile;
@@ -8,7 +11,6 @@ mod handlers;
 mod jemalloc;
 mod logging;
 mod message_handlers;
-mod metrics;
 mod persistence;
 mod shutdown;
 mod startup;
@@ -293,9 +295,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     // Start gauge update task if metrics are configured
-    if let Some(bot_metrics) = metrics::get() {
-        metrics::start_gauge_update_task(bot_metrics, data);
-    }
+    metrics!(|bot_metrics| metrics::start_gauge_update_task(bot_metrics, data));
 
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {

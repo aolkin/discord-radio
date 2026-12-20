@@ -262,10 +262,10 @@ impl Segment for TtsSegment {
             let _ = handle.await;
         }
         self.progress.current_track.stop(Duration::ZERO);
-        if let Some(metrics) = crate::metrics::get() {
+        metrics!(|metrics| {
             let loops_played = self.progress.loops.load(Ordering::Relaxed) as u64;
-            metrics.record_tts_message_loops(ctx.guild_id.get(), &self.encoding, loops_played);
-        }
+            metrics.record_tts_message_loops(ctx.guild_id.get(), &self.encoding, loops_played)
+        });
     }
 
     fn loggable_properties(&self) -> serde_json::Value {
