@@ -5,7 +5,7 @@ pub use runner::{MessageHandlerCommand, MessageHandlerRunner};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
 use serenity::model::id::{ChannelId, MessageId, RoleId, UserId};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::fmt::Debug;
 use std::time::{Duration, SystemTime};
 
@@ -73,6 +73,28 @@ pub struct HandlerBinding {
     pub handler: Box<dyn MessageHandler>,
     pub ephemeral_message: Option<MessageId>,
     pub pending: Vec<PendingAction>,
+}
+
+impl HandlerBinding {
+    pub fn extract_ready(
+        &mut self,
+        target: MessageId,
+        responses: Vec<Response>,
+    ) -> VecDeque<(MessageId, Action)> {
+        let mut ready = VecDeque::new();
+        for response in responses {
+            if response.delay.is_zero() {
+                ready.push_back((target, response.action));
+            } else {
+                self.pending.push(PendingAction {
+                    deadline: SystemTime::now() + response.delay,
+                    target,
+                    action: response.action,
+                });
+            }
+        }
+        ready
+    }
 }
 
 pub type ChannelHandlers = HashMap<ChannelId, Vec<HandlerBinding>>;

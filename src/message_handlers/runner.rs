@@ -1,4 +1,4 @@
-use super::executor::{Executor, Queue};
+use super::executor::run;
 use super::{HandlerBinding, IncomingMessage};
 use crate::audio::dj::segments::Completed;
 use crate::state::Data;
@@ -83,13 +83,8 @@ impl MessageHandlerRunner {
             MessageHandlerCommand::Message(incoming) => {
                 for binding in &mut self.bindings {
                     let responses = binding.handler.handle(&incoming);
-                    let mut executor = Executor {
-                        http: &self.http,
-                        channel_id: self.channel_id,
-                        binding,
-                    };
-                    let queue = executor.split(incoming.message_id, responses);
-                    executor.run(queue).await;
+                    let ready = binding.extract_ready(incoming.message_id, responses);
+                    run(&self.http, self.channel_id, binding, ready).await;
                 }
             }
         }
@@ -98,18 +93,12 @@ impl MessageHandlerRunner {
     async fn run_due(&mut self) {
         let now = SystemTime::now();
         for binding in &mut self.bindings {
-            let due: Queue = binding
+            let due = binding
                 .pending
                 .extract_if(.., |pending| pending.deadline <= now)
                 .map(|pending| (pending.target, pending.action))
                 .collect();
-            Executor {
-                http: &self.http,
-                channel_id: self.channel_id,
-                binding,
-            }
-            .run(due)
-            .await;
+            run(&self.http, self.channel_id, binding, due).await;
         }
     }
 }
