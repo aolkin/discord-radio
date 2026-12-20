@@ -10,6 +10,7 @@ mod logging;
 mod message_handlers;
 mod metrics;
 mod persistence;
+mod schedule;
 mod shutdown;
 mod startup;
 mod state;

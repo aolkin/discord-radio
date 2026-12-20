@@ -1,7 +1,7 @@
 use crate::audio::dj::config::{DJConfig, Playlist};
-use crate::audio::dj::schedule::Schedule;
 use crate::audio::dj::tts::TtsEncodingDef;
 use crate::audio::presets::SignalParameters;
+use crate::schedule::Schedule;
 use crate::state::Data;
 use crate::web::routes::registries;
 use crate::web::{audio_stream, routes, websocket};

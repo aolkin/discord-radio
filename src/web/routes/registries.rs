@@ -1,8 +1,8 @@
 use crate::audio::dj::config::{DJConfig, Playlist};
-use crate::audio::dj::schedule::Schedule;
 use crate::audio::dj::tts::TtsEncodingDef;
 use crate::audio::presets::SignalParameters;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, RegistryError};
+use crate::schedule::Schedule;
 use crate::state::Data;
 use crate::web::error::{ApiError, WithStatus};
 use axum::Json as AxumJson;

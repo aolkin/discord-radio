@@ -1,7 +1,6 @@
 pub mod announcement;
 pub mod config;
 pub mod manager;
-pub mod schedule;
 pub mod segments;
 pub mod serde;
 pub mod signal_preset;

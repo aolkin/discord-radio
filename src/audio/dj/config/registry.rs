@@ -2,10 +2,10 @@ use crate::audio::dj::config::{
     ConfiguredPlaylist, DJConfig, LoadedConfig, Order, Playlist, PlaylistEntry,
 };
 use crate::audio::dj::manager::DEFAULT_DJ_CONFIG;
-use crate::audio::dj::schedule::Schedule;
 use crate::audio::dj::weighted_choice::Weighted;
 use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
+use crate::schedule::Schedule;
 use anyhow::Context;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
