@@ -1201,7 +1201,7 @@ fieldset.form-group {
 }
 
 .playlist-grid-col-length {
-    width: 14rem;
+    width: 18rem;
 }
 
 .playlist-grid-col-entry {
@@ -1329,6 +1329,7 @@ fieldset.form-group {
 .playlist-grid-lengths > .playlist-grid-range {
     position: relative;
     min-width: 0;
+    flex-wrap: nowrap;
 }
 
 .playlist-grid-lengths .playlist-grid-to {
@@ -2978,5 +2979,10 @@ fieldset.form-group {
 }
 
 .playlist-grid-unit {
+    flex: none;
     color: var(--color-text-muted);
+}
+
+.playlist-grid-lengths .playlist-grid-range > .form-input {
+    min-width: 0;
 }

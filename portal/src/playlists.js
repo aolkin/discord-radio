@@ -46,8 +46,8 @@ const kinds = {
         entryFields: [
             { key: 'text', label: 'Text', type: 'text' },
             weight,
-            { key: 'loop_min', label: 'Loop Min', type: 'number', step: 1, min: 0, optional: true },
-            { key: 'loop_max', label: 'Loop Max', type: 'number', step: 1, min: 0, optional: true },
+            { key: 'loop_min', label: 'Loop Min', type: 'number', step: 1, min: 0, optional: true, unit: 'loops' },
+            { key: 'loop_max', label: 'Loop Max', type: 'number', step: 1, min: 0, optional: true, unit: 'loops' },
             { ...ttsEncodingField, optional: true },
             { ...channelStatusHintField, optional: true },
             ...entryPlaybackFields,

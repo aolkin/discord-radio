@@ -4,8 +4,8 @@ export const optionalSeconds = (key, label) => ({ ...seconds(key, label), option
 export const presetText = (key, label, optional = false) => ({ key, label, type: 'text', optional, preset: true });
 export const optionalText = (key, label) => ({ key, label, type: 'text', optional: true });
 
-export const minDuration = seconds('min_duration_seconds', 'Min Duration (s)', 60);
-export const maxDuration = seconds('max_duration_seconds', 'Max Duration (s)', 120);
+export const minDuration = { ...seconds('min_duration_seconds', 'Min Duration (s)', 60), unit: 'sec' };
+export const maxDuration = { ...seconds('max_duration_seconds', 'Max Duration (s)', 120), unit: 'sec' };
 
 export const noisePeriodFields = [
     minDuration,
