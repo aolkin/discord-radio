@@ -25,7 +25,8 @@ export function hiddenMessage() {
 
         editHiddenMessage(binding) {
             this.editingGame = binding;
-            this.hiddenMessageForm = { ...hiddenMessageForm(), ...binding.state.config };
+            this.gameType = 'HiddenMessage';
+            this.hiddenMessageForm = { ...hiddenMessageForm(), ...binding.state.settings.config };
         },
 
         cancelGameEdit() {

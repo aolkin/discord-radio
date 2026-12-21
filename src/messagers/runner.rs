@@ -83,7 +83,10 @@ impl MessagerRunner {
     }
 
     fn publish_state(&self) {
-        match serde_json::to_value(&self.binding.handler) {
+        let state = serde_json::to_value(&self.binding.handler).map(|settings| {
+            serde_json::json!({ "settings": settings, "progress": self.binding.handler.progress() })
+        });
+        match state {
             Ok(state) => {
                 self.status.send_replace(MessagerStatus {
                     active: self.binding.active,

@@ -166,6 +166,13 @@
         return new Response(null, { status: 200 });
     };
 
+    const gameProgress = (handler) => ({
+        board: (handler.message ?? '').replace(/[a-z]/gi, handler.obfuscation || '⬛'),
+        guessed: '',
+        solved: false,
+        last_guess: null,
+    });
+
     const buildSnapshot = () => {
         const { radio } = store;
         const modeTotal = durationOf(store.snapshots[radio.mode].guilds[0]);
@@ -181,7 +188,7 @@
             channel_name: store.channels.channels.find((channel) => channel.channel_id === game.channel_id)?.name,
             name: game.name,
             active: game.active,
-            state: game.handler,
+            state: { settings: game.handler, progress: gameProgress(game.handler.config) },
         }));
         const template = snapshot.guilds[0];
         snapshot.guilds = store.guilds.guilds
@@ -463,7 +470,8 @@
             const game = store.games.find(
                 (entry) => entry.channel_id === channelId && entry.name === decodeURIComponent(name),
             );
-            game.active = body.active;
+            game.active = body.active ?? game.active;
+            game.handler.config = body.config ?? game.handler.config;
             return ok();
         }),
         guildRoute('DELETE', 'messagers/([^/]+)/([^/]+)', (_request, _guildId, [channelId, name]) => {

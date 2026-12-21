@@ -8,6 +8,7 @@ export function games() {
     return {
         gameChannels: [],
         gameChannelSelection: '',
+        gameType: '',
         gameName: '',
         gameActive: true,
         gamesLoading: false,
@@ -41,6 +42,7 @@ export function games() {
         },
 
         resetGameForm() {
+            this.gameType = '';
             this.gameName = '';
             this.gameChannelSelection = '';
             this.gameActive = true;

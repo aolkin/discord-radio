@@ -166,6 +166,15 @@ impl Messager for HiddenMessage {
         Ok(Vec::new())
     }
 
+    fn progress(&self) -> serde_json::Value {
+        serde_json::json!({
+            "board": self.obfuscated(),
+            "guessed": self.guessed.iter().collect::<String>(),
+            "solved": self.obfuscated() == self.config.message,
+            "last_guess": self.last_guess,
+        })
+    }
+
     fn activation_messages(&mut self, active: bool) -> Vec<(OutgoingMessage, Duration)> {
         if active {
             vec![(self.board(), Duration::ZERO)]
