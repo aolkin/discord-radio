@@ -9,7 +9,7 @@ use crate::audio::dj::manager::{
     ADVANCE_RETRY_DELAY, DEFAULT_DJ_CONFIG, DJCommand, IdleRequest, TrackRequest, TtsMessageRequest,
 };
 use crate::audio::dj::segments::{
-    CommonSegmentPlaybackConfig, NoiseEntry, NoiseSegment, SegmentCtx,
+    CommonSegmentPlaybackConfig, NoiseEntry, NoiseSegment, NullSegment, SegmentCtx,
 };
 use crate::audio::dj::segments::{Completed, Segment, TrackSegment, TtsOverrides, TtsSegment};
 use crate::audio::dj::serde::{ShiftBack, deser_instant, ser_instant};
@@ -670,6 +670,10 @@ impl DJStateMachine {
             current.segment.started_at.elapsed(),
         );
         segment.exit(&self.segment_ctx()).await;
+        drop(current);
+
+        let mut state = self.state.write().await;
+        state.segment = NullSegment::default().into();
     }
 
     /// Handle the command and return true if the DJ should be stopped
