@@ -1,8 +1,7 @@
-use super::{Action, IncomingMessage, MessagerBinding, Response};
+use super::{Action, IncomingMessage, MessagerBinding};
 use crate::audio::dj::segments::Completed;
 use crate::state::Data;
 use poise::serenity_prelude as serenity;
-use serenity::MessageId;
 use std::collections::VecDeque;
 use std::time::{Instant, SystemTime};
 use tokio::sync::{mpsc, watch};
@@ -11,34 +10,40 @@ use tokio::task::JoinHandle;
 #[derive(Clone)]
 pub enum MessagerCommand {
     Message(IncomingMessage),
-    Created,
+    Activate(bool),
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct MessagerStatus {
+    pub active: bool,
+    pub state: serde_json::Value,
 }
 
 pub struct MessagerHandle {
     pub guild_id: serenity::GuildId,
     pub commands: mpsc::UnboundedSender<MessagerCommand>,
     pub task: JoinHandle<()>,
-    pub state: watch::Receiver<serde_json::Value>,
+    pub status: watch::Receiver<MessagerStatus>,
 }
 
 pub struct MessagerRunner {
     data: Data,
     binding: MessagerBinding,
     commands: mpsc::UnboundedReceiver<MessagerCommand>,
-    state: watch::Sender<serde_json::Value>,
+    status: watch::Sender<MessagerStatus>,
 }
 
 impl MessagerRunner {
     pub fn spawn(data: Data, binding: MessagerBinding) -> MessagerHandle {
         let guild_id = binding.guild_id;
         let (sender, commands) = mpsc::unbounded_channel();
-        let (state, receiver) = watch::channel(serde_json::Value::Null);
+        let (status, receiver) = watch::channel(MessagerStatus::default());
         let task = tokio::spawn(
             Self {
                 data,
                 binding,
                 commands,
-                state,
+                status,
             }
             .run(),
         );
@@ -46,7 +51,7 @@ impl MessagerRunner {
             guild_id,
             commands: sender,
             task,
-            state: receiver,
+            status: receiver,
         }
     }
 
@@ -69,7 +74,10 @@ impl MessagerRunner {
     fn publish_state(&self) {
         match serde_json::to_value(&self.binding.handler) {
             Ok(state) => {
-                self.state.send_replace(state);
+                self.status.send_replace(MessagerStatus {
+                    active: self.binding.active,
+                    state,
+                });
             }
             Err(e) => tracing::error!("Failed to publish messager state: {e:#}"),
         }
@@ -103,19 +111,8 @@ impl MessagerRunner {
 
     fn command(&mut self, command: MessagerCommand) -> VecDeque<(serenity::MessageId, Action)> {
         match command {
-            MessagerCommand::Created => {
-                let responses = self
-                    .binding
-                    .handler
-                    .initial_messages()
-                    .into_iter()
-                    .map(|(message, delay)| Response {
-                        action: Action::Message(message),
-                        delay,
-                    })
-                    .collect();
-                self.binding.extract_ready(MessageId::new(1), responses)
-            }
+            MessagerCommand::Activate(active) => self.binding.activate(active),
+            MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),
             MessagerCommand::Message(incoming) => {
                 let responses = self.binding.handler.handle(&incoming);
                 self.binding.extract_ready(incoming.message_id, responses)

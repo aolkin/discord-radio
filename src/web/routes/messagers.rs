@@ -13,6 +13,7 @@ pub struct BindRequest {
     pub channel_id: ChannelId,
     pub name: String,
     pub handler: Box<dyn Messager>,
+    pub active: bool,
 }
 
 pub async fn bind_messager(
@@ -32,18 +33,38 @@ pub async fn bind_messager(
             ),
         ));
     }
-    let added = bot_state.add_messager(
-        guild_id,
-        request.channel_id,
-        request.name.clone(),
-        request.handler,
-    );
-    if !added {
-        return Err(ApiError::conflict(format!(
-            "A game named {:?} already exists in channel {}",
-            request.name, request.channel_id
-        )));
-    }
+    bot_state
+        .add_messager(
+            guild_id,
+            request.channel_id,
+            request.name.clone(),
+            request.handler,
+            request.active,
+        )
+        .ok_or_else(|| {
+            ApiError::conflict(format!(
+                "A game named {:?} already exists in channel {}",
+                request.name, request.channel_id
+            ))
+        })??;
+    Ok(StatusCode::OK)
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateRequest {
+    pub active: bool,
+}
+
+pub async fn update_messager(
+    State(bot_state): State<Data>,
+    Path((_guild_id, channel_id, name)): Path<(GuildId, ChannelId, String)>,
+    AxumJson(request): AxumJson<UpdateRequest>,
+) -> Result<StatusCode, ApiError> {
+    bot_state
+        .activate_messager(channel_id, &name, request.active)
+        .ok_or_else(|| {
+            ApiError::not_found(format!("No game named {name:?} in channel {channel_id}"))
+        })??;
     Ok(StatusCode::OK)
 }
 

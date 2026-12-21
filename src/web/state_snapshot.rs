@@ -82,6 +82,7 @@ pub struct MessagerInfo {
     pub channel_id: String,
     pub channel_name: Option<String>,
     pub name: String,
+    pub active: bool,
     pub state: serde_json::Value,
 }
 
@@ -208,7 +209,8 @@ impl BotSnapshot {
                 channel_id: listed.channel_id.to_string(),
                 channel_name: bot_state.channel_name(listed.guild_id, listed.channel_id),
                 name: listed.name,
-                state: listed.state,
+                active: listed.status.active,
+                state: listed.status.state,
             })
             .collect();
 

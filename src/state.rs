@@ -11,7 +11,7 @@ use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
 use crate::messagers::{
-    Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner,
+    Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus,
 };
 use crate::persistence::StateStore;
 use crate::schedule::choices::ScheduleChoices;
@@ -82,7 +82,7 @@ pub struct ListedMessager {
     pub guild_id: GuildId,
     pub channel_id: ChannelId,
     pub name: String,
-    pub state: serde_json::Value,
+    pub status: MessagerStatus,
 }
 
 pub struct BotState {
@@ -177,17 +177,33 @@ impl BotState {
         channel_id: ChannelId,
         name: String,
         handler: Box<dyn Messager>,
-    ) -> bool {
+        active: bool,
+    ) -> Option<anyhow::Result<()>> {
         let mut runners = self.messagers.lock().unwrap();
         let channel = runners.entry(channel_id).or_default();
         if channel.contains_key(&name) {
-            return false;
+            return None;
         }
         let binding = MessagerBinding::new(guild_id, channel_id, name.clone(), handler);
         let runner = MessagerRunner::spawn(self, binding);
-        let _ = runner.commands.send(MessagerCommand::Created);
+        let activated = if active {
+            send_activate(&runner, channel_id, &name, true)
+        } else {
+            Ok(())
+        };
         channel.insert(name, runner);
-        true
+        Some(activated)
+    }
+
+    pub fn activate_messager(
+        &self,
+        channel_id: ChannelId,
+        name: &str,
+        active: bool,
+    ) -> Option<anyhow::Result<()>> {
+        let runners = self.messagers.lock().unwrap();
+        let runner = runners.get(&channel_id)?.get(name)?;
+        Some(send_activate(runner, channel_id, name, active))
     }
 
     pub async fn remove_messager(&self, channel_id: ChannelId, name: String) -> anyhow::Result<()> {
@@ -213,7 +229,7 @@ impl BotState {
                     guild_id: runner.guild_id,
                     channel_id: *channel_id,
                     name: name.clone(),
-                    state: runner.state.borrow().clone(),
+                    status: runner.status.borrow().clone(),
                 })
             })
             .collect()
@@ -522,4 +538,16 @@ impl Debug for BotState {
 
 impl axum::extract::FromRef<Data> for () {
     fn from_ref(_: &Data) -> Self {}
+}
+
+fn send_activate(
+    runner: &MessagerHandle,
+    channel_id: ChannelId,
+    name: &str,
+    active: bool,
+) -> anyhow::Result<()> {
+    runner
+        .commands
+        .send(MessagerCommand::Activate(active))
+        .map_err(|_| anyhow!("The messager {name:?} in channel {channel_id} has stopped"))
 }
