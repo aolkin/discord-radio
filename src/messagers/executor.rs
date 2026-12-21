@@ -69,13 +69,11 @@ impl MessagerBinding {
                     .await
                     .context("removing a reaction")?;
             }
-            Action::DjCommand(command) => {
-                let command = command
-                    .to_command(data)
+            Action::Command(command) => {
+                command
+                    .run(data, self.guild_id)
                     .await
-                    .context("building a DJ command")?;
-                data.send_to_dj(self.guild_id, command)
-                    .context("sending a DJ command")?;
+                    .context("running a bot command")?;
             }
         }
         Ok(VecDeque::new())
