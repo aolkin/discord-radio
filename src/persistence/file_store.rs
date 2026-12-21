@@ -3,6 +3,7 @@ use super::{DJState, DJStateSnapshot, MultiTrackPlaybackState, StateStore};
 use crate::message_handlers::{ChannelHandlers, HandlerBinding};
 use anyhow::Result;
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serenity::model::id::{ChannelId, GuildId};
 use std::collections::HashMap;
@@ -89,6 +90,14 @@ impl FileStore {
         PersistedMap::new(self.base_path.clone(), "message_handlers.json")
     }
 
+    fn guild_schedules(&self) -> PersistedMap<GuildId, String> {
+        PersistedMap::new(self.base_path.clone(), "guild_schedules.json")
+    }
+
+    fn schedule_run_through_path(&self) -> PathBuf {
+        self.base_path.join("schedule_run_through.json")
+    }
+
     fn activity_state_path(&self) -> PathBuf {
         self.base_path.join("activity_state.json")
     }
@@ -142,6 +151,26 @@ impl StateStore for FileStore {
 
     async fn load_message_handlers(&self) -> Result<ChannelHandlers> {
         self.message_handlers().load_all().await
+    }
+
+    async fn save_guild_schedule(&self, guild_id: GuildId, schedule: &str) -> Result<()> {
+        self.guild_schedules().insert(guild_id, schedule).await
+    }
+
+    async fn remove_guild_schedule(&self, guild_id: GuildId) -> Result<()> {
+        self.guild_schedules().remove(&guild_id).await
+    }
+
+    async fn load_guild_schedules(&self) -> Result<HashMap<GuildId, String>> {
+        self.guild_schedules().load_all().await
+    }
+
+    async fn save_schedule_run_through(&self, run_through: DateTime<Utc>) -> Result<()> {
+        write_json(&run_through, &self.schedule_run_through_path()).await
+    }
+
+    async fn load_schedule_run_through(&self) -> Result<Option<DateTime<Utc>>> {
+        read_json(&self.schedule_run_through_path()).await
     }
 
     async fn save_activity_state(&self, state: Option<&super::ActivityState>) -> Result<()> {

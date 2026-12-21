@@ -163,3 +163,22 @@ pub async fn set_dj_channel_status(
 ) -> Result<StatusCode, ApiError> {
     send_dj_command(&bot_state, guild_id, request.into())
 }
+
+#[derive(Debug, Deserialize)]
+pub struct ScheduleRequest {
+    pub schedule: Option<String>,
+}
+
+pub async fn set_dj_schedule(
+    State(bot_state): State<Data>,
+    Path(guild_id): Path<GuildId>,
+    AxumJson(request): AxumJson<ScheduleRequest>,
+) -> Result<StatusCode, ApiError> {
+    let name = request.schedule.unwrap_or_default();
+    bot_state
+        .schedule_choices
+        .set(bot_state, guild_id, &name)
+        .await
+        .map_err(invalid_request)?;
+    Ok(StatusCode::OK)
+}
