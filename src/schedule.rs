@@ -5,9 +5,11 @@ use crate::audio::dj::manager::{
 use crate::audio::dj::state_machine::ChannelStatus;
 use crate::bucket::registry::registry_entry;
 use crate::state::Data;
+use anyhow::Context;
 use chrono::{DateTime, TimeDelta, Utc};
 use rrule::RRuleSet;
 use serde::{Deserialize, Serialize};
+use serenity::model::id::{ChannelId, GuildId};
 
 pub mod choices;
 pub mod due;
@@ -32,9 +34,23 @@ pub struct Trigger {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, strum::IntoStaticStr)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 pub enum ScheduleCommand {
+    Dj(DjScheduleCommand),
+    SendMessage(SendMessageRequest),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SendMessageRequest {
+    pub channel_id: ChannelId,
+    pub content: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, strum::IntoStaticStr)]
+#[serde(tag = "type", rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+pub enum DjScheduleCommand {
     SetConfig(ConfigureRequest),
     Advance(AdvanceDjStateRequest),
     TtsMessage(TtsMessageRequest),
@@ -54,6 +70,49 @@ fn validate_rule(rule_set: &RRuleSet, _: &()) -> garde::Result {
 registry_entry!(Schedule, "schedule");
 
 impl std::fmt::Display for ScheduleCommand {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Dj(command) => command.fmt(f),
+            Self::SendMessage(request) => {
+                write!(
+                    f,
+                    "send {:?} to channel {}",
+                    request.content, request.channel_id
+                )
+            }
+        }
+    }
+}
+
+impl ScheduleCommand {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Dj(command) => command.into(),
+            command => command.into(),
+        }
+    }
+
+    pub async fn run(&self, bot_state: Data, guild_id: GuildId) -> anyhow::Result<()> {
+        match self {
+            Self::Dj(command) => {
+                let command = command.to_command(bot_state).await?;
+                bot_state.send_to_dj(guild_id, command)
+            }
+            Self::SendMessage(request) => {
+                request
+                    .channel_id
+                    .say(crate::http(), &request.content)
+                    .await
+                    .with_context(|| {
+                        format!("sending a message to channel {}", request.channel_id)
+                    })?;
+                Ok(())
+            }
+        }
+    }
+}
+
+impl std::fmt::Display for DjScheduleCommand {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::SetConfig(request) => write!(f, "set DJ config {:?}", request.config),
@@ -81,7 +140,7 @@ impl std::fmt::Display for ScheduleCommand {
     }
 }
 
-impl ScheduleCommand {
+impl DjScheduleCommand {
     pub async fn to_command(&self, bot_state: Data) -> anyhow::Result<DJCommand> {
         match self.clone() {
             Self::SetConfig(request) => request.into_command(bot_state),
