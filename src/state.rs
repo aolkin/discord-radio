@@ -10,7 +10,7 @@ use crate::audio::processor::{AudioProcessor, ProcessorRef};
 use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
-use crate::messagers::MessagerCommand;
+use crate::messagers::{MessagerCommand, MessagerHandle};
 use crate::persistence::StateStore;
 use crate::schedule::choices::ScheduleChoices;
 use anyhow::{Context as _, anyhow, bail};
@@ -18,12 +18,12 @@ use serde::Serialize;
 use serenity::all::{ChannelId, UserId};
 use serenity::model::id::GuildId;
 use songbird::Songbird;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::{Debug, Formatter};
 use std::sync::{Arc, Mutex as StdMutex, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::sync::broadcast::{self, Receiver};
-use tokio::sync::{Mutex, RwLock, mpsc};
+use tokio::sync::{Mutex, RwLock};
 
 pub type Data = &'static BotState;
 
@@ -91,7 +91,7 @@ pub struct BotState {
     pub bot_user_id: UserId,
     pub cache: OnceLock<Arc<serenity::cache::Cache>>,
     pub schedule_choices: ScheduleChoices,
-    pub messagers: StdMutex<HashMap<ChannelId, mpsc::UnboundedSender<MessagerCommand>>>,
+    pub messagers: StdMutex<HashMap<ChannelId, BTreeMap<String, MessagerHandle>>>,
 }
 
 impl BotState {
@@ -152,12 +152,14 @@ impl BotState {
         channel_id: ChannelId,
         command: MessagerCommand,
     ) -> anyhow::Result<()> {
-        let Some(runner) = self.messagers.lock().unwrap().get(&channel_id).cloned() else {
-            return Ok(());
-        };
-        runner
-            .send(command)
-            .map_err(|_| anyhow!("The messager runner for channel {channel_id} has stopped"))
+        if let Some(runners) = self.messagers.lock().unwrap().get(&channel_id) {
+            for (name, runner) in runners {
+                runner.commands.send(command.clone()).map_err(|_| {
+                    anyhow!("The messager {name:?} in channel {channel_id} has stopped")
+                })?;
+            }
+        }
+        Ok(())
     }
 
     /// Every guild that has radio state, ordered by guild id.
