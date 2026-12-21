@@ -86,10 +86,7 @@ impl ScheduleCommand {
     pub async fn to_command(&self, bot_state: Data) -> anyhow::Result<DJCommand> {
         match self.clone() {
             Self::SetConfig(request) => request.into_command(bot_state),
-            Self::Advance(request) => {
-                request.validate_with(&bot_state)?;
-                Ok(DJCommand::ForceAdvance(request.playlist))
-            }
+            Self::Advance(request) => Ok(DJCommand::ForceAdvance(request.playlist)),
             Self::TtsMessage(request) => {
                 request.validate_with(&bot_state)?;
                 Ok(DJCommand::ForceTtsMessage(request))
