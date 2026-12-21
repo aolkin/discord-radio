@@ -54,11 +54,7 @@ pub async fn run(bot_state: Data) -> anyhow::Result<()> {
 
 async fn run_trigger(bot_state: Data, guild_id: GuildId, schedule: &Schedule, trigger: &Trigger) {
     if let Err(e) = trigger.command.run(bot_state, guild_id).await {
-        crate::metrics::record_schedule_trigger_failure(
-            guild_id.get(),
-            &schedule.name,
-            trigger.command.name(),
-        );
+        crate::metrics::record_schedule_trigger_failure(guild_id.get(), trigger.command.name());
         tracing::error!(
             "Schedule {:?} trigger {}: {e:#}",
             schedule.name,

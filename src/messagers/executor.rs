@@ -34,7 +34,7 @@ impl MessagerBinding {
                 {
                     crate::metrics::record_discord_api_error(
                         Some(self.guild_id.get()),
-                        "delete_message",
+                        "delete_ephemeral_message",
                     );
                     tracing::error!("Failed to delete the previous ephemeral message: {e:#}");
                 }

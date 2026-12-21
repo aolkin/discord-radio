@@ -30,7 +30,7 @@ pub async fn restore_voice_channels(bot_state: Data) -> anyhow::Result<()> {
                 Err(e) => {
                     crate::metrics::record_discord_api_error(
                         Some(guild_id.get()),
-                        "rejoin_voice_channel",
+                        "join_voice_channel",
                     );
                     tracing::error!("Failed to rejoin voice channel {}: {e:#}", channel_id);
                     let _ = bot_state.state_store.remove_voice_channel(guild_id).await;

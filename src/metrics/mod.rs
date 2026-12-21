@@ -280,13 +280,12 @@ pub fn record_schedule_runner_tick(kind: &str) {
     }
 }
 
-pub fn record_schedule_trigger_failure(guild_id: u64, schedule: &str, command: &str) {
+pub fn record_schedule_trigger_failure(guild_id: u64, command: &str) {
     if let Some(metrics) = METRICS.get() {
         metrics.schedule_trigger_failures.add(
             1,
             &[
                 KeyValue::new("guild_id", guild_id.to_string()),
-                KeyValue::new("schedule", schedule.to_string()),
                 KeyValue::new("command", command.to_string()),
             ],
         );
