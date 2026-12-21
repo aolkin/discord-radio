@@ -65,13 +65,6 @@ impl HiddenMessage {
             })
             .collect()
     }
-
-    fn solved(&self) -> bool {
-        self.message
-            .chars()
-            .filter(char::is_ascii_alphabetic)
-            .all(|c| self.guessed.contains(&c.to_ascii_lowercase()))
-    }
 }
 
 #[typetag::serde]
@@ -105,7 +98,7 @@ impl MessageHandler for HiddenMessage {
                 ..OutgoingMessage::default()
             })),
         ];
-        if self.solved() {
+        if self.obfuscated() == self.message {
             responses.push(Response::immediate(Action::End));
         }
         responses
