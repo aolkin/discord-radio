@@ -39,7 +39,6 @@ pub struct HiddenMessage {
     pub absent: String,
     pub already_guessed: String,
     pub obfuscation: String,
-    pub ephemeral: bool,
     pub cooldown: f64,
     last_guess: Option<DateTime<Utc>>,
     guessed: BTreeSet<char>,
@@ -54,7 +53,6 @@ impl Default for HiddenMessage {
             absent: "❌".to_string(),
             already_guessed: "🔁".to_string(),
             obfuscation: "⬛".to_string(),
-            ephemeral: true,
             cooldown: 0.0,
             last_guess: None,
             guessed: BTreeSet::new(),
@@ -134,7 +132,6 @@ impl Messager for HiddenMessage {
                     content: self.obfuscated(),
                     ..MessageContents::default()
                 },
-                ephemeral: self.ephemeral,
                 ..OutgoingMessage::default()
             })),
         ]
