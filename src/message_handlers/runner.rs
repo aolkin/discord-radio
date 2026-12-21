@@ -16,11 +16,6 @@ pub enum MessageHandlerCommand {
         name: String,
         handler: Box<dyn MessageHandler>,
     },
-    Edit {
-        guild_id: GuildId,
-        name: String,
-        handler: Box<dyn MessageHandler>,
-    },
     Remove {
         guild_id: GuildId,
         name: String,
@@ -114,17 +109,6 @@ impl MessageHandlerRunner {
                     ephemeral_message: None,
                     pending: Vec::new(),
                 });
-            }
-            MessageHandlerCommand::Edit {
-                guild_id,
-                name,
-                handler,
-            } => {
-                if let Some(binding) = self.bindings.get_mut(&name)
-                    && binding.guild_id == guild_id
-                {
-                    binding.handler = handler;
-                }
             }
             MessageHandlerCommand::Remove { guild_id, name } => {
                 if self
