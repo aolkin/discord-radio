@@ -164,15 +164,99 @@ impl BotMetrics {
             websockets,
         }
     }
+}
 
-    // Liveness metric
-    pub fn record_heartbeat(&self) {
-        self.heartbeat.add(1, &[]);
+/// The bot metrics, or `None` when metrics are not configured or failed to initialize
+pub fn get() -> Option<&'static BotMetrics> {
+    METRICS.get()
+}
+
+pub fn record_dj_state_transition(guild_id: u64, from_state: &str, to_state: &str) {
+    let Some(metrics) = get() else {
+        return;
+    };
+    metrics.dj_state_transitions.add(
+        1,
+        &[
+            KeyValue::new("guild_id", guild_id.to_string()),
+            KeyValue::new("from_state", from_state.to_string()),
+            KeyValue::new("to_state", to_state.to_string()),
+        ],
+    );
+}
+
+pub fn record_dj_state_duration(
+    guild_id: u64,
+    state: &str,
+    signal_preset: Option<&str>,
+    duration: Duration,
+) {
+    let Some(metrics) = get() else {
+        return;
+    };
+    let mut attributes = vec![
+        KeyValue::new("guild_id", guild_id.to_string()),
+        KeyValue::new("state", state.to_string()),
+    ];
+    if let Some(signal_preset) = signal_preset {
+        attributes.push(KeyValue::new("signal_preset", signal_preset.to_string()));
     }
+    metrics
+        .dj_state_duration
+        .record(duration.as_secs_f64(), &attributes);
+}
 
-    // Gauge updates
-    pub fn update_active_voice_connections(&self, count: u64) {
-        self.active_voice_connections.record(count, &[]);
+pub fn record_audio_drift(guild_id: u64, drift: Duration) {
+    let Some(metrics) = get() else {
+        return;
+    };
+    let attributes = [KeyValue::new("guild_id", guild_id.to_string())];
+    metrics.audio_drift.record(drift.as_secs_f64(), &attributes);
+}
+
+pub fn record_audio_silent_chunk(guild_id: u64) {
+    let Some(metrics) = get() else {
+        return;
+    };
+    metrics
+        .audio_silent_chunks
+        .add(1, &[KeyValue::new("guild_id", guild_id.to_string())]);
+}
+
+pub fn record_tts_message_loops(guild_id: u64, encoding: &str, loops: u64) {
+    let Some(metrics) = get() else {
+        return;
+    };
+    metrics.tts_message_loops.record(
+        loops,
+        &[
+            KeyValue::new("guild_id", guild_id.to_string()),
+            KeyValue::new("encoding", encoding.to_string()),
+        ],
+    );
+}
+
+pub fn record_file_cache_sweep(duration_secs: f64, stats: &crate::bucket::cache::SweepStats) {
+    let Some(metrics) = get() else {
+        return;
+    };
+    metrics.file_cache_sweep_duration.record(duration_secs, &[]);
+    for (reason, count) in [("expired", stats.expired), ("size_cap", stats.size_capped)] {
+        metrics
+            .file_cache_evictions
+            .add(count, &[KeyValue::new("reason", reason)]);
+    }
+    metrics.file_cache_bytes_freed.add(stats.bytes_freed, &[]);
+    metrics
+        .file_cache_skipped_in_use
+        .add(stats.skipped_in_use, &[]);
+    for (kind, count) in [
+        ("delete", stats.delete_failures),
+        ("read", stats.read_failures),
+    ] {
+        metrics
+            .file_cache_failures
+            .add(count, &[KeyValue::new("kind", kind)]);
     }
 }
 
@@ -276,107 +360,13 @@ pub fn track_websocket() -> Option<ConnectionGuard> {
     get().map(|metrics| ConnectionGuard::new(&metrics.websockets))
 }
 
-/// The bot metrics, or `None` when metrics are not configured or failed to initialize
-pub fn get() -> Option<&'static BotMetrics> {
-    METRICS.get()
-}
-
-pub fn record_dj_state_transition(guild_id: u64, from_state: &str, to_state: &str) {
-    let Some(metrics) = get() else {
-        return;
-    };
-    metrics.dj_state_transitions.add(
-        1,
-        &[
-            KeyValue::new("guild_id", guild_id.to_string()),
-            KeyValue::new("from_state", from_state.to_string()),
-            KeyValue::new("to_state", to_state.to_string()),
-        ],
-    );
-}
-
-pub fn record_dj_state_duration(
-    guild_id: u64,
-    state: &str,
-    signal_preset: Option<&str>,
-    duration: Duration,
-) {
-    let Some(metrics) = get() else {
-        return;
-    };
-    let mut attributes = vec![
-        KeyValue::new("guild_id", guild_id.to_string()),
-        KeyValue::new("state", state.to_string()),
-    ];
-    if let Some(signal_preset) = signal_preset {
-        attributes.push(KeyValue::new("signal_preset", signal_preset.to_string()));
-    }
-    metrics
-        .dj_state_duration
-        .record(duration.as_secs_f64(), &attributes);
-}
-
-pub fn record_audio_drift(guild_id: u64, drift: Duration) {
-    let Some(metrics) = get() else {
-        return;
-    };
-    let attributes = [KeyValue::new("guild_id", guild_id.to_string())];
-    metrics.audio_drift.record(drift.as_secs_f64(), &attributes);
-}
-
-pub fn record_audio_silent_chunk(guild_id: u64) {
-    let Some(metrics) = get() else {
-        return;
-    };
-    metrics
-        .audio_silent_chunks
-        .add(1, &[KeyValue::new("guild_id", guild_id.to_string())]);
-}
-
-pub fn record_tts_message_loops(guild_id: u64, encoding: &str, loops: u64) {
-    let Some(metrics) = get() else {
-        return;
-    };
-    metrics.tts_message_loops.record(
-        loops,
-        &[
-            KeyValue::new("guild_id", guild_id.to_string()),
-            KeyValue::new("encoding", encoding.to_string()),
-        ],
-    );
-}
-
-pub fn record_file_cache_sweep(duration_secs: f64, stats: &crate::bucket::cache::SweepStats) {
-    let Some(metrics) = get() else {
-        return;
-    };
-    metrics.file_cache_sweep_duration.record(duration_secs, &[]);
-    for (reason, count) in [("expired", stats.expired), ("size_cap", stats.size_capped)] {
-        metrics
-            .file_cache_evictions
-            .add(count, &[KeyValue::new("reason", reason)]);
-    }
-    metrics.file_cache_bytes_freed.add(stats.bytes_freed, &[]);
-    metrics
-        .file_cache_skipped_in_use
-        .add(stats.skipped_in_use, &[]);
-    for (kind, count) in [
-        ("delete", stats.delete_failures),
-        ("read", stats.read_failures),
-    ] {
-        metrics
-            .file_cache_failures
-            .add(count, &[KeyValue::new("kind", kind)]);
-    }
-}
-
 /// Start the heartbeat task that sends a liveness metric every minute
 pub fn start_heartbeat_task(metrics: &'static BotMetrics) {
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_secs(60));
         loop {
             interval.tick().await;
-            metrics.record_heartbeat();
+            metrics.heartbeat.add(1, &[]);
         }
     });
 }
@@ -389,7 +379,7 @@ pub fn start_gauge_update_task(metrics: &'static BotMetrics, bot_state: crate::s
             interval.tick().await;
 
             let guild_count = bot_state.voice_connection_count().await as u64;
-            metrics.update_active_voice_connections(guild_count);
+            metrics.active_voice_connections.record(guild_count, &[]);
         }
     });
 }
