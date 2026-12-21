@@ -4,7 +4,7 @@ use crate::schedule::due::{due, next_deadline};
 use crate::schedule::{Schedule, Trigger};
 use crate::state::Data;
 use anyhow::Context;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use serenity::model::id::GuildId;
 use std::time::{Duration, Instant};
 use tracing::Instrument;
@@ -21,7 +21,6 @@ pub async fn run(bot_state: Data) -> anyhow::Result<()> {
         .context("loading the schedule position")?
         .unwrap_or_else(Utc::now);
     loop {
-        crate::metrics::record_schedule_runner_tick();
         let deadline = next_deadline(&schedules, handled_through);
         let at_deadline = match deadline {
             Some(next) => {
@@ -29,16 +28,20 @@ pub async fn run(bot_state: Data) -> anyhow::Result<()> {
             }
             None => Completed::never(),
         };
-        let mut changes = schedule_changes.clone();
-        let on_change = Completed::when(async move {
-            let _ = changes.changed().await;
-        });
         let changed = tokio::select! {
-            _ = at_deadline => false,
-            _ = on_change => true,
+            _ = at_deadline => {
+                crate::metrics::record_schedule_runner_tick("deadline");
+                false
+            }
+            _ = schedule_changes.changed() => {
+                crate::metrics::record_schedule_runner_tick("change");
+                true
+            }
             _ = Completed::at(Instant::now() + MAX_SLEEP) => {
+                crate::metrics::record_schedule_runner_tick("max_sleep");
                 let now = Utc::now();
                 if deadline.is_none_or(|next| next > now) {
+                    save_position(bot_state, now).await;
                     handled_through = now;
                 }
                 continue;
@@ -56,9 +59,7 @@ pub async fn run(bot_state: Data) -> anyhow::Result<()> {
             .instrument(guild_span!("schedule_trigger", due.guild_id))
             .await;
         }
-        if let Err(e) = bot_state.state_store.save_schedule_run_through(now).await {
-            tracing::error!("Failed to save the schedule position: {e:#}");
-        }
+        save_position(bot_state, now).await;
         handled_through = now;
         if changed {
             schedules = schedule_changes.borrow_and_update().clone();
@@ -101,4 +102,14 @@ async fn run_trigger(bot_state: Data, guild_id: GuildId, schedule: &Schedule, tr
             }),
         )
         .await;
+}
+
+async fn save_position(bot_state: Data, position: DateTime<Utc>) {
+    if let Err(e) = bot_state
+        .state_store
+        .save_schedule_run_through(position)
+        .await
+    {
+        tracing::error!("Failed to save the schedule position: {e:#}");
+    }
 }

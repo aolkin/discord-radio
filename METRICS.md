@@ -39,7 +39,7 @@ The Prometheus names follow Prometheus conventions: dots become underscores, cou
   - Labels: `guild_id`, `schedule`, `command` (the command type)
 
 - **schedule_runner_ticks** (counter): Wakeups of the schedule runner loop, at least one a minute while the runner is alive
-  - Labels: none
+  - Labels: `kind` (what woke the runner: `deadline`, `change` or `max_sleep`)
 
 - **dj_state_duration** (histogram): Time spent in each DJ state (in seconds)
   - Labels: `guild_id`, `state`, and `signal_preset` (only when the state has a signal preset)
