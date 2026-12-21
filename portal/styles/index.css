@@ -16,7 +16,7 @@
     gap: var(--space-2);
 }
 
-.guild-switcher {
+.form-input.guild-switcher {
     width: auto;
     min-width: 200px;
     max-width: 100%;
@@ -1888,7 +1888,7 @@ fieldset.form-group {
     }
 
     .header-left,
-    .guild-switcher,
+    .form-input.guild-switcher,
     .activity-display {
         flex: 1 1 100%;
     }
