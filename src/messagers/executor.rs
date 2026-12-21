@@ -15,12 +15,23 @@ impl MessagerBinding {
                 let OutgoingMessage {
                     contents,
                     reply,
+                    ephemeral,
                     chained,
                 } = message;
+                let reply = reply && self.ephemeral_message != Some(target);
                 let sent_id = self
                     .send(target, reply, contents)
                     .await
                     .context("sending a message")?;
+                if ephemeral
+                    && let Some(previous) = self.ephemeral_message.replace(sent_id)
+                    && let Err(e) = self
+                        .channel_id
+                        .delete_message(crate::http(), previous)
+                        .await
+                {
+                    tracing::error!("Failed to delete the previous ephemeral message: {e:#}");
+                }
                 return Ok(self.extract_ready(sent_id, chained));
             }
             Action::EditMessage(edit) => {

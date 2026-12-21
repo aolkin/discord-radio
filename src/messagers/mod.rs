@@ -67,6 +67,7 @@ pub struct MessageContents {
 pub struct OutgoingMessage {
     pub contents: MessageContents,
     pub reply: bool,
+    pub ephemeral: bool,
     pub chained: Vec<Response>,
 }
 
@@ -83,6 +84,7 @@ pub struct MessagerBinding {
     pub name: String,
     pub guild_id: GuildId,
     pub handler: Box<dyn Messager>,
+    pub ephemeral_message: Option<MessageId>,
     pub pending: Vec<PendingAction>,
 }
 
@@ -98,6 +100,7 @@ impl MessagerBinding {
             name,
             guild_id,
             handler,
+            ephemeral_message: None,
             pending: Vec::new(),
         }
     }
