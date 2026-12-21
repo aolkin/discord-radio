@@ -95,7 +95,7 @@ impl Messager for HiddenMessage {
         if self.obfuscated() == self.message {
             return Vec::new();
         }
-        let mut chars = message.raw_content.trim().chars();
+        let mut chars = message.content.trim().chars();
         let (Some(guess), None) = (chars.next(), chars.next()) else {
             return Vec::new();
         };

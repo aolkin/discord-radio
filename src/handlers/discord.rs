@@ -125,6 +125,16 @@ impl serenity::EventHandler for Handler {
                 .await;
         }
 
+        let mentioned_users: Vec<_> = msg.mentions.iter().map(|user| user.id).collect();
+        let mut content = msg.content.clone();
+        for id in &mentioned_users {
+            content = content
+                .replace(&format!("<@{id}>"), "")
+                .replace(&format!("<@!{id}>"), "");
+        }
+        for id in &msg.mention_roles {
+            content = content.replace(&format!("<@&{id}>"), "");
+        }
         let author_roles = msg
             .member
             .as_ref()
@@ -135,7 +145,10 @@ impl serenity::EventHandler for Handler {
                 message_id: msg.id,
                 author_id: msg.author.id,
                 author_roles,
-                raw_content: msg.content,
+                content,
+                mentions_bot: mentioned_users.contains(&bot_id),
+                mentioned_users,
+                mentioned_roles: msg.mention_roles,
                 replied_to,
             }),
         ) {

@@ -317,6 +317,10 @@ async fn main() -> anyhow::Result<()> {
                 commands::activity::activity(),
                 commands::dj::dj(),
             ],
+            prefix_options: poise::PrefixFrameworkOptions {
+                mention_as_prefix: false,
+                ..Default::default()
+            },
             on_error: |error| Box::pin(on_error(error)),
             pre_command: |ctx| {
                 Box::pin(async move {

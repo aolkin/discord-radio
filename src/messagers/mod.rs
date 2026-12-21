@@ -24,7 +24,10 @@ pub struct IncomingMessage {
     pub message_id: MessageId,
     pub author_id: UserId,
     pub author_roles: Vec<RoleId>,
-    pub raw_content: String,
+    pub content: String,
+    pub mentioned_users: Vec<UserId>,
+    pub mentioned_roles: Vec<RoleId>,
+    pub mentions_bot: bool,
     pub replied_to: RepliedTo,
 }
 
