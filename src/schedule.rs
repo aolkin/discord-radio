@@ -6,7 +6,6 @@ use crate::audio::dj::state_machine::ChannelStatus;
 use crate::bucket::registry::registry_entry;
 use crate::state::Data;
 use chrono::{DateTime, TimeDelta, Utc};
-use garde::Validate;
 use rrule::RRuleSet;
 use serde::{Deserialize, Serialize};
 
