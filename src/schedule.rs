@@ -1,7 +1,13 @@
-use crate::audio::dj::manager::ConfigureRequest;
+use crate::audio::dj::manager::{ConfigureRequest, DJCommand};
 use crate::bucket::registry::registry_entry;
+use crate::state::Data;
 use rrule::RRuleSet;
 use serde::{Deserialize, Serialize};
+
+pub mod choices;
+pub mod due;
+pub mod recent_rrule;
+pub mod runner;
 
 #[derive(Debug, Clone, Serialize, Deserialize, garde::Validate)]
 #[garde(allow_unvalidated)]
@@ -20,8 +26,9 @@ pub struct Trigger {
     pub command: ScheduleCommand,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, strum::IntoStaticStr)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
 pub enum ScheduleCommand {
     SetConfig(ConfigureRequest),
 }
@@ -34,3 +41,19 @@ fn validate_rule(rule_set: &RRuleSet, _: &()) -> garde::Result {
 }
 
 registry_entry!(Schedule, "schedule");
+
+impl std::fmt::Display for ScheduleCommand {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::SetConfig(request) => write!(f, "set DJ config {:?}", request.config),
+        }
+    }
+}
+
+impl ScheduleCommand {
+    pub async fn to_command(&self, bot_state: Data) -> anyhow::Result<DJCommand> {
+        match self.clone() {
+            Self::SetConfig(request) => request.into_command(bot_state),
+        }
+    }
+}

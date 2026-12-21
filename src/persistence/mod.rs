@@ -5,6 +5,7 @@ mod utils;
 use crate::message_handlers::{ChannelHandlers, HandlerBinding};
 use anyhow::Result;
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 pub use file_store::FileStore;
 use serenity::model::id::{ChannelId, GuildId};
 use std::collections::HashMap;
@@ -35,6 +36,12 @@ pub trait StateStore: Send + Sync {
         bindings: &[HandlerBinding],
     ) -> Result<()>;
     async fn load_message_handlers(&self) -> Result<ChannelHandlers>;
+
+    async fn save_guild_schedule(&self, guild_id: GuildId, schedule: &str) -> Result<()>;
+    async fn remove_guild_schedule(&self, guild_id: GuildId) -> Result<()>;
+    async fn load_guild_schedules(&self) -> Result<HashMap<GuildId, String>>;
+    async fn save_schedule_run_through(&self, run_through: DateTime<Utc>) -> Result<()>;
+    async fn load_schedule_run_through(&self) -> Result<Option<DateTime<Utc>>>;
 
     async fn save_activity_state(&self, state: Option<&ActivityState>) -> Result<()>;
     async fn load_activity_state(&self) -> Result<Option<ActivityState>>;

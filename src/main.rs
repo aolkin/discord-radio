@@ -300,6 +300,12 @@ async fn main() -> anyhow::Result<()> {
         tracing::info!("Idle guild unloading is disabled");
     }
 
+    tokio::spawn(async move {
+        if let Err(e) = schedule::runner::run(data).await {
+            tracing::error!("Schedule task stopped: {e:#}");
+        }
+    });
+
     // Start gauge update task if metrics are configured
     metrics::start_gauge_update_task(data);
 

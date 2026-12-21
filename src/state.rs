@@ -12,6 +12,7 @@ use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
 use crate::message_handlers::MessageHandlerCommand;
 use crate::persistence::StateStore;
+use crate::schedule::choices::ScheduleChoices;
 use anyhow::{Context as _, anyhow, bail};
 use serde::Serialize;
 use serenity::all::{ChannelId, UserId};
@@ -89,6 +90,7 @@ pub struct BotState {
     pub tts_encodings: TtsEncodings,
     pub bot_user_id: UserId,
     pub cache: OnceLock<Arc<serenity::cache::Cache>>,
+    pub schedule_choices: ScheduleChoices,
     pub message_handlers:
         StdMutex<HashMap<ChannelId, mpsc::UnboundedSender<MessageHandlerCommand>>>,
 }
@@ -117,6 +119,7 @@ impl BotState {
             tts_encodings,
             bot_user_id,
             cache: OnceLock::new(),
+            schedule_choices: ScheduleChoices::default(),
             message_handlers: StdMutex::new(HashMap::new()),
         }
     }

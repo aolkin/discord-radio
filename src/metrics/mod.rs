@@ -20,6 +20,8 @@ pub struct BotMetrics {
     // DJ state metrics
     dj_state_transitions: Counter<u64>,
     dj_state_duration: Histogram<f64>,
+    schedule_triggers: Counter<u64>,
+    schedule_runner_ticks: Counter<u64>,
 
     // Audio generation metrics
     audio_drift: Histogram<f64>,
@@ -76,6 +78,18 @@ impl BotMetrics {
             .u64_counter("audio_silent_chunks")
             .with_description("Audio chunks replaced by silence because the processor was locked")
             .with_unit("chunks")
+            .build();
+
+        let schedule_triggers = meter
+            .u64_counter("schedule_triggers")
+            .with_description("Number of schedule triggers sent to the DJ")
+            .with_unit("events")
+            .build();
+
+        let schedule_runner_ticks = meter
+            .u64_counter("schedule_runner_ticks")
+            .with_description("Wakeups of the schedule runner loop")
+            .with_unit("ticks")
             .build();
 
         let tts_message_loops = meter
@@ -152,6 +166,8 @@ impl BotMetrics {
             dj_state_duration,
             audio_drift,
             audio_silent_chunks,
+            schedule_triggers,
+            schedule_runner_ticks,
             tts_message_loops,
             file_cache_sweep_duration,
             file_cache_evictions,
@@ -196,6 +212,25 @@ pub fn record_dj_state_duration(
         metrics
             .dj_state_duration
             .record(duration.as_secs_f64(), &attributes);
+    }
+}
+
+pub fn record_schedule_trigger(guild_id: u64, schedule: &str, command: &str) {
+    if let Some(metrics) = METRICS.get() {
+        metrics.schedule_triggers.add(
+            1,
+            &[
+                KeyValue::new("guild_id", guild_id.to_string()),
+                KeyValue::new("schedule", schedule.to_string()),
+                KeyValue::new("command", command.to_string()),
+            ],
+        );
+    }
+}
+
+pub fn record_schedule_runner_tick() {
+    if let Some(metrics) = METRICS.get() {
+        metrics.schedule_runner_ticks.add(1, &[]);
     }
 }
 

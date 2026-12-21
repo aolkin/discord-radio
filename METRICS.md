@@ -35,6 +35,12 @@ The Prometheus names follow Prometheus conventions: dots become underscores, cou
 - **dj_state_transitions** (counter): Number of DJ state transitions
   - Labels: `guild_id`, `from_state`, `to_state`
   
+- **schedule_triggers** (counter): Number of schedule triggers sent to the DJ
+  - Labels: `guild_id`, `schedule`, `command` (the command type)
+
+- **schedule_runner_ticks** (counter): Wakeups of the schedule runner loop, at least one a minute while the runner is alive
+  - Labels: none
+
 - **dj_state_duration** (histogram): Time spent in each DJ state (in seconds)
   - Labels: `guild_id`, `state`, and `signal_preset` (only when the state has a signal preset)
   - Recorded states: `track`, `tts_message`, `noise`
