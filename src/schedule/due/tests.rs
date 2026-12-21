@@ -19,7 +19,8 @@ fn at(minute: u32, second: u32) -> DateTime<Utc> {
 
 #[test]
 fn returns_triggers_in_the_window_in_order() {
-    let times: Vec<_> = due(&minutely(), at(0, 30), at(3, 30))
+    let schedules = minutely();
+    let times: Vec<_> = due(&schedules, at(0, 30), at(3, 30))
         .iter()
         .map(|due| due.time)
         .collect();
@@ -28,6 +29,7 @@ fn returns_triggers_in_the_window_in_order() {
 
 #[test]
 fn skips_triggers_older_than_the_lateness_limit() {
-    let first = due(&minutely(), at(0, 30), at(20, 0)).remove(0);
+    let schedules = minutely();
+    let first = due(&schedules, at(0, 30), at(20, 0)).remove(0);
     assert_eq!(first.time, at(16, 0));
 }

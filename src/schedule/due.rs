@@ -1,4 +1,4 @@
-use crate::schedule::{Schedule, recent_rrule};
+use crate::schedule::{Schedule, Trigger, recent_rrule};
 use chrono::{DateTime, TimeDelta, Utc};
 use serenity::model::id::GuildId;
 use std::collections::HashMap;
@@ -6,10 +6,11 @@ use std::sync::Arc;
 
 pub const MAX_LATENESS: TimeDelta = TimeDelta::minutes(5);
 
-pub struct Due {
+pub struct Due<'a> {
     pub time: DateTime<Utc>,
     pub guild_id: GuildId,
-    pub index: usize,
+    pub schedule: &'a Schedule,
+    pub trigger: &'a Trigger,
 }
 
 fn next_time(after: DateTime<Utc>) -> DateTime<Utc> {
@@ -27,11 +28,11 @@ pub fn next_deadline(
         .min()
 }
 
-pub fn due(
-    schedules: &HashMap<GuildId, Arc<Schedule>>,
+pub fn due<'a>(
+    schedules: &'a HashMap<GuildId, Arc<Schedule>>,
     after: DateTime<Utc>,
     now: DateTime<Utc>,
-) -> Vec<Due> {
+) -> Vec<Due<'a>> {
     let cutoff = now - MAX_LATENESS;
     let after = if after < cutoff {
         tracing::warn!("Scheduler lagged, missed schedules from {after} up to {cutoff}");
@@ -41,7 +42,7 @@ pub fn due(
     };
     let mut due = Vec::new();
     for (guild_id, schedule) in schedules {
-        for (index, trigger) in schedule.triggers.iter().enumerate() {
+        for trigger in &schedule.triggers {
             let mut next = recent_rrule::next_from(&trigger.rrule, next_time(after));
             while let Some(time) = next
                 && time <= now
@@ -49,13 +50,14 @@ pub fn due(
                 due.push(Due {
                     time,
                     guild_id: *guild_id,
-                    index,
+                    schedule,
+                    trigger,
                 });
                 next = recent_rrule::next_from(&trigger.rrule, next_time(time));
             }
         }
     }
-    due.sort_by_key(|due| (due.time, due.guild_id, due.index));
+    due.sort_by_key(|due| (due.time, due.guild_id));
     due
 }
 

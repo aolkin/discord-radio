@@ -49,15 +49,9 @@ pub async fn run(bot_state: Data) -> anyhow::Result<()> {
         };
         let now = Utc::now();
         for due in due(&schedules, handled_through, now) {
-            let schedule = &schedules[&due.guild_id];
-            run_trigger(
-                bot_state,
-                due.guild_id,
-                schedule,
-                &schedule.triggers[due.index],
-            )
-            .instrument(guild_span!("schedule_trigger", due.guild_id))
-            .await;
+            run_trigger(bot_state, due.guild_id, due.schedule, due.trigger)
+                .instrument(guild_span!("schedule_trigger", due.guild_id))
+                .await;
         }
         save_position(bot_state, now).await;
         handled_through = now;
