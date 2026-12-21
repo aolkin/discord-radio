@@ -49,6 +49,9 @@ export function fieldInvalid(field, value) {
     if (value === '' || value === null) {
         return !field.optional;
     }
+    if (field.type === 'datetime') {
+        return !/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(value);
+    }
     if (field.type !== 'number') {
         return false;
     }
@@ -148,4 +151,8 @@ export function segmentDefaultsBlocks(segmentDefaults, path) {
 
 export function toggleTtsConfig(segmentDefaults) {
     segmentDefaults.tts_config = segmentDefaults.tts_config ? null : blankTtsConfig();
+}
+
+export function joinDateTime(date, time) {
+    return date === '' && time === '' ? '' : `${date}T${time}`;
 }

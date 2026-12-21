@@ -2995,12 +2995,13 @@ fieldset.form-group {
 .schedule-line-when {
     display: flex;
     flex-direction: column;
-    min-width: 12rem;
+    flex: 0 0 14rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
 
 .schedule-line-rule {
+    flex: 0 1 18rem;
     color: var(--color-text-muted);
 }
 
@@ -3017,5 +3018,16 @@ fieldset.form-group {
 }
 
 .schedule-parts-toggle {
+    display: list-item;
     cursor: pointer;
+}
+
+.datetime-input {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 5.5rem;
+    gap: var(--space-2);
+}
+
+.form-row-auto > .form-group:has(.datetime-input) {
+    grid-column: span 2;
 }

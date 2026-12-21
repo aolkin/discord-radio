@@ -392,15 +392,22 @@ const timeFormat = (zone) =>
         minute: '2-digit',
     });
 
+function dayLabel(code) {
+    const match = /^([+-]?\d*)(MO|TU|WE|TH|FR|SA|SU)$/.exec(code);
+    if (!match) {
+        return code;
+    }
+    const label = weekdays.find((weekday) => weekday.code === match[2]).label;
+    return { '': label, '-1': `last ${label}` }[match[1]] ?? `${label} #${match[1]}`;
+}
+
 function ruleSummary(trigger) {
     if (trigger.repeat === 'once') {
         return 'Once';
     }
     const unit = units[trigger.repeat];
     const every = trigger.interval === 1 ? `Every ${unit}` : `Every ${trigger.interval} ${unit}s`;
-    const days = trigger.parts.BYDAY.split(',')
-        .filter(Boolean)
-        .map((code) => weekdays.find((day) => day.code === code)?.label ?? code);
+    const days = trigger.parts.BYDAY.split(',').filter(Boolean).map(dayLabel);
     return [
         days.length > 0 ? `${every} on ${days.join(', ')}` : every,
         ...partFields
@@ -511,9 +518,10 @@ export function schedules() {
 
         toggleScheduleDay(trigger, code) {
             const days = trigger.parts.BYDAY.split(',').filter((day) => day !== '');
-            trigger.parts.BYDAY = (days.includes(code) ? days.filter((day) => day !== code) : [...days, code]).join(
-                ',',
-            );
+            const order = (day) => weekdays.findIndex((weekday) => day.endsWith(weekday.code));
+            trigger.parts.BYDAY = (days.includes(code) ? days.filter((day) => day !== code) : [...days, code])
+                .sort((a, b) => order(a) - order(b))
+                .join(',');
         },
     };
 }

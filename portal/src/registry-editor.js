@@ -1,5 +1,5 @@
 import { apiRequest, bodyOrStatus } from './api.js';
-import { fieldInvalid } from './form-fields.js';
+import { fieldInvalid, joinDateTime } from './form-fields.js';
 
 export const newItem = '+new';
 
@@ -244,6 +244,7 @@ export function drafts() {
         draftReviewing: false,
         saveAsName: null,
         fieldInvalid,
+        joinDateTime,
 
         focusWhenShown(selector) {
             this.$nextTick(() =>
