@@ -13,6 +13,10 @@ use std::time::{Duration, SystemTime};
 #[typetag::serde(tag = "type")]
 pub trait Messager: Send + Sync + Debug {
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response>;
+
+    fn initial_messages(&mut self) -> Vec<(OutgoingMessage, Duration)> {
+        Vec::new()
+    }
 }
 #[derive(Debug, Clone)]
 pub struct IncomingMessage {

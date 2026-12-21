@@ -1,7 +1,8 @@
-use super::{Action, IncomingMessage, MessagerBinding};
+use super::{Action, IncomingMessage, MessagerBinding, Response};
 use crate::audio::dj::segments::Completed;
 use crate::state::Data;
 use poise::serenity_prelude as serenity;
+use serenity::MessageId;
 use std::collections::VecDeque;
 use std::time::{Instant, SystemTime};
 use tokio::sync::{mpsc, watch};
@@ -10,6 +11,7 @@ use tokio::task::JoinHandle;
 #[derive(Clone)]
 pub enum MessagerCommand {
     Message(IncomingMessage),
+    Created,
 }
 
 pub struct MessagerHandle {
@@ -101,6 +103,19 @@ impl MessagerRunner {
 
     fn command(&mut self, command: MessagerCommand) -> VecDeque<(serenity::MessageId, Action)> {
         match command {
+            MessagerCommand::Created => {
+                let responses = self
+                    .binding
+                    .handler
+                    .initial_messages()
+                    .into_iter()
+                    .map(|(message, delay)| Response {
+                        action: Action::Message(message),
+                        delay,
+                    })
+                    .collect();
+                self.binding.extract_ready(MessageId::new(1), responses)
+            }
             MessagerCommand::Message(incoming) => {
                 let responses = self.binding.handler.handle(&incoming);
                 self.binding.extract_ready(incoming.message_id, responses)

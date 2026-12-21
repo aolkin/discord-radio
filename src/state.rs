@@ -184,7 +184,9 @@ impl BotState {
             return false;
         }
         let binding = MessagerBinding::new(guild_id, channel_id, name.clone(), handler);
-        channel.insert(name, MessagerRunner::spawn(self, binding));
+        let runner = MessagerRunner::spawn(self, binding);
+        let _ = runner.commands.send(MessagerCommand::Created);
+        channel.insert(name, runner);
         true
     }
 
