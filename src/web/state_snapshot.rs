@@ -68,8 +68,18 @@ impl<T> From<&TieredValue<T>> for TierInfo {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MessagerInfo {
+    pub guild_id: String,
+    pub channel_id: String,
+    pub channel_name: Option<String>,
+    pub name: String,
+    pub state: serde_json::Value,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BotSnapshot {
     pub guilds: Vec<GuildState>,
+    pub messagers: Vec<MessagerInfo>,
     pub version: String,
     pub commit_hash: String,
     pub current_activity: Option<ActivityEntry>,
@@ -158,11 +168,24 @@ impl BotSnapshot {
             });
         }
 
+        let messagers = bot_state
+            .list_messagers()
+            .into_iter()
+            .map(|listed| MessagerInfo {
+                guild_id: listed.guild_id.to_string(),
+                channel_id: listed.channel_id.to_string(),
+                channel_name: bot_state.channel_name(listed.guild_id, listed.channel_id),
+                name: listed.name,
+                state: listed.state,
+            })
+            .collect();
+
         // Get current bot activity
         let current_activity = bot_state.activity_manager.current().await;
 
         BotSnapshot {
             guilds,
+            messagers,
             version: env!("BUILD_VERSION").to_string(),
             commit_hash: env!("BUILD_COMMIT_HASH").to_string(),
             current_activity,

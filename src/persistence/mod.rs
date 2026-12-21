@@ -32,6 +32,7 @@ pub trait StateStore: Send + Sync {
 
     async fn save_messager(&self, binding: &MessagerBinding) -> Result<()>;
     async fn load_messagers(&self) -> Result<Vec<MessagerBinding>>;
+    async fn remove_messager(&self, channel_id: ChannelId, name: &str) -> Result<()>;
 
     async fn save_guild_schedule(&self, guild_id: GuildId, schedule: &str) -> Result<()>;
     async fn remove_guild_schedule(&self, guild_id: GuildId) -> Result<()>;

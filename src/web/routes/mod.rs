@@ -3,6 +3,7 @@ pub mod discord;
 pub mod dj;
 pub mod files;
 pub mod logs;
+pub mod messagers;
 pub mod pages;
 pub mod registries;
 pub mod status;
