@@ -26,9 +26,7 @@ pub struct IncomingMessage {
     pub author_roles: Vec<RoleId>,
     pub raw_content: String,
     pub content: String,
-    pub mentioned_users: Vec<UserId>,
-    pub mentioned_roles: Vec<RoleId>,
-    pub mentions_bot: bool,
+    pub mentions: Vec<Mention>,
     pub replied_to: RepliedTo,
 }
 
@@ -67,7 +65,6 @@ pub enum Action {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MessageContents {
-    pub raw_content: String,
     pub content: String,
     pub title: String,
     pub description: String,
@@ -143,4 +140,11 @@ impl MessagerBinding {
         }
         ready
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Mention {
+    User(UserId),
+    Role(RoleId),
+    Channel(ChannelId),
 }

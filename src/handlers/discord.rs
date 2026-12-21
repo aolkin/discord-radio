@@ -1,4 +1,4 @@
-use crate::messagers::{IncomingMessage, MessagerCommand, RepliedTo};
+use crate::messagers::{IncomingMessage, Mention, MessagerCommand, RepliedTo};
 use crate::state::{Data, MessageActivity, MessageRole};
 use poise::serenity_prelude as serenity;
 
@@ -125,16 +125,31 @@ impl serenity::EventHandler for Handler {
                 .await;
         }
 
-        let mentioned_users: Vec<_> = msg.mentions.iter().map(|user| user.id).collect();
         let mut content = msg.content.clone();
-        for id in &mentioned_users {
-            content = content
-                .replace(&format!("<@{id}>"), "")
-                .replace(&format!("<@!{id}>"), "");
+        let first_bot_mention = [format!("<@{bot_id}>"), format!("<@!{bot_id}>")]
+            .iter()
+            .filter_map(|token| content.find(token.as_str()).map(|at| (at, token.len())))
+            .min();
+        if let Some((at, len)) = first_bot_mention {
+            content.replace_range(at..at + len, "");
         }
-        for id in &msg.mention_roles {
-            content = content.replace(&format!("<@&{id}>"), "");
-        }
+        let content = serenity::content_safe(
+            &ctx.cache,
+            content,
+            &serenity::ContentSafeOptions::default(),
+            &msg.mentions,
+        );
+        let mentions = msg
+            .mentions
+            .iter()
+            .map(|user| Mention::User(user.id))
+            .chain(msg.mention_roles.iter().map(|id| Mention::Role(*id)))
+            .chain(
+                msg.mention_channels
+                    .iter()
+                    .map(|channel| Mention::Channel(channel.id)),
+            )
+            .collect();
         let author_roles = msg
             .member
             .as_ref()
@@ -147,9 +162,7 @@ impl serenity::EventHandler for Handler {
                 author_roles,
                 raw_content: msg.content,
                 content,
-                mentions_bot: mentioned_users.contains(&bot_id),
-                mentioned_users,
-                mentioned_roles: msg.mention_roles,
+                mentions,
                 replied_to,
             }),
         ) {
