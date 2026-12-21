@@ -266,7 +266,7 @@ pub fn record_messager_response(
     guild_id: u64,
     messager_type: &str,
     response_type: &str,
-    was_delayed: bool,
+    response_style: &str,
 ) {
     if let Some(metrics) = METRICS.get() {
         metrics.messager_responses.add(
@@ -275,7 +275,7 @@ pub fn record_messager_response(
                 KeyValue::new("guild_id", guild_id.to_string()),
                 KeyValue::new("messager_type", messager_type.to_string()),
                 KeyValue::new("response_type", response_type.to_string()),
-                KeyValue::new("was_delayed", was_delayed.to_string()),
+                KeyValue::new("response_style", response_style.to_string()),
             ],
         );
     }

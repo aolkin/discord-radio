@@ -90,24 +90,33 @@ impl MessagerRunner {
                 tracing::error!("Failed to save messager: {e:#}");
             }
             let deadline = self.next_deadline();
-            let (mut ready, was_delayed) = tokio::select! {
+            let (mut ready, style) = tokio::select! {
                 command = self.commands.recv() => match command {
-                    Some(command) => (self.command(command), false),
+                    Some(command) => (self.command(command), "immediate"),
                     None => return,
                 },
-                () = deadline => (self.binding.get_ready_actions(), true),
+                () = deadline => (self.binding.get_ready_actions(), "delayed"),
             };
-            while let Some((target, action)) = ready.pop_front() {
+            let mut chained = VecDeque::new();
+            while let Some((target, action, style)) = chained
+                .pop_front()
+                .map(|(target, action)| (target, action, "chained"))
+                .or_else(|| {
+                    ready
+                        .pop_front()
+                        .map(|(target, action)| (target, action, style))
+                })
+            {
                 crate::metrics::record_messager_response(
                     self.binding.guild_id.get(),
                     self.binding.handler.typetag_name(),
                     action.kind(),
-                    was_delayed,
+                    style,
                 );
                 match self.binding.execute(self.data, target, action).await {
-                    Ok(mut chained) => {
-                        chained.append(&mut ready);
-                        ready = chained;
+                    Ok(mut next) => {
+                        next.append(&mut chained);
+                        chained = next;
                     }
                     Err(e) => tracing::error!("Failed to run messager action: {e:#}"),
                 }
