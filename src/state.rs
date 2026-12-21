@@ -183,8 +183,10 @@ impl BotState {
         if channel.contains_key(&name) {
             return false;
         }
-        let binding = MessagerBinding::new(guild_id, channel_id, name.clone(), handler);
-        channel.insert(name, MessagerRunner::spawn(self, binding));
+        let mut binding = MessagerBinding::new(guild_id, channel_id, name.clone(), handler);
+        let initial = binding.handler.initial_responses();
+        let initial = binding.extract_ready(None, initial);
+        channel.insert(name, MessagerRunner::spawn(self, binding, initial));
         true
     }
 

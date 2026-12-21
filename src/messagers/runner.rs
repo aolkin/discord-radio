@@ -24,10 +24,15 @@ pub struct MessagerRunner {
     binding: MessagerBinding,
     commands: mpsc::UnboundedReceiver<MessagerCommand>,
     state: watch::Sender<serde_json::Value>,
+    initial: VecDeque<(Option<serenity::MessageId>, Action)>,
 }
 
 impl MessagerRunner {
-    pub fn spawn(data: Data, binding: MessagerBinding) -> MessagerHandle {
+    pub fn spawn(
+        data: Data,
+        binding: MessagerBinding,
+        initial: VecDeque<(Option<serenity::MessageId>, Action)>,
+    ) -> MessagerHandle {
         let guild_id = binding.guild_id;
         let (sender, commands) = mpsc::unbounded_channel();
         let (state, receiver) = watch::channel(serde_json::Value::Null);
@@ -37,6 +42,7 @@ impl MessagerRunner {
                 binding,
                 commands,
                 state,
+                initial,
             }
             .run(),
         );
@@ -73,37 +79,47 @@ impl MessagerRunner {
         }
     }
 
+    async fn run_ready(&mut self, mut ready: VecDeque<(Option<serenity::MessageId>, Action)>) {
+        while let Some((target, action)) = ready.pop_front() {
+            match self.binding.execute(target, action).await {
+                Ok(mut chained) => {
+                    chained.append(&mut ready);
+                    ready = chained;
+                }
+                Err(e) => tracing::error!("Failed to run messager action: {e:#}"),
+            }
+        }
+    }
+
     async fn run(mut self) {
+        let initial = std::mem::take(&mut self.initial);
+        self.run_ready(initial).await;
         loop {
             self.publish_state();
             if let Err(e) = self.data.state_store.save_messager(&self.binding).await {
                 tracing::error!("Failed to save messager: {e:#}");
             }
             let deadline = self.next_deadline();
-            let mut ready = tokio::select! {
+            let ready = tokio::select! {
                 command = self.commands.recv() => match command {
                     Some(command) => self.command(command),
                     None => return,
                 },
                 () = deadline => self.binding.get_ready_actions(),
             };
-            while let Some((target, action)) = ready.pop_front() {
-                match self.binding.execute(target, action).await {
-                    Ok(mut chained) => {
-                        chained.append(&mut ready);
-                        ready = chained;
-                    }
-                    Err(e) => tracing::error!("Failed to run messager action: {e:#}"),
-                }
-            }
+            self.run_ready(ready).await;
         }
     }
 
-    fn command(&mut self, command: MessagerCommand) -> VecDeque<(serenity::MessageId, Action)> {
+    fn command(
+        &mut self,
+        command: MessagerCommand,
+    ) -> VecDeque<(Option<serenity::MessageId>, Action)> {
         match command {
             MessagerCommand::Message(incoming) => {
                 let responses = self.binding.handler.handle(&incoming);
-                self.binding.extract_ready(incoming.message_id, responses)
+                self.binding
+                    .extract_ready(Some(incoming.message_id), responses)
             }
         }
     }
