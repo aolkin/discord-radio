@@ -48,6 +48,7 @@ Set these in the environment or in a `.env` file.
 | `DISCORD_TOKEN` | required | Discord bot token |
 | `WEB_PORT` | `3000` | Port of the web portal |
 | `BOT_NAME` | `Discord Bot Portal` | Portal heading and tab title |
+| `DISCORD_CLIENT_ID` | empty | Discord application ID, for the visualizer Activity |
 | `RUST_LOG` | `info` | Log filter |
 
 An audio folder can be a local path under `<content_path>` or an object storage location such as `s3://tts/`. The bot adds a trailing `/` when it is missing.

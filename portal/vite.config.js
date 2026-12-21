@@ -35,10 +35,14 @@ function previewSite() {
 
 export default defineConfig(({ mode }) => ({
     root: portal,
+    base: './',
     build: {
         outDir: mode === 'preview' ? resolve(preview, 'dist') : resolve(portal, 'dist'),
         emptyOutDir: true,
         assetsDir: 'static',
+        rollupOptions: {
+            input: { index: resolve(portal, 'index.html'), activity: resolve(portal, 'activity.html') },
+        },
     },
     plugins: [handlebars({ partialDirectory: resolve(portal, 'components') }), mode === 'preview' && previewSite()],
 }));

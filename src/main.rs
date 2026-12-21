@@ -129,6 +129,7 @@ async fn main() -> anyhow::Result<()> {
         .unwrap_or(3000);
 
     let bot_name = std::env::var("BOT_NAME").unwrap_or_else(|_| "Discord Bot Portal".to_string());
+    let discord_client_id = std::env::var("DISCORD_CLIENT_ID").unwrap_or_default();
 
     let content_path = args
         .get(1)
@@ -375,7 +376,7 @@ async fn main() -> anyhow::Result<()> {
 
     // Start web server in background
     tokio::spawn(async move {
-        if let Err(e) = web::run_web_server(data, web_port, &bot_name).await {
+        if let Err(e) = web::run_web_server(data, web_port, &bot_name, &discord_client_id).await {
             tracing::error!("Web server error: {e:#}");
         }
     });
