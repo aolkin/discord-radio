@@ -1,5 +1,6 @@
 use super::{CommonSegmentPlaybackConfig, Segment, SegmentCtx, StateDisplay, TrackSlot};
 use crate::audio::dj::config::{EntryPlaybackConfig, SegmentDefaults};
+use crate::audio::dj::duration_from_secs;
 use crate::audio::dj::segments::signals::{Completed, CompletedSignal};
 use crate::audio::dj::weighted_choice::{Identity, Weighted};
 use crate::audio::duration::DurationCache;
@@ -143,7 +144,7 @@ impl TrackSegment {
         } else {
             let max_dur = track_entry
                 .max_duration_seconds
-                .map(Duration::from_secs_f32)
+                .map(duration_from_secs)
                 .or(duration)
                 .unwrap_or(Duration::from_secs(60));
             (None, max_dur)

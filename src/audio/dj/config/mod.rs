@@ -1,4 +1,5 @@
 use crate::audio::dj::announcement::Announcement;
+use crate::audio::dj::duration_from_secs;
 use crate::audio::dj::segments::{
     CommonSegmentPlaybackConfig, NoiseEntry, NoiseSegment, Segment, TrackEntry, TrackSegment,
     TtsMessageDefaults, TtsMessageEntry, TtsSegment,
@@ -296,7 +297,7 @@ impl DurationRange {
         } else {
             rand::rng().random_range(self.min_duration_seconds..self.max_duration_seconds)
         };
-        Duration::from_secs_f32(seconds)
+        duration_from_secs(seconds)
     }
 }
 
