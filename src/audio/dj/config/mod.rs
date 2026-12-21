@@ -1,4 +1,5 @@
 use crate::audio::dj::announcement::Announcement;
+use crate::audio::dj::duration_from_secs;
 use crate::audio::dj::segments::{
     CommonSegmentPlaybackConfig, NoiseEntry, NoiseSegment, Segment, TrackEntry, TrackSegment,
     TtsMessageDefaults, TtsMessageEntry, TtsSegment,
@@ -180,15 +181,15 @@ impl PlaylistEntry {
         &self,
         segment_defaults: &SegmentDefaults,
         bot_state: &Data,
-    ) -> Box<dyn Segment> {
-        match self {
+    ) -> anyhow::Result<Box<dyn Segment>> {
+        Ok(match self {
             PlaylistEntry::Track(track) => Box::new(
                 TrackSegment::from_entry(
                     track.clone(),
                     segment_defaults,
                     &bot_state.duration_cache,
                 )
-                .await,
+                .await?,
             ),
             PlaylistEntry::Tts(message) => Box::new(TtsSegment::from_entry(
                 message.clone(),
@@ -196,9 +197,9 @@ impl PlaylistEntry {
                 bot_state,
             )),
             PlaylistEntry::Noise(noise) => {
-                Box::new(NoiseSegment::from_entry(noise, segment_defaults))
+                Box::new(NoiseSegment::from_entry(noise, segment_defaults)?)
             }
-        }
+        })
     }
 }
 
@@ -233,12 +234,14 @@ impl Default for ChannelStatusEntry {
     }
 }
 
-impl From<&ChannelStatusEntry> for TimedValue<ChannelStatus> {
-    fn from(entry: &ChannelStatusEntry) -> Self {
-        TimedValue::temporary(
+impl TryFrom<&ChannelStatusEntry> for TimedValue<ChannelStatus> {
+    type Error = anyhow::Error;
+
+    fn try_from(entry: &ChannelStatusEntry) -> anyhow::Result<Self> {
+        Ok(TimedValue::temporary(
             ChannelStatus::Fixed(entry.status.clone()),
-            entry.duration.sample(),
-        )
+            entry.duration.sample()?,
+        ))
     }
 }
 
@@ -264,11 +267,13 @@ impl Default for AnnouncementEntry {
     }
 }
 
-impl From<&AnnouncementEntry> for TimedValue<Option<Announcement>> {
-    fn from(entry: &AnnouncementEntry) -> Self {
-        TimedValue::permanent(
+impl TryFrom<&AnnouncementEntry> for TimedValue<Option<Announcement>> {
+    type Error = anyhow::Error;
+
+    fn try_from(entry: &AnnouncementEntry) -> anyhow::Result<Self> {
+        Ok(TimedValue::permanent(
             (!entry.message.is_empty()).then(|| Announcement::new(entry.message.clone())),
-        )
+        ))
     }
 }
 
@@ -290,13 +295,13 @@ pub struct DurationRange {
 }
 
 impl DurationRange {
-    pub fn sample(&self) -> Duration {
+    pub fn sample(&self) -> anyhow::Result<Duration> {
         let seconds = if self.min_duration_seconds >= self.max_duration_seconds {
             self.min_duration_seconds
         } else {
             rand::rng().random_range(self.min_duration_seconds..self.max_duration_seconds)
         };
-        Duration::from_secs_f32(seconds)
+        duration_from_secs(seconds)
     }
 }
 

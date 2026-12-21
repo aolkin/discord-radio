@@ -323,7 +323,7 @@ async fn set_dj_preset(
     };
     garde::Validate::validate_with(&request, ctx.data())?;
     ctx.data()
-        .send_to_dj(guild_id, request.into())
+        .send_to_dj(guild_id, request.try_into()?)
         .with_context(|| format!("Failed to update DJ {label}"))?;
     ctx.say(message).await?;
 
@@ -414,7 +414,7 @@ pub async fn channel_status(
     };
     garde::Validate::validate(&request)?;
     ctx.data()
-        .send_to_dj(guild_id, request.into())
+        .send_to_dj(guild_id, request.try_into()?)
         .with_context(|| format!("Failed to update DJ channel status {label}"))?;
     ctx.say(message).await?;
 

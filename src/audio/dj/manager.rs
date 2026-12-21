@@ -1,4 +1,5 @@
 use crate::audio::dj::config::LoadedConfig;
+use crate::audio::dj::duration_from_secs;
 use crate::audio::dj::signal_preset::{SignalPresetPlayback, default_preset_fade};
 use crate::audio::dj::state_machine::{ChannelStatus, DJState, DJStateMachine};
 use crate::audio::dj::tiered::{ConfigurableTier, TimedValue};
@@ -133,13 +134,16 @@ pub struct SignalPresetRequest {
     pub duration: Option<f32>,
 }
 
-impl From<SignalPresetRequest> for DJCommand {
-    fn from(request: SignalPresetRequest) -> Self {
+impl TryFrom<SignalPresetRequest> for DJCommand {
+    type Error = anyhow::Error;
+
+    fn try_from(request: SignalPresetRequest) -> anyhow::Result<Self> {
         let fade = request
             .fade_duration
-            .map(Duration::from_secs_f32)
+            .map(duration_from_secs)
+            .transpose()?
             .or(default_preset_fade(request.tier));
-        let duration = request.duration.map(Duration::from_secs_f32);
+        let duration = request.duration.map(duration_from_secs).transpose()?;
         let playback = request.preset.map(|name| {
             TimedValue::new(
                 SignalPresetPlayback {
@@ -150,7 +154,7 @@ impl From<SignalPresetRequest> for DJCommand {
                 duration,
             )
         });
-        DJCommand::SetSignalPreset(request.tier, playback)
+        Ok(DJCommand::SetSignalPreset(request.tier, playback))
     }
 }
 
@@ -165,13 +169,15 @@ pub struct ChannelStatusRequest {
     pub duration: Option<f32>,
 }
 
-impl From<ChannelStatusRequest> for DJCommand {
-    fn from(request: ChannelStatusRequest) -> Self {
-        let duration = request.duration.map(Duration::from_secs_f32);
+impl TryFrom<ChannelStatusRequest> for DJCommand {
+    type Error = anyhow::Error;
+
+    fn try_from(request: ChannelStatusRequest) -> anyhow::Result<Self> {
+        let duration = request.duration.map(duration_from_secs).transpose()?;
         let status = request
             .status
             .map(|status| TimedValue::new(status, duration));
-        DJCommand::SetChannelStatus(request.tier, status)
+        Ok(DJCommand::SetChannelStatus(request.tier, status))
     }
 }
 

@@ -5,6 +5,7 @@ use crate::audio::dj::config::{
     AnnouncementEntry, ChannelStatusEntry, ConfiguredPlaylist, DurationRange, EntryPlaybackConfig,
     LoadedConfig, Order, Playback, PlaylistEntry, SegmentDefaults,
 };
+use crate::audio::dj::duration_from_secs;
 use crate::audio::dj::manager::{
     ADVANCE_RETRY_DELAY, DEFAULT_DJ_CONFIG, DJCommand, IdleRequest, TrackRequest, TtsMessageRequest,
 };
@@ -317,8 +318,18 @@ impl DJStateMachine {
                     }
                 }
                 _ = segment_changed => self.state.write().await.apply_segment_playback(),
-                _ = preset_due =>self.state.write().await.signal_preset.advance(),
-                _ = channel_status_due => self.state.write().await.channel_status.advance(),
+                _ = preset_due => {
+                    if let Err(e) = self.state.write().await.signal_preset.advance() {
+                        tracing::error!("Failed to advance signal preset: {e:#}");
+                        tokio::time::sleep(ADVANCE_RETRY_DELAY).await;
+                    }
+                }
+                _ = channel_status_due => {
+                    if let Err(e) = self.state.write().await.channel_status.advance() {
+                        tracing::error!("Failed to advance channel status: {e:#}");
+                        tokio::time::sleep(ADVANCE_RETRY_DELAY).await;
+                    }
+                }
                 Ok(()) = config.changed() => {
                     let loaded = self.config.borrow_and_update().clone();
                     self.set_config(&loaded).await;
@@ -497,7 +508,7 @@ impl DJStateMachine {
                         Box::new(NoiseSegment::from_entry(
                             &DEFAULT_NOISE_PERIOD,
                             &SegmentDefaults::default(),
-                        )),
+                        )?),
                         None,
                         requested,
                     ));
@@ -510,7 +521,9 @@ impl DJStateMachine {
             }
         };
         drop(state);
-        let segment = entry.segment(&playlist.segment_defaults, &bot_state).await;
+        let segment = entry
+            .segment(&playlist.segment_defaults, &bot_state)
+            .await?;
         Ok(SegmentContainer::new(
             segment,
             Some(playlist.file.name.clone()),
@@ -586,12 +599,9 @@ impl DJStateMachine {
 
     pub async fn force_track(&self, bot_state: &Data, request: TrackRequest) -> anyhow::Result<()> {
         tracing::info!("DJ force transitioning to track: {}", request.filename);
-        let start_position = request
-            .start_position
-            .map(Duration::try_from_secs_f32)
-            .transpose()?;
+        let start_position = request.start_position.map(duration_from_secs).transpose()?;
         let duration = match request.duration {
-            Some(seconds) => Duration::try_from_secs_f32(seconds)?,
+            Some(seconds) => duration_from_secs(seconds)?,
             None => bot_state
                 .duration_cache
                 .get_duration(&request.filename)
@@ -615,10 +625,7 @@ impl DJStateMachine {
             request.signal_preset,
             request.duration
         );
-        let duration = request
-            .duration
-            .map(Duration::try_from_secs_f32)
-            .transpose()?;
+        let duration = request.duration.map(duration_from_secs).transpose()?;
         let next_state = match (request.signal_preset, duration) {
             (Some(signal_preset), duration) => NoiseSegment::new(
                 duration,

@@ -1,4 +1,5 @@
 use crate::audio::dj::config::{DurationRange, EntryPlaybackConfig, SegmentDefaults};
+use crate::audio::dj::duration_from_secs;
 use crate::audio::dj::segments::signals::Completed;
 use crate::audio::dj::segments::{
     CommonSegmentPlaybackConfig, Segment, SegmentPlaybackConfig, StateDisplay,
@@ -125,13 +126,17 @@ impl Segment for NoiseSegment {
 }
 
 impl NoiseSegment {
-    pub fn from_entry(noise_entry: &NoiseEntry, segment_defaults: &SegmentDefaults) -> Self {
-        Self::new(
-            Some(noise_entry.duration.sample()),
+    pub fn from_entry(
+        noise_entry: &NoiseEntry,
+        segment_defaults: &SegmentDefaults,
+    ) -> anyhow::Result<Self> {
+        Ok(Self::new(
+            Some(noise_entry.duration.sample()?),
             noise_entry
                 .fade_duration_seconds
-                .map(Duration::from_secs_f32),
+                .map(duration_from_secs)
+                .transpose()?,
             segment_defaults.playback_config(noise_entry.playback.clone()),
-        )
+        ))
     }
 }

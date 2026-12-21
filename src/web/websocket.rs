@@ -119,7 +119,7 @@ fn pin_preset(bot_state: Data, guild_id: GuildId, preset: String) -> anyhow::Res
     };
     garde::Validate::validate_with(&request, &bot_state)?;
     bot_state
-        .send_to_dj(guild_id, request.into())
+        .send_to_dj(guild_id, request.try_into()?)
         .context("updating the signal preset override")
 }
 

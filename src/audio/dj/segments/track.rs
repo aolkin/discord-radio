@@ -1,5 +1,6 @@
 use super::{CommonSegmentPlaybackConfig, Segment, SegmentCtx, StateDisplay, TrackSlot};
 use crate::audio::dj::config::{EntryPlaybackConfig, SegmentDefaults};
+use crate::audio::dj::duration_from_secs;
 use crate::audio::dj::segments::signals::{Completed, CompletedSignal};
 use crate::audio::dj::weighted_choice::{Identity, Weighted};
 use crate::audio::duration::DurationCache;
@@ -123,7 +124,7 @@ impl TrackSegment {
         track_entry: TrackEntry,
         segment_defaults: &SegmentDefaults,
         duration_cache: &DurationCache,
-    ) -> Self {
+    ) -> anyhow::Result<Self> {
         let duration = duration_cache.get_duration(&track_entry.filename).await;
         let (start_position, play_duration) = if track_entry.allow_subsection.unwrap_or(false) {
             if let Some(total_duration) = duration {
@@ -143,7 +144,8 @@ impl TrackSegment {
         } else {
             let max_dur = track_entry
                 .max_duration_seconds
-                .map(Duration::from_secs_f32)
+                .map(duration_from_secs)
+                .transpose()?
                 .or(duration)
                 .unwrap_or(Duration::from_secs(60));
             (None, max_dur)
@@ -151,7 +153,7 @@ impl TrackSegment {
 
         let volume = track_entry.volume.unwrap_or(1.0);
 
-        TrackSegment::new(
+        Ok(TrackSegment::new(
             track_entry.filename,
             volume,
             start_position,
@@ -164,7 +166,7 @@ impl TrackSegment {
                     .map(with_status_emoji),
                 ..track_entry.playback
             }),
-        )
+        ))
     }
 }
 

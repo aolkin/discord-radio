@@ -1,11 +1,11 @@
 use crate::audio::dj::config::DurationRange;
+use crate::audio::dj::duration_from_secs;
 use crate::audio::dj::signal_preset::{DEFAULT_PRESET_FADE, SignalPresetPlayback};
 use crate::audio::dj::tiered::TimedValue;
 use crate::audio::dj::weighted_choice::{Entries, Identity, Weighted, WeightedPool};
 use field_trait::field_trait_impl;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use std::time::Duration;
 
 #[field_trait_impl(WeightedPool<SignalPresetEntry>)]
 #[derive(Deserialize, Serialize, Debug, Default, garde::Validate)]
@@ -49,15 +49,22 @@ impl Default for SignalPresetEntry {
     }
 }
 
-impl From<&SignalPresetEntry> for TimedValue<SignalPresetPlayback> {
-    fn from(entry: &SignalPresetEntry) -> Self {
+impl TryFrom<&SignalPresetEntry> for TimedValue<SignalPresetPlayback> {
+    type Error = anyhow::Error;
+
+    fn try_from(entry: &SignalPresetEntry) -> anyhow::Result<Self> {
         let fade = entry
             .fade_duration_seconds
-            .map_or(DEFAULT_PRESET_FADE, Duration::from_secs_f32);
+            .map(duration_from_secs)
+            .transpose()?
+            .unwrap_or(DEFAULT_PRESET_FADE);
         let preset = SignalPresetPlayback {
             fade_in_duration: Some(fade),
             ..entry.signal_preset.clone().into()
         };
-        TimedValue::temporary(preset, fade + entry.duration.sample())
+        Ok(TimedValue::temporary(
+            preset,
+            fade + entry.duration.sample()?,
+        ))
     }
 }

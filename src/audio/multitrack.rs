@@ -1,3 +1,4 @@
+use crate::audio::dj::duration_from_secs;
 use crate::audio::processor::ProcessorRef;
 use crate::audio::sources::file::open_track_source;
 use crate::audio::sources::track::{StopReason, TrackCallback, TrackCommand, TrackHandle};
@@ -182,7 +183,7 @@ impl TrackManager {
         request: ChangeTrackStateRequest,
     ) -> Result<String, ChangeTrackStateError> {
         let name = request.name;
-        let fade = Duration::from_secs_f32(request.fade_time.unwrap_or(1.0).max(0.0));
+        let fade = duration_from_secs(request.fade_time.unwrap_or(1.0).max(0.0))?;
 
         match request.state {
             Some(TrackState::Start) => {
