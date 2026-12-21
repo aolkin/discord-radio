@@ -1,0 +1,62 @@
+<form class="mt-12" @submit.prevent="addHiddenMessage()">
+    <div class="form-label">Hidden message game</div>
+    <div class="form-group">
+        <label class="form-label" for="hidden-message-text">Hidden message</label>
+        <input id="hidden-message-text" type="text" class="form-input" x-model="hiddenMessageForm.message">
+    </div>
+    <div class="form-group">
+        <label class="form-label" for="hidden-message-mode">Hide</label>
+        <select id="hidden-message-mode" class="form-input" x-model="hiddenMessageForm.mode">
+            <option value="letters">Letters</option>
+            <option value="alphanumeric">Letters and digits</option>
+            <option value="non_whitespace">Everything but spaces</option>
+        </select>
+    </div>
+    <div class="form-group">
+        <label class="form-label" for="hidden-message-present">Reaction for a letter in the message</label>
+        <input
+            id="hidden-message-present"
+            type="text"
+            class="form-input"
+            x-model="hiddenMessageForm.present"
+            placeholder="✅"
+        >
+    </div>
+    <div class="form-group">
+        <label class="form-label" for="hidden-message-absent">Reaction for a letter not in the message</label>
+        <input
+            id="hidden-message-absent"
+            type="text"
+            class="form-input"
+            x-model="hiddenMessageForm.absent"
+            placeholder="❌"
+        >
+    </div>
+    <div class="form-group">
+        <label class="form-label" for="hidden-message-already-guessed"> Reaction for a letter already guessed </label>
+        <input
+            id="hidden-message-already-guessed"
+            type="text"
+            class="form-input"
+            x-model="hiddenMessageForm.already_guessed"
+            placeholder="🔁"
+        >
+    </div>
+    <div class="form-group">
+        <label class="form-label" for="hidden-message-obfuscation">Emoji for a hidden letter</label>
+        <input
+            id="hidden-message-obfuscation"
+            type="text"
+            class="form-input"
+            x-model="hiddenMessageForm.obfuscation"
+            placeholder="⬛"
+        >
+    </div>
+    <div class="form-group">
+        <label class="form-label" for="hidden-message-ephemeral">
+            <input id="hidden-message-ephemeral" type="checkbox" x-model="hiddenMessageForm.ephemeral">
+            Replace the previous board with each new one
+        </label>
+    </div>
+    <button type="submit" class="btn btn-secondary btn-sm" :disabled="gamesSaving">Add</button>
+</form>

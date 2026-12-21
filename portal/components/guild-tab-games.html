@@ -1,0 +1,46 @@
+<div class="guild-content" x-show="route.tab === 'games'">
+    <div class="section">
+        <div class="section-title">Games</div>
+        <div class="loading" x-show="gamesLoading">Loading...</div>
+        <div x-show="!gamesLoading">
+            <template x-for="binding in gameBindings()" :key="binding.channel_id + '/' + binding.name">
+                <div class="info-item">
+                    <div
+                        class="grow track-name"
+                        x-text="binding.name + ' (' + binding.state.type + ') in ' + channelLabel(binding.channel_id, binding.channel_name)"
+                    ></div>
+                    <button
+                        type="button"
+                        class="btn btn-icon"
+                        :aria-label="'Remove ' + binding.name"
+                        title="Remove"
+                        :disabled="gamesSaving"
+                        @click="removeGame(binding)"
+                    >
+                        ×
+                    </button>
+                </div>
+            </template>
+            <div class="hint" x-show="!gameBindings().length">No games. Add one to a channel.</div>
+            <div class="mt-12">
+                <div class="form-group">
+                    <label class="form-label" for="game-name">Name</label>
+                    <input id="game-name" type="text" class="form-input" x-model="gameName">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="game-channel-select">Channel</label>
+                    <select id="game-channel-select" class="form-input" x-model="gameChannelSelection">
+                        <option value="">Choose a channel</option>
+                        <template x-for="channel in gameChannels" :key="channel.channel_id">
+                            <option
+                                :value="channel.channel_id"
+                                x-text="channelLabel(channel.channel_id, channel.name)"
+                            ></option>
+                        </template>
+                    </select>
+                </div>
+                {{> game-hidden-message}}
+            </div>
+        </div>
+    </div>
+</div>

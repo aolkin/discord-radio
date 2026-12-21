@@ -6,6 +6,7 @@ export function connection() {
         connected: false,
         statusText: 'Connecting...',
         guilds: [],
+        messagers: [],
         guildNames: {},
         guildList: [],
         guildListLoading: false,
@@ -123,6 +124,7 @@ export function connection() {
                         return;
                     }
                     this.guilds = data.guilds || [];
+                    this.messagers = data.messagers;
                     this.snapshotReceivedAt = Date.now();
                     if (this.guilds.some((guild) => !(guild.guild_id in this.guildNames))) {
                         this.loadGuildList();
