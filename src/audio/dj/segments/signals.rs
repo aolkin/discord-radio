@@ -46,6 +46,12 @@ impl Completed {
     }
 }
 
+impl Default for Completed {
+    fn default() -> Self {
+        Self::never()
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct CompletedSignal(watch::Sender<bool>);
 

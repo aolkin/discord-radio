@@ -28,7 +28,7 @@ pub async fn run(bot_state: Data) -> anyhow::Result<()> {
         .context("loading the schedule position")?
         .unwrap_or_else(Utc::now);
     loop {
-        let at_deadline = next_deadline(&schedules, handled_through);
+        let at_deadline = next_deadline(&schedules, handled_through).unwrap_or_default();
         let tick = tokio::select! {
             _ = at_deadline => TickType::Deadline,
             _ = schedule_changes.changed() => TickType::Change,
