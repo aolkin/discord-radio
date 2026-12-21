@@ -4,8 +4,7 @@ use crate::messagers::{
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
-use serenity::model::id::UserId;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 const CLOCKS: [&str; 12] = [
     "🕐", "🕑", "🕒", "🕓", "🕔", "🕕", "🕖", "🕗", "🕘", "🕙", "🕚", "🕛",
@@ -41,7 +40,7 @@ pub struct HiddenMessage {
     pub obfuscation: String,
     pub ephemeral: bool,
     pub cooldown: f64,
-    last_guess: BTreeMap<UserId, DateTime<Utc>>,
+    last_guess: Option<DateTime<Utc>>,
     guessed: BTreeSet<char>,
 }
 
@@ -56,7 +55,7 @@ impl Default for HiddenMessage {
             obfuscation: "⬛".to_string(),
             ephemeral: true,
             cooldown: 0.0,
-            last_guess: BTreeMap::new(),
+            last_guess: None,
             guessed: BTreeSet::new(),
         }
     }
@@ -91,8 +90,8 @@ impl Messager for HiddenMessage {
             return Vec::new();
         }
         let now = Utc::now();
-        if let Some(last) = self.last_guess.get(&message.author_id) {
-            let elapsed = (now - *last).as_seconds_f64();
+        if let Some(last) = self.last_guess {
+            let elapsed = (now - last).as_seconds_f64();
             if elapsed < self.cooldown {
                 let parts = (12.0 * (self.cooldown - elapsed) / self.cooldown).ceil() as usize;
                 return vec![Response::immediate(Action::AddReaction(
@@ -100,7 +99,7 @@ impl Messager for HiddenMessage {
                 ))];
             }
         }
-        self.last_guess.insert(message.author_id, now);
+        self.last_guess = Some(now);
         let guess = guess.to_ascii_lowercase();
 
         let reaction = if !self.guessed.insert(guess) {
