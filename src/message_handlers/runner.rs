@@ -81,23 +81,19 @@ impl MessageHandlerRunner {
     async fn command(&mut self, command: MessageHandlerCommand) {
         match command {
             MessageHandlerCommand::Message(incoming) => {
-                for mut binding in std::mem::take(&mut self.bindings) {
+                for binding in &mut self.bindings {
                     let responses = binding.handler.handle(&incoming);
                     let ready = binding.extract_ready(incoming.message_id, responses);
-                    if !run(&self.http, self.channel_id, &mut binding, ready).await {
-                        self.bindings.push(binding);
-                    }
+                    run(&self.http, self.channel_id, binding, ready).await;
                 }
             }
         }
     }
 
     async fn run_due(&mut self) {
-        for mut binding in std::mem::take(&mut self.bindings) {
+        for binding in &mut self.bindings {
             let due = binding.get_ready_actions();
-            if !run(&self.http, self.channel_id, &mut binding, due).await {
-                self.bindings.push(binding);
-            }
+            run(&self.http, self.channel_id, binding, due).await;
         }
     }
 }

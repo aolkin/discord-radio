@@ -52,7 +52,6 @@ pub enum Action {
     EditMessage(MessageContents),
     AddReaction(ReactionType),
     RemoveReaction(ReactionType),
-    End,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
