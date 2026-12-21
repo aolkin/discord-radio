@@ -13,6 +13,7 @@ pub struct BindRequest {
     pub channel_id: ChannelId,
     pub name: String,
     pub handler: Box<dyn Messager>,
+    #[serde(default = "crate::messagers::default_active")]
     pub active: bool,
 }
 
