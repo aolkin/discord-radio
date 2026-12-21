@@ -43,7 +43,11 @@ impl Completed {
     }
 
     pub fn on(dt: DateTime<Utc>) -> Self {
-        Self::after(dt.signed_duration_since(Utc::now()).to_std().unwrap_or_default())
+        Self::after(
+            dt.signed_duration_since(Utc::now())
+                .to_std()
+                .unwrap_or_default(),
+        )
     }
 
     pub fn when(future: impl Future<Output = ()> + Send + 'static) -> Self {
