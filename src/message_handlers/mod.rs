@@ -1,4 +1,5 @@
 mod executor;
+mod games;
 mod runner;
 
 pub use runner::{MessageHandlerCommand, MessageHandlerRunner};
@@ -34,6 +35,15 @@ pub struct Response {
     pub action: Action,
     #[serde(default)]
     pub delay: Duration,
+}
+
+impl Response {
+    pub fn immediate(action: Action) -> Self {
+        Self {
+            action,
+            delay: Duration::ZERO,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
