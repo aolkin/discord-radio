@@ -1,10 +1,8 @@
-use crate::audio::dj::segments::Completed;
 use crate::schedule::{Schedule, Trigger, recent_rrule};
 use chrono::{DateTime, TimeDelta, Utc};
 use serenity::model::id::GuildId;
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Instant;
 
 pub const MAX_LATENESS: TimeDelta = TimeDelta::minutes(5);
 
@@ -22,15 +20,12 @@ fn next_time(after: DateTime<Utc>) -> DateTime<Utc> {
 pub fn next_deadline(
     schedules: &HashMap<GuildId, Arc<Schedule>>,
     after: DateTime<Utc>,
-) -> Option<Completed> {
+) -> Option<DateTime<Utc>> {
     schedules
         .values()
         .flat_map(|schedule| &schedule.triggers)
         .filter_map(|trigger| recent_rrule::next_from(&trigger.rrule, next_time(after)))
         .min()
-        .map(|next| {
-            Completed::at(Instant::now() + (next - Utc::now()).to_std().unwrap_or_default())
-        })
 }
 
 pub fn due(

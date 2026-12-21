@@ -28,7 +28,8 @@ pub async fn run(bot_state: Data) -> anyhow::Result<()> {
         .context("loading the schedule position")?
         .unwrap_or_else(Utc::now);
     loop {
-        let at_deadline = next_deadline(&schedules, handled_through).unwrap_or_default();
+        let deadline = next_deadline(&schedules, handled_through);
+        let at_deadline = deadline.map(Completed::on).unwrap_or_default();
         let tick = tokio::select! {
             _ = at_deadline => TickType::Deadline,
             _ = schedule_changes.changed() => TickType::Change,
@@ -36,10 +37,12 @@ pub async fn run(bot_state: Data) -> anyhow::Result<()> {
         };
         crate::metrics::record_schedule_runner_tick(tick.into());
         let now = Utc::now();
-        for due in due(&schedules, handled_through, now) {
-            run_trigger(bot_state, due.guild_id, due.schedule, due.trigger)
-                .instrument(guild_span!("schedule_trigger", due.guild_id))
-                .await;
+        if deadline.is_some_and(|next| next <= now) {
+            for due in due(&schedules, handled_through, now) {
+                run_trigger(bot_state, due.guild_id, due.schedule, due.trigger)
+                    .instrument(guild_span!("schedule_trigger", due.guild_id))
+                    .await;
+            }
         }
         save_position(bot_state, now).await;
         handled_through = now;

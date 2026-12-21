@@ -1,8 +1,9 @@
 use crate::audio::sources::track::TrackCallback;
+use chrono::{DateTime, Utc};
 use futures_util::future::BoxFuture;
 use std::ops::Deref;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tokio::sync::{Notify, watch};
 
 pub struct Completed(BoxFuture<'static, ()>);
@@ -35,6 +36,14 @@ impl Completed {
         Self(Box::pin(tokio::time::sleep_until(
             tokio::time::Instant::from_std(instant),
         )))
+    }
+
+    pub fn after(duration: Duration) -> Self {
+        Self(Box::pin(tokio::time::sleep(duration.into())))
+    }
+
+    pub fn on(dt: DateTime<Utc>) -> Self {
+        Self::after(dt.signed_duration_since(Utc::now()).to_std().unwrap_or_default())
     }
 
     pub fn when(future: impl Future<Output = ()> + Send + 'static) -> Self {
