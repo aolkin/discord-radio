@@ -65,6 +65,16 @@ impl Default for HiddenMessage {
 }
 
 impl HiddenMessage {
+    fn board(&self) -> OutgoingMessage {
+        OutgoingMessage {
+            contents: MessageContents {
+                content: self.obfuscated(),
+                ..MessageContents::default()
+            },
+            ..OutgoingMessage::default()
+        }
+    }
+
     fn obfuscated(&self) -> String {
         self.message
             .chars()
@@ -131,13 +141,7 @@ impl Messager for HiddenMessage {
 
         let mut responses = vec![
             Response::immediate(Action::AddReaction(ReactionType::Unicode(reaction.clone()))),
-            Response::immediate(Action::Message(OutgoingMessage {
-                contents: MessageContents {
-                    content: self.obfuscated(),
-                    ..MessageContents::default()
-                },
-                ..OutgoingMessage::default()
-            })),
+            Response::immediate(Action::Message(self.board())),
         ];
         if !self.prize.is_empty() && self.obfuscated() == self.message {
             responses.push(Response::immediate(Action::Command(BotCommand::Dj(
@@ -147,5 +151,9 @@ impl Messager for HiddenMessage {
             ))));
         }
         responses
+    }
+
+    fn initial_messages(&mut self) -> Vec<(OutgoingMessage, Duration)> {
+        vec![(self.board(), Duration::ZERO)]
     }
 }
