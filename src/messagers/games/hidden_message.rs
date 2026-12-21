@@ -92,6 +92,9 @@ impl HiddenMessage {
 #[typetag::serde]
 impl Messager for HiddenMessage {
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response> {
+        if self.obfuscated() == self.message {
+            return Vec::new();
+        }
         let mut chars = message.content.trim().chars();
         let (Some(guess), None) = (chars.next(), chars.next()) else {
             return Vec::new();

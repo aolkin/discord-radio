@@ -93,7 +93,7 @@ pub struct MessagerBinding {
     pub name: String,
     pub guild_id: GuildId,
     pub handler: Box<dyn Messager>,
-    #[serde(default = "crate::messagers::default_active")]
+    #[serde(default = "default_active")]
     pub active: bool,
     pub ephemeral_message: Option<MessageId>,
     pub pending: Vec<PendingAction>,

@@ -178,31 +178,32 @@ impl BotState {
         name: String,
         handler: Box<dyn Messager>,
         active: bool,
-    ) -> bool {
+    ) -> Option<anyhow::Result<()>> {
         let mut runners = self.messagers.lock().unwrap();
         let channel = runners.entry(channel_id).or_default();
         if channel.contains_key(&name) {
-            return false;
+            return None;
         }
         let binding = MessagerBinding::new(guild_id, channel_id, name.clone(), handler);
         let runner = MessagerRunner::spawn(self, binding);
-        if active {
-            let _ = runner.commands.send(MessagerCommand::Activate(true));
-        }
+        let activated = if active {
+            send_activate(&runner, channel_id, &name, true)
+        } else {
+            Ok(())
+        };
         channel.insert(name, runner);
-        true
+        Some(activated)
     }
 
-    pub fn activate_messager(&self, channel_id: ChannelId, name: &str, active: bool) -> bool {
+    pub fn activate_messager(
+        &self,
+        channel_id: ChannelId,
+        name: &str,
+        active: bool,
+    ) -> Option<anyhow::Result<()>> {
         let runners = self.messagers.lock().unwrap();
-        let Some(runner) = runners
-            .get(&channel_id)
-            .and_then(|channel| channel.get(name))
-        else {
-            return false;
-        };
-        let _ = runner.commands.send(MessagerCommand::Activate(active));
-        true
+        let runner = runners.get(&channel_id)?.get(name)?;
+        Some(send_activate(runner, channel_id, name, active))
     }
 
     pub async fn remove_messager(&self, channel_id: ChannelId, name: String) -> anyhow::Result<()> {
@@ -537,4 +538,16 @@ impl Debug for BotState {
 
 impl axum::extract::FromRef<Data> for () {
     fn from_ref(_: &Data) -> Self {}
+}
+
+fn send_activate(
+    runner: &MessagerHandle,
+    channel_id: ChannelId,
+    name: &str,
+    active: bool,
+) -> anyhow::Result<()> {
+    runner
+        .commands
+        .send(MessagerCommand::Activate(active))
+        .map_err(|_| anyhow!("The messager {name:?} in channel {channel_id} has stopped"))
 }

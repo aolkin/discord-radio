@@ -81,9 +81,9 @@ export function games() {
                 label: active ? 'activating game' : 'deactivating game',
                 request: () =>
                     apiRequest(
-                        `/api/guilds/${this.route.name}/messagers/${binding.channel_id}/${encodeURIComponent(binding.name)}/activate`,
+                        `/api/guilds/${this.route.name}/messagers/${binding.channel_id}/${encodeURIComponent(binding.name)}`,
                         {
-                            method: 'POST',
+                            method: 'PATCH',
                             body: { active },
                             errorMessage: bodyOrStatus,
                         },

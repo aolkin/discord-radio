@@ -459,7 +459,7 @@
             });
             return ok();
         }),
-        guildRoute('POST', 'messagers/([^/]+)/([^/]+)/activate', ({ body }, _guildId, [channelId, name]) => {
+        guildRoute('PATCH', 'messagers/([^/]+)/([^/]+)', ({ body }, _guildId, [channelId, name]) => {
             const game = store.games.find(
                 (entry) => entry.channel_id === channelId && entry.name === decodeURIComponent(name),
             );
