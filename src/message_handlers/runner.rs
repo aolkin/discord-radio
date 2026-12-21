@@ -1,34 +1,29 @@
 use super::executor::run;
-use super::{Bindings, HandlerBinding, IncomingMessage, MessageHandler};
+use super::{HandlerBinding, IncomingMessage, MessageHandler};
 use crate::audio::dj::segments::Completed;
 use crate::state::Data;
 use poise::serenity_prelude as serenity;
 use serenity::model::id::GuildId;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Instant, SystemTime};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::mpsc;
 
 pub enum MessageHandlerCommand {
     Message(IncomingMessage),
     Add {
+        guild_id: GuildId,
         name: String,
-        binding: HandlerBinding,
-        added: oneshot::Sender<bool>,
+        handler: Box<dyn MessageHandler>,
     },
     Edit {
         guild_id: GuildId,
         name: String,
         handler: Box<dyn MessageHandler>,
-        done: oneshot::Sender<()>,
     },
     Remove {
         guild_id: GuildId,
         name: String,
-        done: oneshot::Sender<()>,
-    },
-    List {
-        guild_id: GuildId,
-        bindings: oneshot::Sender<serde_json::Result<Vec<(String, serde_json::Value)>>>,
     },
 }
 
@@ -36,7 +31,7 @@ pub struct MessageHandlerRunner {
     data: Data,
     http: Arc<serenity::Http>,
     channel_id: serenity::ChannelId,
-    bindings: Bindings,
+    bindings: BTreeMap<String, HandlerBinding>,
     commands: mpsc::UnboundedReceiver<MessageHandlerCommand>,
 }
 
@@ -45,7 +40,7 @@ impl MessageHandlerRunner {
         data: Data,
         http: Arc<serenity::Http>,
         channel_id: serenity::ChannelId,
-        bindings: Bindings,
+        bindings: BTreeMap<String, HandlerBinding>,
     ) -> mpsc::UnboundedSender<MessageHandlerCommand> {
         let (sender, commands) = mpsc::unbounded_channel();
         tokio::spawn(
@@ -109,34 +104,29 @@ impl MessageHandlerRunner {
                 }
             }
             MessageHandlerCommand::Add {
+                guild_id,
                 name,
-                binding,
-                added,
+                handler,
             } => {
-                let vacant = !self.bindings.contains_key(&name);
-                if vacant {
-                    self.bindings.insert(name, binding);
-                }
-                let _ = added.send(vacant);
+                self.bindings.entry(name).or_insert(HandlerBinding {
+                    guild_id,
+                    handler,
+                    ephemeral_message: None,
+                    pending: Vec::new(),
+                });
             }
             MessageHandlerCommand::Edit {
                 guild_id,
                 name,
                 handler,
-                done,
             } => {
                 if let Some(binding) = self.bindings.get_mut(&name)
                     && binding.guild_id == guild_id
                 {
                     binding.handler = handler;
                 }
-                let _ = done.send(());
             }
-            MessageHandlerCommand::Remove {
-                guild_id,
-                name,
-                done,
-            } => {
+            MessageHandlerCommand::Remove { guild_id, name } => {
                 if self
                     .bindings
                     .get(&name)
@@ -144,18 +134,6 @@ impl MessageHandlerRunner {
                 {
                     self.bindings.remove(&name);
                 }
-                let _ = done.send(());
-            }
-            MessageHandlerCommand::List { guild_id, bindings } => {
-                let listed = self
-                    .bindings
-                    .iter()
-                    .filter(|(_, binding)| binding.guild_id == guild_id)
-                    .map(|(name, binding)| {
-                        Ok((name.clone(), serde_json::to_value(&binding.handler)?))
-                    })
-                    .collect();
-                let _ = bindings.send(listed);
             }
         }
     }

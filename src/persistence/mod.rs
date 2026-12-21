@@ -2,13 +2,13 @@ mod file_store;
 mod types;
 mod utils;
 
-use crate::message_handlers::{Bindings, ChannelHandlers};
+use crate::message_handlers::{ChannelHandlers, HandlerBinding};
 use anyhow::Result;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 pub use file_store::FileStore;
 use serenity::model::id::{ChannelId, GuildId};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 pub use types::{ActivityState, DJState, DJStateSnapshot, MultiTrackPlaybackState, TrackState};
 
@@ -30,8 +30,11 @@ pub trait StateStore: Send + Sync {
     async fn save_dj_state(&self, guild_id: GuildId, state: &DJStateSnapshot) -> Result<()>;
     async fn load_dj_states(&self) -> Result<HashMap<GuildId, DJState>>;
 
-    async fn save_message_handlers(&self, channel_id: ChannelId, bindings: &Bindings)
-    -> Result<()>;
+    async fn save_message_handlers(
+        &self,
+        channel_id: ChannelId,
+        bindings: &BTreeMap<String, HandlerBinding>,
+    ) -> Result<()>;
     async fn load_message_handlers(&self) -> Result<ChannelHandlers>;
 
     async fn save_guild_schedule(&self, guild_id: GuildId, schedule: &str) -> Result<()>;

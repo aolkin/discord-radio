@@ -116,6 +116,4 @@ impl HandlerBinding {
     }
 }
 
-pub type Bindings = BTreeMap<String, HandlerBinding>;
-
-pub type ChannelHandlers = HashMap<ChannelId, Bindings>;
+pub type ChannelHandlers = HashMap<ChannelId, BTreeMap<String, HandlerBinding>>;
