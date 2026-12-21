@@ -1,5 +1,6 @@
 use super::{Action, MessageContents, MessagerBinding, OutgoingMessage};
 use crate::commands::message::build_message;
+use crate::state::Data;
 use anyhow::Context as _;
 use poise::serenity_prelude as serenity;
 use std::collections::VecDeque;
@@ -7,6 +8,7 @@ use std::collections::VecDeque;
 impl MessagerBinding {
     pub async fn execute(
         &mut self,
+        data: Data,
         target: serenity::MessageId,
         action: Action,
     ) -> anyhow::Result<VecDeque<(serenity::MessageId, Action)>> {
@@ -66,6 +68,12 @@ impl MessagerBinding {
                     .delete_reaction(crate::http(), target, None, emoji)
                     .await
                     .context("removing a reaction")?;
+            }
+            Action::Command(command) => {
+                command
+                    .run(data, self.guild_id)
+                    .await
+                    .context("running a bot command")?;
             }
         }
         Ok(VecDeque::new())

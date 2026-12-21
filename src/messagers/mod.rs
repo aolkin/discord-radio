@@ -2,6 +2,7 @@ mod executor;
 mod games;
 mod runner;
 
+use crate::bot_command::BotCommand;
 pub use runner::{MessagerCommand, MessagerHandle, MessagerRunner};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
@@ -56,6 +57,7 @@ pub enum Action {
     EditMessage(MessageContents),
     AddReaction(ReactionType),
     RemoveReaction(ReactionType),
+    Command(BotCommand),
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

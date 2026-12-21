@@ -90,7 +90,7 @@ impl MessagerRunner {
                 () = deadline => self.binding.get_ready_actions(),
             };
             while let Some((target, action)) = ready.pop_front() {
-                match self.binding.execute(target, action).await {
+                match self.binding.execute(self.data, target, action).await {
                     Ok(mut chained) => {
                         chained.append(&mut ready);
                         ready = chained;
