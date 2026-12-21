@@ -321,6 +321,7 @@ async fn main() -> anyhow::Result<()> {
                 commands::message::speak(),
                 commands::activity::activity(),
                 commands::dj::dj(),
+                commands::visualizer::visualizer(),
             ],
             prefix_options: poise::PrefixFrameworkOptions {
                 mention_as_prefix: false,

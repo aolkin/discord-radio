@@ -114,6 +114,10 @@ The bot serves Prometheus metrics at `/metrics` on the web port (`WEB_PORT`), so
   - `override: true` sets the override, which beats every other status.
   - With `override: true`, `unmanaged: true` leaves the status untouched.
 
+### Visualizer
+
+- `/visualizer` - Open the live audio visualizer Activity.
+
 ### Admin commands
 
 These require the Administrator permission.
