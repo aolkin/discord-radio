@@ -103,10 +103,7 @@ impl ScheduleCommand {
                 request.validate_with(&bot_state)?;
                 Ok(request.into())
             }
-            Self::SetChannelStatus(request) => {
-                request.validate()?;
-                Ok(request.into())
-            }
+            Self::SetChannelStatus(request) => Ok(request.into()),
         }
     }
 }
