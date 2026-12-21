@@ -1,0 +1,121 @@
+use crate::audio::dj::manager::{
+    AdvanceDjStateRequest, ChannelStatusRequest, ConfigureRequest, DJCommand, IdleRequest,
+    SignalPresetRequest, TrackRequest, TtsMessageRequest,
+};
+use crate::audio::dj::state_machine::ChannelStatus;
+use crate::state::Data;
+use anyhow::Context;
+use serde::{Deserialize, Serialize};
+use serenity::model::id::{ChannelId, GuildId};
+
+#[derive(Debug, Clone, Serialize, Deserialize, strum::IntoStaticStr)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+pub enum BotCommand {
+    Dj(DjBotCommand),
+    SendMessage(SendMessageRequest),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SendMessageRequest {
+    pub channel_id: ChannelId,
+    pub content: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, strum::IntoStaticStr)]
+#[serde(tag = "type", rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+pub enum DjBotCommand {
+    SetConfig(ConfigureRequest),
+    Advance(AdvanceDjStateRequest),
+    TtsMessage(TtsMessageRequest),
+    PlayTrack(TrackRequest),
+    ForceIdle(IdleRequest),
+    SetSignalPreset(SignalPresetRequest),
+    SetChannelStatus(ChannelStatusRequest),
+}
+
+impl std::fmt::Display for BotCommand {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Dj(command) => command.fmt(f),
+            Self::SendMessage(request) => {
+                write!(
+                    f,
+                    "send {:?} to channel {}",
+                    request.content, request.channel_id
+                )
+            }
+        }
+    }
+}
+
+impl BotCommand {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Dj(command) => command.into(),
+            command => command.into(),
+        }
+    }
+
+    pub async fn run(&self, bot_state: Data, guild_id: GuildId) -> anyhow::Result<()> {
+        match self {
+            Self::Dj(command) => {
+                let command = command.to_command(bot_state).await?;
+                bot_state.send_to_dj(guild_id, command)
+            }
+            Self::SendMessage(request) => {
+                request
+                    .channel_id
+                    .say(crate::http(), &request.content)
+                    .await
+                    .with_context(|| {
+                        format!("sending a message to channel {}", request.channel_id)
+                    })?;
+                Ok(())
+            }
+        }
+    }
+}
+
+impl std::fmt::Display for DjBotCommand {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::SetConfig(request) => write!(f, "set DJ config {:?}", request.config),
+            Self::Advance(request) => match &request.playlist {
+                Some(playlist) => write!(f, "advance to playlist {playlist:?}"),
+                None => write!(f, "advance"),
+            },
+            Self::TtsMessage(request) => write!(f, "say {:?}", request.message),
+            Self::PlayTrack(request) => write!(f, "play track {:?}", request.filename),
+            Self::ForceIdle(_) => write!(f, "go idle"),
+            Self::SetSignalPreset(request) => match &request.preset {
+                Some(preset) => write!(f, "set {:?} signal preset {preset:?}", request.tier),
+                None => write!(f, "clear {:?} signal preset", request.tier),
+            },
+            Self::SetChannelStatus(request) => match &request.status {
+                Some(ChannelStatus::Fixed(text)) => {
+                    write!(f, "set {:?} channel status {text:?}", request.tier)
+                }
+                Some(ChannelStatus::Unmanaged) => {
+                    write!(f, "leave {:?} channel status unmanaged", request.tier)
+                }
+                None => write!(f, "clear {:?} channel status", request.tier),
+            },
+        }
+    }
+}
+
+impl DjBotCommand {
+    pub async fn to_command(&self, bot_state: Data) -> anyhow::Result<DJCommand> {
+        match self.clone() {
+            Self::SetConfig(request) => request.into_command(bot_state),
+            Self::Advance(request) => Ok(DJCommand::ForceAdvance(request.playlist)),
+            Self::TtsMessage(request) => Ok(DJCommand::ForceTtsMessage(request)),
+            Self::PlayTrack(request) => Ok(DJCommand::ForceTrack(request)),
+            Self::ForceIdle(request) => Ok(DJCommand::ForceIdle(request)),
+            Self::SetSignalPreset(request) => Ok(request.into()),
+            Self::SetChannelStatus(request) => Ok(request.into()),
+        }
+    }
+}
