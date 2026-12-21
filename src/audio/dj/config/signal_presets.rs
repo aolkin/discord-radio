@@ -49,22 +49,15 @@ impl Default for SignalPresetEntry {
     }
 }
 
-impl TryFrom<&SignalPresetEntry> for TimedValue<SignalPresetPlayback> {
-    type Error = anyhow::Error;
-
-    fn try_from(entry: &SignalPresetEntry) -> anyhow::Result<Self> {
+impl From<&SignalPresetEntry> for TimedValue<SignalPresetPlayback> {
+    fn from(entry: &SignalPresetEntry) -> Self {
         let fade = entry
             .fade_duration_seconds
-            .map(duration_from_secs)
-            .transpose()?
-            .unwrap_or(DEFAULT_PRESET_FADE);
+            .map_or(DEFAULT_PRESET_FADE, duration_from_secs);
         let preset = SignalPresetPlayback {
             fade_in_duration: Some(fade),
             ..entry.signal_preset.clone().into()
         };
-        Ok(TimedValue::temporary(
-            preset,
-            fade + entry.duration.sample()?,
-        ))
+        TimedValue::temporary(preset, fade + entry.duration.sample())
     }
 }

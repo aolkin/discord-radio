@@ -126,17 +126,11 @@ impl Segment for NoiseSegment {
 }
 
 impl NoiseSegment {
-    pub fn from_entry(
-        noise_entry: &NoiseEntry,
-        segment_defaults: &SegmentDefaults,
-    ) -> anyhow::Result<Self> {
-        Ok(Self::new(
-            Some(noise_entry.duration.sample()?),
-            noise_entry
-                .fade_duration_seconds
-                .map(duration_from_secs)
-                .transpose()?,
+    pub fn from_entry(noise_entry: &NoiseEntry, segment_defaults: &SegmentDefaults) -> Self {
+        Self::new(
+            Some(noise_entry.duration.sample()),
+            noise_entry.fade_duration_seconds.map(duration_from_secs),
             segment_defaults.playback_config(noise_entry.playback.clone()),
-        ))
+        )
     }
 }

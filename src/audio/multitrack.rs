@@ -183,7 +183,7 @@ impl TrackManager {
         request: ChangeTrackStateRequest,
     ) -> Result<String, ChangeTrackStateError> {
         let name = request.name;
-        let fade = duration_from_secs(request.fade_time.unwrap_or(1.0).max(0.0))?;
+        let fade = duration_from_secs(request.fade_time.unwrap_or(1.0).max(0.0));
 
         match request.state {
             Some(TrackState::Start) => {

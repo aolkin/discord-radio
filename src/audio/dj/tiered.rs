@@ -132,12 +132,10 @@ pub struct TieredStateMachine<E, V> {
 
 impl<E: Weighted + Default, V: Clone + PartialEq> TieredStateMachine<E, V>
 where
-    for<'a> &'a E: TryInto<TimedValue<V>, Error = anyhow::Error>,
+    for<'a> &'a E: Into<TimedValue<V>>,
 {
     pub fn new(initial: &E) -> Self {
-        let TimedValue { value, .. } = initial
-            .try_into()
-            .expect("initial entry converts to a timed value");
+        let TimedValue { value, .. } = initial.into();
         Self::from(TieredValueState {
             tiered_values: [None, None, None],
             background_value: TimedValue::temporary(value, Duration::ZERO),
@@ -174,7 +172,7 @@ where
         self.state.shift_back(by);
     }
 
-    pub fn advance(&mut self) -> anyhow::Result<()> {
+    pub fn advance(&mut self) {
         match self.state.controlling().0 {
             Tier::Background => {
                 self.state.background_value = match self
@@ -182,13 +180,12 @@ where
                     .background_rotation
                     .choose_weighted(&self.entries)
                 {
-                    Some(entry) => entry.try_into()?,
-                    None => (&E::default()).try_into()?,
+                    Some(entry) => entry.into(),
+                    None => (&E::default()).into(),
                 };
             }
             tier => self.state.update(tier, None),
         }
-        Ok(())
     }
 
     pub fn changed(&mut self) -> Option<TieredChange<V>> {

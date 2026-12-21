@@ -124,7 +124,7 @@ impl TrackSegment {
         track_entry: TrackEntry,
         segment_defaults: &SegmentDefaults,
         duration_cache: &DurationCache,
-    ) -> anyhow::Result<Self> {
+    ) -> Self {
         let duration = duration_cache.get_duration(&track_entry.filename).await;
         let (start_position, play_duration) = if track_entry.allow_subsection.unwrap_or(false) {
             if let Some(total_duration) = duration {
@@ -145,7 +145,6 @@ impl TrackSegment {
             let max_dur = track_entry
                 .max_duration_seconds
                 .map(duration_from_secs)
-                .transpose()?
                 .or(duration)
                 .unwrap_or(Duration::from_secs(60));
             (None, max_dur)
@@ -153,7 +152,7 @@ impl TrackSegment {
 
         let volume = track_entry.volume.unwrap_or(1.0);
 
-        Ok(TrackSegment::new(
+        TrackSegment::new(
             track_entry.filename,
             volume,
             start_position,
@@ -166,7 +165,7 @@ impl TrackSegment {
                     .map(with_status_emoji),
                 ..track_entry.playback
             }),
-        ))
+        )
     }
 }
 

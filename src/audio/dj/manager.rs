@@ -134,16 +134,13 @@ pub struct SignalPresetRequest {
     pub duration: Option<f32>,
 }
 
-impl TryFrom<SignalPresetRequest> for DJCommand {
-    type Error = anyhow::Error;
-
-    fn try_from(request: SignalPresetRequest) -> anyhow::Result<Self> {
+impl From<SignalPresetRequest> for DJCommand {
+    fn from(request: SignalPresetRequest) -> Self {
         let fade = request
             .fade_duration
             .map(duration_from_secs)
-            .transpose()?
             .or(default_preset_fade(request.tier));
-        let duration = request.duration.map(duration_from_secs).transpose()?;
+        let duration = request.duration.map(duration_from_secs);
         let playback = request.preset.map(|name| {
             TimedValue::new(
                 SignalPresetPlayback {
@@ -154,7 +151,7 @@ impl TryFrom<SignalPresetRequest> for DJCommand {
                 duration,
             )
         });
-        Ok(DJCommand::SetSignalPreset(request.tier, playback))
+        DJCommand::SetSignalPreset(request.tier, playback)
     }
 }
 
@@ -169,15 +166,13 @@ pub struct ChannelStatusRequest {
     pub duration: Option<f32>,
 }
 
-impl TryFrom<ChannelStatusRequest> for DJCommand {
-    type Error = anyhow::Error;
-
-    fn try_from(request: ChannelStatusRequest) -> anyhow::Result<Self> {
-        let duration = request.duration.map(duration_from_secs).transpose()?;
+impl From<ChannelStatusRequest> for DJCommand {
+    fn from(request: ChannelStatusRequest) -> Self {
+        let duration = request.duration.map(duration_from_secs);
         let status = request
             .status
             .map(|status| TimedValue::new(status, duration));
-        Ok(DJCommand::SetChannelStatus(request.tier, status))
+        DJCommand::SetChannelStatus(request.tier, status)
     }
 }
 

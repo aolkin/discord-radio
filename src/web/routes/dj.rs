@@ -99,13 +99,7 @@ pub async fn set_dj_preset(
     Path(guild_id): Path<GuildId>,
     Garde(AxumJson(request)): Garde<AxumJson<SignalPresetRequest>>,
 ) -> Result<StatusCode, ApiError> {
-    send_dj_command(
-        &bot_state,
-        guild_id,
-        request
-            .try_into()
-            .map_err(|e| ApiError::new(StatusCode::BAD_REQUEST, e))?,
-    )
+    send_dj_command(&bot_state, guild_id, request.into())
 }
 
 #[derive(Debug, Deserialize)]
@@ -167,13 +161,7 @@ pub async fn set_dj_channel_status(
     Path(guild_id): Path<GuildId>,
     Garde(AxumJson(request)): Garde<AxumJson<ChannelStatusRequest>>,
 ) -> Result<StatusCode, ApiError> {
-    send_dj_command(
-        &bot_state,
-        guild_id,
-        request
-            .try_into()
-            .map_err(|e| ApiError::new(StatusCode::BAD_REQUEST, e))?,
-    )
+    send_dj_command(&bot_state, guild_id, request.into())
 }
 
 #[derive(Debug, Deserialize)]
