@@ -1,9 +1,15 @@
 use crate::messagers::{
     Action, IncomingMessage, MessageContents, Messager, OutgoingMessage, Response,
 };
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
 use std::collections::BTreeSet;
+use std::time::Duration;
+
+const CLOCKS: [&str; 12] = [
+    "🕐", "🕑", "🕒", "🕓", "🕔", "🕕", "🕖", "🕗", "🕘", "🕙", "🕚", "🕛",
+];
 
 #[derive(Debug, Default, Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -33,7 +39,8 @@ pub struct HiddenMessage {
     pub absent: String,
     pub already_guessed: String,
     pub obfuscation: String,
-    pub ephemeral: bool,
+    pub cooldown: f64,
+    last_guess: Option<DateTime<Utc>>,
     guessed: BTreeSet<char>,
 }
 
@@ -46,7 +53,8 @@ impl Default for HiddenMessage {
             absent: "❌".to_string(),
             already_guessed: "🔁".to_string(),
             obfuscation: "⬛".to_string(),
-            ephemeral: true,
+            cooldown: 0.0,
+            last_guess: None,
             guessed: BTreeSet::new(),
         }
     }
@@ -80,6 +88,33 @@ impl Messager for HiddenMessage {
         if !self.mode.masks(guess) {
             return Vec::new();
         }
+        let now = Utc::now();
+        if let Some(last) = self.last_guess {
+            let elapsed = (now - last).as_seconds_f64();
+            if elapsed < self.cooldown {
+                let remaining = self.cooldown - elapsed;
+                let step = self.cooldown / 12.0;
+                let parts = ((remaining / step).ceil() as usize).clamp(1, 12);
+                let clock = |part: usize| ReactionType::Unicode(CLOCKS[part - 1].to_string());
+                let at = |seconds: f64| Duration::from_secs_f64(seconds.max(0.0));
+                let mut responses = vec![Response::immediate(Action::AddReaction(clock(parts)))];
+                for part in (1..=parts).rev() {
+                    let leave = at(remaining - (part - 1) as f64 * step);
+                    responses.push(Response {
+                        action: Action::RemoveReaction(clock(part)),
+                        delay: leave,
+                    });
+                    if part > 1 {
+                        responses.push(Response {
+                            action: Action::AddReaction(clock(part - 1)),
+                            delay: leave,
+                        });
+                    }
+                }
+                return responses;
+            }
+        }
+        self.last_guess = Some(now);
         let guess = guess.to_ascii_lowercase();
 
         let reaction = if !self.guessed.insert(guess) {
@@ -97,7 +132,6 @@ impl Messager for HiddenMessage {
                     content: self.obfuscated(),
                     ..MessageContents::default()
                 },
-                ephemeral: self.ephemeral,
                 ..OutgoingMessage::default()
             })),
         ]

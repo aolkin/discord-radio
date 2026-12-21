@@ -4,10 +4,8 @@ use crate::messagers::MessagerRunner;
 use crate::persistence::MultiTrackPlaybackState;
 use crate::state::Data;
 use anyhow::Context;
-use serenity::http::Http;
 use serenity::model::id::GuildId;
 use std::collections::{BTreeMap, HashMap};
-use std::sync::Arc;
 use std::time::Duration;
 use tracing::Instrument;
 
@@ -149,7 +147,7 @@ async fn restore_guild_multitrack(
     }
 }
 
-pub async fn restore_messagers(bot_state: Data, http: Arc<Http>) -> anyhow::Result<()> {
+pub async fn restore_messagers(bot_state: Data) -> anyhow::Result<()> {
     let saved = bot_state
         .state_store
         .load_messagers()
@@ -160,7 +158,7 @@ pub async fn restore_messagers(bot_state: Data, http: Arc<Http>) -> anyhow::Resu
     for binding in saved {
         let channel_id = binding.channel_id;
         let name = binding.name.clone();
-        let runner = MessagerRunner::spawn(bot_state, http.clone(), binding);
+        let runner = MessagerRunner::spawn(bot_state, binding);
         runners.entry(channel_id).or_default().insert(name, runner);
     }
     *bot_state.messagers.lock().unwrap() = runners;

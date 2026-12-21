@@ -37,7 +37,7 @@ pub async fn bind_messager(
         request.channel_id,
         request.name.clone(),
         request.handler,
-    )?;
+    );
     if !added {
         return Err(ApiError::conflict(format!(
             "A game named {:?} already exists in channel {}",
