@@ -33,6 +33,7 @@
         voice: new Map(),
         tracks: new Map(),
         live: new Map(),
+        games: [],
     };
 
     const forcedMode = new URLSearchParams(window.location.search).get('dj');
@@ -170,6 +171,13 @@
         const snapshot = structuredClone(store.snapshots[radio.mode]);
         snapshot.type = 'snapshot';
         snapshot.current_activity = radio.activity;
+        snapshot.messagers = store.games.map((game) => ({
+            guild_id: game.guild_id,
+            channel_id: game.channel_id,
+            channel_name: store.channels.channels.find((channel) => channel.channel_id === game.channel_id)?.name,
+            name: game.name,
+            state: game.handler,
+        }));
         const template = snapshot.guilds[0];
         snapshot.guilds = store.guilds.guilds
             .filter((entry) => store.active.has(entry.guild_id))
@@ -415,6 +423,19 @@
         }),
         guildRoute('DELETE', 'dj/announcement-channels/([^/]+)', (_request, _guildId, [channelId]) => {
             store.radio.announcements = store.radio.announcements.filter((entry) => entry.channel_id !== channelId);
+            return ok();
+        }),
+        guildRoute('POST', 'messagers', ({ body }, guildId) => {
+            if (store.games.some((entry) => entry.channel_id === body.channel_id && entry.name === body.name)) {
+                return fail(409, `A game named "${body.name}" already exists in channel ${body.channel_id}`);
+            }
+            store.games.push({ guild_id: guildId, channel_id: body.channel_id, name: body.name, handler: body.handler });
+            return ok();
+        }),
+        guildRoute('DELETE', 'messagers/([^/]+)/([^/]+)', (_request, _guildId, [channelId, name]) => {
+            store.games = store.games.filter(
+                (entry) => entry.channel_id !== channelId || entry.name !== decodeURIComponent(name),
+            );
             return ok();
         }),
         guildRoute('POST', 'track/play', ok),
