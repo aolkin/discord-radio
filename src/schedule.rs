@@ -92,7 +92,6 @@ impl ScheduleCommand {
                 Ok(DJCommand::ForceTtsMessage(request))
             }
             Self::PlayTrack(request) => {
-                request.validate()?;
                 bot_state.file_resolver.resolve(&request.filename).await?;
                 Ok(DJCommand::ForceTrack(request))
             }
