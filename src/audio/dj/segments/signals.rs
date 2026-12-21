@@ -39,7 +39,7 @@ impl Completed {
     }
 
     pub fn after(duration: Duration) -> Self {
-        Self(Box::pin(tokio::time::sleep(duration.into())))
+        Self(Box::pin(tokio::time::sleep(duration)))
     }
 
     pub fn on(dt: DateTime<Utc>) -> Self {
