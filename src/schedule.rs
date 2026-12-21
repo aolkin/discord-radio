@@ -95,10 +95,7 @@ impl ScheduleCommand {
                 bot_state.file_resolver.resolve(&request.filename).await?;
                 Ok(DJCommand::ForceTrack(request))
             }
-            Self::ForceIdle(request) => {
-                request.validate_with(&bot_state)?;
-                Ok(DJCommand::ForceIdle(request))
-            }
+            Self::ForceIdle(request) => Ok(DJCommand::ForceIdle(request)),
             Self::SetSignalPreset(request) => {
                 request.validate_with(&bot_state)?;
                 Ok(request.into())
