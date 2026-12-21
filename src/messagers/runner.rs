@@ -90,14 +90,14 @@ impl MessagerRunner {
                 tracing::error!("Failed to save messager: {e:#}");
             }
             let deadline = self.next_deadline();
-            let mut ready = tokio::select! {
+            let (mut ready, was_delayed) = tokio::select! {
                 command = self.commands.recv() => match command {
-                    Some(command) => self.command(command),
+                    Some(command) => (self.command(command), false),
                     None => return,
                 },
-                () = deadline => self.binding.get_ready_actions(),
+                () = deadline => (self.binding.get_ready_actions(), true),
             };
-            while let Some((target, action, was_delayed)) = ready.pop_front() {
+            while let Some((target, action)) = ready.pop_front() {
                 crate::metrics::record_messager_response(
                     self.binding.guild_id.get(),
                     self.binding.handler.typetag_name(),
@@ -115,10 +115,7 @@ impl MessagerRunner {
         }
     }
 
-    fn command(
-        &mut self,
-        command: MessagerCommand,
-    ) -> VecDeque<(serenity::MessageId, Action, bool)> {
+    fn command(&mut self, command: MessagerCommand) -> VecDeque<(serenity::MessageId, Action)> {
         match command {
             MessagerCommand::Activate(active) => self.binding.activate(active),
             MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),

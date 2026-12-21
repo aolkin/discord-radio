@@ -130,7 +130,7 @@ impl MessagerBinding {
         }
     }
 
-    pub fn activate(&mut self, active: bool) -> VecDeque<(MessageId, Action, bool)> {
+    pub fn activate(&mut self, active: bool) -> VecDeque<(MessageId, Action)> {
         self.active = active;
         let responses = self
             .handler
@@ -144,11 +144,11 @@ impl MessagerBinding {
         self.extract_ready(MessageId::new(1), responses)
     }
 
-    pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action, bool)> {
+    pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {
         let now = SystemTime::now();
         self.pending
             .extract_if(.., |pending| pending.deadline <= now)
-            .map(|pending| (pending.target, pending.action, true))
+            .map(|pending| (pending.target, pending.action))
             .collect()
     }
 
@@ -156,11 +156,11 @@ impl MessagerBinding {
         &mut self,
         target: MessageId,
         responses: Vec<Response>,
-    ) -> VecDeque<(MessageId, Action, bool)> {
+    ) -> VecDeque<(MessageId, Action)> {
         let mut ready = VecDeque::new();
         for response in responses {
             if response.delay.is_zero() {
-                ready.push_back((target, response.action, false));
+                ready.push_back((target, response.action));
             } else {
                 self.pending.push(PendingAction {
                     deadline: SystemTime::now() + response.delay,
