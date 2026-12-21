@@ -14,7 +14,7 @@ use std::time::{Duration, SystemTime};
 pub trait Messager: Send + Sync + Debug {
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response>;
 
-    fn initial_responses(&mut self) -> Vec<Response> {
+    fn initial_messages(&mut self) -> Vec<(OutgoingMessage, Duration)> {
         Vec::new()
     }
 }
@@ -78,7 +78,7 @@ pub struct OutgoingMessage {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PendingAction {
     pub deadline: SystemTime,
-    pub target: Option<MessageId>,
+    pub target: MessageId,
     pub action: Action,
 }
 
@@ -109,7 +109,7 @@ impl MessagerBinding {
         }
     }
 
-    pub fn get_ready_actions(&mut self) -> VecDeque<(Option<MessageId>, Action)> {
+    pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {
         let now = SystemTime::now();
         self.pending
             .extract_if(.., |pending| pending.deadline <= now)
@@ -119,9 +119,9 @@ impl MessagerBinding {
 
     pub fn extract_ready(
         &mut self,
-        target: Option<MessageId>,
+        target: MessageId,
         responses: Vec<Response>,
-    ) -> VecDeque<(Option<MessageId>, Action)> {
+    ) -> VecDeque<(MessageId, Action)> {
         let mut ready = VecDeque::new();
         for response in responses {
             if response.delay.is_zero() {
