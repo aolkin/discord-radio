@@ -1,6 +1,6 @@
 use super::utils::{read_json, write_json};
 use super::{DJState, DJStateSnapshot, MultiTrackPlaybackState, StateStore};
-use crate::message_handlers::{ChannelHandlers, HandlerBinding};
+use crate::message_handlers::{Bindings, ChannelHandlers};
 use anyhow::Result;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -86,7 +86,7 @@ impl FileStore {
         PersistedMap::new(self.base_path.clone(), "dj_states.json")
     }
 
-    fn message_handlers(&self) -> PersistedMap<ChannelId, Vec<HandlerBinding>> {
+    fn message_handlers(&self) -> PersistedMap<ChannelId, Bindings> {
         PersistedMap::new(self.base_path.clone(), "message_handlers.json")
     }
 
@@ -144,7 +144,7 @@ impl StateStore for FileStore {
     async fn save_message_handlers(
         &self,
         channel_id: ChannelId,
-        bindings: &[HandlerBinding],
+        bindings: &Bindings,
     ) -> Result<()> {
         self.message_handlers().insert(channel_id, bindings).await
     }
