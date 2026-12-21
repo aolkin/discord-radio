@@ -65,6 +65,13 @@ impl HiddenMessage {
             })
             .collect()
     }
+
+    fn solved(&self) -> bool {
+        self.message
+            .chars()
+            .filter(char::is_ascii_alphabetic)
+            .all(|c| self.guessed.contains(&c.to_ascii_lowercase()))
+    }
 }
 
 #[typetag::serde]
@@ -87,7 +94,7 @@ impl MessageHandler for HiddenMessage {
             &self.absent
         };
 
-        vec![
+        let mut responses = vec![
             Response::immediate(Action::AddReaction(ReactionType::Unicode(reaction.clone()))),
             Response::immediate(Action::Message(OutgoingMessage {
                 contents: MessageContents {
@@ -97,6 +104,10 @@ impl MessageHandler for HiddenMessage {
                 ephemeral: self.ephemeral,
                 ..OutgoingMessage::default()
             })),
-        ]
+        ];
+        if self.solved() {
+            responses.push(Response::immediate(Action::End));
+        }
+        responses
     }
 }

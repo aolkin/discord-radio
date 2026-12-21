@@ -22,8 +22,9 @@ pub async fn run(
         binding,
     };
     while let Some((target, action)) = queue.pop_front() {
-        if let Err(e) = executor.execute(&mut queue, target, action).await {
-            tracing::error!("Failed to run message handler action: {e:#}");
+        match executor.execute(&mut queue, target, action).await {
+            Ok(ended) => executor.binding.ended |= ended,
+            Err(e) => tracing::error!("Failed to run message handler action: {e:#}"),
         }
     }
 }
@@ -34,7 +35,7 @@ impl Executor<'_> {
         queue: &mut VecDeque<(serenity::MessageId, Action)>,
         target: serenity::MessageId,
         action: Action,
-    ) -> anyhow::Result<()> {
+    ) -> anyhow::Result<bool> {
         match action {
             Action::Message(message) => {
                 let OutgoingMessage {
@@ -92,8 +93,9 @@ impl Executor<'_> {
                     .await
                     .context("removing a reaction")?;
             }
+            Action::End => return Ok(true),
         }
-        Ok(())
+        Ok(false)
     }
 
     async fn send(
