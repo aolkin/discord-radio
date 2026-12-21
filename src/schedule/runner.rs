@@ -59,6 +59,17 @@ async fn run_trigger(bot_state: Data, guild_id: GuildId, schedule: &Schedule, tr
             schedule.name,
             trigger.command
         );
+        bot_state
+            .log_dj_activity(
+                guild_id.get(),
+                "schedule_trigger_failed".to_string(),
+                serde_json::json!({
+                    "schedule": schedule.name,
+                    "command": trigger.command.to_string(),
+                    "error": format!("{e:#}"),
+                }),
+            )
+            .await;
         return;
     }
     tracing::info!(
@@ -73,8 +84,7 @@ async fn run_trigger(bot_state: Data, guild_id: GuildId, schedule: &Schedule, tr
             "schedule_trigger".to_string(),
             serde_json::json!({
                 "schedule": schedule.name,
-                "rrule": trigger.rrule,
-                "command": trigger.command,
+                "command": trigger.command.to_string(),
             }),
         )
         .await;
