@@ -111,10 +111,11 @@ impl MessagerRunner {
                 .map(|(target, action)| (target, action, style))
                 .collect();
             while let Some((target, action, style)) = queue.pop_front() {
+                let kind = action.kind();
                 crate::metrics::record_messager_response(
                     self.binding.guild_id.get(),
                     self.binding.handler.typetag_name(),
-                    action.kind(),
+                    kind,
                     style,
                 );
                 match self.binding.execute(self.data, target, action).await {
@@ -123,7 +124,14 @@ impl MessagerRunner {
                             .into_iter()
                             .map(|(target, action)| (target, action, "chained")),
                     ),
-                    Err(e) => tracing::error!("Failed to run messager action: {e:#}"),
+                    Err(e) => {
+                        crate::metrics::record_messager_action_failure(
+                            self.binding.guild_id.get(),
+                            self.binding.handler.typetag_name(),
+                            kind,
+                        );
+                        tracing::error!("Failed to run messager action: {e:#}");
+                    }
                 }
             }
         }

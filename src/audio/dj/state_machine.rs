@@ -383,7 +383,13 @@ impl DJStateMachine {
                 tracing::debug!("Set voice channel status to {target:?}");
                 self.applied_channel_status = Some(target)
             }
-            Err(e) => tracing::warn!("Failed to set voice channel status: {e:#}"),
+            Err(e) => {
+                crate::metrics::record_discord_api_error(
+                    Some(self.guild_id.get()),
+                    "set_voice_channel_status",
+                );
+                tracing::warn!("Failed to set voice channel status: {e:#}");
+            }
         }
     }
 
@@ -416,6 +422,10 @@ impl DJStateMachine {
                 .say(crate::http(), announcement.message.clone())
                 .await
             {
+                crate::metrics::record_discord_api_error(
+                    Some(self.guild_id.get()),
+                    "send_announcement",
+                );
                 tracing::warn!("Failed to send DJ announcement to channel {channel}: {e:#}");
             }
         }

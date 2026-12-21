@@ -50,6 +50,10 @@ async fn on_error(error: poise::FrameworkError<'_, Data, anyhow::Error>) {
                 .content(format!("{error:#}"))
                 .ephemeral(true);
             if let Err(e) = ctx.send(reply).await {
+                crate::metrics::record_discord_api_error(
+                    ctx.guild_id().map(|g| g.get()),
+                    "reply_to_command_error",
+                );
                 tracing::error!("Failed to reply with the error: {e:#}");
             }
         }

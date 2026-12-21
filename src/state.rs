@@ -300,6 +300,10 @@ impl BotState {
                 self.unload_locked(guild_id).await;
             } else if had_clock {
                 if let Err(e) = self.songbird.remove(guild_id).await {
+                    crate::metrics::record_discord_api_error(
+                        Some(guild_id.get()),
+                        "remove_voice_connection",
+                    );
                     tracing::error!("Failed to remove voice connection: {e:#}");
                 }
                 radio.start_clock(guild_id);
@@ -392,6 +396,10 @@ impl BotState {
         if self.songbird.get(guild_id).is_some()
             && let Err(e) = self.songbird.remove(guild_id).await
         {
+            crate::metrics::record_discord_api_error(
+                Some(guild_id.get()),
+                "remove_voice_connection",
+            );
             tracing::error!("Failed to remove voice connection: {e:#}");
         }
     }
