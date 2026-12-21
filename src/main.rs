@@ -7,7 +7,7 @@ mod handlers;
 #[cfg(target_os = "linux")]
 mod jemalloc;
 mod logging;
-mod message_handlers;
+mod messagers;
 mod metrics;
 mod persistence;
 mod schedule;

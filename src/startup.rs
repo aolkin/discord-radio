@@ -1,6 +1,6 @@
 use crate::audio::multitrack::StartTrackArgs;
 use crate::logging::guild_span;
-use crate::message_handlers::MessageHandlerRunner;
+use crate::messagers::MessagerRunner;
 use crate::persistence::MultiTrackPlaybackState;
 use crate::state::Data;
 use anyhow::Context;
@@ -148,17 +148,17 @@ async fn restore_guild_multitrack(
     }
 }
 
-pub async fn restore_message_handlers(bot_state: Data, http: Arc<Http>) -> anyhow::Result<()> {
+pub async fn restore_messagers(bot_state: Data, http: Arc<Http>) -> anyhow::Result<()> {
     let saved = bot_state
         .state_store
-        .load_message_handlers()
+        .load_messagers()
         .await
-        .context("loading saved message handlers")?;
-    tracing::info!("Restoring message handlers for {} channel(s)", saved.len());
-    *bot_state.message_handlers.lock().unwrap() = saved
+        .context("loading saved messagers")?;
+    tracing::info!("Restoring messagers for {} channel(s)", saved.len());
+    *bot_state.messagers.lock().unwrap() = saved
         .into_iter()
         .map(|(channel_id, bindings)| {
-            let runner = MessageHandlerRunner::spawn(bot_state, http.clone(), channel_id, bindings);
+            let runner = MessagerRunner::spawn(bot_state, http.clone(), channel_id, bindings);
             (channel_id, runner)
         })
         .collect();

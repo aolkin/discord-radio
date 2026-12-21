@@ -1,5 +1,5 @@
-use crate::message_handlers::{
-    Action, IncomingMessage, MessageContents, MessageHandler, OutgoingMessage, Response,
+use crate::messagers::{
+    Action, IncomingMessage, MessageContents, Messager, OutgoingMessage, Response,
 };
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
@@ -68,7 +68,7 @@ impl HiddenMessage {
 }
 
 #[typetag::serde]
-impl MessageHandler for HiddenMessage {
+impl Messager for HiddenMessage {
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response> {
         if self.obfuscated() == self.message {
             return Vec::new();

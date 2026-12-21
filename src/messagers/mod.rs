@@ -2,7 +2,7 @@ mod executor;
 mod games;
 mod runner;
 
-pub use runner::{MessageHandlerCommand, MessageHandlerRunner};
+pub use runner::{MessagerCommand, MessagerRunner};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
 use serenity::model::id::{ChannelId, GuildId, MessageId, RoleId, UserId};
@@ -11,7 +11,7 @@ use std::fmt::Debug;
 use std::time::{Duration, SystemTime};
 
 #[typetag::serde(tag = "type")]
-pub trait MessageHandler: Send + Sync + Debug {
+pub trait Messager: Send + Sync + Debug {
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response>;
 }
 #[derive(Debug, Clone)]
@@ -79,14 +79,14 @@ pub struct PendingAction {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct HandlerBinding {
+pub struct MessagerBinding {
     pub guild_id: GuildId,
-    pub handler: Box<dyn MessageHandler>,
+    pub handler: Box<dyn Messager>,
     pub ephemeral_message: Option<MessageId>,
     pub pending: Vec<PendingAction>,
 }
 
-impl HandlerBinding {
+impl MessagerBinding {
     pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {
         let now = SystemTime::now();
         self.pending
@@ -116,4 +116,4 @@ impl HandlerBinding {
     }
 }
 
-pub type ChannelHandlers = HashMap<ChannelId, BTreeMap<String, HandlerBinding>>;
+pub type ChannelHandlers = HashMap<ChannelId, BTreeMap<String, MessagerBinding>>;

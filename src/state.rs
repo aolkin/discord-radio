@@ -10,7 +10,7 @@ use crate::audio::processor::{AudioProcessor, ProcessorRef};
 use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
-use crate::message_handlers::MessageHandlerCommand;
+use crate::messagers::MessagerCommand;
 use crate::persistence::StateStore;
 use crate::schedule::choices::ScheduleChoices;
 use anyhow::{Context as _, anyhow, bail};
@@ -91,8 +91,7 @@ pub struct BotState {
     pub bot_user_id: UserId,
     pub cache: OnceLock<Arc<serenity::cache::Cache>>,
     pub schedule_choices: ScheduleChoices,
-    pub message_handlers:
-        StdMutex<HashMap<ChannelId, mpsc::UnboundedSender<MessageHandlerCommand>>>,
+    pub messagers: StdMutex<HashMap<ChannelId, mpsc::UnboundedSender<MessagerCommand>>>,
 }
 
 impl BotState {
@@ -120,7 +119,7 @@ impl BotState {
             bot_user_id,
             cache: OnceLock::new(),
             schedule_choices: ScheduleChoices::default(),
-            message_handlers: StdMutex::new(HashMap::new()),
+            messagers: StdMutex::new(HashMap::new()),
         }
     }
 
@@ -148,23 +147,17 @@ impl BotState {
         Ok(())
     }
 
-    pub fn send_to_message_handlers(
+    pub fn send_to_messagers(
         &self,
         channel_id: ChannelId,
-        command: MessageHandlerCommand,
+        command: MessagerCommand,
     ) -> anyhow::Result<()> {
-        let Some(runner) = self
-            .message_handlers
-            .lock()
-            .unwrap()
-            .get(&channel_id)
-            .cloned()
-        else {
+        let Some(runner) = self.messagers.lock().unwrap().get(&channel_id).cloned() else {
             return Ok(());
         };
         runner
             .send(command)
-            .map_err(|_| anyhow!("The message handler runner for channel {channel_id} has stopped"))
+            .map_err(|_| anyhow!("The messager runner for channel {channel_id} has stopped"))
     }
 
     /// Every guild that has radio state, ordered by guild id.
