@@ -10,6 +10,7 @@ secret:
 web:
   port: 3000
   botName: ""
+  discordClientId: ""
   corsAllowedOrigins: []
 cache:
   ttlSecs: 2592000

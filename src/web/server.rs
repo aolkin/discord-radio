@@ -47,9 +47,17 @@ async fn request_span(request: Request, next: Next) -> Response {
     next.run(request).instrument(span).await
 }
 
-pub async fn run_web_server(bot_state: Data, port: u16, bot_name: &str) -> anyhow::Result<()> {
+pub async fn run_web_server(
+    bot_state: Data,
+    port: u16,
+    bot_name: &str,
+    discord_client_id: &str,
+) -> anyhow::Result<()> {
     let index =
         routes::pages::render_index(bot_name).context("Failed to render the portal page")?;
+    let activity = routes::pages::render_activity(discord_client_id)
+        .context("Failed to render the Activity page")?;
+    let activity_page = get(move || std::future::ready(activity.clone()));
 
     // Configure CORS - secure by default (localhost only), configurable via env var
     let localhost_predicate = AllowOrigin::predicate(|origin: &http::header::HeaderValue, _| {
@@ -132,6 +140,9 @@ pub async fn run_web_server(bot_state: Data, port: u16, bot_name: &str) -> anyho
     let app = Router::new()
         .route("/", get(move || std::future::ready(index.clone())))
         .route("/static/{*path}", get(routes::pages::static_file))
+        .route("/activity", activity_page.clone())
+        .route("/activity/", activity_page)
+        .route("/activity/static/{*path}", get(routes::pages::static_file))
         .route("/api/status", get(routes::status::get_status))
         .route("/api/health", get(routes::status::health))
         .route("/metrics", get(routes::status::metrics))

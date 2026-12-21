@@ -1,0 +1,50 @@
+html,
+body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: #05050a;
+    color: #e8e8f0;
+    font-family: system-ui, sans-serif;
+}
+
+.visualizer {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+}
+
+.status {
+    position: fixed;
+    top: 12px;
+    right: 0;
+    left: 0;
+    margin: 0;
+    text-align: center;
+    opacity: 0.8;
+}
+
+.controls {
+    position: fixed;
+    bottom: 12px;
+    left: 50%;
+    display: flex;
+    gap: 8px;
+    transform: translateX(-50%);
+    opacity: 0.35;
+    transition: opacity 0.2s;
+}
+
+.controls:hover,
+.controls:focus-within {
+    opacity: 1;
+}
+
+.controls select {
+    padding: 4px 8px;
+    border: 1px solid #33334a;
+    border-radius: 6px;
+    background: #15151f;
+    color: inherit;
+    font: inherit;
+}

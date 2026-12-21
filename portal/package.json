@@ -8,6 +8,7 @@
     "vite-plugin-handlebars": "2.0.3"
   },
   "dependencies": {
+    "@discord/embedded-app-sdk": "2.5.0",
     "alpinejs": "3.17.6"
   }
 }
