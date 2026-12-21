@@ -1,0 +1,66 @@
+<div class="guild-content" x-show="route.subtab === 'visualizer'">
+    <div class="section guild-content-wide">
+        <div class="section-title">Visualizer</div>
+        <div class="visualizer-controls">
+            <div class="form-group">
+                <label class="form-label" for="visualizer-style">Style</label>
+                <select
+                    id="visualizer-style"
+                    class="form-input"
+                    x-model="visualizerSettings.style"
+                    @change="saveVisualizerSettings()"
+                >
+                    <template x-for="option in visualizerStyles" :key="option.id">
+                        <option
+                            :value="option.id"
+                            :selected="option.id === visualizerSettings.style"
+                            x-text="option.label"
+                        ></option>
+                    </template>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="visualizer-theme">Colors</label>
+                <select
+                    id="visualizer-theme"
+                    class="form-input"
+                    x-model="visualizerSettings.theme"
+                    @change="saveVisualizerSettings()"
+                >
+                    <template x-for="option in visualizerThemes" :key="option.id">
+                        <option
+                            :value="option.id"
+                            :selected="option.id === visualizerSettings.theme"
+                            x-text="option.label"
+                        ></option>
+                    </template>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="visualizer-brightness">Brightness</label>
+                <select
+                    id="visualizer-brightness"
+                    class="form-input"
+                    x-model="visualizerSettings.brightness"
+                    @change="saveVisualizerSettings()"
+                >
+                    <template x-for="option in visualizerBrightnessModes" :key="option.id">
+                        <option
+                            :value="option.id"
+                            :selected="option.id === visualizerSettings.brightness"
+                            x-text="option.label"
+                        ></option>
+                    </template>
+                </select>
+            </div>
+        </div>
+        <template x-if="route.subtab === 'visualizer'">
+            <canvas
+                class="visualizer-canvas"
+                @visualizer-status="visualizerStatus = $event.detail"
+                x-visualizer="{ guildId: guild.guild_id, ...visualizerSettings }"
+            ></canvas>
+        </template>
+        <small class="hint" x-text="visualizerStatusText[visualizerStatus]"></small>
+    </div>
+</div>

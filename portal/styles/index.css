@@ -3031,3 +3031,17 @@ fieldset.form-group {
 .form-row-auto > .form-group:has(.datetime-input) {
     grid-column: span 2;
 }
+
+.visualizer-controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 0 var(--space-4);
+}
+
+.visualizer-canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--radius-md);
+    background: #05050a;
+}
