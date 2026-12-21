@@ -228,11 +228,11 @@ pub fn record_schedule_trigger(guild_id: u64, schedule: &str, command: &str) {
     }
 }
 
-pub fn record_schedule_runner_tick(kind: &str) {
+pub fn record_schedule_runner_tick(tick: crate::schedule::runner::TickType) {
     if let Some(metrics) = METRICS.get() {
         metrics
             .schedule_runner_ticks
-            .add(1, &[KeyValue::new("kind", kind.to_string())]);
+            .add(1, &[KeyValue::new("kind", <&str>::from(tick))]);
     }
 }
 
