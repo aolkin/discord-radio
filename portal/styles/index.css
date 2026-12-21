@@ -831,6 +831,11 @@ fieldset.form-group {
     color: var(--color-text-muted);
 }
 
+.guild-card > .no-guilds {
+    margin-top: var(--space-5);
+    box-shadow: none;
+}
+
 .no-guilds-icon {
     font-size: 4rem;
     line-height: 1;

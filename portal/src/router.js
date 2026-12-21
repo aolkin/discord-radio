@@ -99,12 +99,11 @@ export function router() {
                     Object.assign(this, playForms(), trackForms(), signalPresetForms(), botProfileForms());
                     this.enterGuildTab();
                 }
-                if (
-                    this.route.tab === 'logs' &&
-                    (previous.name !== this.route.name || previous.logType !== this.route.logType)
-                ) {
+                if (previous.name !== this.route.name || previous.logType !== this.route.logType) {
                     this.logResult = null;
-                    this.loadLatestLogs();
+                    if (this.route.tab === 'logs') {
+                        this.loadLatestLogs();
+                    }
                 }
                 return;
             }
