@@ -361,10 +361,6 @@ async fn main() -> anyhow::Result<()> {
         .set(client.cache.clone())
         .map_err(|_| anyhow::anyhow!("Discord cache was already set"))?;
 
-    data.http
-        .set(client.http.clone())
-        .map_err(|_| anyhow::anyhow!("Discord HTTP client was already set"))?;
-
     // Set up graceful shutdown handling
     shutdown::setup_shutdown_handler(data).await;
 

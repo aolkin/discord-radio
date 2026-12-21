@@ -100,7 +100,6 @@ pub struct BotState {
     pub bot_user_id: UserId,
     pub cache: OnceLock<Arc<serenity::cache::Cache>>,
     pub schedule_choices: ScheduleChoices,
-    pub http: OnceLock<Arc<serenity::http::Http>>,
     pub messagers: StdMutex<HashMap<ChannelId, BTreeMap<String, MessagerHandle>>>,
 }
 
@@ -129,7 +128,6 @@ impl BotState {
             bot_user_id,
             cache: OnceLock::new(),
             schedule_choices: ScheduleChoices::default(),
-            http: OnceLock::new(),
             messagers: StdMutex::new(HashMap::new()),
         }
     }
@@ -179,20 +177,15 @@ impl BotState {
         channel_id: ChannelId,
         name: String,
         handler: Box<dyn Messager>,
-    ) -> anyhow::Result<bool> {
-        let http = self
-            .http
-            .get()
-            .cloned()
-            .context("The Discord client is not ready yet")?;
+    ) -> bool {
         let mut runners = self.messagers.lock().unwrap();
         let channel = runners.entry(channel_id).or_default();
         if channel.contains_key(&name) {
-            return Ok(false);
+            return false;
         }
         let binding = MessagerBinding::new(guild_id, channel_id, name.clone(), handler);
-        channel.insert(name, MessagerRunner::spawn(self, http, binding));
-        Ok(true)
+        channel.insert(name, MessagerRunner::spawn(self, binding));
+        true
     }
 
     pub async fn remove_messager(&self, channel_id: ChannelId, name: String) -> anyhow::Result<()> {
