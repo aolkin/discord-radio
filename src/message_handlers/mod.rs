@@ -36,12 +36,22 @@ pub struct Response {
     pub delay: Duration,
 }
 
+impl Response {
+    pub fn immediate(action: Action) -> Self {
+        Self {
+            action,
+            delay: Duration::ZERO,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Action {
     Message(OutgoingMessage),
     EditMessage(MessageContents),
     AddReaction(ReactionType),
     RemoveReaction(ReactionType),
+    End,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

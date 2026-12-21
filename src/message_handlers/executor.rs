@@ -8,6 +8,7 @@ struct Executor<'a> {
     http: &'a serenity::Http,
     channel_id: serenity::ChannelId,
     binding: &'a mut HandlerBinding,
+    ended: bool,
 }
 
 pub async fn run(
@@ -15,17 +16,19 @@ pub async fn run(
     channel_id: serenity::ChannelId,
     binding: &mut HandlerBinding,
     mut queue: VecDeque<(serenity::MessageId, Action)>,
-) {
+) -> bool {
     let mut executor = Executor {
         http,
         channel_id,
         binding,
+        ended: false,
     };
     while let Some((target, action)) = queue.pop_front() {
         if let Err(e) = executor.execute(&mut queue, target, action).await {
             tracing::error!("Failed to run message handler action: {e:#}");
         }
     }
+    executor.ended
 }
 
 impl Executor<'_> {
@@ -92,6 +95,7 @@ impl Executor<'_> {
                     .await
                     .context("removing a reaction")?;
             }
+            Action::End => self.ended = true,
         }
         Ok(())
     }
