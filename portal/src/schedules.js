@@ -1,4 +1,4 @@
-import { rrulestr } from 'rrule';
+import { apiRequest, bodyOrStatus } from './api.js';
 import {
     blankRow,
     convertObject,
@@ -358,27 +358,7 @@ function blocks(form) {
     ];
 }
 
-const nextRuns = new Map();
-
-function nextRun(trigger, zone) {
-    const minute = Math.floor(Date.now() / 60000);
-    const key = `${zone}\n${JSON.stringify(trigger)}`;
-    if (nextRuns.get(key)?.minute !== minute) {
-        let next;
-        try {
-            const rule = ruleParts(trigger, compactFromInput).join(';');
-            const after = rrulestr(`DTSTART:${compactFromInput(trigger.start)}Z\nRRULE:${rule}`).after(
-                new Date(wallParts(minute * 60000, zone)),
-                true,
-            );
-            next = after ? zonedEpoch(after.getTime(), zone) : null;
-        } catch {
-            next = undefined;
-        }
-        nextRuns.set(key, { minute, next });
-    }
-    return nextRuns.get(key).next;
-}
+const pendingRuns = new Set();
 
 const timeFormat = (zone) =>
     new Intl.DateTimeFormat(undefined, {
@@ -438,6 +418,8 @@ export function schedules() {
         ...scheduleEditor.state(),
         ...scheduleEditor.methods,
         scheduleOpenTrigger: null,
+        scheduleRuns: {},
+        scheduleRunsTimer: null,
         schedulePartFields: partFields,
         scheduleWeekdays: weekdays,
         scheduleCommandTypes: commandTypeOptions,
@@ -459,19 +441,69 @@ export function schedules() {
             trigger.command = blankCommand(type);
         },
 
+        scheduleRuleTexts() {
+            return this.scheduleForm.triggers.map((trigger, index) =>
+                this.scheduleTriggerInvalid(index) ? null : ruleText(trigger, this.scheduleForm.timezone),
+            );
+        },
+
+        watchScheduleRuns() {
+            const now = this.currentTime;
+            const rules = this.scheduleRuleTexts().filter(
+                (rule) =>
+                    rule !== null &&
+                    !pendingRuns.has(rule) &&
+                    (this.scheduleRuns[rule] === undefined || Date.parse(this.scheduleRuns[rule]) <= now),
+            );
+            clearTimeout(this.scheduleRunsTimer);
+            if (rules.length > 0) {
+                this.scheduleRunsTimer = setTimeout(() => this.loadScheduleRuns(rules), 300);
+            }
+        },
+
+        async loadScheduleRuns(rules) {
+            for (const rule of rules) {
+                pendingRuns.add(rule);
+            }
+            try {
+                const response = await apiRequest('/api/schedule-runs', {
+                    method: 'POST',
+                    body: rules,
+                    errorMessage: bodyOrStatus,
+                });
+                const runs = await response.json();
+                rules.forEach((rule, index) => {
+                    this.scheduleRuns[rule] = runs[index];
+                });
+            } catch (error) {
+                console.error('Failed to load next runs:', error);
+                this.showToast(`Failed to load next runs: ${error.message}`, 'error');
+                for (const rule of rules) {
+                    this.scheduleRuns[rule] = null;
+                }
+            } finally {
+                for (const rule of rules) {
+                    pendingRuns.delete(rule);
+                }
+            }
+        },
+
         scheduleLines() {
-            const zone = this.scheduleForm.timezone;
+            const rules = this.scheduleRuleTexts();
             return this.scheduleForm.triggers
-                .map((trigger, index) => ({ trigger, index, next: nextRun(trigger, zone) }))
+                .map((trigger, index) => {
+                    const next = rules[index] === null ? null : this.scheduleRuns[rules[index]];
+                    return { trigger, index, next: next ? Date.parse(next) : next };
+                })
                 .sort((a, b) => (a.next ?? Number.POSITIVE_INFINITY) - (b.next ?? Number.POSITIVE_INFINITY));
         },
 
         scheduleWhen(line) {
             if (line.next === undefined) {
-                return 'Invalid rule';
+                return 'Loading...';
             }
             if (line.next === null) {
-                return 'No more runs';
+                return 'No upcoming run';
             }
             return timeFormat(this.scheduleForm.timezone).format(line.next);
         },

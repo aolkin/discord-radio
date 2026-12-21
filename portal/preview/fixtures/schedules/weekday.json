@@ -1,5 +1,5 @@
 {
-  "name": "evening",
+  "name": "weekday",
   "triggers": [
     {
       "rrule": "DTSTART;TZID=America/New_York:20261201T180000\nRRULE:FREQ=WEEKLY;BYHOUR=18;BYMINUTE=0;BYSECOND=0;BYDAY=MO,WE,FR",

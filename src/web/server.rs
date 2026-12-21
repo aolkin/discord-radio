@@ -142,6 +142,7 @@ pub async fn run_web_server(bot_state: Data, port: u16, bot_name: &str) -> anyho
         .merge(registries::routes::<DJConfig>())
         .merge(registries::routes::<Playlist>())
         .merge(registries::routes::<TtsEncodingDef>())
+        .route("/api/schedule-runs", post(routes::schedules::next_runs))
         .merge(registries::routes::<Schedule>())
         .route(
             "/api/files",

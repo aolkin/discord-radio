@@ -31,7 +31,7 @@
         </div>
 
         <div class="modal-section">
-            <div class="section-title">Triggers</div>
+            <div class="section-title" x-effect="watchScheduleRuns()">Triggers</div>
             <div class="empty-state" x-show="scheduleForm.triggers.length === 0">No triggers</div>
             <template x-for="line in scheduleLines()" :key="line.index">
                 <div class="schedule-trigger">
