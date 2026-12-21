@@ -11,7 +11,7 @@ impl MessagerBinding {
         data: Data,
         target: serenity::MessageId,
         action: Action,
-    ) -> anyhow::Result<VecDeque<(serenity::MessageId, Action)>> {
+    ) -> anyhow::Result<VecDeque<(serenity::MessageId, Action, bool)>> {
         match action {
             Action::Message(message) => {
                 let OutgoingMessage {

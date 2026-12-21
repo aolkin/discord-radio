@@ -97,7 +97,13 @@ impl MessagerRunner {
                 },
                 () = deadline => self.binding.get_ready_actions(),
             };
-            while let Some((target, action)) = ready.pop_front() {
+            while let Some((target, action, was_delayed)) = ready.pop_front() {
+                crate::metrics::record_messager_response(
+                    self.binding.guild_id.get(),
+                    self.binding.handler.typetag_name(),
+                    action.kind(),
+                    was_delayed,
+                );
                 match self.binding.execute(self.data, target, action).await {
                     Ok(mut chained) => {
                         chained.append(&mut ready);
@@ -109,7 +115,10 @@ impl MessagerRunner {
         }
     }
 
-    fn command(&mut self, command: MessagerCommand) -> VecDeque<(serenity::MessageId, Action)> {
+    fn command(
+        &mut self,
+        command: MessagerCommand,
+    ) -> VecDeque<(serenity::MessageId, Action, bool)> {
         match command {
             MessagerCommand::Activate(active) => self.binding.activate(active),
             MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),

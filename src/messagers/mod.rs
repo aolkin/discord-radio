@@ -70,6 +70,7 @@ impl Action {
             Self::EditMessage(_) => "edit_message",
             Self::AddReaction(_) => "add_reaction",
             Self::RemoveReaction(_) => "remove_reaction",
+            Self::Activate(_) => "activate",
             Self::Command(command) => command.name(),
         }
     }
@@ -129,7 +130,7 @@ impl MessagerBinding {
         }
     }
 
-    pub fn activate(&mut self, active: bool) -> VecDeque<(MessageId, Action)> {
+    pub fn activate(&mut self, active: bool) -> VecDeque<(MessageId, Action, bool)> {
         self.active = active;
         let responses = self
             .handler
@@ -143,11 +144,11 @@ impl MessagerBinding {
         self.extract_ready(MessageId::new(1), responses)
     }
 
-    pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {
+    pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action, bool)> {
         let now = SystemTime::now();
         self.pending
             .extract_if(.., |pending| pending.deadline <= now)
-            .map(|pending| (pending.target, pending.action))
+            .map(|pending| (pending.target, pending.action, true))
             .collect()
     }
 
@@ -155,16 +156,11 @@ impl MessagerBinding {
         &mut self,
         target: MessageId,
         responses: Vec<Response>,
-    ) -> VecDeque<(MessageId, Action)> {
+    ) -> VecDeque<(MessageId, Action, bool)> {
         let mut ready = VecDeque::new();
         for response in responses {
-            crate::metrics::record_messager_response_delay(
-                self.guild_id.get(),
-                response.action.kind(),
-                response.delay,
-            );
             if response.delay.is_zero() {
-                ready.push_back((target, response.action));
+                ready.push_back((target, response.action, false));
             } else {
                 self.pending.push(PendingAction {
                     deadline: SystemTime::now() + response.delay,

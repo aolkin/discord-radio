@@ -51,8 +51,8 @@ The Prometheus names follow Prometheus conventions: dots become underscores, cou
 - **messager_messages** (counter): Incoming messages that matched a messager binding, counted once per message
   - Labels: `guild_id`
 
-- **messager_response_delay** (histogram): Delay before a messager response action runs (in seconds); zero-delay responses land in the `0` bucket
-  - Labels: `guild_id`, `type` (the response type: `message`, `edit_message`, `add_reaction`, `remove_reaction`, or the bot command name)
+- **messager_responses** (counter): Messager response actions that fired
+  - Labels: `guild_id`, `messager_type`, `response_type` (`message`, `edit_message`, `add_reaction`, `remove_reaction`, or the bot command name), `was_delayed` (`true` when the response had a nonzero delay)
 
 ### TTS Message Metrics
 
