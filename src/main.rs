@@ -1,5 +1,6 @@
 mod activity;
 mod audio;
+mod bot_command;
 mod bot_profile;
 mod bucket;
 mod commands;
