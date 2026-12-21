@@ -1,3 +1,4 @@
+use crate::audio::codec::analysis::AnalysisOutput;
 use crate::audio::codec::opus_encoder::OpusOutput;
 use crate::audio::dsp::FrameProcessor;
 use crate::audio::dsp::chain::{ChainEdit, SignalChain};
@@ -46,6 +47,7 @@ pub struct AudioProcessor {
     edited: bool,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
     pub output: OpusOutput,
+    pub analysis: AnalysisOutput,
     slow_warnings: LogThrottle,
 }
 
@@ -71,6 +73,7 @@ impl AudioProcessor {
             edited: false,
             samples_processed: 0,
             output: OpusOutput::new(),
+            analysis: AnalysisOutput::new(),
             slow_warnings: LogThrottle::new(WARN_INTERVAL),
         }
     }
@@ -212,6 +215,7 @@ impl AudioProcessor {
 
         // Encode to Opus and broadcast to web clients
         self.output.send(&buffer);
+        self.analysis.send(&buffer);
 
         // Check if generation is keeping up with real-time
         let elapsed = start.elapsed();

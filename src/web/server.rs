@@ -4,7 +4,7 @@ use crate::audio::presets::SignalParameters;
 use crate::schedule::Schedule;
 use crate::state::Data;
 use crate::web::routes::registries;
-use crate::web::{audio_stream, routes, websocket};
+use crate::web::{analysis_socket, audio_stream, routes, websocket};
 use anyhow::Context;
 use axum::{
     Router,
@@ -166,6 +166,10 @@ pub async fn run_web_server(bot_state: Data, port: u16, bot_name: &str) -> anyho
             post(routes::activity::set_bot_activity),
         )
         .route("/ws", get(websocket::websocket_handler))
+        .route(
+            "/activity/guilds/{guild_id}/analysis",
+            get(analysis_socket::analysis_socket),
+        )
         .route_layer(middleware::from_fn(request_span))
         .layer(cors)
         .with_state(bot_state);

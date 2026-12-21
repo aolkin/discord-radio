@@ -1,4 +1,5 @@
 use crate::activity::ActivityManager;
+use crate::audio::codec::analysis::AnalysisFrame;
 use crate::audio::connection::{AudioClock, connect_voice_channel};
 use crate::audio::dj::config::registry::DJConfigRegistry;
 use crate::audio::dj::manager::{DJCommand, DJManager};
@@ -56,6 +57,7 @@ pub struct GuildInactive(pub GuildId);
 pub struct GuildRadio {
     pub audio_processor: ProcessorRef,
     opus_stream: broadcast::Sender<Vec<u8>>,
+    analysis_stream: broadcast::Sender<AnalysisFrame>,
     pub track_manager: Arc<TrackManager>,
     pub dj_manager: Arc<DJManager>,
     audio_clock: Arc<StdMutex<Option<AudioClock>>>,
@@ -270,6 +272,10 @@ impl BotState {
         Some(self.radio(guild_id)?.opus_stream.subscribe())
     }
 
+    pub fn analysis_stream(&self, guild_id: GuildId) -> Option<Receiver<AnalysisFrame>> {
+        Some(self.radio(guild_id)?.analysis_stream.subscribe())
+    }
+
     pub fn channel_name(&self, guild_id: GuildId, channel_id: ChannelId) -> Option<String> {
         let cache = self.cache.get()?;
         let guild = cache.guild(guild_id)?;
@@ -338,6 +344,7 @@ impl BotState {
         }
         let processor = AudioProcessor::new();
         let opus_stream = processor.output.stream.clone();
+        let analysis_stream = processor.analysis.stream.clone();
         let audio_processor = Arc::new(RwLock::new(processor));
         let dj_manager = Arc::new(DJManager::new(guild_id, self, audio_processor.clone()));
         dj_manager.start().await.context("starting the DJ")?;
@@ -345,6 +352,7 @@ impl BotState {
             track_manager: Arc::new(TrackManager::new(guild_id, self, audio_processor.clone())),
             audio_processor,
             opus_stream,
+            analysis_stream,
             dj_manager,
             audio_clock: Arc::default(),
         };
