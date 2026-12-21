@@ -2,7 +2,7 @@ mod file_store;
 mod types;
 mod utils;
 
-use crate::messagers::{ChannelHandlers, MessagerBinding};
+use crate::messagers::{ChannelMessagers, MessagerBinding};
 use anyhow::Result;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -35,7 +35,7 @@ pub trait StateStore: Send + Sync {
         channel_id: ChannelId,
         bindings: &BTreeMap<String, MessagerBinding>,
     ) -> Result<()>;
-    async fn load_messagers(&self) -> Result<ChannelHandlers>;
+    async fn load_messagers(&self) -> Result<ChannelMessagers>;
 
     async fn save_guild_schedule(&self, guild_id: GuildId, schedule: &str) -> Result<()>;
     async fn remove_guild_schedule(&self, guild_id: GuildId) -> Result<()>;

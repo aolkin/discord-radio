@@ -1,6 +1,6 @@
 use super::utils::{read_json, write_json};
 use super::{DJState, DJStateSnapshot, MultiTrackPlaybackState, StateStore};
-use crate::messagers::{ChannelHandlers, MessagerBinding};
+use crate::messagers::{ChannelMessagers, MessagerBinding};
 use anyhow::Result;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -149,7 +149,7 @@ impl StateStore for FileStore {
         self.messagers().insert(channel_id, bindings).await
     }
 
-    async fn load_messagers(&self) -> Result<ChannelHandlers> {
+    async fn load_messagers(&self) -> Result<ChannelMessagers> {
         self.messagers().load_all().await
     }
 

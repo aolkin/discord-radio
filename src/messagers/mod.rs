@@ -116,4 +116,4 @@ impl MessagerBinding {
     }
 }
 
-pub type ChannelHandlers = HashMap<ChannelId, BTreeMap<String, MessagerBinding>>;
+pub type ChannelMessagers = HashMap<ChannelId, BTreeMap<String, MessagerBinding>>;
