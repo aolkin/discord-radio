@@ -64,5 +64,14 @@
             placeholder="0"
         >
     </div>
+    <div class="form-group">
+        <label class="form-label" for="hidden-message-prize">Prize playlist</label>
+        <select id="hidden-message-prize" class="form-input" x-model="hiddenMessageForm.prize">
+            <option value="">No prize</option>
+            <template x-for="playlist in playlists" :key="playlist">
+                <option :value="playlist" x-text="playlist"></option>
+            </template>
+        </select>
+    </div>
     <button type="submit" class="btn btn-secondary btn-sm" :disabled="gamesSaving">Add</button>
 </form>

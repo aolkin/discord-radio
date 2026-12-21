@@ -1,3 +1,5 @@
+use crate::audio::dj::manager::AdvanceDjStateRequest;
+use crate::bot_command::{BotCommand, DjBotCommand};
 use crate::messagers::{
     Action, IncomingMessage, MessageContents, Messager, OutgoingMessage, Response,
 };
@@ -40,6 +42,7 @@ pub struct HiddenMessage {
     pub already_guessed: String,
     pub obfuscation: String,
     pub cooldown: f64,
+    pub prize: String,
     last_guess: Option<DateTime<Utc>>,
     guessed: BTreeSet<char>,
 }
@@ -54,6 +57,7 @@ impl Default for HiddenMessage {
             already_guessed: "🔁".to_string(),
             obfuscation: "⬛".to_string(),
             cooldown: 0.0,
+            prize: String::new(),
             last_guess: None,
             guessed: BTreeSet::new(),
         }
@@ -61,6 +65,16 @@ impl Default for HiddenMessage {
 }
 
 impl HiddenMessage {
+    fn board(&self) -> OutgoingMessage {
+        OutgoingMessage {
+            contents: MessageContents {
+                content: self.obfuscated(),
+                ..MessageContents::default()
+            },
+            ..OutgoingMessage::default()
+        }
+    }
+
     fn obfuscated(&self) -> String {
         self.message
             .chars()
@@ -125,15 +139,21 @@ impl Messager for HiddenMessage {
             &self.absent
         };
 
-        vec![
+        let mut responses = vec![
             Response::immediate(Action::AddReaction(ReactionType::Unicode(reaction.clone()))),
-            Response::immediate(Action::Message(OutgoingMessage {
-                contents: MessageContents {
-                    content: self.obfuscated(),
-                    ..MessageContents::default()
-                },
-                ..OutgoingMessage::default()
-            })),
-        ]
+            Response::immediate(Action::Message(self.board())),
+        ];
+        if !self.prize.is_empty() && self.obfuscated() == self.message {
+            responses.push(Response::immediate(Action::Command(BotCommand::Dj(
+                DjBotCommand::Advance(AdvanceDjStateRequest {
+                    playlist: Some(self.prize.clone()),
+                }),
+            ))));
+        }
+        responses
+    }
+
+    fn initial_messages(&mut self) -> Vec<(OutgoingMessage, Duration)> {
+        vec![(self.board(), Duration::ZERO)]
     }
 }
