@@ -1,12 +1,12 @@
 use super::utils::{read_json, write_json};
 use super::{DJState, DJStateSnapshot, MultiTrackPlaybackState, StateStore};
-use crate::messagers::{ChannelMessagers, MessagerBinding};
+use crate::messagers::MessagerBinding;
 use anyhow::Result;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serenity::model::id::{ChannelId, GuildId};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::hash::Hash;
 use std::marker::PhantomData;
 use std::path::PathBuf;
@@ -86,7 +86,7 @@ impl FileStore {
         PersistedMap::new(self.base_path.clone(), "dj_states.json")
     }
 
-    fn messagers(&self) -> PersistedMap<ChannelId, BTreeMap<String, MessagerBinding>> {
+    fn messagers(&self) -> PersistedMap<String, MessagerBinding> {
         PersistedMap::new(self.base_path.clone(), "messagers.json")
     }
 
@@ -141,16 +141,14 @@ impl StateStore for FileStore {
         self.dj_states().load_all().await
     }
 
-    async fn save_messagers(
-        &self,
-        channel_id: ChannelId,
-        bindings: &BTreeMap<String, MessagerBinding>,
-    ) -> Result<()> {
-        self.messagers().insert(channel_id, bindings).await
+    async fn save_messager(&self, binding: &MessagerBinding) -> Result<()> {
+        self.messagers()
+            .insert(format!("{}/{}", binding.channel_id, binding.name), binding)
+            .await
     }
 
-    async fn load_messagers(&self) -> Result<ChannelMessagers> {
-        self.messagers().load_all().await
+    async fn load_messagers(&self) -> Result<Vec<MessagerBinding>> {
+        Ok(self.messagers().load_all().await?.into_values().collect())
     }
 
     async fn save_guild_schedule(&self, guild_id: GuildId, schedule: &str) -> Result<()> {

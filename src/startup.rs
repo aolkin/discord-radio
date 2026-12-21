@@ -6,6 +6,7 @@ use crate::state::Data;
 use anyhow::Context;
 use serenity::http::Http;
 use serenity::model::id::GuildId;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::time::Duration;
 use tracing::Instrument;
@@ -154,13 +155,14 @@ pub async fn restore_messagers(bot_state: Data, http: Arc<Http>) -> anyhow::Resu
         .load_messagers()
         .await
         .context("loading saved messagers")?;
-    tracing::info!("Restoring messagers for {} channel(s)", saved.len());
-    *bot_state.messagers.lock().unwrap() = saved
-        .into_iter()
-        .map(|(channel_id, bindings)| {
-            let runner = MessagerRunner::spawn(bot_state, http.clone(), channel_id, bindings);
-            (channel_id, runner)
-        })
-        .collect();
+    tracing::info!("Restoring {} messager(s)", saved.len());
+    let mut runners: HashMap<_, BTreeMap<_, _>> = HashMap::new();
+    for binding in saved {
+        let channel_id = binding.channel_id;
+        let name = binding.name.clone();
+        let runner = MessagerRunner::spawn(bot_state, http.clone(), binding);
+        runners.entry(channel_id).or_default().insert(name, runner);
+    }
+    *bot_state.messagers.lock().unwrap() = runners;
     Ok(())
 }

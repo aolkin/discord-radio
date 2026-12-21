@@ -1,60 +1,64 @@
-use super::executor::run;
-use super::{IncomingMessage, Messager, MessagerBinding};
+use super::{Action, IncomingMessage, MessagerBinding};
 use crate::audio::dj::segments::Completed;
 use crate::state::Data;
 use poise::serenity_prelude as serenity;
-use serenity::model::id::GuildId;
-use std::collections::BTreeMap;
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Instant, SystemTime};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
+use tokio::task::JoinHandle;
 
+#[derive(Clone)]
 pub enum MessagerCommand {
     Message(IncomingMessage),
-    Add {
-        guild_id: GuildId,
-        name: String,
-        handler: Box<dyn Messager>,
-    },
-    Remove {
-        guild_id: GuildId,
-        name: String,
-    },
+}
+
+pub struct MessagerHandle {
+    pub guild_id: serenity::GuildId,
+    pub commands: mpsc::UnboundedSender<MessagerCommand>,
+    pub task: JoinHandle<()>,
+    pub state: watch::Receiver<serde_json::Value>,
 }
 
 pub struct MessagerRunner {
     data: Data,
     http: Arc<serenity::Http>,
-    channel_id: serenity::ChannelId,
-    bindings: BTreeMap<String, MessagerBinding>,
+    binding: MessagerBinding,
     commands: mpsc::UnboundedReceiver<MessagerCommand>,
+    state: watch::Sender<serde_json::Value>,
 }
 
 impl MessagerRunner {
     pub fn spawn(
         data: Data,
         http: Arc<serenity::Http>,
-        channel_id: serenity::ChannelId,
-        bindings: BTreeMap<String, MessagerBinding>,
-    ) -> mpsc::UnboundedSender<MessagerCommand> {
+        binding: MessagerBinding,
+    ) -> MessagerHandle {
+        let guild_id = binding.guild_id;
         let (sender, commands) = mpsc::unbounded_channel();
-        tokio::spawn(
+        let (state, receiver) = watch::channel(serde_json::Value::Null);
+        let task = tokio::spawn(
             Self {
                 data,
                 http,
-                channel_id,
-                bindings,
+                binding,
                 commands,
+                state,
             }
             .run(),
         );
-        sender
+        MessagerHandle {
+            guild_id,
+            commands: sender,
+            task,
+            state: receiver,
+        }
     }
 
     fn next_deadline(&self) -> Completed {
-        self.bindings
-            .values()
-            .flat_map(|binding| &binding.pending)
+        self.binding
+            .pending
+            .iter()
             .map(|pending| pending.deadline)
             .min()
             .map_or_else(Completed::never, |deadline| {
@@ -67,65 +71,47 @@ impl MessagerRunner {
             })
     }
 
+    fn publish_state(&self) {
+        match serde_json::to_value(&self.binding.handler) {
+            Ok(state) => {
+                self.state.send_replace(state);
+            }
+            Err(e) => tracing::error!("Failed to publish messager state: {e:#}"),
+        }
+    }
+
     async fn run(mut self) {
         loop {
+            self.publish_state();
+            if let Err(e) = self.data.state_store.save_messager(&self.binding).await {
+                tracing::error!("Failed to save messager: {e:#}");
+            }
             let deadline = self.next_deadline();
-            tokio::select! {
+            let mut ready = tokio::select! {
                 command = self.commands.recv() => match command {
-                    Some(command) => self.command(command).await,
+                    Some(command) => self.command(command),
                     None => return,
                 },
-                () = deadline => self.run_due().await,
-            }
-
-            if let Err(e) = self
-                .data
-                .state_store
-                .save_messagers(self.channel_id, &self.bindings)
-                .await
-            {
-                tracing::error!("Failed to save messagers: {e:#}");
+                () = deadline => self.binding.get_ready_actions(),
+            };
+            while let Some((target, action)) = ready.pop_front() {
+                match self.binding.execute(&self.http, target, action).await {
+                    Ok(mut chained) => {
+                        chained.append(&mut ready);
+                        ready = chained;
+                    }
+                    Err(e) => tracing::error!("Failed to run messager action: {e:#}"),
+                }
             }
         }
     }
 
-    async fn command(&mut self, command: MessagerCommand) {
+    fn command(&mut self, command: MessagerCommand) -> VecDeque<(serenity::MessageId, Action)> {
         match command {
             MessagerCommand::Message(incoming) => {
-                for binding in self.bindings.values_mut() {
-                    let responses = binding.handler.handle(&incoming);
-                    let ready = binding.extract_ready(incoming.message_id, responses);
-                    run(&self.http, self.channel_id, binding, ready).await;
-                }
+                let responses = self.binding.handler.handle(&incoming);
+                self.binding.extract_ready(incoming.message_id, responses)
             }
-            MessagerCommand::Add {
-                guild_id,
-                name,
-                handler,
-            } => {
-                self.bindings.entry(name).or_insert(MessagerBinding {
-                    guild_id,
-                    handler,
-                    ephemeral_message: None,
-                    pending: Vec::new(),
-                });
-            }
-            MessagerCommand::Remove { guild_id, name } => {
-                if self
-                    .bindings
-                    .get(&name)
-                    .is_some_and(|binding| binding.guild_id == guild_id)
-                {
-                    self.bindings.remove(&name);
-                }
-            }
-        }
-    }
-
-    async fn run_due(&mut self) {
-        for binding in self.bindings.values_mut() {
-            let due = binding.get_ready_actions();
-            run(&self.http, self.channel_id, binding, due).await;
         }
     }
 }
