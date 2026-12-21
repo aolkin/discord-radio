@@ -75,7 +75,7 @@ const playlistOption = (label, blankLabel) => ({
 
 const quoted = (text) => `"${text}"`;
 
-const commandTypes = {
+const djCommandTypes = {
     set_config: {
         label: 'Set DJ config',
         fields: [{ key: 'config', label: 'DJ config', type: 'select', options: (app) => app.djConfigs }],
@@ -157,17 +157,32 @@ const commandTypes = {
     },
 };
 
+const commandTypes = {
+    ...djCommandTypes,
+    send_message: {
+        label: 'Send a message',
+        fields: [
+            { key: 'channel_id', label: 'Channel ID', type: 'text' },
+            { key: 'content', label: 'Message', type: 'text' },
+        ],
+        summary: (command) => `Send ${quoted(command.content)} to channel ${command.channel_id}`,
+    },
+};
+
 const commandTypeOptions = Object.entries(commandTypes).map(([value, { label }]) => ({ value, label }));
 
-function commandFromServer({ type, ...command }) {
+function commandFromServer(wrapped) {
+    const [[group, inner]] = Object.entries(wrapped);
+    const { type, ...command } = group === 'dj' ? inner : { type: group, ...inner };
     const spec = commandTypes[type];
     return { type, ...convertObject(spec.fields, spec.fromServer?.(command) ?? command, fieldFromServer) };
 }
 
 function commandToServer({ type, ...command }) {
     const spec = commandTypes[type];
-    const body = convertObject(spec.fields, command, fieldToServer);
-    return { type, ...(spec.toServer?.(body) ?? body) };
+    const converted = convertObject(spec.fields, command, fieldToServer);
+    const body = spec.toServer?.(converted) ?? converted;
+    return type in djCommandTypes ? { dj: { type, ...body } } : { [type]: body };
 }
 
 const blankCommand = (type) => ({ type, ...blankRow(commandTypes[type].fields) });

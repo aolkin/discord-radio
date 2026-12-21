@@ -6,7 +6,7 @@ fn minutely() -> HashMap<GuildId, Arc<Schedule>> {
         "name": "minutely",
         "triggers": [{
             "rrule": "DTSTART:20250101T000000Z\nRRULE:FREQ=MINUTELY",
-            "command": {"type": "set_config", "config": "default"},
+            "command": {"dj": {"type": "set_config", "config": "default"}},
         }],
     }))
     .unwrap();
