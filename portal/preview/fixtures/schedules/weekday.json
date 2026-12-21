@@ -1,0 +1,21 @@
+{
+  "name": "weekday",
+  "triggers": [
+    {
+      "rrule": "DTSTART;TZID=America/New_York:20261201T180000\nRRULE:FREQ=WEEKLY;BYHOUR=18;BYMINUTE=0;BYSECOND=0;BYDAY=MO,WE,FR",
+      "command": { "type": "set_config", "config": "quiet" }
+    },
+    {
+      "rrule": "DTSTART;TZID=America/New_York:20261201T230000\nRRULE:FREQ=DAILY;BYHOUR=23;BYMINUTE=0;BYSECOND=0",
+      "command": { "type": "force_idle", "signal_preset": "weak_signal", "duration": null }
+    },
+    {
+      "rrule": "DTSTART;TZID=America/New_York:20261201T200000\nRRULE:FREQ=MONTHLY;BYHOUR=20;BYMINUTE=0;BYSECOND=0;BYDAY=-1FR",
+      "command": { "type": "tts_message", "message": "Last Friday of the month", "volume": null, "loops": null, "encoding": null, "playlist": "tts" }
+    },
+    {
+      "rrule": "DTSTART;TZID=America/New_York:20270101T000000\nRRULE:FREQ=DAILY;COUNT=1;BYHOUR=0;BYMINUTE=0;BYSECOND=0",
+      "command": { "type": "set_channel_status", "tier": "override", "status": { "fixed": "Happy new year" }, "duration": 3600 }
+    }
+  ]
+}

@@ -2956,3 +2956,78 @@ fieldset.form-group {
 .playlist-grid-lengths .playlist-grid-range > .form-input {
     min-width: 0;
 }
+
+.schedule-trigger {
+    border-bottom: 1px solid var(--color-divider);
+}
+
+.schedule-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.schedule-line-main {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-4);
+    min-width: 0;
+    padding: var(--space-2) 0;
+    border: none;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.schedule-line-main:hover,
+.schedule-line.is-open .schedule-line-main {
+    color: var(--color-primary);
+}
+
+.schedule-line-main[aria-invalid="true"] {
+    color: var(--color-error);
+}
+
+.schedule-line-when {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 14rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.schedule-line-rule {
+    flex: 0 1 18rem;
+    color: var(--color-text-muted);
+}
+
+.schedule-line-command {
+    flex: 1 1 12rem;
+}
+
+.schedule-trigger-form {
+    padding: 0 0 var(--space-3);
+}
+
+.schedule-parts {
+    margin: var(--space-2) 0;
+}
+
+.schedule-parts-toggle {
+    display: list-item;
+    cursor: pointer;
+}
+
+.datetime-input {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 5.5rem;
+    gap: var(--space-2);
+}
+
+.form-row-auto > .form-group:has(.datetime-input) {
+    grid-column: span 2;
+}

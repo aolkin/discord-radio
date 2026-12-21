@@ -17,6 +17,7 @@ import { playlists } from './playlists.js';
 import { drafts } from './registry-editor.js';
 import { router } from './router.js';
 import { actionMethods } from './run-action.js';
+import { schedules } from './schedules.js';
 import './signal-chain-editor.js';
 import { signalPresets } from './signal-presets.js';
 import { toasts } from './toasts.js';
@@ -38,6 +39,7 @@ function botPortal() {
         ...ttsEncodings(),
         ...weightSliders(),
         ...djConfigs(),
+        ...schedules(),
         ...editTree(),
         ...drafts(),
         ...fileBrowser(),

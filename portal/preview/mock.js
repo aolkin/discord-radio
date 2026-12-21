@@ -14,6 +14,7 @@
         playlists: ['noise', 'tts', 'track'],
         'dj-configs': ['default', 'quiet'],
         'tts-encodings': ['morse'],
+        schedules: ['weekday', 'weekend'],
     };
     const defaultEntries = {
         'signal-presets': new Set(registries['signal-presets']),
@@ -324,6 +325,12 @@
 
     const routes = [
         ['GET', /^\/api\/guilds$/, () => respond(store.guilds)],
+        [
+            'POST',
+            /^\/api\/schedule-runs$/,
+            (_match, { body }) =>
+                respond(body.map((_rule, index) => new Date(Date.now() + (index + 1) * 3600 * 1000).toISOString())),
+        ],
         guildRoute('GET', 'channels', () => respond(store.channels)),
         guildRoute('POST', 'channels/([^/]+)/send', ok),
         guildRoute('GET', 'voice-channels', () => respond(store.voiceChannels)),

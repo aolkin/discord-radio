@@ -6,6 +6,7 @@ pub mod logs;
 pub mod messagers;
 pub mod pages;
 pub mod registries;
+pub mod schedules;
 pub mod status;
 pub mod tracks;
 pub mod tts_folder;

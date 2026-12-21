@@ -25,10 +25,33 @@
                 :placeholder="field.placeholder ?? (field.optional ? 'Optional' : '')"
             >
         </template>
+        <template x-if="field.type === 'datetime'">
+            <span class="datetime-input">
+                <input
+                    type="date"
+                    class="form-input"
+                    :value="{{row}}[field.key].slice(0, 10)"
+                    @change="{{row}}[field.key] = joinDateTime($event.target.value, {{row}}[field.key].slice(11))"
+                    :required="!field.optional"
+                    :aria-invalid="fieldInvalid(field, {{row}}[field.key])"
+                >
+                <input
+                    type="text"
+                    class="form-input"
+                    inputmode="numeric"
+                    placeholder="HH:MM"
+                    :aria-label="field.label + ' time'"
+                    :value="{{row}}[field.key].slice(11)"
+                    @input="{{row}}[field.key] = joinDateTime({{row}}[field.key].slice(0, 10), $event.target.value)"
+                    :required="!field.optional"
+                    :aria-invalid="fieldInvalid(field, {{row}}[field.key])"
+                >
+            </span>
+        </template>
         <template x-if="field.type === 'select'">
             <select class="form-input" x-model="{{row}}[field.key]">
                 <template x-if="field.optional">
-                    <option value="">Default</option>
+                    <option value="" x-text="field.blankLabel ?? 'Default'"></option>
                 </template>
                 <template
                     x-for="option in (typeof field.options === 'function' ? field.options($data) : field.options)"
