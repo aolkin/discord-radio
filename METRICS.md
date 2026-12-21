@@ -48,8 +48,8 @@ The Prometheus names follow Prometheus conventions: dots become underscores, cou
 
 ### Messager Metrics
 
-- **messager_messages** (counter): Incoming messages that matched a messager binding, counted once per message
-  - Labels: `guild_id`
+- **messager_commands** (counter): Commands handled by messager runners, counted once per runner
+  - Labels: `guild_id`, `messager_type`, `command_type` (`message` or `activate`)
 
 - **messager_responses** (counter): Messager response actions that fired
   - Labels: `guild_id`, `messager_type`, `response_type` (`message`, `edit_message`, `add_reaction`, `remove_reaction`, or the bot command name), `response_style` (`immediate` for a response run as soon as its trigger arrived, `delayed` for one that waited out a delay, `chained` for one an earlier action queued to run right after it)

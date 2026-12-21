@@ -13,6 +13,15 @@ pub enum MessagerCommand {
     Activate(bool),
 }
 
+impl MessagerCommand {
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Message(_) => "message",
+            Self::Activate(_) => "activate",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct MessagerStatus {
     pub active: bool,
@@ -121,6 +130,11 @@ impl MessagerRunner {
     }
 
     fn command(&mut self, command: MessagerCommand) -> VecDeque<(serenity::MessageId, Action)> {
+        crate::metrics::record_messager_command(
+            self.binding.guild_id.get(),
+            self.binding.handler.typetag_name(),
+            command.name(),
+        );
         match command {
             MessagerCommand::Activate(active) => self.binding.activate(active),
             MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),

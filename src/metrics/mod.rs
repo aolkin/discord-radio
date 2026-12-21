@@ -24,7 +24,7 @@ pub struct BotMetrics {
     schedule_runner_ticks: Counter<u64>,
 
     // Messager metrics
-    messager_messages: Counter<u64>,
+    messager_commands: Counter<u64>,
     messager_responses: Counter<u64>,
 
     // Audio generation metrics
@@ -96,10 +96,10 @@ impl BotMetrics {
             .with_unit("ticks")
             .build();
 
-        let messager_messages = meter
-            .u64_counter("messager_messages")
-            .with_description("Incoming messages that matched a messager binding")
-            .with_unit("messages")
+        let messager_commands = meter
+            .u64_counter("messager_commands")
+            .with_description("Commands handled by messager runners")
+            .with_unit("commands")
             .build();
 
         let messager_responses = meter
@@ -184,7 +184,7 @@ impl BotMetrics {
             audio_silent_chunks,
             schedule_triggers,
             schedule_runner_ticks,
-            messager_messages,
+            messager_commands,
             messager_responses,
             tts_message_loops,
             file_cache_sweep_duration,
@@ -254,11 +254,16 @@ pub fn record_schedule_runner_tick(kind: &str) {
     }
 }
 
-pub fn record_messager_message(guild_id: u64) {
+pub fn record_messager_command(guild_id: u64, messager_type: &str, command_type: &str) {
     if let Some(metrics) = METRICS.get() {
-        metrics
-            .messager_messages
-            .add(1, &[KeyValue::new("guild_id", guild_id.to_string())]);
+        metrics.messager_commands.add(
+            1,
+            &[
+                KeyValue::new("guild_id", guild_id.to_string()),
+                KeyValue::new("messager_type", messager_type.to_string()),
+                KeyValue::new("command_type", command_type.to_string()),
+            ],
+        );
     }
 }
 
