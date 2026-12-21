@@ -26,7 +26,7 @@ pub async fn run(bot_state: Data) -> anyhow::Result<()> {
     loop {
         let deadline = next_deadline(&schedules, handled_through);
         let tick = next_tick(deadline, &mut schedule_changes).await;
-        crate::metrics::record_schedule_runner_tick(tick);
+        crate::metrics::record_schedule_runner_tick(tick.into());
         let now = Utc::now();
         for due in due(&schedules, handled_through, now) {
             run_trigger(bot_state, due.guild_id, due.schedule, due.trigger)
