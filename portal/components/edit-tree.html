@@ -111,6 +111,40 @@
 
         <div class="section">
             <div class="section-title">
+                Schedules
+                <div class="section-actions">
+                    <button
+                        type="button"
+                        class="btn btn-text btn-sm"
+                        :disabled="registryRefreshing('schedules')"
+                        @click.stop="refreshRegistry('schedules')"
+                        x-text="registryRefreshing('schedules') ? 'Refreshing...' : 'Refresh'"
+                    ></button>
+                    <button type="button" class="btn btn-text btn-sm" @click="openItem('schedules', newItem)">
+                        + New
+                    </button>
+                </div>
+            </div>
+            <template x-for="schedule in schedules" :key="schedule">
+                <button
+                    type="button"
+                    class="btn tree-item"
+                    :class="isSelected('schedules', schedule) ? 'btn-primary' : 'btn-secondary'"
+                    @click="openItem('schedules', schedule)"
+                >
+                    <span x-text="schedule"></span>
+                    <span
+                        class="draft-dot"
+                        title="Unsaved changes"
+                        x-show="changeCount('schedules', schedule) > 0"
+                    ></span>
+                </button>
+            </template>
+            <div class="empty-state" x-show="schedules.length === 0">No schedules</div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">
                 Signal Presets
                 <div class="section-actions">
                     <button

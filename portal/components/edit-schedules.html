@@ -1,0 +1,139 @@
+<section class="card" x-show="route.kind === 'schedules' && !draftReviewing">
+    <!-- biome-ignore lint/a11y/useHeadingContent: the heading text comes from x-text -->
+    <h2 class="card-title" x-text="scheduleEditorIsNew ? 'New Schedule' : 'Edit Schedule'"></h2>
+    <div class="loading" x-show="scheduleEditorLoading">Loading...</div>
+    <form x-show="!scheduleEditorLoading && !draftReviewing" @submit.prevent="reviewDraft('schedules')">
+        <button type="submit" hidden></button>
+        {{> preset-datalist id="schedule-editor-preset-options"}} {{#> name-field id="schedule-editor-name"
+        form="scheduleForm" isNew="scheduleEditorIsNew" kind="schedules"}}{{/name-field}}
+
+        <div class="modal-section">
+            <div class="form-group">
+                <label class="form-label" for="schedule-editor-timezone">Time Zone</label>
+                <select id="schedule-editor-timezone" class="form-input" x-model="scheduleForm.timezone">
+                    <optgroup label="Shortcuts">
+                        <template x-for="zone in scheduleZoneShortcuts()" :key="zone">
+                            <option :value="zone" x-text="zone"></option>
+                        </template>
+                    </optgroup>
+                    <optgroup label="All zones">
+                        <template x-for="zone in scheduleAllZones" :key="zone">
+                            <option :value="zone" x-text="zone"></option>
+                        </template>
+                    </optgroup>
+                </select>
+                <span
+                    class="field-was"
+                    x-show="isChanged('schedules', ['timezone'])"
+                    x-text="'was ' + wasValue('schedules', ['timezone'])"
+                ></span>
+            </div>
+        </div>
+
+        <div class="modal-section">
+            <div class="section-title">Triggers</div>
+            <div class="empty-state" x-show="scheduleForm.triggers.length === 0">No triggers</div>
+            <template x-for="line in scheduleLines()" :key="line.index">
+                <div class="schedule-trigger">
+                    <div class="schedule-line" :class="{ 'is-open': scheduleOpenTrigger === line.index }">
+                        <button
+                            type="button"
+                            class="schedule-line-main"
+                            :aria-expanded="scheduleOpenTrigger === line.index"
+                            :aria-invalid="scheduleTriggerInvalid(line.index)"
+                            @click="toggleScheduleTrigger(line.index)"
+                        >
+                            <span class="schedule-line-when">
+                                <span x-text="scheduleWhen(line)"></span>
+                                <span
+                                    class="hint"
+                                    x-show="scheduleViewerWhen(line)"
+                                    x-text="scheduleViewerWhen(line)"
+                                ></span>
+                            </span>
+                            <span class="schedule-line-rule" x-text="scheduleRuleSummary(line.trigger)"></span>
+                            <span class="schedule-line-command" x-text="scheduleCommandSummary(line.trigger)"></span>
+                        </button>
+                        <div class="row-center-8">
+                            <button type="button" class="btn btn-text btn-sm" @click="copyScheduleTrigger(line.index)">
+                                Copy
+                            </button>
+                            <button
+                                type="button"
+                                class="btn btn-icon"
+                                aria-label="Remove trigger"
+                                title="Remove trigger"
+                                @click="removeScheduleTrigger(line.index)"
+                            >
+                                ×
+                            </button>
+                        </div>
+                    </div>
+                    <template x-if="scheduleOpenTrigger === line.index">
+                        <div class="schedule-trigger-form">
+                            <div class="form-row-auto">
+                                <template x-for="field in scheduleRuleFields(line.trigger)" :key="field.key">
+                                    {{> field-input row="line.trigger" path="['triggers', line.index, field.key]"
+                                    kind="schedules" list=""}}
+                                </template>
+                            </div>
+                            <fieldset class="form-group" x-show="line.trigger.repeat === 'weekly'">
+                                <legend class="form-label">On</legend>
+                                <div class="segmented">
+                                    <template x-for="day in scheduleWeekdays" :key="day.code">
+                                        <!-- biome-ignore lint/a11y/noLabelWithoutControl: the label text comes from x-text -->
+                                        <label class="segment">
+                                            <input
+                                                type="checkbox"
+                                                :checked="scheduleHasDay(line.trigger, day.code)"
+                                                @change="toggleScheduleDay(line.trigger, day.code)"
+                                            >
+                                            <span x-text="day.label"></span>
+                                        </label>
+                                    </template>
+                                </div>
+                            </fieldset>
+                            <details class="schedule-parts" x-show="line.trigger.repeat !== 'once'">
+                                <summary class="form-label schedule-parts-toggle">More rule parts</summary>
+                                <div class="form-row-auto">
+                                    <template x-for="field in schedulePartFields" :key="field.key">
+                                        {{> field-input row="line.trigger.parts" path="['triggers', line.index, 'parts',
+                                        field.key]" kind="schedules" list=""}}
+                                    </template>
+                                </div>
+                            </details>
+                            <div class="form-row-auto">
+                                <div class="form-group">
+                                    <label class="form-label">
+                                        <span>Action</span>
+                                        <select
+                                            class="form-input"
+                                            :value="line.trigger.command.type"
+                                            @change="setScheduleCommandType(line.trigger, $event.target.value)"
+                                        >
+                                            <template x-for="option in scheduleCommandTypes" :key="option.value">
+                                                <option
+                                                    :value="option.value"
+                                                    :selected="option.value === line.trigger.command.type"
+                                                    x-text="option.label"
+                                                ></option>
+                                            </template>
+                                        </select>
+                                    </label>
+                                </div>
+                                <template
+                                    x-for="field in scheduleCommandFields(line.trigger)"
+                                    :key="line.trigger.command.type + field.key"
+                                >
+                                    {{> field-input row="line.trigger.command" path="['triggers', line.index, 'command',
+                                    field.key]" kind="schedules" list="schedule-editor-preset-options"}}
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </template>
+            <button type="button" class="btn btn-text btn-sm" @click="addScheduleTrigger()">+ Add trigger</button>
+        </div>
+    </form>
+</section>

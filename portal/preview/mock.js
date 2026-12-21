@@ -14,6 +14,7 @@
         playlists: ['noise', 'tts', 'track'],
         'dj-configs': ['default', 'quiet'],
         'tts-encodings': ['morse'],
+        schedules: ['evening'],
     };
     const defaultEntries = {
         'signal-presets': new Set(registries['signal-presets']),

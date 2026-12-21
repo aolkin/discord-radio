@@ -25,10 +25,19 @@
                 :placeholder="field.placeholder ?? (field.optional ? 'Optional' : '')"
             >
         </template>
+        <template x-if="field.type === 'datetime'">
+            <input
+                type="datetime-local"
+                class="form-input"
+                x-model="{{row}}[field.key]"
+                :required="!field.optional"
+                :aria-invalid="fieldInvalid(field, {{row}}[field.key])"
+            >
+        </template>
         <template x-if="field.type === 'select'">
             <select class="form-input" x-model="{{row}}[field.key]">
                 <template x-if="field.optional">
-                    <option value="">Default</option>
+                    <option value="" x-text="field.blankLabel ?? 'Default'"></option>
                 </template>
                 <template
                     x-for="option in (typeof field.options === 'function' ? field.options($data) : field.options)"

@@ -24,6 +24,7 @@ export const radioTabs = [
 const editors = {
     'dj-configs': 'openDjConfigEditor',
     playlists: 'openPlaylistEditor',
+    schedules: 'openScheduleEditor',
     'signal-presets': 'openPresetEditor',
     'tts-encodings': 'openTtsEncodingEditor',
 };
