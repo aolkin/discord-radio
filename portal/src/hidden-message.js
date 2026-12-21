@@ -6,6 +6,7 @@ const hiddenMessageForm = () => ({
     already_guessed: '',
     obfuscation: '',
     cooldown: '',
+    prize: '',
 });
 
 export function hiddenMessage() {

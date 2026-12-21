@@ -1,3 +1,5 @@
+use crate::audio::dj::manager::AdvanceDjStateRequest;
+use crate::bot_command::{BotCommand, DjBotCommand};
 use crate::messagers::{
     Action, IncomingMessage, MessageContents, Messager, OutgoingMessage, Response,
 };
@@ -40,6 +42,7 @@ pub struct HiddenMessage {
     pub already_guessed: String,
     pub obfuscation: String,
     pub cooldown: f64,
+    pub prize: String,
     last_guess: Option<DateTime<Utc>>,
     guessed: BTreeSet<char>,
 }
@@ -54,6 +57,7 @@ impl Default for HiddenMessage {
             already_guessed: "🔁".to_string(),
             obfuscation: "⬛".to_string(),
             cooldown: 0.0,
+            prize: String::new(),
             last_guess: None,
             guessed: BTreeSet::new(),
         }
@@ -125,7 +129,7 @@ impl Messager for HiddenMessage {
             &self.absent
         };
 
-        vec![
+        let mut responses = vec![
             Response::immediate(Action::AddReaction(ReactionType::Unicode(reaction.clone()))),
             Response::immediate(Action::Message(OutgoingMessage {
                 contents: MessageContents {
@@ -134,6 +138,14 @@ impl Messager for HiddenMessage {
                 },
                 ..OutgoingMessage::default()
             })),
-        ]
+        ];
+        if !self.prize.is_empty() && self.obfuscated() == self.message {
+            responses.push(Response::immediate(Action::Command(BotCommand::Dj(
+                DjBotCommand::Advance(AdvanceDjStateRequest {
+                    playlist: Some(self.prize.clone()),
+                }),
+            ))));
+        }
+        responses
     }
 }
