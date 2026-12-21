@@ -166,13 +166,8 @@ impl BotMetrics {
     }
 }
 
-/// The bot metrics, or `None` when metrics are not configured or failed to initialize
-pub fn get() -> Option<&'static BotMetrics> {
-    METRICS.get()
-}
-
 pub fn record_dj_state_transition(guild_id: u64, from_state: &str, to_state: &str) {
-    let Some(metrics) = get() else {
+    let Some(metrics) = METRICS.get() else {
         return;
     };
     metrics.dj_state_transitions.add(
@@ -191,7 +186,7 @@ pub fn record_dj_state_duration(
     signal_preset: Option<&str>,
     duration: Duration,
 ) {
-    let Some(metrics) = get() else {
+    let Some(metrics) = METRICS.get() else {
         return;
     };
     let mut attributes = vec![
@@ -207,7 +202,7 @@ pub fn record_dj_state_duration(
 }
 
 pub fn record_audio_drift(guild_id: u64, drift: Duration) {
-    let Some(metrics) = get() else {
+    let Some(metrics) = METRICS.get() else {
         return;
     };
     let attributes = [KeyValue::new("guild_id", guild_id.to_string())];
@@ -215,7 +210,7 @@ pub fn record_audio_drift(guild_id: u64, drift: Duration) {
 }
 
 pub fn record_audio_silent_chunk(guild_id: u64) {
-    let Some(metrics) = get() else {
+    let Some(metrics) = METRICS.get() else {
         return;
     };
     metrics
@@ -224,7 +219,7 @@ pub fn record_audio_silent_chunk(guild_id: u64) {
 }
 
 pub fn record_tts_message_loops(guild_id: u64, encoding: &str, loops: u64) {
-    let Some(metrics) = get() else {
+    let Some(metrics) = METRICS.get() else {
         return;
     };
     metrics.tts_message_loops.record(
@@ -237,7 +232,7 @@ pub fn record_tts_message_loops(guild_id: u64, encoding: &str, loops: u64) {
 }
 
 pub fn record_file_cache_sweep(duration_secs: f64, stats: &crate::bucket::cache::SweepStats) {
-    let Some(metrics) = get() else {
+    let Some(metrics) = METRICS.get() else {
         return;
     };
     metrics.file_cache_sweep_duration.record(duration_secs, &[]);
@@ -353,11 +348,15 @@ impl Drop for ConnectionGuard {
 }
 
 pub fn track_audio_stream() -> Option<ConnectionGuard> {
-    get().map(|metrics| ConnectionGuard::new(&metrics.audio_streams))
+    METRICS
+        .get()
+        .map(|metrics| ConnectionGuard::new(&metrics.audio_streams))
 }
 
 pub fn track_websocket() -> Option<ConnectionGuard> {
-    get().map(|metrics| ConnectionGuard::new(&metrics.websockets))
+    METRICS
+        .get()
+        .map(|metrics| ConnectionGuard::new(&metrics.websockets))
 }
 
 /// Start the heartbeat task that sends a liveness metric every minute
@@ -372,7 +371,10 @@ pub fn start_heartbeat_task(metrics: &'static BotMetrics) {
 }
 
 /// Start a task to periodically update gauge metrics
-pub fn start_gauge_update_task(metrics: &'static BotMetrics, bot_state: crate::state::Data) {
+pub fn start_gauge_update_task(bot_state: crate::state::Data) {
+    let Some(metrics) = METRICS.get() else {
+        return;
+    };
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_secs(60));
         loop {

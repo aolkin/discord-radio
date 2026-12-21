@@ -293,9 +293,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     // Start gauge update task if metrics are configured
-    if let Some(bot_metrics) = metrics::get() {
-        metrics::start_gauge_update_task(bot_metrics, data);
-    }
+    metrics::start_gauge_update_task(data);
 
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
