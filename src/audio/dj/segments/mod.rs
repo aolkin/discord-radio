@@ -60,6 +60,7 @@ pub trait SegmentPlaybackConfig {
     }
 }
 
+#[derive(Default)]
 pub struct StateDisplay {
     pub subject: Option<String>,
     pub total: Option<Duration>,
@@ -86,7 +87,9 @@ pub trait Segment: Send + Sync + Debug + SegmentPlaybackConfig {
         serde_json::json!({})
     }
 
-    fn state_display(&self) -> StateDisplay;
+    fn state_display(&self) -> StateDisplay {
+        Default::default()
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize, Default)]
@@ -107,6 +110,26 @@ impl<T: Deref<Target = CommonSegmentPlaybackConfig>> SegmentPlaybackConfig for T
 
     fn announcement(&self) -> Option<Announcement> {
         self.deref().announcement.to_owned()
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize, Default)]
+pub struct NullSegment {
+    playback_config: CommonSegmentPlaybackConfig,
+}
+
+#[async_trait]
+#[typetag::serde(name = "null")]
+impl Segment for NullSegment {
+    fn completed(&self, _elapsed: Duration) -> Completed {
+        Completed::after(Duration::ZERO)
+    }
+}
+
+impl Deref for NullSegment {
+    type Target = CommonSegmentPlaybackConfig;
+    fn deref(&self) -> &Self::Target {
+        &self.playback_config
     }
 }
 
