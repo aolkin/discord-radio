@@ -145,6 +145,7 @@ impl serenity::EventHandler for Handler {
                 message_id: msg.id,
                 author_id: msg.author.id,
                 author_roles,
+                raw_content: msg.content,
                 content,
                 mentions_bot: mentioned_users.contains(&bot_id),
                 mentioned_users,
