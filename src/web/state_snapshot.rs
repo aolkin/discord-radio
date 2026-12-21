@@ -3,6 +3,7 @@ use crate::audio::dj::state_machine::{ChannelStatus, PlaylistProgress};
 use crate::audio::dj::tiered::TieredValue;
 use crate::audio::multitrack::TrackSnapshot;
 use crate::audio::presets::SignalParameters;
+use crate::commands::dj::SCHEDULE_EVENT_COUNT;
 use crate::state::Data;
 use serde::{Deserialize, Serialize};
 
@@ -34,9 +35,17 @@ pub struct GuildState {
     pub tracks: Vec<TrackSnapshot>,
     pub dj_state: DJStateInfo,
     pub dj_config: String,
+    pub schedule: String,
+    pub schedule_events: Vec<ScheduleEventInfo>,
     pub signal_preset: SignalPresetInfo,
     pub channel_status: ChannelStatusInfo,
     pub announcement_channels: Vec<AnnouncementChannelInfo>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ScheduleEventInfo {
+    pub time: String,
+    pub command: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -95,6 +104,27 @@ impl BotSnapshot {
             let in_voice = voice_channel_id.is_some();
             let voice_channel_name = voice_channel_id
                 .and_then(|channel_id| bot_state.channel_name(guild_id, channel_id));
+
+            let schedule = bot_state
+                .schedule_choices
+                .get(guild_id)
+                .await
+                .unwrap_or_default();
+            let schedule_events = bot_state
+                .dj_config_manager
+                .schedules
+                .get(&schedule)
+                .map(|schedule| {
+                    schedule
+                        .upcoming(chrono::Utc::now(), SCHEDULE_EVENT_COUNT)
+                        .into_iter()
+                        .map(|event| ScheduleEventInfo {
+                            time: event.time.format("%a %Y-%m-%d %H:%M %Z").to_string(),
+                            command: event.trigger.command.to_string(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
 
             let tracks = guild.track_manager.get_all_tracks().await;
 
@@ -156,6 +186,8 @@ impl BotSnapshot {
                 tracks,
                 dj_state,
                 dj_config,
+                schedule,
+                schedule_events,
                 signal_preset,
                 channel_status: ChannelStatusInfo {
                     status: match channel_status.value {

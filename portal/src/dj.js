@@ -3,6 +3,7 @@ import { apiRequest, bodyOrStatus } from './api.js';
 export const playForms = () => ({
     djAdvancePlaylist: '',
     djConfigSelection: '',
+    scheduleSelection: '',
     idleSignalPreset: '',
     idleDuration: null,
     ttsMessageText: '',
@@ -22,6 +23,8 @@ export function dj() {
         ...playForms(),
         djSaving: false,
         djConfigSaving: false,
+        scheduleSaving: false,
+        scheduleOptions: [],
         idleSaving: false,
         ttsSaving: false,
         channelStatusSaving: false,
@@ -197,6 +200,32 @@ export function dj() {
                     }),
                 success: `DJ switched to config "${config}".`,
                 failure: 'Failed to configure DJ',
+            });
+        },
+
+        async loadScheduleOptions() {
+            try {
+                const response = await apiRequest('/api/schedules', { errorMessage: bodyOrStatus });
+                this.scheduleOptions = (await response.json()).sort();
+            } catch (error) {
+                console.error('Error loading schedules:', error);
+                this.showToast(`Failed to load schedules: ${error.message}`, 'error');
+            }
+        },
+
+        async setSchedule() {
+            const schedule = this.scheduleSelection;
+            await this.runAction({
+                saving: 'scheduleSaving',
+                label: 'setting schedule',
+                request: () =>
+                    apiRequest(`/api/guilds/${this.route.name}/dj/schedule`, {
+                        method: 'POST',
+                        body: { schedule },
+                        errorMessage: bodyOrStatus,
+                    }),
+                success: schedule ? `Schedule set to "${schedule}".` : 'Schedule cleared.',
+                failure: 'Failed to set schedule',
             });
         },
 
