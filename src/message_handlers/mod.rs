@@ -5,8 +5,8 @@ mod runner;
 pub use runner::{MessageHandlerCommand, MessageHandlerRunner};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
-use serenity::model::id::{ChannelId, MessageId, RoleId, UserId};
-use std::collections::{HashMap, VecDeque};
+use serenity::model::id::{ChannelId, GuildId, MessageId, RoleId, UserId};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fmt::Debug;
 use std::time::{Duration, SystemTime};
 
@@ -80,6 +80,7 @@ pub struct PendingAction {
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct HandlerBinding {
+    pub guild_id: GuildId,
     pub handler: Box<dyn MessageHandler>,
     pub ephemeral_message: Option<MessageId>,
     pub pending: Vec<PendingAction>,
@@ -115,4 +116,4 @@ impl HandlerBinding {
     }
 }
 
-pub type ChannelHandlers = HashMap<ChannelId, Vec<HandlerBinding>>;
+pub type ChannelHandlers = HashMap<ChannelId, BTreeMap<String, HandlerBinding>>;

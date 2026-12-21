@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serenity::model::id::{ChannelId, GuildId};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::hash::Hash;
 use std::marker::PhantomData;
 use std::path::PathBuf;
@@ -86,7 +86,7 @@ impl FileStore {
         PersistedMap::new(self.base_path.clone(), "dj_states.json")
     }
 
-    fn message_handlers(&self) -> PersistedMap<ChannelId, Vec<HandlerBinding>> {
+    fn message_handlers(&self) -> PersistedMap<ChannelId, BTreeMap<String, HandlerBinding>> {
         PersistedMap::new(self.base_path.clone(), "message_handlers.json")
     }
 
@@ -144,7 +144,7 @@ impl StateStore for FileStore {
     async fn save_message_handlers(
         &self,
         channel_id: ChannelId,
-        bindings: &[HandlerBinding],
+        bindings: &BTreeMap<String, HandlerBinding>,
     ) -> Result<()> {
         self.message_handlers().insert(channel_id, bindings).await
     }

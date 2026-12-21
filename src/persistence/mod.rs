@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 pub use file_store::FileStore;
 use serenity::model::id::{ChannelId, GuildId};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 pub use types::{ActivityState, DJState, DJStateSnapshot, MultiTrackPlaybackState, TrackState};
 
@@ -33,7 +33,7 @@ pub trait StateStore: Send + Sync {
     async fn save_message_handlers(
         &self,
         channel_id: ChannelId,
-        bindings: &[HandlerBinding],
+        bindings: &BTreeMap<String, HandlerBinding>,
     ) -> Result<()>;
     async fn load_message_handlers(&self) -> Result<ChannelHandlers>;
 
