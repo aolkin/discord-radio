@@ -3,7 +3,7 @@
   "triggers": [
     {
       "rrule": "DTSTART;TZID=America/New_York:20261205T100000\nRRULE:FREQ=WEEKLY;BYHOUR=10;BYMINUTE=0;BYSECOND=0;BYDAY=SA,SU",
-      "command": { "type": "set_config", "config": "default" }
+      "command": { "dj": { "type": "set_config", "config": "default" } }
     }
   ]
 }
