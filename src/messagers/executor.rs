@@ -3,12 +3,10 @@ use crate::commands::message::build_message;
 use anyhow::Context as _;
 use poise::serenity_prelude as serenity;
 use std::collections::VecDeque;
-use std::sync::Arc;
 
 impl MessagerBinding {
     pub async fn execute(
         &mut self,
-        http: &Arc<serenity::Http>,
         target: serenity::MessageId,
         action: Action,
     ) -> anyhow::Result<VecDeque<(serenity::MessageId, Action)>> {
@@ -22,12 +20,15 @@ impl MessagerBinding {
                 } = message;
                 let reply = reply && self.ephemeral_message != Some(target);
                 let sent_id = self
-                    .send(http, target, reply, contents)
+                    .send(target, reply, contents)
                     .await
                     .context("sending a message")?;
                 if ephemeral
                     && let Some(previous) = self.ephemeral_message.replace(sent_id)
-                    && let Err(e) = self.channel_id.delete_message(http, previous).await
+                    && let Err(e) = self
+                        .channel_id
+                        .delete_message(crate::http(), previous)
+                        .await
                 {
                     tracing::error!("Failed to delete the previous ephemeral message: {e:#}");
                 }
@@ -45,7 +46,7 @@ impl MessagerBinding {
                 };
                 self.channel_id
                     .edit_message(
-                        http,
+                        crate::http(),
                         target,
                         serenity::EditMessage::new()
                             .content(edit.content)
@@ -56,13 +57,13 @@ impl MessagerBinding {
             }
             Action::AddReaction(emoji) => {
                 self.channel_id
-                    .create_reaction(http, target, emoji)
+                    .create_reaction(crate::http(), target, emoji)
                     .await
                     .context("adding a reaction")?;
             }
             Action::RemoveReaction(emoji) => {
                 self.channel_id
-                    .delete_reaction(http, target, None, emoji)
+                    .delete_reaction(crate::http(), target, None, emoji)
                     .await
                     .context("removing a reaction")?;
             }
@@ -72,7 +73,6 @@ impl MessagerBinding {
 
     async fn send(
         &self,
-        http: &Arc<serenity::Http>,
         target: serenity::MessageId,
         reply: bool,
         contents: MessageContents,
@@ -85,7 +85,11 @@ impl MessagerBinding {
         if reply {
             builder = builder.reference_message((self.channel_id, target));
         }
-        Ok(self.channel_id.send_message(http, builder).await?.id)
+        Ok(self
+            .channel_id
+            .send_message(crate::http(), builder)
+            .await?
+            .id)
     }
 }
 

@@ -3,7 +3,6 @@ use crate::audio::dj::segments::Completed;
 use crate::state::Data;
 use poise::serenity_prelude as serenity;
 use std::collections::VecDeque;
-use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
@@ -22,25 +21,19 @@ pub struct MessagerHandle {
 
 pub struct MessagerRunner {
     data: Data,
-    http: Arc<serenity::Http>,
     binding: MessagerBinding,
     commands: mpsc::UnboundedReceiver<MessagerCommand>,
     state: watch::Sender<serde_json::Value>,
 }
 
 impl MessagerRunner {
-    pub fn spawn(
-        data: Data,
-        http: Arc<serenity::Http>,
-        binding: MessagerBinding,
-    ) -> MessagerHandle {
+    pub fn spawn(data: Data, binding: MessagerBinding) -> MessagerHandle {
         let guild_id = binding.guild_id;
         let (sender, commands) = mpsc::unbounded_channel();
         let (state, receiver) = watch::channel(serde_json::Value::Null);
         let task = tokio::spawn(
             Self {
                 data,
-                http,
                 binding,
                 commands,
                 state,
@@ -95,7 +88,7 @@ impl MessagerRunner {
                 () = deadline => self.binding.get_ready_actions(),
             };
             while let Some((target, action)) = ready.pop_front() {
-                match self.binding.execute(&self.http, target, action).await {
+                match self.binding.execute(target, action).await {
                     Ok(mut chained) => {
                         chained.append(&mut ready);
                         ready = chained;
