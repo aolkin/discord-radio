@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use serenity::model::id::{ChannelId, GuildId};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Deref;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::{RwLock, RwLockReadGuard, mpsc, watch};
@@ -228,6 +229,7 @@ pub struct DJStateMachine {
     /// An empty status is how Discord clears it.
     applied_channel_status: Option<String>,
     applied_preset: Option<Arc<SignalParameters>>,
+    enter_failed: AtomicBool,
 }
 
 impl DJStateMachine {
@@ -273,6 +275,7 @@ impl DJStateMachine {
             config,
             applied_channel_status: None,
             applied_preset: Some(Arc::new(SignalParameters::default())),
+            enter_failed: AtomicBool::new(false),
         };
         state_machine.set_config(&loaded).await;
         state_machine
@@ -304,7 +307,7 @@ impl DJStateMachine {
                         break 'dj;
                     }
                 }
-                _ = self.state_completed() => {
+                _ = self.advance_due() => {
                     let advanced = async {
                         let next_state = self.next_segment(None, bot_state).await?;
                         tracing::info!("DJ transitioning to state: {}", next_state.typetag_name());
@@ -444,6 +447,14 @@ impl DJStateMachine {
 
     pub async fn current_state(&self) -> RwLockReadGuard<'_, DJState> {
         self.state.read().await
+    }
+
+    async fn advance_due(&self) {
+        if self.enter_failed.load(Ordering::Relaxed) {
+            tokio::time::sleep(ADVANCE_RETRY_DELAY).await;
+        } else {
+            self.state_completed().await
+        }
     }
 
     pub async fn state_completed(&self) {
@@ -646,7 +657,11 @@ impl DJStateMachine {
 
         self.cleanup_current_state().await;
 
-        segment.enter(&self.segment_ctx()).await?;
+        segment
+            .enter(&self.segment_ctx())
+            .await
+            .inspect_err(|_| self.enter_failed.store(true, Ordering::Relaxed))?;
+        self.enter_failed.store(false, Ordering::Relaxed);
 
         let to_state = segment.typetag_name().to_string();
         let mut state = self.state.write().await;
