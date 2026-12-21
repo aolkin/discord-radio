@@ -588,6 +588,8 @@ pub async fn skip(
     Ok(())
 }
 
+const SCHEDULE_EVENT_COUNT: usize = 5;
+
 /// Get the current state of the DJ
 #[poise::command(slash_command, guild_only)]
 #[tracing::instrument(skip_all, fields(guild_id = ctx.guild_id().map(|id| id.get())))]
@@ -650,8 +652,27 @@ pub async fn status(ctx: Context<'_>) -> anyhow::Result<()> {
         ""
     };
 
+    let schedule_name = ctx.data().schedule_choices.get(guild_id).await;
+    let schedule_info = match schedule_name.as_deref() {
+        Some(name) => {
+            let mut info = format!("\nSchedule: **{name}**");
+            if let Some(schedule) = ctx.data().dj_config_manager.schedules.get(name) {
+                for event in schedule.upcoming(chrono::Utc::now(), SCHEDULE_EVENT_COUNT) {
+                    info.push_str(&format!(
+                        "\n- <t:{}:R> {}: {}",
+                        event.time.timestamp(),
+                        event.time.format("%a %Y-%m-%d %H:%M %Z"),
+                        event.trigger.command
+                    ));
+                }
+            }
+            info
+        }
+        None => "\nSchedule: none".to_string(),
+    };
+
     ctx.say(format!(
-        "DJ State: {state_description}{playlist_info}{requested_info}{preset_info}{announcement_info}"
+        "DJ State: {state_description}{playlist_info}{requested_info}{preset_info}{schedule_info}{announcement_info}"
     ))
     .await?;
 
