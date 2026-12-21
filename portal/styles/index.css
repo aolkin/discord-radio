@@ -201,6 +201,15 @@ h1 {
     font-weight: 600;
 }
 
+.guild-subtabs {
+    margin-top: var(--space-2);
+    font-size: var(--font-size-sm);
+}
+
+.guild-subtabs .guild-tab {
+    padding: var(--space-2) var(--space-3);
+}
+
 .guild-strip {
     display: flex;
     gap: var(--space-3);
@@ -867,6 +876,11 @@ fieldset.form-group {
     padding: 60px var(--space-5);
     text-align: center;
     color: var(--color-text-muted);
+}
+
+.guild-card > .no-guilds {
+    margin-top: var(--space-5);
+    box-shadow: none;
 }
 
 .no-guilds-icon {

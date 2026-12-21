@@ -1,6 +1,6 @@
-<div class="guild-content" x-show="route.tab === 'games'">
+<div class="guild-content" x-show="route.tab === 'messagers'">
     <div class="section">
-        <div class="section-title">Games</div>
+        <div class="section-title">Messagers</div>
         <div class="loading" x-show="gamesLoading">Loading...</div>
         <div x-show="!gamesLoading">
             <template x-for="binding in gameBindings()" :key="binding.channel_id + '/' + binding.name">

@@ -8,7 +8,7 @@
                 <a
                     class="guild-tab"
                     :class="{ active: route.logType === type.id }"
-                    :href="'#/live/' + guild.guild_id + '/logs/' + type.id"
+                    :href="'#/live/' + route.name + '/logs/' + type.id"
                     ><span class="icon" aria-hidden="true" x-text="type.icon"></span
                     ><span x-text="type.label"></span></a
                 >
