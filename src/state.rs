@@ -11,13 +11,13 @@ use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
 use crate::messagers::{
-    Action, Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner, Response,
+    Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner,
 };
 use crate::persistence::StateStore;
 use crate::schedule::choices::ScheduleChoices;
 use anyhow::{Context as _, anyhow, bail};
 use serde::Serialize;
-use serenity::all::{ChannelId, MessageId, UserId};
+use serenity::all::{ChannelId, UserId};
 use serenity::model::id::GuildId;
 use songbird::Songbird;
 use std::collections::{BTreeMap, HashMap};
@@ -183,18 +183,10 @@ impl BotState {
         if channel.contains_key(&name) {
             return false;
         }
-        let mut binding = MessagerBinding::new(guild_id, channel_id, name.clone(), handler);
-        let initial = binding
-            .handler
-            .initial_messages()
-            .into_iter()
-            .map(|(message, delay)| Response {
-                action: Action::Message(message),
-                delay,
-            })
-            .collect();
-        let initial = binding.extract_ready(MessageId::new(1), initial);
-        channel.insert(name, MessagerRunner::spawn(self, binding, initial));
+        let binding = MessagerBinding::new(guild_id, channel_id, name.clone(), handler);
+        let runner = MessagerRunner::spawn(self, binding);
+        let _ = runner.commands.send(MessagerCommand::Created);
+        channel.insert(name, runner);
         true
     }
 
