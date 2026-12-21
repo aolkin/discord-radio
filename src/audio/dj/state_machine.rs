@@ -653,9 +653,7 @@ impl DJStateMachine {
         state.segment = segment;
         state.apply_segment_playback();
         drop(state);
-        if let Some(metrics) = crate::metrics::get() {
-            metrics.record_dj_state_transition(self.guild_id.get(), &from_state, &to_state);
-        }
+        crate::metrics::record_dj_state_transition(self.guild_id.get(), &from_state, &to_state);
 
         self.log_state_transition(bot_state).await;
 
@@ -665,14 +663,12 @@ impl DJStateMachine {
     async fn cleanup_current_state(&self) {
         let current = self.state.read().await;
         let segment = &current.segment;
-        if let Some(metrics) = crate::metrics::get() {
-            metrics.record_dj_state_duration(
-                self.guild_id.get(),
-                segment.typetag_name(),
-                segment.signal_preset().as_ref().map(|p| p.name.as_str()),
-                current.segment.started_at.elapsed(),
-            );
-        }
+        crate::metrics::record_dj_state_duration(
+            self.guild_id.get(),
+            segment.typetag_name(),
+            segment.signal_preset().as_ref().map(|p| p.name.as_str()),
+            current.segment.started_at.elapsed(),
+        );
         segment.exit(&self.segment_ctx()).await;
     }
 
