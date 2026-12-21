@@ -124,6 +124,9 @@ export function logs() {
             if (details.schedule) {
                 parts.push(`Schedule: ${details.schedule}`);
             }
+            if (details.rrule) {
+                parts.push(`Rule: ${details.rrule}`);
+            }
             if (details.command) {
                 parts.push(`Command: ${details.command}`);
             }

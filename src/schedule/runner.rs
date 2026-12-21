@@ -84,6 +84,7 @@ async fn run_trigger(bot_state: Data, guild_id: GuildId, schedule: &Schedule, tr
             "schedule_trigger".to_string(),
             serde_json::json!({
                 "schedule": schedule.name,
+                "rrule": trigger.rrule,
                 "command": trigger.command.to_string(),
             }),
         )
