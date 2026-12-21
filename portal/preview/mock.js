@@ -180,6 +180,7 @@
             channel_id: game.channel_id,
             channel_name: store.channels.channels.find((channel) => channel.channel_id === game.channel_id)?.name,
             name: game.name,
+            active: game.active,
             state: game.handler,
         }));
         const template = snapshot.guilds[0];
@@ -449,7 +450,20 @@
             if (store.games.some((entry) => entry.channel_id === body.channel_id && entry.name === body.name)) {
                 return fail(409, `A game named "${body.name}" already exists in channel ${body.channel_id}`);
             }
-            store.games.push({ guild_id: guildId, channel_id: body.channel_id, name: body.name, handler: body.handler });
+            store.games.push({
+                guild_id: guildId,
+                channel_id: body.channel_id,
+                name: body.name,
+                handler: body.handler,
+                active: body.active,
+            });
+            return ok();
+        }),
+        guildRoute('POST', 'messagers/([^/]+)/([^/]+)/activate', ({ body }, _guildId, [channelId, name]) => {
+            const game = store.games.find(
+                (entry) => entry.channel_id === channelId && entry.name === decodeURIComponent(name),
+            );
+            game.active = body.active;
             return ok();
         }),
         guildRoute('DELETE', 'messagers/([^/]+)/([^/]+)', (_request, _guildId, [channelId, name]) => {

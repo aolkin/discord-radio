@@ -3,7 +3,7 @@ mod games;
 mod runner;
 
 use crate::bot_command::BotCommand;
-pub use runner::{MessagerCommand, MessagerHandle, MessagerRunner};
+pub use runner::{MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
 use serenity::model::id::{ChannelId, GuildId, MessageId, RoleId, UserId};
@@ -15,7 +15,7 @@ use std::time::{Duration, SystemTime};
 pub trait Messager: Send + Sync + Debug {
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response>;
 
-    fn initial_messages(&mut self) -> Vec<(OutgoingMessage, Duration)> {
+    fn activation_messages(&mut self, _active: bool) -> Vec<(OutgoingMessage, Duration)> {
         Vec::new()
     }
 }
@@ -60,6 +60,7 @@ pub enum Action {
     AddReaction(ReactionType),
     RemoveReaction(ReactionType),
     Command(BotCommand),
+    Activate(bool),
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -92,6 +93,7 @@ pub struct MessagerBinding {
     pub name: String,
     pub guild_id: GuildId,
     pub handler: Box<dyn Messager>,
+    pub active: bool,
     pub ephemeral_message: Option<MessageId>,
     pub pending: Vec<PendingAction>,
 }
@@ -108,9 +110,24 @@ impl MessagerBinding {
             name,
             guild_id,
             handler,
+            active: false,
             ephemeral_message: None,
             pending: Vec::new(),
         }
+    }
+
+    pub fn activate(&mut self, active: bool) -> VecDeque<(MessageId, Action)> {
+        self.active = active;
+        let responses = self
+            .handler
+            .activation_messages(active)
+            .into_iter()
+            .map(|(message, delay)| Response {
+                action: Action::Message(message),
+                delay,
+            })
+            .collect();
+        self.extract_ready(MessageId::new(1), responses)
     }
 
     pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {

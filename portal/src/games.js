@@ -9,6 +9,7 @@ export function games() {
         gameChannels: [],
         gameChannelSelection: '',
         gameName: '',
+        gameActive: true,
         gamesLoading: false,
         gamesSaving: false,
         channelLabel,
@@ -41,6 +42,7 @@ export function games() {
         resetGameForm() {
             this.gameName = '';
             this.gameChannelSelection = '';
+            this.gameActive = true;
         },
 
         async addGame(type, config, onAdded) {
@@ -56,7 +58,12 @@ export function games() {
                 request: () =>
                     apiRequest(`/api/guilds/${this.route.name}/messagers`, {
                         method: 'POST',
-                        body: { channel_id: this.gameChannelSelection, name: this.gameName, handler },
+                        body: {
+                            channel_id: this.gameChannelSelection,
+                            name: this.gameName,
+                            handler,
+                            active: this.gameActive,
+                        },
                         errorMessage: bodyOrStatus,
                     }),
                 success: 'Game added.',
@@ -65,6 +72,24 @@ export function games() {
                     this.resetGameForm();
                     onAdded();
                 },
+            });
+        },
+
+        async setGameActive(binding, active) {
+            await this.runAction({
+                saving: 'gamesSaving',
+                label: active ? 'activating game' : 'deactivating game',
+                request: () =>
+                    apiRequest(
+                        `/api/guilds/${this.route.name}/messagers/${binding.channel_id}/${encodeURIComponent(binding.name)}/activate`,
+                        {
+                            method: 'POST',
+                            body: { active },
+                            errorMessage: bodyOrStatus,
+                        },
+                    ),
+                success: active ? 'Game activated.' : 'Game deactivated.',
+                failure: active ? 'Failed to activate game' : 'Failed to deactivate game',
             });
         },
 

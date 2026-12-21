@@ -13,6 +13,7 @@ pub struct BindRequest {
     pub channel_id: ChannelId,
     pub name: String,
     pub handler: Box<dyn Messager>,
+    pub active: bool,
 }
 
 pub async fn bind_messager(
@@ -37,6 +38,7 @@ pub async fn bind_messager(
         request.channel_id,
         request.name.clone(),
         request.handler,
+        request.active,
     );
     if !added {
         return Err(ApiError::conflict(format!(
@@ -52,5 +54,23 @@ pub async fn unbind_messager(
     Path((_guild_id, channel_id, name)): Path<(GuildId, ChannelId, String)>,
 ) -> Result<StatusCode, ApiError> {
     bot_state.remove_messager(channel_id, name).await?;
+    Ok(StatusCode::OK)
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ActivateRequest {
+    pub active: bool,
+}
+
+pub async fn activate_messager(
+    State(bot_state): State<Data>,
+    Path((_guild_id, channel_id, name)): Path<(GuildId, ChannelId, String)>,
+    AxumJson(request): AxumJson<ActivateRequest>,
+) -> Result<StatusCode, ApiError> {
+    if !bot_state.activate_messager(channel_id, &name, request.active) {
+        return Err(ApiError::not_found(format!(
+            "No game named {name:?} in channel {channel_id}"
+        )));
+    }
     Ok(StatusCode::OK)
 }

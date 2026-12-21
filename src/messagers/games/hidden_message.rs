@@ -92,9 +92,6 @@ impl HiddenMessage {
 #[typetag::serde]
 impl Messager for HiddenMessage {
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response> {
-        if self.obfuscated() == self.message {
-            return Vec::new();
-        }
         let mut chars = message.content.trim().chars();
         let (Some(guess), None) = (chars.next(), chars.next()) else {
             return Vec::new();
@@ -141,17 +138,24 @@ impl Messager for HiddenMessage {
             Response::immediate(Action::AddReaction(ReactionType::Unicode(reaction.clone()))),
             Response::immediate(Action::Message(self.board())),
         ];
-        if !self.prize.is_empty() && self.obfuscated() == self.message {
-            responses.push(Response::immediate(Action::Command(BotCommand::Dj(
-                DjBotCommand::Advance(AdvanceDjStateRequest {
-                    playlist: Some(self.prize.clone()),
-                }),
-            ))));
+        if self.obfuscated() == self.message {
+            if !self.prize.is_empty() {
+                responses.push(Response::immediate(Action::Command(BotCommand::Dj(
+                    DjBotCommand::Advance(AdvanceDjStateRequest {
+                        playlist: Some(self.prize.clone()),
+                    }),
+                ))));
+            }
+            responses.push(Response::immediate(Action::Activate(false)));
         }
         responses
     }
 
-    fn initial_messages(&mut self) -> Vec<(OutgoingMessage, Duration)> {
-        vec![(self.board(), Duration::ZERO)]
+    fn activation_messages(&mut self, active: bool) -> Vec<(OutgoingMessage, Duration)> {
+        if active {
+            vec![(self.board(), Duration::ZERO)]
+        } else {
+            Vec::new()
+        }
     }
 }

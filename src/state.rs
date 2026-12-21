@@ -11,7 +11,7 @@ use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
 use crate::messagers::{
-    Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner,
+    Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus,
 };
 use crate::persistence::StateStore;
 use crate::schedule::choices::ScheduleChoices;
@@ -82,7 +82,7 @@ pub struct ListedMessager {
     pub guild_id: GuildId,
     pub channel_id: ChannelId,
     pub name: String,
-    pub state: serde_json::Value,
+    pub status: MessagerStatus,
 }
 
 pub struct BotState {
@@ -177,6 +177,7 @@ impl BotState {
         channel_id: ChannelId,
         name: String,
         handler: Box<dyn Messager>,
+        active: bool,
     ) -> bool {
         let mut runners = self.messagers.lock().unwrap();
         let channel = runners.entry(channel_id).or_default();
@@ -185,8 +186,22 @@ impl BotState {
         }
         let binding = MessagerBinding::new(guild_id, channel_id, name.clone(), handler);
         let runner = MessagerRunner::spawn(self, binding);
-        let _ = runner.commands.send(MessagerCommand::Created);
+        if active {
+            let _ = runner.commands.send(MessagerCommand::Activate(true));
+        }
         channel.insert(name, runner);
+        true
+    }
+
+    pub fn activate_messager(&self, channel_id: ChannelId, name: &str, active: bool) -> bool {
+        let runners = self.messagers.lock().unwrap();
+        let Some(runner) = runners
+            .get(&channel_id)
+            .and_then(|channel| channel.get(name))
+        else {
+            return false;
+        };
+        let _ = runner.commands.send(MessagerCommand::Activate(active));
         true
     }
 
@@ -213,7 +228,7 @@ impl BotState {
                     guild_id: runner.guild_id,
                     channel_id: *channel_id,
                     name: name.clone(),
-                    state: runner.state.borrow().clone(),
+                    status: runner.status.borrow().clone(),
                 })
             })
             .collect()

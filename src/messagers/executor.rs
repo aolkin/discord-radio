@@ -75,6 +75,7 @@ impl MessagerBinding {
                     .await
                     .context("running a bot command")?;
             }
+            Action::Activate(active) => return Ok(self.activate(active)),
         }
         Ok(VecDeque::new())
     }
