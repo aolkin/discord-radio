@@ -112,18 +112,16 @@ impl Messager for HiddenMessage {
                 let clock = |part: usize| ReactionType::Unicode(CLOCKS[part - 1].to_string());
                 let at = |seconds: f64| Duration::from_secs_f64(seconds.max(0.0));
                 let mut responses = vec![Response::immediate(Action::AddReaction(clock(parts)))];
-                for part in (1..=parts).rev() {
+                for part in (2..=parts).rev() {
                     let leave = at(remaining - (part - 1) as f64 * step);
+                    responses.push(Response {
+                        action: Action::AddReaction(clock(part - 1)),
+                        delay: leave,
+                    });
                     responses.push(Response {
                         action: Action::RemoveReaction(clock(part)),
                         delay: leave,
                     });
-                    if part > 1 {
-                        responses.push(Response {
-                            action: Action::AddReaction(clock(part - 1)),
-                            delay: leave,
-                        });
-                    }
                 }
                 return responses;
             }
