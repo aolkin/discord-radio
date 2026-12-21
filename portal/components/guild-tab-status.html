@@ -41,8 +41,7 @@
                         <option :value="name" x-text="name"></option>
                     </template>
                 </select>
-                {{> submit-button cls="btn-secondary btn-sm" saving="scheduleSaving" busy="Saving..." label="Set
-                schedule"}}
+                {{> submit-button cls="btn-secondary btn-sm" saving="scheduleSaving" busy="Saving..." label="Save"}}
             </form>
         </details>
         <div class="dj-details mt-12" x-show="guild.schedule_events.length">
