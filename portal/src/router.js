@@ -7,14 +7,18 @@ import { trackForms } from './tracks.js';
 
 export const guildTabs = [
     { id: 'status', label: 'Status' },
+    { id: 'radio', label: 'Radio' },
+    { id: 'messagers', label: 'Messagers' },
+    { id: 'bot-profile', label: 'Bot profile' },
+    { id: 'logs', label: 'Logs' },
+];
+
+export const radioTabs = [
     { id: 'play', label: 'Play' },
     { id: 'tracks', label: 'Tracks' },
     { id: 'signal-preset', label: 'Signal preset' },
     { id: 'channel-status', label: 'Channel status' },
     { id: 'announcements', label: 'Announcements' },
-    { id: 'games', label: 'Games' },
-    { id: 'bot-profile', label: 'Bot profile' },
-    { id: 'logs', label: 'Logs' },
 ];
 
 const editors = {
@@ -30,12 +34,14 @@ function parseRoute(hash) {
     if (view !== 'edit') {
         const guild = /^\d+$/.test(kind ?? '');
         const tab = guildTabs.some((candidate) => candidate.id === rest[0]) ? rest[0] : 'status';
+        const subtab = radioTabs.some((candidate) => candidate.id === rest[1]) ? rest[1] : 'play';
         const logType = logTypes.some((candidate) => candidate.id === rest[1]) ? rest[1] : 'dj';
         return {
             view: 'live',
             kind: null,
             name: guild ? kind : null,
             tab: guild ? tab : null,
+            subtab: guild && tab === 'radio' ? subtab : null,
             logType: guild && tab === 'logs' ? logType : null,
         };
     }
@@ -48,9 +54,10 @@ function parseRoute(hash) {
     return { view, kind: null, name: null };
 }
 
-function routeHash({ view, kind, name, tab, logType }) {
+function routeHash({ view, kind, name, tab, subtab, logType }) {
     if (tab) {
-        return `#/${view}/${name}/${tab}${logType ? `/${logType}` : ''}`;
+        const section = subtab ?? logType;
+        return `#/${view}/${name}/${tab}${section ? `/${section}` : ''}`;
     }
     if (kind) {
         return `#/${view}/${kind}/${name}`;
@@ -60,9 +67,10 @@ function routeHash({ view, kind, name, tab, logType }) {
 
 export function router() {
     return {
-        route: { view: null, kind: null, name: null, tab: null, logType: null },
+        route: { view: null, kind: null, name: null, tab: null, subtab: null, logType: null },
         newItem,
         guildTabs,
+        radioTabs,
 
         initRouter() {
             window.addEventListener('hashchange', () => this.followHash());
@@ -83,7 +91,11 @@ export function router() {
             }
 
             if (this.route.view !== 'edit') {
-                if (previous.name !== this.route.name || previous.tab !== this.route.tab) {
+                if (
+                    previous.name !== this.route.name ||
+                    previous.tab !== this.route.tab ||
+                    previous.subtab !== this.route.subtab
+                ) {
                     Object.assign(this, playForms(), trackForms(), signalPresetForms(), botProfileForms());
                     this.enterGuildTab();
                 }
@@ -122,14 +134,14 @@ export function router() {
             this.navigate(routeHash({ view: 'edit', kind, name }));
         },
 
-        openGuild(guildId, tab = 'status') {
-            this.navigate(routeHash({ view: 'live', kind: null, name: guildId, tab }));
+        openGuild(guildId, tab = 'status', subtab = null) {
+            this.navigate(routeHash({ view: 'live', kind: null, name: guildId, tab, subtab }));
         },
 
         enterGuildTab() {
-            if (this.route.tab === 'announcements') {
+            if (this.route.subtab === 'announcements') {
                 this.loadAnnouncementOptions();
-            } else if (this.route.tab === 'games') {
+            } else if (this.route.tab === 'messagers') {
                 this.loadGames();
             } else if (this.route.tab === 'bot-profile') {
                 this.loadBotProfile(this.route.name);

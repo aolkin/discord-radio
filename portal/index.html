@@ -22,48 +22,75 @@
             </div>
 
             <div class="guild-page" x-show="route.view === 'live' && route.name">
-                <template
-                    x-for="guild in guilds.filter((candidate) => candidate.guild_id === route.name)"
-                    :key="guild.guild_id"
-                >
-                    <div class="guild-card" x-init="loadVoiceChannelOptions()">
-                        {{> guild-header}}
-                        <div class="voice-picker" x-show="!guild.in_voice && voicePickerOpen">
-                            <div x-include="#voice-channel-join"></div>
+                <div class="guild-card">
+                    <template
+                        x-for="guild in guilds.filter((candidate) => candidate.guild_id === route.name)"
+                        :key="guild.guild_id"
+                    >
+                        <div x-init="loadVoiceChannelOptions()">
+                            {{> guild-header}}
+                            <div class="voice-picker" x-show="!guild.in_voice && voicePickerOpen">
+                                <div x-include="#voice-channel-join"></div>
+                            </div>
                         </div>
+                    </template>
+                    <template x-if="!currentGuild()">
+                        <div class="guild-header">
+                            <div class="guild-id" x-text="guildName(route.name)"></div>
+                        </div>
+                    </template>
 
-                        <nav class="guild-tabs">
-                            <template x-for="tab in guildTabs" :key="tab.id">
-                                <!-- biome-ignore lint/a11y/useValidAnchor: the href is set by :href -->
-                                <!-- biome-ignore lint/a11y/useAnchorContent: the label is set by x-text -->
-                                <a
-                                    class="guild-tab"
-                                    :class="{ active: route.tab === tab.id }"
-                                    :href="'#/live/' + guild.guild_id + '/' + tab.id"
-                                    x-text="tab.label"
-                                ></a>
-                            </template>
-                        </nav>
+                    <nav class="guild-tabs">
+                        <template x-for="tab in guildTabs" :key="tab.id">
+                            <!-- biome-ignore lint/a11y/useValidAnchor: the href is set by :href -->
+                            <!-- biome-ignore lint/a11y/useAnchorContent: the label is set by x-text -->
+                            <a
+                                class="guild-tab"
+                                :class="{ active: route.tab === tab.id }"
+                                :href="'#/live/' + route.name + '/' + tab.id"
+                                x-text="tab.label"
+                            ></a>
+                        </template>
+                    </nav>
+                    <nav class="guild-tabs guild-subtabs" x-show="route.tab === 'radio'">
+                        <template x-for="tab in radioTabs" :key="tab.id">
+                            <!-- biome-ignore lint/a11y/useValidAnchor: the href is set by :href -->
+                            <!-- biome-ignore lint/a11y/useAnchorContent: the label is set by x-text -->
+                            <a
+                                class="guild-tab"
+                                :class="{ active: route.subtab === tab.id }"
+                                :href="'#/live/' + route.name + '/radio/' + tab.id"
+                                x-text="tab.label"
+                            ></a>
+                        </template>
+                    </nav>
 
-                        {{> guild-tab-status}} {{> guild-tab-play}} {{> guild-tab-tracks}} {{> guild-tab-signal-preset}}
-                        {{> guild-tab-channel-status}} {{> guild-tab-announcements}} {{> guild-tab-games}} {{>
-                        guild-tab-bot-profile}} {{> guild-tab-logs}}
-                    </div>
-                </template>
-                <template x-if="!currentGuild()">
-                    <div class="no-guilds">
-                        <p x-text="guildName(route.name) + ' is not active.'"></p>
-                        <button
-                            type="button"
-                            class="btn btn-primary"
-                            :disabled="guildToggling"
-                            @click="loadGuild(route.name)"
-                        >
-                            Load
-                        </button>
-                        <a href="#/live" class="btn btn-secondary">Overview</a>
-                    </div>
-                </template>
+                    <template
+                        x-for="guild in guilds.filter((candidate) => candidate.guild_id === route.name)"
+                        :key="guild.guild_id"
+                    >
+                        <div>
+                            {{> guild-tab-status}} {{> guild-tab-play}} {{> guild-tab-tracks}} {{>
+                            guild-tab-signal-preset}} {{> guild-tab-channel-status}} {{> guild-tab-announcements}}
+                        </div>
+                    </template>
+                    <template x-if="!currentGuild() && (route.tab === 'status' || route.tab === 'radio')">
+                        <div class="no-guilds">
+                            <p x-text="guildName(route.name) + ' is not active.'"></p>
+                            <button
+                                type="button"
+                                class="btn btn-primary"
+                                :disabled="guildToggling"
+                                @click="loadGuild(route.name)"
+                            >
+                                Load
+                            </button>
+                            <a href="#/live" class="btn btn-secondary">Overview</a>
+                        </div>
+                    </template>
+
+                    {{> guild-tab-messagers}} {{> guild-tab-bot-profile}} {{> guild-tab-logs}}
+                </div>
             </div>
 
             {{> guild-list}}

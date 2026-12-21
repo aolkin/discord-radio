@@ -129,56 +129,9 @@ h1 {
 
 .guild-tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-1);
-    overflow-x: auto;
-    scrollbar-width: none;
     box-shadow: inset 0 -2px 0 var(--color-divider);
-    -webkit-overflow-scrolling: touch;
-    mask-image: linear-gradient(
-        to right,
-        transparent,
-        #000 var(--fade-start),
-        #000 calc(100% - var(--fade-end)),
-        transparent
-    );
-    animation: guild-tabs-fade linear both;
-    animation-timeline: scroll(self inline);
-}
-
-@property --fade-start {
-    syntax: "<length>";
-    inherits: false;
-    initial-value: 0px;
-}
-
-@property --fade-end {
-    syntax: "<length>";
-    inherits: false;
-    initial-value: 0px;
-}
-
-@keyframes guild-tabs-fade {
-    0% {
-        --fade-start: 0px;
-        --fade-end: 32px;
-    }
-
-    5% {
-        --fade-start: 32px;
-    }
-
-    95% {
-        --fade-end: 32px;
-    }
-
-    100% {
-        --fade-start: 32px;
-        --fade-end: 0px;
-    }
-}
-
-.guild-tabs::-webkit-scrollbar {
-    display: none;
 }
 
 .guild-tab {
@@ -199,6 +152,15 @@ h1 {
     border-bottom-color: var(--color-primary);
     color: var(--color-primary);
     font-weight: 600;
+}
+
+.guild-subtabs {
+    margin-top: var(--space-2);
+    font-size: var(--font-size-sm);
+}
+
+.guild-subtabs .guild-tab {
+    padding: var(--space-2) var(--space-3);
 }
 
 .guild-strip {
