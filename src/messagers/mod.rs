@@ -63,6 +63,18 @@ pub enum Action {
     Activate(bool),
 }
 
+impl Action {
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Message(_) => "message",
+            Self::EditMessage(_) => "edit_message",
+            Self::AddReaction(_) => "add_reaction",
+            Self::RemoveReaction(_) => "remove_reaction",
+            Self::Command(command) => command.name(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MessageContents {
@@ -146,6 +158,11 @@ impl MessagerBinding {
     ) -> VecDeque<(MessageId, Action)> {
         let mut ready = VecDeque::new();
         for response in responses {
+            crate::metrics::record_messager_response_delay(
+                self.guild_id.get(),
+                response.action.kind(),
+                response.delay,
+            );
             if response.delay.is_zero() {
                 ready.push_back((target, response.action));
             } else {

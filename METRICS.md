@@ -46,6 +46,14 @@ The Prometheus names follow Prometheus conventions: dots become underscores, cou
   - Recorded states: `track`, `tts_message`, `noise`
   - Idle time is recorded as `noise` without a `signal_preset` label
 
+### Messager Metrics
+
+- **messager_messages** (counter): Incoming messages that matched a messager binding, whatever the binding did with them
+  - Labels: `guild_id`, `type` (the messager type)
+
+- **messager_response_delay** (histogram): Delay before a messager response action runs (in seconds); zero-delay responses land in the `0` bucket
+  - Labels: `guild_id`, `type` (the response type: `message`, `edit_message`, `add_reaction`, `remove_reaction`, or the bot command name)
+
 ### TTS Message Metrics
 
 - **tts_message_loops** (histogram): Number of loops for TTS messages

@@ -23,6 +23,10 @@ pub struct BotMetrics {
     schedule_triggers: Counter<u64>,
     schedule_runner_ticks: Counter<u64>,
 
+    // Messager metrics
+    messager_messages: Counter<u64>,
+    messager_response_delay: Histogram<f64>,
+
     // Audio generation metrics
     audio_drift: Histogram<f64>,
     audio_silent_chunks: Counter<u64>,
@@ -90,6 +94,21 @@ impl BotMetrics {
             .u64_counter("schedule_runner_ticks")
             .with_description("Wakeups of the schedule runner loop")
             .with_unit("ticks")
+            .build();
+
+        let messager_messages = meter
+            .u64_counter("messager_messages")
+            .with_description("Incoming messages that matched a messager binding")
+            .with_unit("messages")
+            .build();
+
+        let messager_response_delay = meter
+            .f64_histogram("messager_response_delay")
+            .with_boundaries(vec![
+                0.0, 1.0, 5.0, 10.0, 30.0, 60.0, 300.0, 600.0, 1800.0, 3600.0, 21600.0, 86400.0,
+            ])
+            .with_description("Delay before a messager response action runs")
+            .with_unit("s")
             .build();
 
         let tts_message_loops = meter
@@ -168,6 +187,8 @@ impl BotMetrics {
             audio_silent_chunks,
             schedule_triggers,
             schedule_runner_ticks,
+            messager_messages,
+            messager_response_delay,
             tts_message_loops,
             file_cache_sweep_duration,
             file_cache_evictions,
@@ -233,6 +254,30 @@ pub fn record_schedule_runner_tick(kind: &str) {
         metrics
             .schedule_runner_ticks
             .add(1, &[KeyValue::new("kind", kind.to_string())]);
+    }
+}
+
+pub fn record_messager_message(guild_id: u64, messager_type: &str) {
+    if let Some(metrics) = METRICS.get() {
+        metrics.messager_messages.add(
+            1,
+            &[
+                KeyValue::new("guild_id", guild_id.to_string()),
+                KeyValue::new("type", messager_type.to_string()),
+            ],
+        );
+    }
+}
+
+pub fn record_messager_response_delay(guild_id: u64, response_type: &str, delay: Duration) {
+    if let Some(metrics) = METRICS.get() {
+        metrics.messager_response_delay.record(
+            delay.as_secs_f64(),
+            &[
+                KeyValue::new("guild_id", guild_id.to_string()),
+                KeyValue::new("type", response_type.to_string()),
+            ],
+        );
     }
 }
 
