@@ -6,12 +6,16 @@ use crate::state::Data;
 use anyhow::Context;
 use chrono::{DateTime, Utc};
 use serenity::model::id::GuildId;
-use std::collections::HashMap;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tokio::sync::watch;
 use tracing::Instrument;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "snake_case")]
+pub enum TickType {
+    Deadline,
+    Change,
+    MaxSleep,
+}
 const MAX_SLEEP: Duration = Duration::from_secs(60);
 
 pub async fn run(bot_state: Data) -> anyhow::Result<()> {
@@ -25,7 +29,17 @@ pub async fn run(bot_state: Data) -> anyhow::Result<()> {
         .unwrap_or_else(Utc::now);
     loop {
         let deadline = next_deadline(&schedules, handled_through);
-        let tick = next_tick(deadline, &mut schedule_changes).await;
+        let at_deadline = match deadline {
+            Some(next) => {
+                Completed::at(Instant::now() + (next - Utc::now()).to_std().unwrap_or_default())
+            }
+            None => Completed::never(),
+        };
+        let tick = tokio::select! {
+            _ = at_deadline => TickType::Deadline,
+            _ = schedule_changes.changed() => TickType::Change,
+            _ = Completed::at(Instant::now() + MAX_SLEEP) => TickType::MaxSleep,
+        };
         crate::metrics::record_schedule_runner_tick(tick.into());
         let now = Utc::now();
         for due in due(&schedules, handled_through, now) {
@@ -85,30 +99,5 @@ async fn save_position(bot_state: Data, position: DateTime<Utc>) {
         .await
     {
         tracing::error!("Failed to save the schedule position: {e:#}");
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr)]
-#[strum(serialize_all = "snake_case")]
-pub enum TickType {
-    Deadline,
-    Change,
-    MaxSleep,
-}
-
-async fn next_tick(
-    deadline: Option<DateTime<Utc>>,
-    schedule_changes: &mut watch::Receiver<HashMap<GuildId, Arc<Schedule>>>,
-) -> TickType {
-    let at_deadline = match deadline {
-        Some(next) => {
-            Completed::at(Instant::now() + (next - Utc::now()).to_std().unwrap_or_default())
-        }
-        None => Completed::never(),
-    };
-    tokio::select! {
-        _ = at_deadline => TickType::Deadline,
-        _ = schedule_changes.changed() => TickType::Change,
-        _ = Completed::at(Instant::now() + MAX_SLEEP) => TickType::MaxSleep,
     }
 }
