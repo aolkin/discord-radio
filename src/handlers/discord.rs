@@ -1,3 +1,4 @@
+use crate::message_handlers::{IncomingMessage, MessageHandlerCommand, RepliedTo};
 use crate::state::{Data, MessageActivity, MessageRole};
 use poise::serenity_prelude as serenity;
 
@@ -56,7 +57,8 @@ impl serenity::EventHandler for Handler {
             tracing::error!("Failed to restore multitrack playback: {e:#}");
         }
 
-        if let Err(e) = crate::startup::restore_message_handlers(self.data).await {
+        if let Err(e) = crate::startup::restore_message_handlers(self.data, ctx.http.clone()).await
+        {
             tracing::error!("Failed to restore message handlers: {e:#}");
         }
 
@@ -70,12 +72,13 @@ impl serenity::EventHandler for Handler {
             return;
         }
 
-        if msg.guild_id.is_some()
-            && !msg
-                .mentions
-                .iter()
-                .any(|user| user.id == ctx.cache.current_user().id)
-        {
+        let bot_id = ctx.cache.current_user().id;
+        let replied_to = match &msg.referenced_message {
+            None => RepliedTo::None,
+            Some(referenced) if referenced.author.id == bot_id => RepliedTo::Bot,
+            Some(referenced) => RepliedTo::User(referenced.author.id),
+        };
+        if msg.guild_id.is_some() && !msg.mentions.iter().any(|user| user.id == bot_id) {
             return;
         }
 
@@ -121,6 +124,23 @@ impl serenity::EventHandler for Handler {
                     },
                 )
                 .await;
+        }
+
+        let author_roles = msg
+            .member
+            .as_ref()
+            .map_or_else(Vec::new, |member| member.roles.clone());
+        if let Err(e) = self.data.send_to_message_handlers(
+            msg.channel_id,
+            MessageHandlerCommand::Message(IncomingMessage {
+                message_id: msg.id,
+                author_id: msg.author.id,
+                author_roles,
+                raw_content: msg.content,
+                replied_to,
+            }),
+        ) {
+            tracing::error!("Failed to dispatch a message to message handlers: {e:#}");
         }
     }
 
