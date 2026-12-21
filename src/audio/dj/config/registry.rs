@@ -5,6 +5,7 @@ use crate::audio::dj::manager::DEFAULT_DJ_CONFIG;
 use crate::audio::dj::weighted_choice::Weighted;
 use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
+use crate::schedule::Schedule;
 use anyhow::Context;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
@@ -59,6 +60,7 @@ impl<T> WatchedMap<T> {
 pub struct DJConfigRegistry {
     pub configs: JsonRegistry<DJConfig>,
     pub playlists: JsonRegistry<Playlist>,
+    pub schedules: JsonRegistry<Schedule>,
     loaded: WatchedMap<LoadedConfig>,
 }
 
@@ -66,11 +68,13 @@ impl DJConfigRegistry {
     pub async fn from_storage(
         configs_path: String,
         playlists_path: String,
+        schedules_path: String,
         file_resolver: FileResolver,
     ) -> &'static Self {
         let registry: &'static Self = Box::leak(Box::new(Self {
             configs: JsonRegistry::from_storage(configs_path, file_resolver.clone()).await,
-            playlists: JsonRegistry::from_storage(playlists_path, file_resolver).await,
+            playlists: JsonRegistry::from_storage(playlists_path, file_resolver.clone()).await,
+            schedules: JsonRegistry::from_storage(schedules_path, file_resolver).await,
             loaded: WatchedMap::default(),
         }));
         for name in registry.configs.list() {

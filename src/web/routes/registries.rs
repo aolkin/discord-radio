@@ -2,6 +2,7 @@ use crate::audio::dj::config::{DJConfig, Playlist};
 use crate::audio::dj::tts::TtsEncodingDef;
 use crate::audio::presets::SignalParameters;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, RegistryError};
+use crate::schedule::Schedule;
 use crate::state::Data;
 use crate::web::error::{ApiError, WithStatus};
 use axum::Json as AxumJson;
@@ -76,6 +77,14 @@ impl RoutedEntry for TtsEncodingDef {
 
     fn registry(bot_state: Data) -> &'static JsonRegistry<Self> {
         &bot_state.tts_encodings.registry
+    }
+}
+
+impl RoutedEntry for Schedule {
+    const PATH: &'static str = "/api/schedules";
+
+    fn registry(bot_state: Data) -> &'static JsonRegistry<Self> {
+        &bot_state.dj_config_manager.schedules
     }
 }
 
