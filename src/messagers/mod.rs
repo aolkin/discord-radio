@@ -25,6 +25,8 @@ pub struct IncomingMessage {
     pub author_id: UserId,
     pub author_roles: Vec<RoleId>,
     pub raw_content: String,
+    pub content: String,
+    pub mentions: Vec<Mention>,
     pub replied_to: RepliedTo,
 }
 
@@ -138,4 +140,11 @@ impl MessagerBinding {
         }
         ready
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Mention {
+    User(UserId),
+    Role(RoleId),
+    Channel(ChannelId),
 }
