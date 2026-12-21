@@ -26,6 +26,31 @@
                 busy="Switching..." label="Switch config"}}
             </form>
         </details>
+        <details
+            class="disclosure mt-12"
+            @toggle="$el.open && (scheduleSelection = guild.schedule, loadScheduleOptions())"
+        >
+            <summary x-text="'Schedule: ' + (guild.schedule || 'none')"></summary>
+            <form class="row-center-8" @submit.prevent="setSchedule()">
+                <select class="form-input" aria-label="Schedule" x-model="scheduleSelection">
+                    <option value="">none</option>
+                    <template
+                        x-for="name in scheduleOptions.includes(guild.schedule) || !guild.schedule ? scheduleOptions : [guild.schedule, ...scheduleOptions]"
+                        :key="name"
+                    >
+                        <option :value="name" x-text="name"></option>
+                    </template>
+                </select>
+                {{> submit-button cls="btn-secondary btn-sm" saving="scheduleSaving" busy="Saving..." label="Set
+                schedule"}}
+            </form>
+        </details>
+        <div class="dj-details mt-12" x-show="guild.schedule_events.length">
+            <div>Upcoming events</div>
+            <template x-for="event in guild.schedule_events" :key="event.time + event.command">
+                <div x-text="event.time + ': ' + event.command"></div>
+            </template>
+        </div>
     </div>
 
     <div class="section">

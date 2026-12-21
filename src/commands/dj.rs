@@ -588,7 +588,7 @@ pub async fn skip(
     Ok(())
 }
 
-const SCHEDULE_EVENT_COUNT: usize = 5;
+pub const SCHEDULE_EVENT_COUNT: usize = 5;
 
 /// Get the current state of the DJ
 #[poise::command(slash_command, guild_only)]

@@ -20,6 +20,7 @@
         'tts-encodings': new Set(registries['tts-encodings']),
     };
     const modes = ['track', 'tts', 'noise'];
+    const scheduleNames = ['weekday', 'weekend'];
 
     const store = {
         snapshots: {},
@@ -83,6 +84,8 @@
             preset: null,
             channelStatus: null,
             djConfig: live.dj_config,
+            schedule: live.schedule,
+            scheduleEvents: structuredClone(live.schedule_events),
             announcements: structuredClone(live.announcement_channels),
             activity: structuredClone(store.snapshots.track.current_activity),
         };
@@ -228,6 +231,8 @@
         }
         guild.announcement_channels = radio.announcements;
         guild.dj_config = radio.djConfig;
+        guild.schedule = radio.schedule;
+        guild.schedule_events = radio.schedule === 'weekday' ? radio.scheduleEvents : [];
     };
 
     const folderOf = (key) => key.slice(0, key.lastIndexOf('/') + 1);
@@ -405,6 +410,14 @@
                 return fail(400, `no DJ config "${body.config}"`);
             }
             store.radio.djConfig = body.config;
+            return ok();
+        }),
+        ['GET', /^\/api\/schedules$/, () => respond(scheduleNames)],
+        guildRoute('POST', 'dj/schedule', ({ body }) => {
+            if (body.schedule && !scheduleNames.includes(body.schedule)) {
+                return fail(400, `no schedule "${body.schedule}"`);
+            }
+            store.radio.schedule = body.schedule ?? '';
             return ok();
         }),
         guildRoute('POST', 'dj/signal-preset', ({ body }, guildId) => {
