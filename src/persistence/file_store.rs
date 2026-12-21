@@ -151,6 +151,12 @@ impl StateStore for FileStore {
         Ok(self.messagers().load_all().await?.into_values().collect())
     }
 
+    async fn remove_messager(&self, channel_id: ChannelId, name: &str) -> Result<()> {
+        self.messagers()
+            .remove(&format!("{channel_id}/{name}"))
+            .await
+    }
+
     async fn save_guild_schedule(&self, guild_id: GuildId, schedule: &str) -> Result<()> {
         self.guild_schedules().insert(guild_id, schedule).await
     }

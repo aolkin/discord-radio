@@ -113,6 +113,11 @@ pub async fn run_web_server(bot_state: Data, port: u16, bot_name: &str) -> anyho
             "/channels/{channel_id}/send",
             post(routes::discord::send_channel_message),
         )
+        .route("/messagers", post(routes::messagers::bind_messager))
+        .route(
+            "/messagers/{channel_id}/{name}",
+            delete(routes::messagers::unbind_messager),
+        )
         .route("/voice-channels", get(routes::discord::get_voice_channels))
         .route(
             "/voice-channels/leave",

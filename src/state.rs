@@ -10,7 +10,9 @@ use crate::audio::processor::{AudioProcessor, ProcessorRef};
 use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
-use crate::messagers::{MessagerCommand, MessagerHandle};
+use crate::messagers::{
+    Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner,
+};
 use crate::persistence::StateStore;
 use crate::schedule::choices::ScheduleChoices;
 use anyhow::{Context as _, anyhow, bail};
@@ -76,6 +78,13 @@ impl GuildRadio {
     }
 }
 
+pub struct ListedMessager {
+    pub guild_id: GuildId,
+    pub channel_id: ChannelId,
+    pub name: String,
+    pub state: serde_json::Value,
+}
+
 pub struct BotState {
     pub songbird: Arc<Songbird>,
     pub state_store: Arc<dyn StateStore>,
@@ -91,6 +100,7 @@ pub struct BotState {
     pub bot_user_id: UserId,
     pub cache: OnceLock<Arc<serenity::cache::Cache>>,
     pub schedule_choices: ScheduleChoices,
+    pub http: OnceLock<Arc<serenity::http::Http>>,
     pub messagers: StdMutex<HashMap<ChannelId, BTreeMap<String, MessagerHandle>>>,
 }
 
@@ -119,6 +129,7 @@ impl BotState {
             bot_user_id,
             cache: OnceLock::new(),
             schedule_choices: ScheduleChoices::default(),
+            http: OnceLock::new(),
             messagers: StdMutex::new(HashMap::new()),
         }
     }
@@ -160,6 +171,57 @@ impl BotState {
             }
         }
         Ok(())
+    }
+
+    pub fn add_messager(
+        &'static self,
+        guild_id: GuildId,
+        channel_id: ChannelId,
+        name: String,
+        handler: Box<dyn Messager>,
+    ) -> anyhow::Result<bool> {
+        let http = self
+            .http
+            .get()
+            .cloned()
+            .context("The Discord client is not ready yet")?;
+        let mut runners = self.messagers.lock().unwrap();
+        let channel = runners.entry(channel_id).or_default();
+        if channel.contains_key(&name) {
+            return Ok(false);
+        }
+        let binding = MessagerBinding::new(guild_id, channel_id, name.clone(), handler);
+        channel.insert(name, MessagerRunner::spawn(self, http, binding));
+        Ok(true)
+    }
+
+    pub async fn remove_messager(&self, channel_id: ChannelId, name: String) -> anyhow::Result<()> {
+        let removed = self
+            .messagers
+            .lock()
+            .unwrap()
+            .get_mut(&channel_id)
+            .and_then(|channel| channel.remove(&name));
+        if let Some(runner) = removed {
+            runner.task.abort();
+        }
+        self.state_store.remove_messager(channel_id, &name).await
+    }
+
+    pub fn list_messagers(&self) -> Vec<ListedMessager> {
+        self.messagers
+            .lock()
+            .unwrap()
+            .iter()
+            .flat_map(|(channel_id, runners)| {
+                runners.iter().map(|(name, runner)| ListedMessager {
+                    guild_id: runner.guild_id,
+                    channel_id: *channel_id,
+                    name: name.clone(),
+                    state: runner.state.borrow().clone(),
+                })
+            })
+            .collect()
     }
 
     /// Every guild that has radio state, ordered by guild id.

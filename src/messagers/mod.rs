@@ -89,6 +89,22 @@ pub struct MessagerBinding {
 }
 
 impl MessagerBinding {
+    pub fn new(
+        guild_id: GuildId,
+        channel_id: ChannelId,
+        name: String,
+        handler: Box<dyn Messager>,
+    ) -> Self {
+        Self {
+            channel_id,
+            name,
+            guild_id,
+            handler,
+            ephemeral_message: None,
+            pending: Vec::new(),
+        }
+    }
+
     pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {
         let now = SystemTime::now();
         self.pending
