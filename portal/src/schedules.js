@@ -360,6 +360,10 @@ function blocks(form) {
 
 const pendingRuns = new Set();
 
+const shownRuns = new WeakMap();
+
+let shownOrder = [];
+
 const timeFormat = (zone) =>
     new Intl.DateTimeFormat(undefined, {
         timeZone: zone,
@@ -490,12 +494,23 @@ export function schedules() {
 
         scheduleLines() {
             const rules = this.scheduleRuleTexts();
-            return this.scheduleForm.triggers
-                .map((trigger, index) => {
-                    const next = rules[index] === null ? null : this.scheduleRuns[rules[index]];
-                    return { trigger, index, next: next ? Date.parse(next) : next };
-                })
-                .sort((a, b) => (a.next ?? Number.POSITIVE_INFINITY) - (b.next ?? Number.POSITIVE_INFINITY));
+            const lines = this.scheduleForm.triggers.map((trigger, index) => {
+                const run = rules[index] === null ? null : this.scheduleRuns[rules[index]];
+                if (run !== undefined) {
+                    shownRuns.set(trigger, run && Date.parse(run));
+                }
+                return { trigger, index, next: shownRuns.get(trigger) };
+            });
+            if (this.scheduleOpenTrigger === null) {
+                shownOrder = lines
+                    .toSorted((a, b) => (a.next ?? Number.POSITIVE_INFINITY) - (b.next ?? Number.POSITIVE_INFINITY))
+                    .map((line) => line.trigger);
+            }
+            const position = (line) => {
+                const found = shownOrder.indexOf(line.trigger);
+                return found === -1 ? shownOrder.length + line.index : found;
+            };
+            return lines.toSorted((a, b) => position(a) - position(b));
         },
 
         scheduleWhen(line) {
