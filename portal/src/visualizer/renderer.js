@@ -108,7 +108,7 @@ function drawRadial(context, { width, height, levels, energy, paint }) {
 }
 
 function traceCurve(context, points) {
-    context.moveTo(points[0][0], points[0][1]);
+    context.lineTo(points[0][0], points[0][1]);
     for (let index = 1; index < points.length - 1; index++) {
         const [x, y] = points[index];
         const [nextX, nextY] = points[index + 1];
@@ -127,7 +127,6 @@ function drawWave(context, { width, height, levels, paint, gradient, scale }) {
     context.fillStyle = gradient(0.45);
     context.beginPath();
     traceCurve(context, top);
-    context.lineTo(bottom[0][0], bottom[0][1]);
     traceCurve(context, bottom);
     context.closePath();
     context.fill();
