@@ -1,7 +1,6 @@
 import { analysisUrl, connectAnalysis } from './visualizer/analysis-socket.js';
-import { brightnessModes, createVisualizer, defaultSettings, styles, themes } from './visualizer/renderer.js';
-
-const storageKey = 'visualizer';
+import { brightnessModes, createVisualizer, styles, themes } from './visualizer/renderer.js';
+import { loadSettings, saveSettings } from './visualizer/settings.js';
 
 export const visualizerStatusText = {
     connecting: 'Connecting...',
@@ -15,11 +14,11 @@ export function visualizer() {
         visualizerThemes: themes,
         visualizerBrightnessModes: brightnessModes,
         visualizerStatusText,
-        visualizerSettings: { ...defaultSettings, ...JSON.parse(localStorage.getItem(storageKey)) },
+        visualizerSettings: loadSettings(),
         visualizerStatus: 'connecting',
 
         saveVisualizerSettings() {
-            localStorage.setItem(storageKey, JSON.stringify(this.visualizerSettings));
+            saveSettings(this.visualizerSettings);
         },
     };
 }
