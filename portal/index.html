@@ -12,7 +12,7 @@
     </head>
     <body x-data="botPortal()" @beforeunload.window="uploadsActive() && $event.preventDefault()">
         <div class="container">
-            {{> header}} {{> guild-strip}} {{> edit-tree}}
+            {{> header}} {{> edit-tree}}
 
             <div class="edit-view" x-show="route.view === 'edit'">
                 <div>
@@ -95,12 +95,9 @@
 
             {{> guild-list}}
 
-            <div
-                class="no-guilds"
-                x-show="route.view === 'live' && !route.name && guilds.length === 0 && inactiveGuilds().length === 0"
-            >
+            <div class="no-guilds" x-show="route.view === 'live' && !route.name && guildList.length === 0">
                 <div class="no-guilds-icon">💤</div>
-                <p x-text="connected ? 'No active guilds' : 'Connecting to bot...'"></p>
+                <p x-text="connected ? 'No guilds' : 'Connecting to bot...'"></p>
             </div>
         </div>
 

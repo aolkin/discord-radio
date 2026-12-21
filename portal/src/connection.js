@@ -54,17 +54,18 @@ export function connection() {
             return this.guildNames[guildId] || guildId;
         },
 
-        inactiveGuilds() {
-            const active = new Set(this.guilds.map((guild) => guild.guild_id));
-            return this.guildList.filter((guild) => !active.has(guild.guild_id));
+        guildRows() {
+            return this.guildList.map((guild) => ({
+                ...guild,
+                live: this.guilds.find((live) => live.guild_id === guild.guild_id),
+            }));
         },
 
-        async loadGuild(guildId, open = false) {
+        async loadGuild(guildId) {
             const name = this.guildName(guildId);
             await this.runAction({
                 saving: 'guildToggling',
                 label: 'loading guild',
-                onSuccess: open ? () => this.openGuild(guildId) : undefined,
                 request: () =>
                     apiRequest(`/api/guilds/${guildId}/load`, { method: 'POST', errorMessage: bodyOrStatus }),
                 success: `Loaded ${name}.`,

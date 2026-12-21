@@ -22,6 +22,21 @@
         <span aria-hidden="true">☰</span>
         Edit
     </button>
+    <select
+        class="form-input guild-switcher"
+        aria-label="Open a guild"
+        x-show="guildList.length > 0"
+        @change="$event.target.value ? openGuild($event.target.value) : navigate('#/live')"
+    >
+        <option value="" :selected="!route.name">All guilds</option>
+        <template x-for="row in guildRows()" :key="row.guild_id">
+            <option
+                :value="row.guild_id"
+                :selected="route.name === row.guild_id"
+                x-text="row.live ? row.name : row.name + ' (not loaded)'"
+            ></option>
+        </template>
+    </select>
     <button type="button" class="activity-display" title="Edit bot activity" @click="openModal('activity')">
         <span
             class="activity-icon"

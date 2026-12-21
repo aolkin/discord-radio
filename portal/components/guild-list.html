@@ -1,16 +1,64 @@
 <div class="guild-list" x-show="route.view === 'live' && !route.name && guildList.length > 0">
-    <div class="section-title" x-show="inactiveGuilds().length > 0">Inactive guilds</div>
-    <template x-for="guild in inactiveGuilds()" :key="guild.guild_id">
+    <template x-for="row in guildRows()" :key="row.guild_id">
         <div class="guild-list-row">
-            <div class="guild-id" x-text="guild.name"></div>
-            <button
-                type="button"
-                class="btn btn-primary btn-sm"
-                :disabled="guildToggling"
-                @click="loadGuild(guild.guild_id)"
-            >
-                Load
+            <button type="button" class="guild-list-open" @click="openGuild(row.guild_id)">
+                <span class="guild-id" x-text="row.name"></span>
+                <template x-if="row.live">
+                    <span class="guild-list-state">
+                        <span x-text="row.live.dj_state.segment_type"></span>
+                        <span
+                            x-show="row.live.dj_state.progress"
+                            x-text="row.live.dj_state.playlist + ' · ' + row.live.dj_state.progress?.played + ' / ' + row.live.dj_state.progress?.total"
+                        ></span>
+                    </span>
+                </template>
             </button>
+            <template x-if="row.live">
+                <div
+                    class="menu-anchor"
+                    x-data="{ open: false }"
+                    @click.outside="open = false"
+                    @keydown.escape="open = false"
+                >
+                    <button
+                        type="button"
+                        class="strip-menu-toggle"
+                        aria-label="Guild actions"
+                        aria-haspopup="menu"
+                        :aria-expanded="open"
+                        @click="open = !open"
+                    >
+                        ⋯
+                    </button>
+                    <div class="strip-menu" role="menu" x-show="open" @click="open = false">
+                        <button type="button" role="menuitem" @click="openChannelMessageModal(row.guild_id)">
+                            Send message
+                        </button>
+                        <button type="button" role="menuitem" @click="openGuild(row.guild_id, 'radio', 'play')">
+                            Advance DJ state
+                        </button>
+                        <button
+                            type="button"
+                            role="menuitem"
+                            :disabled="!row.live.dj_config"
+                            @click="openItem('dj-configs', row.live.dj_config)"
+                        >
+                            Open DJ config
+                        </button>
+                        <button type="button" role="menuitem" @click="unloadGuild(row.guild_id)">Unload</button>
+                    </div>
+                </div>
+            </template>
+            <template x-if="!row.live">
+                <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    :disabled="guildToggling"
+                    @click="loadGuild(row.guild_id)"
+                >
+                    Load
+                </button>
+            </template>
         </div>
     </template>
 </div>

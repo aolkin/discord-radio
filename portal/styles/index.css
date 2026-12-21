@@ -16,6 +16,12 @@
     gap: var(--space-2);
 }
 
+.guild-switcher {
+    width: auto;
+    min-width: 200px;
+    max-width: 100%;
+}
+
 .activity-display {
     display: flex;
     align-items: center;
@@ -210,79 +216,8 @@ h1 {
     padding: var(--space-2) var(--space-3);
 }
 
-.guild-strip {
-    display: flex;
-    gap: var(--space-3);
-    flex-wrap: wrap;
-    margin-bottom: var(--space-5);
-}
-
-.strip-card {
-    position: relative;
-    display: flex;
-    align-items: stretch;
-    flex: 0 0 auto;
-    min-width: 200px;
-    background: var(--color-surface);
-    border: 2px solid transparent;
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-sm);
-}
-
-.strip-load {
-    display: flex;
-    align-self: center;
-    flex: 0 0 auto;
-}
-
-.strip-load .strip-load-select {
-    width: auto;
-    min-width: 200px;
-    height: var(--control-height);
-    border: 2px solid transparent;
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-sm);
-}
-
-.strip-card.selected::after {
-    content: "";
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: 4px;
-    border-radius: 0 0 calc(var(--radius-lg) - 2px) calc(var(--radius-lg) - 2px);
-    background: var(--color-primary);
-    pointer-events: none;
-}
-
-.strip-open {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: var(--space-2) var(--space-3);
-    background: none;
-    border: none;
-    border-radius: var(--radius-md) 0 0 var(--radius-md);
-    color: var(--color-text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-}
-
-.strip-open:hover,
 .strip-menu button:hover:not(:disabled) {
     background: var(--color-surface-hover);
-}
-
-.strip-name {
-    font-weight: 600;
-}
-
-.strip-state {
-    font-size: var(--font-size-sm);
-    color: var(--color-text-muted);
 }
 
 .strip-menu-toggle {
@@ -290,7 +225,8 @@ h1 {
     padding: 0 var(--space-3);
     background: none;
     border: none;
-    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    min-height: var(--control-height);
+    border-radius: var(--radius-md);
     color: var(--color-text-muted);
     font-size: 1.2rem;
     cursor: pointer;
@@ -863,6 +799,34 @@ fieldset.form-group {
     align-items: center;
     gap: var(--space-3);
     flex-wrap: wrap;
+}
+
+.guild-list-open {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.guild-list-open:hover .guild-id {
+    color: var(--color-primary);
+}
+
+.guild-list-state {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
 }
 
 .no-guilds {
@@ -1924,6 +1888,7 @@ fieldset.form-group {
     }
 
     .header-left,
+    .guild-switcher,
     .activity-display {
         flex: 1 1 100%;
     }
@@ -1931,15 +1896,6 @@ fieldset.form-group {
     .edit-tree-toggle,
     .header-status {
         order: 1;
-    }
-
-    .strip-card,
-    .strip-load {
-        flex: 1 1 100%;
-    }
-
-    .strip-load .strip-load-select {
-        width: 100%;
     }
 
     .draft-bar {
