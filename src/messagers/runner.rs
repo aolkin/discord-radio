@@ -90,23 +90,18 @@ impl MessagerRunner {
                 tracing::error!("Failed to save messager: {e:#}");
             }
             let deadline = self.next_deadline();
-            let (mut ready, style) = tokio::select! {
+            let (ready, style) = tokio::select! {
                 command = self.commands.recv() => match command {
                     Some(command) => (self.command(command), "immediate"),
                     None => return,
                 },
                 () = deadline => (self.binding.get_ready_actions(), "delayed"),
             };
-            let mut chained = VecDeque::new();
-            while let Some((target, action, style)) = chained
-                .pop_front()
-                .map(|(target, action)| (target, action, "chained"))
-                .or_else(|| {
-                    ready
-                        .pop_front()
-                        .map(|(target, action)| (target, action, style))
-                })
-            {
+            let mut queue: VecDeque<_> = ready
+                .into_iter()
+                .map(|(target, action)| (target, action, style))
+                .collect();
+            while let Some((target, action, style)) = queue.pop_front() {
                 crate::metrics::record_messager_response(
                     self.binding.guild_id.get(),
                     self.binding.handler.typetag_name(),
@@ -114,10 +109,11 @@ impl MessagerRunner {
                     style,
                 );
                 match self.binding.execute(self.data, target, action).await {
-                    Ok(mut next) => {
-                        next.append(&mut chained);
-                        chained = next;
-                    }
+                    Ok(chained) => queue.extend(
+                        chained
+                            .into_iter()
+                            .map(|(target, action)| (target, action, "chained")),
+                    ),
                     Err(e) => tracing::error!("Failed to run messager action: {e:#}"),
                 }
             }
