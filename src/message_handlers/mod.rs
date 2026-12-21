@@ -76,6 +76,14 @@ pub struct HandlerBinding {
 }
 
 impl HandlerBinding {
+    pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {
+        let now = SystemTime::now();
+        self.pending
+            .extract_if(.., |pending| pending.deadline <= now)
+            .map(|pending| (pending.target, pending.action))
+            .collect()
+    }
+
     pub fn extract_ready(
         &mut self,
         target: MessageId,

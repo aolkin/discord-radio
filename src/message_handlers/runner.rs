@@ -91,13 +91,8 @@ impl MessageHandlerRunner {
     }
 
     async fn run_due(&mut self) {
-        let now = SystemTime::now();
         for binding in &mut self.bindings {
-            let due = binding
-                .pending
-                .extract_if(.., |pending| pending.deadline <= now)
-                .map(|pending| (pending.target, pending.action))
-                .collect();
+            let due = binding.get_ready_actions();
             run(&self.http, self.channel_id, binding, due).await;
         }
     }
