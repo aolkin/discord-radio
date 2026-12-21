@@ -52,7 +52,6 @@ pub enum Action {
     EditMessage(MessageContents),
     AddReaction(ReactionType),
     RemoveReaction(ReactionType),
-    End,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -84,8 +83,6 @@ pub struct HandlerBinding {
     pub handler: Box<dyn MessageHandler>,
     pub ephemeral_message: Option<MessageId>,
     pub pending: Vec<PendingAction>,
-    #[serde(default)]
-    pub ended: bool,
 }
 
 impl HandlerBinding {

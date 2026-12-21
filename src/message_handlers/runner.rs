@@ -67,9 +67,6 @@ impl MessageHandlerRunner {
                 () = deadline => self.run_due().await,
             }
 
-            self.bindings
-                .retain(|binding| !binding.ended || !binding.pending.is_empty());
-
             if let Err(e) = self
                 .data
                 .state_store
@@ -84,7 +81,7 @@ impl MessageHandlerRunner {
     async fn command(&mut self, command: MessageHandlerCommand) {
         match command {
             MessageHandlerCommand::Message(incoming) => {
-                for binding in self.bindings.iter_mut().filter(|binding| !binding.ended) {
+                for binding in &mut self.bindings {
                     let responses = binding.handler.handle(&incoming);
                     let ready = binding.extract_ready(incoming.message_id, responses);
                     run(&self.http, self.channel_id, binding, ready).await;

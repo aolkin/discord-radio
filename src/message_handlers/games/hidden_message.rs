@@ -70,6 +70,9 @@ impl HiddenMessage {
 #[typetag::serde]
 impl MessageHandler for HiddenMessage {
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response> {
+        if self.obfuscated() == self.message {
+            return Vec::new();
+        }
         let mut chars = message.raw_content.trim().chars();
         let (Some(guess), None) = (chars.next(), chars.next()) else {
             return Vec::new();
@@ -87,7 +90,7 @@ impl MessageHandler for HiddenMessage {
             &self.absent
         };
 
-        let mut responses = vec![
+        vec![
             Response::immediate(Action::AddReaction(ReactionType::Unicode(reaction.clone()))),
             Response::immediate(Action::Message(OutgoingMessage {
                 contents: MessageContents {
@@ -97,10 +100,6 @@ impl MessageHandler for HiddenMessage {
                 ephemeral: self.ephemeral,
                 ..OutgoingMessage::default()
             })),
-        ];
-        if self.obfuscated() == self.message {
-            responses.push(Response::immediate(Action::End));
-        }
-        responses
+        ]
     }
 }
