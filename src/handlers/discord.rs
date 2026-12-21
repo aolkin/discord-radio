@@ -1,4 +1,4 @@
-use crate::message_handlers::{IncomingMessage, MessageHandlerCommand, RepliedTo};
+use crate::messagers::{IncomingMessage, MessagerCommand, RepliedTo};
 use crate::state::{Data, MessageActivity, MessageRole};
 use poise::serenity_prelude as serenity;
 
@@ -57,9 +57,8 @@ impl serenity::EventHandler for Handler {
             tracing::error!("Failed to restore multitrack playback: {e:#}");
         }
 
-        if let Err(e) = crate::startup::restore_message_handlers(self.data, ctx.http.clone()).await
-        {
-            tracing::error!("Failed to restore message handlers: {e:#}");
+        if let Err(e) = crate::startup::restore_messagers(self.data, ctx.http.clone()).await {
+            tracing::error!("Failed to restore messagers: {e:#}");
         }
 
         if let Err(e) = crate::startup::restore_voice_channels(self.data).await {
@@ -130,9 +129,9 @@ impl serenity::EventHandler for Handler {
             .member
             .as_ref()
             .map_or_else(Vec::new, |member| member.roles.clone());
-        if let Err(e) = self.data.send_to_message_handlers(
+        if let Err(e) = self.data.send_to_messagers(
             msg.channel_id,
-            MessageHandlerCommand::Message(IncomingMessage {
+            MessagerCommand::Message(IncomingMessage {
                 message_id: msg.id,
                 author_id: msg.author.id,
                 author_roles,
@@ -140,7 +139,7 @@ impl serenity::EventHandler for Handler {
                 replied_to,
             }),
         ) {
-            tracing::error!("Failed to dispatch a message to message handlers: {e:#}");
+            tracing::error!("Failed to dispatch a message to messagers: {e:#}");
         }
     }
 

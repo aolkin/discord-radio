@@ -1,6 +1,6 @@
 use super::utils::{read_json, write_json};
 use super::{DJState, DJStateSnapshot, MultiTrackPlaybackState, StateStore};
-use crate::message_handlers::{ChannelHandlers, HandlerBinding};
+use crate::messagers::{ChannelMessagers, MessagerBinding};
 use anyhow::Result;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -86,8 +86,8 @@ impl FileStore {
         PersistedMap::new(self.base_path.clone(), "dj_states.json")
     }
 
-    fn message_handlers(&self) -> PersistedMap<ChannelId, BTreeMap<String, HandlerBinding>> {
-        PersistedMap::new(self.base_path.clone(), "message_handlers.json")
+    fn messagers(&self) -> PersistedMap<ChannelId, BTreeMap<String, MessagerBinding>> {
+        PersistedMap::new(self.base_path.clone(), "messagers.json")
     }
 
     fn guild_schedules(&self) -> PersistedMap<GuildId, String> {
@@ -141,16 +141,16 @@ impl StateStore for FileStore {
         self.dj_states().load_all().await
     }
 
-    async fn save_message_handlers(
+    async fn save_messagers(
         &self,
         channel_id: ChannelId,
-        bindings: &BTreeMap<String, HandlerBinding>,
+        bindings: &BTreeMap<String, MessagerBinding>,
     ) -> Result<()> {
-        self.message_handlers().insert(channel_id, bindings).await
+        self.messagers().insert(channel_id, bindings).await
     }
 
-    async fn load_message_handlers(&self) -> Result<ChannelHandlers> {
-        self.message_handlers().load_all().await
+    async fn load_messagers(&self) -> Result<ChannelMessagers> {
+        self.messagers().load_all().await
     }
 
     async fn save_guild_schedule(&self, guild_id: GuildId, schedule: &str) -> Result<()> {

@@ -1,5 +1,5 @@
 use super::executor::run;
-use super::{HandlerBinding, IncomingMessage, MessageHandler};
+use super::{IncomingMessage, Messager, MessagerBinding};
 use crate::audio::dj::segments::Completed;
 use crate::state::Data;
 use poise::serenity_prelude as serenity;
@@ -9,12 +9,12 @@ use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 use tokio::sync::mpsc;
 
-pub enum MessageHandlerCommand {
+pub enum MessagerCommand {
     Message(IncomingMessage),
     Add {
         guild_id: GuildId,
         name: String,
-        handler: Box<dyn MessageHandler>,
+        handler: Box<dyn Messager>,
     },
     Remove {
         guild_id: GuildId,
@@ -22,21 +22,21 @@ pub enum MessageHandlerCommand {
     },
 }
 
-pub struct MessageHandlerRunner {
+pub struct MessagerRunner {
     data: Data,
     http: Arc<serenity::Http>,
     channel_id: serenity::ChannelId,
-    bindings: BTreeMap<String, HandlerBinding>,
-    commands: mpsc::UnboundedReceiver<MessageHandlerCommand>,
+    bindings: BTreeMap<String, MessagerBinding>,
+    commands: mpsc::UnboundedReceiver<MessagerCommand>,
 }
 
-impl MessageHandlerRunner {
+impl MessagerRunner {
     pub fn spawn(
         data: Data,
         http: Arc<serenity::Http>,
         channel_id: serenity::ChannelId,
-        bindings: BTreeMap<String, HandlerBinding>,
-    ) -> mpsc::UnboundedSender<MessageHandlerCommand> {
+        bindings: BTreeMap<String, MessagerBinding>,
+    ) -> mpsc::UnboundedSender<MessagerCommand> {
         let (sender, commands) = mpsc::unbounded_channel();
         tokio::spawn(
             Self {
@@ -81,36 +81,36 @@ impl MessageHandlerRunner {
             if let Err(e) = self
                 .data
                 .state_store
-                .save_message_handlers(self.channel_id, &self.bindings)
+                .save_messagers(self.channel_id, &self.bindings)
                 .await
             {
-                tracing::error!("Failed to save message handlers: {e:#}");
+                tracing::error!("Failed to save messagers: {e:#}");
             }
         }
     }
 
-    async fn command(&mut self, command: MessageHandlerCommand) {
+    async fn command(&mut self, command: MessagerCommand) {
         match command {
-            MessageHandlerCommand::Message(incoming) => {
+            MessagerCommand::Message(incoming) => {
                 for binding in self.bindings.values_mut() {
                     let responses = binding.handler.handle(&incoming);
                     let ready = binding.extract_ready(incoming.message_id, responses);
                     run(&self.http, self.channel_id, binding, ready).await;
                 }
             }
-            MessageHandlerCommand::Add {
+            MessagerCommand::Add {
                 guild_id,
                 name,
                 handler,
             } => {
-                self.bindings.entry(name).or_insert(HandlerBinding {
+                self.bindings.entry(name).or_insert(MessagerBinding {
                     guild_id,
                     handler,
                     ephemeral_message: None,
                     pending: Vec::new(),
                 });
             }
-            MessageHandlerCommand::Remove { guild_id, name } => {
+            MessagerCommand::Remove { guild_id, name } => {
                 if self
                     .bindings
                     .get(&name)

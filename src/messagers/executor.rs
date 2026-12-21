@@ -1,4 +1,4 @@
-use super::{Action, HandlerBinding, MessageContents, OutgoingMessage};
+use super::{Action, MessageContents, MessagerBinding, OutgoingMessage};
 use crate::commands::message::build_message;
 use anyhow::Context as _;
 use poise::serenity_prelude as serenity;
@@ -7,13 +7,13 @@ use std::collections::VecDeque;
 struct Executor<'a> {
     http: &'a serenity::Http,
     channel_id: serenity::ChannelId,
-    binding: &'a mut HandlerBinding,
+    binding: &'a mut MessagerBinding,
 }
 
 pub async fn run(
     http: &serenity::Http,
     channel_id: serenity::ChannelId,
-    binding: &mut HandlerBinding,
+    binding: &mut MessagerBinding,
     mut queue: VecDeque<(serenity::MessageId, Action)>,
 ) {
     let mut executor = Executor {
@@ -23,7 +23,7 @@ pub async fn run(
     };
     while let Some((target, action)) = queue.pop_front() {
         if let Err(e) = executor.execute(&mut queue, target, action).await {
-            tracing::error!("Failed to run message handler action: {e:#}");
+            tracing::error!("Failed to run messager action: {e:#}");
         }
     }
 }
