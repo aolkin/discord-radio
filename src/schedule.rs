@@ -87,26 +87,17 @@ impl ScheduleCommand {
         match self.clone() {
             Self::SetConfig(request) => request.into_command(bot_state),
             Self::Advance(request) => Ok(DJCommand::ForceAdvance(request.playlist)),
-            Self::TtsMessage(request) => {
-                request.validate_with(&bot_state)?;
-                Ok(DJCommand::ForceTtsMessage(request))
-            }
+            Self::TtsMessage(request) => Ok(DJCommand::ForceTtsMessage(request)),
             Self::PlayTrack(request) => {
                 bot_state.file_resolver.resolve(&request.filename).await?;
                 Ok(DJCommand::ForceTrack(request))
             }
-            Self::ForceIdle(request) => {
-                request.validate_with(&bot_state)?;
-                Ok(DJCommand::ForceIdle(request))
-            }
+            Self::ForceIdle(request) => Ok(DJCommand::ForceIdle(request)),
             Self::SetSignalPreset(request) => {
                 request.validate_with(&bot_state)?;
                 Ok(request.into())
             }
-            Self::SetChannelStatus(request) => {
-                request.validate()?;
-                Ok(request.into())
-            }
+            Self::SetChannelStatus(request) => Ok(request.into()),
         }
     }
 }
