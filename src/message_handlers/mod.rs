@@ -1,5 +1,5 @@
 mod executor;
-mod hangman;
+mod games;
 mod runner;
 
 pub use runner::{MessageHandlerCommand, MessageHandlerRunner};
