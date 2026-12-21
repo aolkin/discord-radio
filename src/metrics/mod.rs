@@ -257,15 +257,11 @@ pub fn record_schedule_runner_tick(kind: &str) {
     }
 }
 
-pub fn record_messager_message(guild_id: u64, messager_type: &str) {
+pub fn record_messager_message(guild_id: u64) {
     if let Some(metrics) = METRICS.get() {
-        metrics.messager_messages.add(
-            1,
-            &[
-                KeyValue::new("guild_id", guild_id.to_string()),
-                KeyValue::new("type", messager_type.to_string()),
-            ],
-        );
+        metrics
+            .messager_messages
+            .add(1, &[KeyValue::new("guild_id", guild_id.to_string())]);
     }
 }
 

@@ -114,10 +114,6 @@ impl MessagerRunner {
             MessagerCommand::Activate(active) => self.binding.activate(active),
             MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),
             MessagerCommand::Message(incoming) => {
-                crate::metrics::record_messager_message(
-                    self.binding.guild_id.get(),
-                    self.binding.handler.typetag_name(),
-                );
                 let responses = self.binding.handler.handle(&incoming);
                 self.binding.extract_ready(incoming.message_id, responses)
             }

@@ -162,6 +162,10 @@ impl BotState {
         command: MessagerCommand,
     ) -> anyhow::Result<()> {
         if let Some(runners) = self.messagers.lock().unwrap().get(&channel_id) {
+            if let (MessagerCommand::Message(_), Some(runner)) = (&command, runners.values().next())
+            {
+                crate::metrics::record_messager_message(runner.guild_id.get());
+            }
             for (name, runner) in runners {
                 runner.commands.send(command.clone()).map_err(|_| {
                     anyhow!("The messager {name:?} in channel {channel_id} has stopped")
