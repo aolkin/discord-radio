@@ -121,6 +121,18 @@ export function logs() {
         djLogDetail(content) {
             const details = content.details;
             const parts = [];
+            if (details.schedule) {
+                parts.push(`Schedule: ${details.schedule}`);
+            }
+            if (details.rrule) {
+                parts.push(`Rule: ${details.rrule}`);
+            }
+            if (details.command) {
+                parts.push(`Command: ${details.command}`);
+            }
+            if (details.error) {
+                parts.push(`Error: ${details.error}`);
+            }
             if (details.filename) {
                 parts.push(`Track: ${details.filename} (${details.duration_secs}s)`);
             } else if (details.message) {
