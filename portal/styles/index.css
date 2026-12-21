@@ -3034,14 +3034,15 @@ fieldset.form-group {
 
 .visualizer-controls {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 0 var(--space-4);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 var(--space-3);
 }
 
 .visualizer-canvas {
     display: block;
     width: 100%;
     aspect-ratio: 16 / 9;
+    max-height: 60vh;
     border-radius: var(--radius-md);
     background: #05050a;
 }
