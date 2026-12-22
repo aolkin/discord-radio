@@ -167,6 +167,11 @@ const commandTypes = {
         ],
         summary: (command) => `Send ${quoted(command.content)} to channel ${command.channel_id}`,
     },
+    voice_channel: {
+        label: 'Voice channel',
+        fields: [optionalText('channel_id', 'Channel ID (blank to leave)')],
+        summary: (command) => (command.channel_id ? `Join voice channel ${command.channel_id}` : 'Leave voice'),
+    },
 };
 
 const commandTypeOptions = Object.entries(commandTypes).map(([value, { label }]) => ({ value, label }));

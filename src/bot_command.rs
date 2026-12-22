@@ -14,12 +14,18 @@ use serenity::model::id::{ChannelId, GuildId};
 pub enum BotCommand {
     Dj(DjBotCommand),
     SendMessage(SendMessageRequest),
+    VoiceChannel(VoiceChannelRequest),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SendMessageRequest {
     pub channel_id: ChannelId,
     pub content: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VoiceChannelRequest {
+    pub channel_id: Option<ChannelId>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, strum::IntoStaticStr)]
@@ -46,6 +52,10 @@ impl std::fmt::Display for BotCommand {
                     request.content, request.channel_id
                 )
             }
+            Self::VoiceChannel(request) => match request.channel_id {
+                Some(channel_id) => write!(f, "join voice channel {channel_id}"),
+                None => write!(f, "leave voice"),
+            },
         }
     }
 }
@@ -74,6 +84,16 @@ impl BotCommand {
                     })?;
                 Ok(())
             }
+            Self::VoiceChannel(request) => match request.channel_id {
+                Some(channel_id) => bot_state
+                    .join_voice_channel(guild_id, channel_id)
+                    .await
+                    .with_context(|| format!("joining voice channel {channel_id}")),
+                None => {
+                    bot_state.leave_voice(guild_id).await;
+                    Ok(())
+                }
+            },
         }
     }
 }
