@@ -9,6 +9,20 @@
 
         <div class="modal-section">
             <div class="form-group">
+                <label class="form-label" for="schedule-editor-guild">Server for channel lists</label>
+                <select
+                    id="schedule-editor-guild"
+                    class="form-input"
+                    x-model="scheduleChannelGuild"
+                    @change="loadScheduleChannels()"
+                >
+                    <option value="">None</option>
+                    <template x-for="guild in guildList" :key="guild.guild_id">
+                        <option :value="guild.guild_id" x-text="guild.name"></option>
+                    </template>
+                </select>
+            </div>
+            <div class="form-group">
                 <label class="form-label" for="schedule-editor-timezone">Time Zone</label>
                 <select id="schedule-editor-timezone" class="form-input" x-model="scheduleForm.timezone">
                     <optgroup label="Shortcuts">
