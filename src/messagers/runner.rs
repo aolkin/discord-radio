@@ -19,6 +19,7 @@ impl MessagerCommand {
         match self {
             Self::Message(_) => "message",
             Self::Activate(_) => "activate",
+            Self::Configure(_) => "configure",
         }
     }
 }
@@ -120,7 +121,7 @@ impl MessagerRunner {
                 let kind = action.kind();
                 crate::metrics::record_messager_response(
                     self.binding.guild_id.get(),
-                    self.binding.handler.typetag_name(),
+                    self.binding.config.type_name(),
                     kind,
                     style,
                 );
@@ -133,7 +134,7 @@ impl MessagerRunner {
                     Err(e) => {
                         crate::metrics::record_messager_action_failure(
                             self.binding.guild_id.get(),
-                            self.binding.handler.typetag_name(),
+                            self.binding.config.type_name(),
                             kind,
                         );
                         tracing::error!("Failed to run messager action: {e:#}");
@@ -146,7 +147,7 @@ impl MessagerRunner {
     fn command(&mut self, command: MessagerCommand) -> VecDeque<(serenity::MessageId, Action)> {
         crate::metrics::record_messager_command(
             self.binding.guild_id.get(),
-            self.binding.handler.typetag_name(),
+            self.binding.config.type_name(),
             command.name(),
         );
         match command {

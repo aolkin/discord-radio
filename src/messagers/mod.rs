@@ -40,6 +40,12 @@ pub enum MessagerState {
 }
 
 impl MessagerConfig {
+    pub fn type_name(&self) -> &'static str {
+        match self {
+            MessagerConfig::HiddenMessage(_) => "HiddenMessage",
+        }
+    }
+
     fn initial_state(&self) -> MessagerState {
         match self {
             MessagerConfig::HiddenMessage(_) => {
