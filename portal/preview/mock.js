@@ -596,7 +596,7 @@
             const time = this.sequence * 0.02;
             const kick = Math.exp(-(time % 0.5) * 10);
             const hat = Math.exp(-((time + 0.25) % 0.5) * 25);
-            const frame = new Uint8Array(10 + analysisBands);
+            const frame = new Uint8Array(8 + analysisBands);
             new DataView(frame.buffer).setUint32(0, this.sequence, true);
             const rms = -16 + kick * 6 + Math.random() * 2;
             frame.set([analysisLevel(rms), analysisLevel(rms - 1), analysisLevel(rms + 8), analysisLevel(rms + 7)], 4);
@@ -609,7 +609,7 @@
                     Math.random() * 6 +
                     (position < 0.25 ? 24 * kick * (1 - position / 0.25) : 0) +
                     (position > 0.7 ? 16 * hat : 0);
-                frame[10 + band] = analysisLevel(db);
+                frame[8 + band] = analysisLevel(db);
             }
             this.onmessage?.({ data: frame.buffer });
         }

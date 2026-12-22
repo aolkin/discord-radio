@@ -3,6 +3,8 @@ const ATTACK_MS = 25;
 const RELEASE_MS = 220;
 const PEAK_HOLD_MS = 400;
 const PEAK_FALL_PER_SECOND = 0.7;
+// Bytes below this fraction of 0..255 (-60 dBFS with the server's -80 dB floor) draw as
+// zero; the rest stretch to fill 0..1.
 const LEVEL_FLOOR = 0.25;
 const BACKGROUND = '#05050a';
 
@@ -44,12 +46,13 @@ export function parseFrame(data) {
         sequence: new DataView(data).getUint32(0, true),
         rms: [level(bytes[4]), level(bytes[5])],
         peak: [level(bytes[6]), level(bytes[7])],
-        bands: Array.from(bytes.subarray(10), level),
+        bands: Array.from(bytes.subarray(8), level),
     };
 }
 
 const byId = (list, id) => list.find((entry) => entry.id === id);
 
+// One-pole smoothing: closes about 63% of the gap to the goal every ATTACK_MS or RELEASE_MS.
 function follow(current, goal, dt) {
     const time = goal > current ? ATTACK_MS : RELEASE_MS;
     return current + (goal - current) * (1 - Math.exp(-dt / time));
