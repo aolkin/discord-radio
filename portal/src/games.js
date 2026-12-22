@@ -12,6 +12,7 @@ export function games() {
         gameActive: true,
         gamesLoading: false,
         gamesSaving: false,
+        editingGame: null,
         channelLabel,
 
         gameBindings() {
@@ -43,15 +44,21 @@ export function games() {
             this.gameName = '';
             this.gameChannelSelection = '';
             this.gameActive = true;
+            this.editingGame = null;
         },
 
-        async addGame(type, fields, onAdded) {
+        gameConfig(fields) {
             const config = {};
             for (const [key, value] of Object.entries(fields)) {
                 if (value !== '') {
                     config[key] = value;
                 }
             }
+            return config;
+        },
+
+        async addGame(type, fields, onAdded) {
+            const config = this.gameConfig(fields);
             await this.runAction({
                 saving: 'gamesSaving',
                 label: 'adding game',
@@ -71,6 +78,29 @@ export function games() {
                 onSuccess: () => {
                     this.resetGameForm();
                     onAdded();
+                },
+            });
+        },
+
+        async updateGameConfig(fields, onSaved) {
+            const binding = this.editingGame;
+            await this.runAction({
+                saving: 'gamesSaving',
+                label: 'saving game',
+                request: () =>
+                    apiRequest(
+                        `/api/guilds/${this.route.name}/messagers/${binding.channel_id}/${encodeURIComponent(binding.name)}`,
+                        {
+                            method: 'PATCH',
+                            body: { config: this.gameConfig(fields) },
+                            errorMessage: bodyOrStatus,
+                        },
+                    ),
+                success: 'Game saved.',
+                failure: 'Failed to save game',
+                onSuccess: () => {
+                    this.resetGameForm();
+                    onSaved();
                 },
             });
         },
