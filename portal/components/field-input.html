@@ -55,9 +55,9 @@
                 </template>
                 <template
                     x-for="option in (typeof field.options === 'function' ? field.options($data) : field.options)"
-                    :key="option"
+                    :key="option.value ?? option"
                 >
-                    <option :value="option" x-text="option"></option>
+                    <option :value="option.value ?? option" x-text="option.label ?? option"></option>
                 </template>
             </select>
         </template>

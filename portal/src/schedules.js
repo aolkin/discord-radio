@@ -157,19 +157,32 @@ const djCommandTypes = {
     },
 };
 
+const channelField = (label, channels) => ({
+    key: 'channel_id',
+    label,
+    type: 'select',
+    options: (app) => channels(app).map(({ channel_id, name }) => ({ value: channel_id, label: name })),
+});
+
 const commandTypes = {
     ...djCommandTypes,
     send_message: {
         label: 'Send a message',
         fields: [
-            { key: 'channel_id', label: 'Channel ID', type: 'text' },
+            channelField('Channel', (app) => app.scheduleTextChannels),
             { key: 'content', label: 'Message', type: 'text' },
         ],
         summary: (command) => `Send ${quoted(command.content)} to channel ${command.channel_id}`,
     },
     voice_channel: {
         label: 'Voice channel',
-        fields: [optionalText('channel_id', 'Channel ID (blank to leave)')],
+        fields: [
+            {
+                ...channelField('Channel', (app) => app.scheduleVoiceChannels),
+                optional: true,
+                blankLabel: 'None (leave voice)',
+            },
+        ],
         summary: (command) => (command.channel_id ? `Join voice channel ${command.channel_id}` : 'Leave voice'),
     },
 };
@@ -441,6 +454,9 @@ export function schedules() {
     return {
         ...scheduleEditor.state(),
         ...scheduleEditor.methods,
+        scheduleChannelGuild: '',
+        scheduleTextChannels: [],
+        scheduleVoiceChannels: [],
         scheduleOpenTrigger: null,
         scheduleRuns: {},
         scheduleRunsTimer: null,
@@ -448,6 +464,25 @@ export function schedules() {
         scheduleWeekdays: weekdays,
         scheduleCommandTypes: commandTypeOptions,
         scheduleAllZones: Intl.supportedValuesOf('timeZone'),
+
+        async loadScheduleChannels() {
+            const guildId = this.scheduleChannelGuild;
+            const [text, voice] = guildId
+                ? await Promise.all(
+                      ['channels', 'voice-channels'].map(async (path) => {
+                          const response = await apiRequest(`/api/guilds/${guildId}/${path}`, {
+                              errorMessage: bodyOrStatus,
+                          });
+                          return (await response.json()).channels;
+                      }),
+                  ).catch((error) => {
+                      this.showToast(`Failed to load channels: ${error.message}`, 'error');
+                      return [[], []];
+                  })
+                : [[], []];
+            this.scheduleTextChannels = text;
+            this.scheduleVoiceChannels = voice;
+        },
 
         scheduleRuleFields(trigger) {
             return trigger.repeat === 'once' ? ruleFields.slice(0, 2) : ruleFields;
