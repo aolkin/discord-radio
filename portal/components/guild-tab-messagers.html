@@ -5,10 +5,15 @@
         <div x-show="!gamesLoading">
             <template x-for="binding in gameBindings()" :key="binding.channel_id + '/' + binding.name">
                 <div class="info-item">
-                    <div
-                        class="grow track-name"
-                        x-text="binding.name + ' (' + binding.state.type + ') in ' + channelLabel(binding.channel_id, binding.channel_name)"
-                    ></div>
+                    <div class="grow">
+                        <div
+                            class="track-name"
+                            x-text="binding.name + ' (' + binding.state.type + ') in ' + channelLabel(binding.channel_id, binding.channel_name)"
+                        ></div>
+                        <template x-if="binding.state.type === 'HiddenMessage'">
+                            {{> game-details-hidden-message}}
+                        </template>
+                    </div>
                     <label class="form-label">
                         <input
                             type="checkbox"
@@ -42,6 +47,13 @@
             <div class="mt-12">
                 <div x-show="!editingGame">
                     <div class="form-group">
+                        <label class="form-label" for="game-type-select">Game type</label>
+                        <select id="game-type-select" class="form-input" x-model="gameType">
+                            <option value="">Choose a game type</option>
+                            <option value="HiddenMessage">Hidden message</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
                         <label class="form-label" for="game-name">Name</label>
                         <input id="game-name" type="text" class="form-input" x-model="gameName">
                     </div>
@@ -64,7 +76,7 @@
                         </label>
                     </div>
                 </div>
-                {{> game-hidden-message}}
+                <template x-if="gameType === 'HiddenMessage'"> {{> game-hidden-message}} </template>
             </div>
         </div>
     </div>
