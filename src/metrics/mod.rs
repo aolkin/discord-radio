@@ -22,10 +22,13 @@ pub struct BotMetrics {
     dj_state_duration: Histogram<f64>,
     schedule_triggers: Counter<u64>,
     schedule_runner_ticks: Counter<u64>,
+    schedule_trigger_failures: Counter<u64>,
 
     // Messager metrics
     messager_commands: Counter<u64>,
     messager_responses: Counter<u64>,
+    messager_action_failures: Counter<u64>,
+    discord_api_errors: Counter<u64>,
 
     // Audio generation metrics
     audio_drift: Histogram<f64>,
@@ -96,6 +99,12 @@ impl BotMetrics {
             .with_unit("ticks")
             .build();
 
+        let schedule_trigger_failures = meter
+            .u64_counter("schedule_trigger_failures")
+            .with_description("Schedule triggers whose command failed to run")
+            .with_unit("failures")
+            .build();
+
         let messager_commands = meter
             .u64_counter("messager_commands")
             .with_description("Commands handled by messager runners")
@@ -106,6 +115,20 @@ impl BotMetrics {
             .u64_counter("messager_responses")
             .with_description("Messager response actions that fired")
             .with_unit("responses")
+            .build();
+
+        let messager_action_failures = meter
+            .u64_counter("messager_action_failures")
+            .with_description("Messager response actions that failed to run")
+            .with_unit("failures")
+            .build();
+
+        let discord_api_errors = meter
+            .u64_counter("discord_api_errors")
+            .with_description(
+                "Discord API calls that failed and were logged, by operation and guild when known",
+            )
+            .with_unit("errors")
             .build();
 
         let tts_message_loops = meter
@@ -184,8 +207,11 @@ impl BotMetrics {
             audio_silent_chunks,
             schedule_triggers,
             schedule_runner_ticks,
+            schedule_trigger_failures,
             messager_commands,
             messager_responses,
+            messager_action_failures,
+            discord_api_errors,
             tts_message_loops,
             file_cache_sweep_duration,
             file_cache_evictions,
@@ -254,6 +280,40 @@ pub fn record_schedule_runner_tick(kind: &str) {
     }
 }
 
+pub fn record_schedule_trigger_failure(guild_id: u64, command: &str) {
+    if let Some(metrics) = METRICS.get() {
+        metrics.schedule_trigger_failures.add(
+            1,
+            &[
+                KeyValue::new("guild_id", guild_id.to_string()),
+                KeyValue::new("command", command.to_string()),
+            ],
+        );
+    }
+}
+
+pub fn record_messager_action_failure(guild_id: u64, messager_type: &str, response_type: &str) {
+    if let Some(metrics) = METRICS.get() {
+        metrics.messager_action_failures.add(
+            1,
+            &[
+                KeyValue::new("guild_id", guild_id.to_string()),
+                KeyValue::new("messager_type", messager_type.to_string()),
+                KeyValue::new("response_type", response_type.to_string()),
+            ],
+        );
+    }
+}
+
+pub fn record_discord_api_error(guild_id: Option<u64>, operation: &str) {
+    if let Some(metrics) = METRICS.get() {
+        let mut attributes = vec![KeyValue::new("operation", operation.to_string())];
+        if let Some(guild_id) = guild_id {
+            attributes.push(KeyValue::new("guild_id", guild_id.to_string()));
+        }
+        metrics.discord_api_errors.add(1, &attributes);
+    }
+}
 pub fn record_messager_command(guild_id: u64, messager_type: &str, command_type: &str) {
     if let Some(metrics) = METRICS.get() {
         metrics.messager_commands.add(

@@ -16,6 +16,10 @@ pub async fn get_channel_details(ctx: Context<'_>, channel: ChannelId) -> anyhow
             Ok(info)
         }
         Err(e) => {
+            crate::metrics::record_discord_api_error(
+                ctx.guild_id().map(|g| g.get()),
+                "fetch_channel",
+            );
             tracing::warn!(
                 "Could not fetch channel info for channel {}: {:?}",
                 channel,
