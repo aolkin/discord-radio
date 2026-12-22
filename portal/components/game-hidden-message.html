@@ -1,5 +1,5 @@
-<form class="mt-12" @submit.prevent="addHiddenMessage()">
-    <div class="form-label">Hidden message game</div>
+<form class="mt-12" @submit.prevent="submitHiddenMessage()">
+    <div class="form-label" x-text="editingGame ? 'Editing ' + editingGame.name : 'Hidden message game'"></div>
     <div class="form-group">
         <label class="form-label" for="hidden-message-text">Hidden message</label>
         <input id="hidden-message-text" type="text" class="form-input" x-model="hiddenMessageForm.message">
@@ -73,5 +73,19 @@
             </template>
         </select>
     </div>
-    <button type="submit" class="btn btn-secondary btn-sm" :disabled="gamesSaving">Add</button>
+    <button
+        type="submit"
+        class="btn btn-secondary btn-sm"
+        :disabled="gamesSaving"
+        x-text="editingGame ? 'Save' : 'Add'"
+    ></button>
+    <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        x-show="editingGame"
+        :disabled="gamesSaving"
+        @click="cancelGameEdit()"
+    >
+        Cancel
+    </button>
 </form>

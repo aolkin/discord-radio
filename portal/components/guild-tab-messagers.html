@@ -20,6 +20,14 @@
                     </label>
                     <button
                         type="button"
+                        class="btn btn-secondary btn-sm"
+                        :disabled="gamesSaving"
+                        @click="editHiddenMessage(binding)"
+                    >
+                        Edit
+                    </button>
+                    <button
+                        type="button"
                         class="btn btn-icon"
                         :aria-label="'Remove ' + binding.name"
                         title="Remove"
@@ -32,27 +40,29 @@
             </template>
             <div class="hint" x-show="!gameBindings().length">No games. Add one to a channel.</div>
             <div class="mt-12">
-                <div class="form-group">
-                    <label class="form-label" for="game-name">Name</label>
-                    <input id="game-name" type="text" class="form-input" x-model="gameName">
-                </div>
-                <div class="form-group">
-                    <label class="form-label" for="game-channel-select">Channel</label>
-                    <select id="game-channel-select" class="form-input" x-model="gameChannelSelection">
-                        <option value="">Choose a channel</option>
-                        <template x-for="channel in gameChannels" :key="channel.channel_id">
-                            <option
-                                :value="channel.channel_id"
-                                x-text="channelLabel(channel.channel_id, channel.name)"
-                            ></option>
-                        </template>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label class="form-label" for="game-active">
-                        <input id="game-active" type="checkbox" x-model="gameActive">
-                        Active
-                    </label>
+                <div x-show="!editingGame">
+                    <div class="form-group">
+                        <label class="form-label" for="game-name">Name</label>
+                        <input id="game-name" type="text" class="form-input" x-model="gameName">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="game-channel-select">Channel</label>
+                        <select id="game-channel-select" class="form-input" x-model="gameChannelSelection">
+                            <option value="">Choose a channel</option>
+                            <template x-for="channel in gameChannels" :key="channel.channel_id">
+                                <option
+                                    :value="channel.channel_id"
+                                    x-text="channelLabel(channel.channel_id, channel.name)"
+                                ></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="game-active">
+                            <input id="game-active" type="checkbox" x-model="gameActive">
+                            Active
+                        </label>
+                    </div>
                 </div>
                 {{> game-hidden-message}}
             </div>

@@ -13,10 +13,24 @@ export function hiddenMessage() {
     return {
         hiddenMessageForm: hiddenMessageForm(),
 
-        addHiddenMessage() {
-            return this.addGame('HiddenMessage', this.hiddenMessageForm, () => {
+        submitHiddenMessage() {
+            const done = () => {
                 this.hiddenMessageForm = hiddenMessageForm();
-            });
+            };
+            if (this.editingGame) {
+                return this.updateGameConfig(this.hiddenMessageForm, done);
+            }
+            return this.addGame('HiddenMessage', this.hiddenMessageForm, done);
+        },
+
+        editHiddenMessage(binding) {
+            this.editingGame = binding;
+            this.hiddenMessageForm = { ...hiddenMessageForm(), ...binding.state.config };
+        },
+
+        cancelGameEdit() {
+            this.resetGameForm();
+            this.hiddenMessageForm = hiddenMessageForm();
         },
     };
 }
