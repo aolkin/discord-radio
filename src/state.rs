@@ -1,5 +1,5 @@
 use crate::activity::ActivityManager;
-use crate::audio::codec::analysis::AnalysisFrame;
+use crate::audio::analysis::AnalysisFrame;
 use crate::audio::connection::{AudioClock, connect_voice_channel};
 use crate::audio::dj::config::registry::DJConfigRegistry;
 use crate::audio::dj::manager::{DJCommand, DJManager};

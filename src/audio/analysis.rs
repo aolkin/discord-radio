@@ -43,25 +43,30 @@ fn quantize_amplitude(amplitude: f32) -> u8 {
     quantize_db(20.0 * amplitude.log10())
 }
 
-// Per audio chunk: measures RMS and peak per channel, then runs a Hann-windowed FFT over
-// the latest WINDOW_SIZE mono samples and sums bin power into BANDS log-spaced bands,
-// quantizing every level to a byte. Skips the work when no client is listening.
-pub struct AnalysisOutput {
-    pub stream: broadcast::Sender<AnalysisFrame>,
+fn rms(samples: impl ExactSizeIterator<Item = f32>) -> f32 {
+    let count = samples.len() as f32;
+    (samples.map(|sample| sample * sample).sum::<f32>() / count).sqrt()
+}
+
+fn peak(samples: impl Iterator<Item = f32>) -> f32 {
+    samples.map(f32::abs).fold(0.0, f32::max)
+}
+
+// Band levels of one channel: a Hann-windowed FFT over its latest WINDOW_SIZE samples, with
+// bin power summed into BANDS log-spaced bands.
+struct Spectrum {
     fft: Arc<dyn RealToComplex<f32>>,
     window: Vec<f32>,
     history: Vec<f32>,
     input: Vec<f32>,
-    spectrum: Vec<Complex<f32>>,
+    output: Vec<Complex<f32>>,
     scratch: Vec<Complex<f32>>,
     band_bins: [Range<usize>; BANDS],
     power_scale: f32,
-    sequence: u32,
-    warnings: LogThrottle,
 }
 
-impl AnalysisOutput {
-    pub fn new() -> Self {
+impl Spectrum {
+    fn new() -> Self {
         let fft = realfft::RealFftPlanner::<f32>::new().plan_fft_forward(WINDOW_SIZE);
         // Hann window, which limits leakage of each frequency into neighboring bins.
         let window: Vec<f32> = (0..WINDOW_SIZE)
@@ -78,15 +83,56 @@ impl AnalysisOutput {
             start..end
         });
         Self {
-            stream: broadcast::channel(CHANNEL_CAPACITY).0,
             input: fft.make_input_vec(),
-            spectrum: fft.make_output_vec(),
+            output: fft.make_output_vec(),
             scratch: fft.make_scratch_vec(),
             fft,
             window,
             history: vec![0.0; WINDOW_SIZE],
             band_bins,
             power_scale: amplitude_scale * amplitude_scale,
+        }
+    }
+
+    fn bands(
+        &mut self,
+        samples: impl ExactSizeIterator<Item = f32>,
+    ) -> anyhow::Result<[u8; BANDS]> {
+        let tail = WINDOW_SIZE - samples.len();
+        self.history.copy_within(samples.len().., 0);
+        for (slot, sample) in self.history[tail..].iter_mut().zip(samples) {
+            *slot = sample;
+        }
+        for ((input, sample), weight) in self.input.iter_mut().zip(&self.history).zip(&self.window)
+        {
+            *input = sample * weight;
+        }
+        self.fft
+            .process_with_scratch(&mut self.input, &mut self.output, &mut self.scratch)?;
+        Ok(self.band_bins.each_ref().map(|bins| {
+            let power = self.output[bins.clone()]
+                .iter()
+                .map(Complex::norm_sqr)
+                .sum::<f32>();
+            quantize_db(10.0 * (power * self.power_scale).log10())
+        }))
+    }
+}
+
+// Per audio chunk: RMS and peak of each channel, and band levels of the (L+R)/2 mix, each
+// quantized to a byte. Skips the work when no client is listening.
+pub struct AnalysisOutput {
+    pub stream: broadcast::Sender<AnalysisFrame>,
+    spectrum: Spectrum,
+    sequence: u32,
+    warnings: LogThrottle,
+}
+
+impl AnalysisOutput {
+    pub fn new() -> Self {
+        Self {
+            stream: broadcast::channel(CHANNEL_CAPACITY).0,
+            spectrum: Spectrum::new(),
             sequence: 0,
             warnings: LogThrottle::new(WARN_INTERVAL),
         }
@@ -111,35 +157,15 @@ impl AnalysisOutput {
     }
 
     fn analyze(&mut self, chunk: &[Frame]) -> anyhow::Result<AnalysisFrame> {
-        self.history.copy_within(chunk.len().., 0);
-        let tail = WINDOW_SIZE - chunk.len();
-        for (slot, frame) in self.history[tail..].iter_mut().zip(chunk) {
-            *slot = (frame[0] + frame[1]) * 0.5;
-        }
-        for ((input, sample), weight) in self.input.iter_mut().zip(&self.history).zip(&self.window)
-        {
-            *input = sample * weight;
-        }
-        self.fft
-            .process_with_scratch(&mut self.input, &mut self.spectrum, &mut self.scratch)?;
-
+        let channel = |index: usize| chunk.iter().map(move |frame| frame[index]);
+        let bands = self
+            .spectrum
+            .bands(chunk.iter().map(|frame| (frame[0] + frame[1]) * 0.5))?;
         let mut frame = Vec::with_capacity(8 + BANDS);
         frame.extend_from_slice(&self.sequence.to_le_bytes());
-        for channel in 0..2 {
-            let power = chunk.iter().map(|f| f[channel] * f[channel]).sum::<f32>();
-            frame.push(quantize_amplitude((power / chunk.len() as f32).sqrt()));
-        }
-        for channel in 0..2 {
-            let peak = chunk.iter().map(|f| f[channel].abs()).fold(0.0, f32::max);
-            frame.push(quantize_amplitude(peak));
-        }
-        for bins in &self.band_bins {
-            let power = self.spectrum[bins.clone()]
-                .iter()
-                .map(Complex::norm_sqr)
-                .sum::<f32>();
-            frame.push(quantize_db(10.0 * (power * self.power_scale).log10()));
-        }
+        frame.extend([0, 1].map(|index| quantize_amplitude(rms(channel(index)))));
+        frame.extend([0, 1].map(|index| quantize_amplitude(peak(channel(index)))));
+        frame.extend_from_slice(&bands);
         Ok(frame.into())
     }
 }

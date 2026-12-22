@@ -1,5 +1,5 @@
 use crate::audio::SAMPLE_RATE;
-use crate::audio::codec::analysis::{AnalysisFrame, BANDS, DB_FLOOR, band_edges_hz};
+use crate::audio::analysis::{AnalysisFrame, BANDS, DB_FLOOR, band_edges_hz};
 use crate::audio::frames_to_duration;
 use crate::audio::processor::FRAME_SIZE;
 use crate::state::Data;

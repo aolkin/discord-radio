@@ -1,4 +1,4 @@
-use crate::audio::codec::analysis::AnalysisOutput;
+use crate::audio::analysis::AnalysisOutput;
 use crate::audio::codec::opus_encoder::OpusOutput;
 use crate::audio::dsp::FrameProcessor;
 use crate::audio::dsp::chain::{ChainEdit, SignalChain};
