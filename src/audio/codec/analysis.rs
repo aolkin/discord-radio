@@ -9,12 +9,25 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::broadcast;
 
+// Log-spaced across FILTER_HZ, so each band spans about a third of an octave. Each band
+// adds one byte per frame. Below about 100 Hz a band is narrower than one FFT bin, so
+// adjacent low bands read the same bin; more bands need a larger WINDOW_SIZE to stay
+// distinct.
 pub const BANDS: usize = 32;
+// Quantization maps DB_FLOOR..0 dBFS onto 0..=255 (about 0.3 dB per step). A lower floor
+// shows quieter content at the cost of coarser steps; anything quieter reads as 0.
 pub const DB_FLOOR: f32 = -80.0;
+// About 43 ms at 48 kHz, giving 23.4 Hz bins. Each 20 ms chunk shifts the window, so
+// consecutive windows overlap by more than half. A larger window resolves low frequencies
+// better but smears transients and costs more per FFT, which runs on every chunk. Must be
+// at least FRAME_SIZE.
 const WINDOW_SIZE: usize = 2048;
+// Frames a slow client may fall behind (16 × 20 ms) before it skips ahead.
 const CHANNEL_CAPACITY: usize = 16;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
 
+// One frame per audio chunk: sequence (u32 LE), RMS left and right, peak left and right,
+// then BANDS band levels, low to high. Each level is one byte from quantize_db.
 pub type AnalysisFrame = Arc<[u8]>;
 
 pub fn band_edges_hz() -> [f32; BANDS + 1] {
@@ -28,6 +41,7 @@ fn quantize_db(db: f32) -> u8 {
         .mul_add(255.0, 0.5) as u8
 }
 
+// Amplitude ratios use 20·log10; power ratios (band levels) use 10·log10.
 fn quantize_amplitude(amplitude: f32) -> u8 {
     quantize_db(20.0 * amplitude.log10())
 }
@@ -49,9 +63,12 @@ pub struct AnalysisOutput {
 impl AnalysisOutput {
     pub fn new() -> Self {
         let fft = realfft::RealFftPlanner::<f32>::new().plan_fft_forward(WINDOW_SIZE);
+        // Hann window, which limits leakage of each frequency into neighboring bins.
         let window: Vec<f32> = (0..WINDOW_SIZE)
             .map(|i| 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / WINDOW_SIZE as f32).cos())
             .collect();
+        // Undoes the window gain and the one-sided spectrum split, so a full-scale sine reads
+        // 0 dBFS in its peak bin.
         let amplitude_scale = 2.0 / window.iter().sum::<f32>();
         let bin_hz = SAMPLE_RATE as f32 / WINDOW_SIZE as f32;
         let edges = band_edges_hz();
@@ -76,6 +93,7 @@ impl AnalysisOutput {
     }
 
     pub fn send(&mut self, chunk: &[Frame]) {
+        // Advances on every chunk, including unsent ones, so gaps show dropped frames.
         self.sequence = self.sequence.wrapping_add(1);
         if self.stream.receiver_count() == 0 {
             return;
@@ -105,7 +123,7 @@ impl AnalysisOutput {
         self.fft
             .process_with_scratch(&mut self.input, &mut self.spectrum, &mut self.scratch)?;
 
-        let mut frame = Vec::with_capacity(10 + BANDS);
+        let mut frame = Vec::with_capacity(8 + BANDS);
         frame.extend_from_slice(&self.sequence.to_le_bytes());
         for channel in 0..2 {
             let power = chunk.iter().map(|f| f[channel] * f[channel]).sum::<f32>();
