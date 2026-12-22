@@ -9,20 +9,17 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::broadcast;
 
-// Log-spaced across FILTER_HZ, so each band spans about a third of an octave. Each band
-// adds one byte per frame. Below about 100 Hz a band is narrower than one FFT bin, so
-// adjacent low bands read the same bin; more bands need a larger WINDOW_SIZE to stay
-// distinct.
+// More bands give finer frequency detail and a byte more per frame each. Bands are
+// log-spaced across FILTER_HZ (about a third of an octave each); below about 100 Hz a band
+// is narrower than one FFT bin, so neighboring low bands show the same level.
 pub const BANDS: usize = 32;
-// Quantization maps DB_FLOOR..0 dBFS onto 0..=255 (about 0.3 dB per step). A lower floor
-// shows quieter content at the cost of coarser steps; anything quieter reads as 0.
+// Lower shows quieter detail but makes each of the 255 steps coarser (now about 0.3 dB);
+// anything below it shows as silence.
 pub const DB_FLOOR: f32 = -80.0;
-// About 43 ms at 48 kHz, giving 23.4 Hz bins. Each 20 ms chunk shifts the window, so
-// consecutive windows overlap by more than half. A larger window resolves low frequencies
-// better but smears transients and costs more per FFT, which runs on every chunk. Must be
-// at least FRAME_SIZE.
+// Larger separates low notes better but blurs fast hits and makes every chunk's FFT cost
+// more. Now about 43 ms (23.4 Hz bins). Must be at least FRAME_SIZE.
 const WINDOW_SIZE: usize = 2048;
-// Frames a slow client may fall behind (16 × 20 ms) before it skips ahead.
+// How far a slow client can fall behind (16 × 20 ms) before it skips frames.
 const CHANNEL_CAPACITY: usize = 16;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
 
@@ -46,6 +43,9 @@ fn quantize_amplitude(amplitude: f32) -> u8 {
     quantize_db(20.0 * amplitude.log10())
 }
 
+// Per audio chunk: measures RMS and peak per channel, then runs a Hann-windowed FFT over
+// the latest WINDOW_SIZE mono samples and sums bin power into BANDS log-spaced bands,
+// quantizing every level to a byte. Skips the work when no client is listening.
 pub struct AnalysisOutput {
     pub stream: broadcast::Sender<AnalysisFrame>,
     fft: Arc<dyn RealToComplex<f32>>,
