@@ -166,13 +166,6 @@
         return new Response(null, { status: 200 });
     };
 
-    const gameProgress = (handler) => ({
-        board: (handler.message ?? '').replace(/[a-z]/gi, handler.obfuscation || '⬛'),
-        guessed: '',
-        solved: false,
-        last_guess: null,
-    });
-
     const buildSnapshot = () => {
         const { radio } = store;
         const modeTotal = durationOf(store.snapshots[radio.mode].guilds[0]);
@@ -188,7 +181,7 @@
             channel_name: store.channels.channels.find((channel) => channel.channel_id === game.channel_id)?.name,
             name: game.name,
             active: game.active,
-            state: { settings: game.handler, progress: gameProgress(game.handler.config) },
+            state: { ...game.handler, last_guess: null, guessed: [] },
         }));
         const template = snapshot.guilds[0];
         snapshot.guilds = store.guilds.guilds

@@ -8,9 +8,9 @@
                     <div class="grow">
                         <div
                             class="track-name"
-                            x-text="binding.name + ' (' + binding.state.settings.type + ') in ' + channelLabel(binding.channel_id, binding.channel_name)"
+                            x-text="binding.name + ' (' + binding.state.type + ') in ' + channelLabel(binding.channel_id, binding.channel_name)"
                         ></div>
-                        <template x-if="binding.state.settings.type === 'HiddenMessage'">
+                        <template x-if="binding.state.type === 'HiddenMessage'">
                             {{> game-details-hidden-message}}
                         </template>
                     </div>
