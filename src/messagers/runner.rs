@@ -11,6 +11,7 @@ use tokio::task::JoinHandle;
 pub enum MessagerCommand {
     Message(IncomingMessage),
     Activate(bool),
+    Configure(serde_json::Value),
 }
 
 impl MessagerCommand {
@@ -18,6 +19,7 @@ impl MessagerCommand {
         match self {
             Self::Message(_) => "message",
             Self::Activate(_) => "activate",
+            Self::Configure(_) => "configure",
         }
     }
 }
@@ -145,6 +147,15 @@ impl MessagerRunner {
         );
         match command {
             MessagerCommand::Activate(active) => self.binding.activate(active),
+            MessagerCommand::Configure(config) => match self.binding.handler.configure(config) {
+                Ok(responses) => self
+                    .binding
+                    .extract_ready(serenity::MessageId::new(1), responses),
+                Err(e) => {
+                    tracing::error!("Failed to configure messager: {e:#}");
+                    VecDeque::new()
+                }
+            },
             MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),
             MessagerCommand::Message(incoming) => {
                 let responses = self.binding.handler.handle(&incoming);

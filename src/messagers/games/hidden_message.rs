@@ -3,6 +3,7 @@ use crate::bot_command::{BotCommand, DjBotCommand};
 use crate::messagers::{
     Action, IncomingMessage, MessageContents, Messager, OutgoingMessage, Response,
 };
+use anyhow::Context as _;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
@@ -34,7 +35,7 @@ impl MaskMode {
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(default)]
-pub struct HiddenMessage {
+pub struct HiddenMessageConfig {
     pub message: String,
     pub mode: MaskMode,
     pub present: String,
@@ -43,11 +44,9 @@ pub struct HiddenMessage {
     pub obfuscation: String,
     pub cooldown: f64,
     pub prize: String,
-    last_guess: Option<DateTime<Utc>>,
-    guessed: BTreeSet<char>,
 }
 
-impl Default for HiddenMessage {
+impl Default for HiddenMessageConfig {
     fn default() -> Self {
         Self {
             message: String::new(),
@@ -58,10 +57,16 @@ impl Default for HiddenMessage {
             obfuscation: "⬛".to_string(),
             cooldown: 0.0,
             prize: String::new(),
-            last_guess: None,
-            guessed: BTreeSet::new(),
         }
     }
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HiddenMessage {
+    config: HiddenMessageConfig,
+    last_guess: Option<DateTime<Utc>>,
+    guessed: BTreeSet<char>,
 }
 
 impl HiddenMessage {
@@ -76,11 +81,12 @@ impl HiddenMessage {
     }
 
     fn obfuscated(&self) -> String {
-        self.message
+        self.config
+            .message
             .chars()
             .map(|c| {
-                if self.mode.masks(c) && !self.guessed.contains(&c.to_ascii_lowercase()) {
-                    self.obfuscation.clone()
+                if self.config.mode.masks(c) && !self.guessed.contains(&c.to_ascii_lowercase()) {
+                    self.config.obfuscation.clone()
                 } else {
                     c.to_string()
                 }
@@ -92,22 +98,22 @@ impl HiddenMessage {
 #[typetag::serde]
 impl Messager for HiddenMessage {
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response> {
-        if self.obfuscated() == self.message {
+        if self.obfuscated() == self.config.message {
             return Vec::new();
         }
         let mut chars = message.content.trim().chars();
         let (Some(guess), None) = (chars.next(), chars.next()) else {
             return Vec::new();
         };
-        if !self.mode.masks(guess) {
+        if !self.config.mode.masks(guess) {
             return Vec::new();
         }
         let now = Utc::now();
         if let Some(last) = self.last_guess {
             let elapsed = (now - last).as_seconds_f64();
-            if elapsed < self.cooldown {
-                let remaining = self.cooldown - elapsed;
-                let step = self.cooldown / 12.0;
+            if elapsed < self.config.cooldown {
+                let remaining = self.config.cooldown - elapsed;
+                let step = self.config.cooldown / 12.0;
                 let parts = ((remaining / step).ceil() as usize).clamp(1, 12);
                 let clock = |part: usize| ReactionType::Unicode(CLOCKS[part - 1].to_string());
                 let at = |seconds: f64| Duration::from_secs_f64(seconds.max(0.0));
@@ -130,28 +136,34 @@ impl Messager for HiddenMessage {
         let guess = guess.to_ascii_lowercase();
 
         let reaction = if !self.guessed.insert(guess) {
-            &self.already_guessed
-        } else if self.message.to_ascii_lowercase().contains(guess) {
-            &self.present
+            &self.config.already_guessed
+        } else if self.config.message.to_ascii_lowercase().contains(guess) {
+            &self.config.present
         } else {
-            &self.absent
+            &self.config.absent
         };
 
         let mut responses = vec![
             Response::immediate(Action::AddReaction(ReactionType::Unicode(reaction.clone()))),
             Response::immediate(Action::Message(self.board())),
         ];
-        if self.obfuscated() == self.message {
-            if !self.prize.is_empty() {
+        if self.obfuscated() == self.config.message {
+            if !self.config.prize.is_empty() {
                 responses.push(Response::immediate(Action::Command(BotCommand::Dj(
                     DjBotCommand::Advance(AdvanceDjStateRequest {
-                        playlist: Some(self.prize.clone()),
+                        playlist: Some(self.config.prize.clone()),
                     }),
                 ))));
             }
             responses.push(Response::immediate(Action::Activate(false)));
         }
         responses
+    }
+
+    fn configure(&mut self, config: serde_json::Value) -> anyhow::Result<Vec<Response>> {
+        self.config =
+            serde_json::from_value(config).context("parsing the hidden message config")?;
+        Ok(Vec::new())
     }
 
     fn activation_messages(&mut self, active: bool) -> Vec<(OutgoingMessage, Duration)> {
