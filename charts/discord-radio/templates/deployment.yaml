@@ -39,9 +39,14 @@ spec:
             - name: http
               containerPort: {{ .Values.web.port }}
               protocol: TCP
+            - name: activity
+              containerPort: {{ .Values.web.activityPort }}
+              protocol: TCP
           env:
             - name: WEB_PORT
               value: {{ .Values.web.port | quote }}
+            - name: ACTIVITY_PORT
+              value: {{ .Values.web.activityPort | quote }}
             - name: FILE_CACHE_TTL_SECS
               value: {{ .Values.cache.ttlSecs | int64 | quote }}
             - name: FILE_CACHE_MAX_BYTES
