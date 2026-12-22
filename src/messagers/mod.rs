@@ -15,7 +15,7 @@ use std::time::{Duration, SystemTime};
 pub trait Messager: Send + Sync + Debug {
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response>;
 
-    fn configure(&mut self, config: serde_json::Value) -> serde_json::Result<()>;
+    fn configure(&mut self, config: serde_json::Value) -> anyhow::Result<Vec<Response>>;
 
     fn activation_messages(&mut self, _active: bool) -> Vec<(OutgoingMessage, Duration)> {
         Vec::new()
@@ -133,6 +133,9 @@ impl MessagerBinding {
     }
 
     pub fn activate(&mut self, active: bool) -> VecDeque<(MessageId, Action)> {
+        if self.active == active {
+            return VecDeque::new();
+        }
         self.active = active;
         let responses = self
             .handler

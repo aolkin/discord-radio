@@ -3,6 +3,7 @@ use crate::bot_command::{BotCommand, DjBotCommand};
 use crate::messagers::{
     Action, IncomingMessage, MessageContents, Messager, OutgoingMessage, Response,
 };
+use anyhow::Context as _;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
@@ -159,9 +160,10 @@ impl Messager for HiddenMessage {
         responses
     }
 
-    fn configure(&mut self, config: serde_json::Value) -> serde_json::Result<()> {
-        self.config = serde_json::from_value(config)?;
-        Ok(())
+    fn configure(&mut self, config: serde_json::Value) -> anyhow::Result<Vec<Response>> {
+        self.config =
+            serde_json::from_value(config).context("parsing the hidden message config")?;
+        Ok(Vec::new())
     }
 
     fn activation_messages(&mut self, active: bool) -> Vec<(OutgoingMessage, Duration)> {

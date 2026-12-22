@@ -147,12 +147,15 @@ impl MessagerRunner {
         );
         match command {
             MessagerCommand::Activate(active) => self.binding.activate(active),
-            MessagerCommand::Configure(config) => {
-                if let Err(e) = self.binding.handler.configure(config) {
+            MessagerCommand::Configure(config) => match self.binding.handler.configure(config) {
+                Ok(responses) => self
+                    .binding
+                    .extract_ready(serenity::MessageId::new(1), responses),
+                Err(e) => {
                     tracing::error!("Failed to configure messager: {e:#}");
+                    VecDeque::new()
                 }
-                VecDeque::new()
-            }
+            },
             MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),
             MessagerCommand::Message(incoming) => {
                 let responses = self.binding.handler.handle(&incoming);
