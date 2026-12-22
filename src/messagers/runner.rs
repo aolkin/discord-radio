@@ -1,4 +1,4 @@
-use super::{Action, IncomingMessage, MessagerBinding, MessagerConfig};
+use super::{Action, IncomingMessage, MessagerBinding};
 use crate::audio::dj::segments::Completed;
 use crate::state::Data;
 use poise::serenity_prelude as serenity;
@@ -11,7 +11,7 @@ use tokio::task::JoinHandle;
 pub enum MessagerCommand {
     Message(IncomingMessage),
     Activate(bool),
-    Configure(MessagerConfig),
+    Configure(serde_json::Value),
 }
 
 impl MessagerCommand {
@@ -27,7 +27,6 @@ impl MessagerCommand {
 #[derive(Debug, Clone, Default)]
 pub struct MessagerStatus {
     pub active: bool,
-    pub config: serde_json::Value,
     pub state: serde_json::Value,
 }
 
@@ -84,16 +83,12 @@ impl MessagerRunner {
     }
 
     fn publish_state(&self) {
-        let status = serde_json::to_value(&self.binding.config).and_then(|config| {
-            Ok(MessagerStatus {
-                active: self.binding.active,
-                config,
-                state: serde_json::to_value(&self.binding.state)?,
-            })
-        });
-        match status {
-            Ok(status) => {
-                self.status.send_replace(status);
+        match serde_json::to_value(&self.binding.handler) {
+            Ok(state) => {
+                self.status.send_replace(MessagerStatus {
+                    active: self.binding.active,
+                    state,
+                });
             }
             Err(e) => tracing::error!("Failed to publish messager state: {e:#}"),
         }
@@ -121,7 +116,7 @@ impl MessagerRunner {
                 let kind = action.kind();
                 crate::metrics::record_messager_response(
                     self.binding.guild_id.get(),
-                    self.binding.config.type_name(),
+                    self.binding.handler.typetag_name(),
                     kind,
                     style,
                 );
@@ -134,7 +129,7 @@ impl MessagerRunner {
                     Err(e) => {
                         crate::metrics::record_messager_action_failure(
                             self.binding.guild_id.get(),
-                            self.binding.config.type_name(),
+                            self.binding.handler.typetag_name(),
                             kind,
                         );
                         tracing::error!("Failed to run messager action: {e:#}");
@@ -147,18 +142,20 @@ impl MessagerRunner {
     fn command(&mut self, command: MessagerCommand) -> VecDeque<(serenity::MessageId, Action)> {
         crate::metrics::record_messager_command(
             self.binding.guild_id.get(),
-            self.binding.config.type_name(),
+            self.binding.handler.typetag_name(),
             command.name(),
         );
         match command {
             MessagerCommand::Activate(active) => self.binding.activate(active),
             MessagerCommand::Configure(config) => {
-                self.binding.configure(config);
+                if let Err(e) = self.binding.handler.configure(config) {
+                    tracing::error!("Failed to configure messager: {e:#}");
+                }
                 VecDeque::new()
             }
             MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),
             MessagerCommand::Message(incoming) => {
-                let responses = self.binding.handle(&incoming);
+                let responses = self.binding.handler.handle(&incoming);
                 self.binding.extract_ready(incoming.message_id, responses)
             }
         }

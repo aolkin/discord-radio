@@ -1,4 +1,4 @@
-use crate::messagers::{MessagerCommand, MessagerConfig};
+use crate::messagers::{Messager, MessagerCommand};
 use crate::state::Data;
 use crate::web::error::ApiError;
 use crate::web::routes::discord::sendable_channels;
@@ -12,7 +12,7 @@ use serenity::model::id::{ChannelId, GuildId};
 pub struct BindRequest {
     pub channel_id: ChannelId,
     pub name: String,
-    pub config: MessagerConfig,
+    pub handler: Box<dyn Messager>,
     pub active: bool,
 }
 
@@ -38,7 +38,7 @@ pub async fn bind_messager(
             guild_id,
             request.channel_id,
             request.name.clone(),
-            request.config,
+            request.handler,
             request.active,
         )
         .ok_or_else(|| {
@@ -53,7 +53,7 @@ pub async fn bind_messager(
 #[derive(Debug, Deserialize)]
 pub struct UpdateRequest {
     pub active: Option<bool>,
-    pub config: Option<MessagerConfig>,
+    pub config: Option<serde_json::Value>,
 }
 
 pub async fn update_messager(

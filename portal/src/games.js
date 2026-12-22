@@ -46,7 +46,7 @@ export function games() {
         },
 
         async addGame(type, fields, onAdded) {
-            const config = { type };
+            const config = {};
             for (const [key, value] of Object.entries(fields)) {
                 if (value !== '') {
                     config[key] = value;
@@ -61,7 +61,7 @@ export function games() {
                         body: {
                             channel_id: this.gameChannelSelection,
                             name: this.gameName,
-                            config,
+                            handler: { type, config },
                             active: this.gameActive,
                         },
                         errorMessage: bodyOrStatus,

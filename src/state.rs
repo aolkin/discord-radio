@@ -11,8 +11,7 @@ use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
 use crate::messagers::{
-    MessagerBinding, MessagerCommand, MessagerConfig, MessagerHandle, MessagerRunner,
-    MessagerStatus,
+    Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus,
 };
 use crate::persistence::StateStore;
 use crate::schedule::choices::ScheduleChoices;
@@ -177,7 +176,7 @@ impl BotState {
         guild_id: GuildId,
         channel_id: ChannelId,
         name: String,
-        config: MessagerConfig,
+        handler: Box<dyn Messager>,
         active: bool,
     ) -> Option<anyhow::Result<()>> {
         let mut runners = self.messagers.lock().unwrap();
@@ -185,7 +184,7 @@ impl BotState {
         if channel.contains_key(&name) {
             return None;
         }
-        let binding = MessagerBinding::new(guild_id, channel_id, name.clone(), config);
+        let binding = MessagerBinding::new(guild_id, channel_id, name.clone(), handler);
         let runner = MessagerRunner::spawn(self, binding);
         let activated = if active {
             send_command(&runner, channel_id, &name, MessagerCommand::Activate(true))

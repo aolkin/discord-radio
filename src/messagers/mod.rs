@@ -3,55 +3,22 @@ mod games;
 mod runner;
 
 use crate::bot_command::BotCommand;
-use games::hidden_message::{HiddenMessage, HiddenMessageState};
 pub use runner::{MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
 use serenity::model::id::{ChannelId, GuildId, MessageId, RoleId, UserId};
 use std::collections::VecDeque;
+use std::fmt::Debug;
 use std::time::{Duration, SystemTime};
 
-pub trait Messager: Sized {
-    type State;
+#[typetag::serde(tag = "type")]
+pub trait Messager: Send + Sync + Debug {
+    fn handle(&mut self, message: &IncomingMessage) -> Vec<Response>;
 
-    fn handle(&self, state: &mut Self::State, message: &IncomingMessage) -> Vec<Response>;
+    fn configure(&mut self, config: serde_json::Value) -> serde_json::Result<()>;
 
-    fn configure(&mut self, config: Self, state: &mut Self::State);
-
-    fn activation_messages(
-        &self,
-        _state: &mut Self::State,
-        _active: bool,
-    ) -> Vec<(OutgoingMessage, Duration)> {
+    fn activation_messages(&mut self, _active: bool) -> Vec<(OutgoingMessage, Duration)> {
         Vec::new()
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "type")]
-pub enum MessagerConfig {
-    HiddenMessage(HiddenMessage),
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "type")]
-pub enum MessagerState {
-    HiddenMessage(HiddenMessageState),
-}
-
-impl MessagerConfig {
-    pub fn type_name(&self) -> &'static str {
-        match self {
-            MessagerConfig::HiddenMessage(_) => "HiddenMessage",
-        }
-    }
-
-    fn initial_state(&self) -> MessagerState {
-        match self {
-            MessagerConfig::HiddenMessage(_) => {
-                MessagerState::HiddenMessage(HiddenMessageState::default())
-            }
-        }
     }
 }
 #[derive(Debug, Clone)]
@@ -140,8 +107,7 @@ pub struct MessagerBinding {
     pub channel_id: ChannelId,
     pub name: String,
     pub guild_id: GuildId,
-    pub config: MessagerConfig,
-    pub state: MessagerState,
+    pub handler: Box<dyn Messager>,
     #[serde(default = "default_active")]
     pub active: bool,
     pub ephemeral_message: Option<MessageId>,
@@ -153,49 +119,23 @@ impl MessagerBinding {
         guild_id: GuildId,
         channel_id: ChannelId,
         name: String,
-        config: MessagerConfig,
+        handler: Box<dyn Messager>,
     ) -> Self {
         Self {
             channel_id,
             name,
             guild_id,
-            state: config.initial_state(),
-            config,
+            handler,
             active: false,
             ephemeral_message: None,
             pending: Vec::new(),
         }
     }
 
-    pub fn handle(&mut self, message: &IncomingMessage) -> Vec<Response> {
-        match (&self.config, &mut self.state) {
-            (MessagerConfig::HiddenMessage(config), MessagerState::HiddenMessage(state)) => {
-                config.handle(state, message)
-            }
-        }
-    }
-
-    pub fn configure(&mut self, config: MessagerConfig) {
-        match (&mut self.config, &mut self.state, config) {
-            (
-                MessagerConfig::HiddenMessage(current),
-                MessagerState::HiddenMessage(state),
-                MessagerConfig::HiddenMessage(config),
-            ) => current.configure(config, state),
-        }
-    }
-
-    fn activation_messages(&mut self, active: bool) -> Vec<(OutgoingMessage, Duration)> {
-        match (&self.config, &mut self.state) {
-            (MessagerConfig::HiddenMessage(config), MessagerState::HiddenMessage(state)) => {
-                config.activation_messages(state, active)
-            }
-        }
-    }
-
     pub fn activate(&mut self, active: bool) -> VecDeque<(MessageId, Action)> {
         self.active = active;
         let responses = self
+            .handler
             .activation_messages(active)
             .into_iter()
             .map(|(message, delay)| Response {

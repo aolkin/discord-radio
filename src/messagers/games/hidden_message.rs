@@ -32,9 +32,9 @@ impl MaskMode {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(default)]
-pub struct HiddenMessage {
+pub struct HiddenMessageConfig {
     pub message: String,
     pub mode: MaskMode,
     pub present: String,
@@ -45,7 +45,7 @@ pub struct HiddenMessage {
     pub prize: String,
 }
 
-impl Default for HiddenMessage {
+impl Default for HiddenMessageConfig {
     fn default() -> Self {
         Self {
             message: String::new(),
@@ -60,30 +60,32 @@ impl Default for HiddenMessage {
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
-pub struct HiddenMessageState {
+pub struct HiddenMessage {
+    config: HiddenMessageConfig,
     last_guess: Option<DateTime<Utc>>,
     guessed: BTreeSet<char>,
 }
 
 impl HiddenMessage {
-    fn board(&self, state: &HiddenMessageState) -> OutgoingMessage {
+    fn board(&self) -> OutgoingMessage {
         OutgoingMessage {
             contents: MessageContents {
-                content: self.obfuscated(state),
+                content: self.obfuscated(),
                 ..MessageContents::default()
             },
             ..OutgoingMessage::default()
         }
     }
 
-    fn obfuscated(&self, state: &HiddenMessageState) -> String {
-        self.message
+    fn obfuscated(&self) -> String {
+        self.config
+            .message
             .chars()
             .map(|c| {
-                if self.mode.masks(c) && !state.guessed.contains(&c.to_ascii_lowercase()) {
-                    self.obfuscation.clone()
+                if self.config.mode.masks(c) && !self.guessed.contains(&c.to_ascii_lowercase()) {
+                    self.config.obfuscation.clone()
                 } else {
                     c.to_string()
                 }
@@ -92,30 +94,25 @@ impl HiddenMessage {
     }
 }
 
+#[typetag::serde]
 impl Messager for HiddenMessage {
-    type State = HiddenMessageState;
-
-    fn configure(&mut self, config: Self, _state: &mut HiddenMessageState) {
-        *self = config;
-    }
-
-    fn handle(&self, state: &mut HiddenMessageState, message: &IncomingMessage) -> Vec<Response> {
-        if self.obfuscated(state) == self.message {
+    fn handle(&mut self, message: &IncomingMessage) -> Vec<Response> {
+        if self.obfuscated() == self.config.message {
             return Vec::new();
         }
         let mut chars = message.content.trim().chars();
         let (Some(guess), None) = (chars.next(), chars.next()) else {
             return Vec::new();
         };
-        if !self.mode.masks(guess) {
+        if !self.config.mode.masks(guess) {
             return Vec::new();
         }
         let now = Utc::now();
-        if let Some(last) = state.last_guess {
+        if let Some(last) = self.last_guess {
             let elapsed = (now - last).as_seconds_f64();
-            if elapsed < self.cooldown {
-                let remaining = self.cooldown - elapsed;
-                let step = self.cooldown / 12.0;
+            if elapsed < self.config.cooldown {
+                let remaining = self.config.cooldown - elapsed;
+                let step = self.config.cooldown / 12.0;
                 let parts = ((remaining / step).ceil() as usize).clamp(1, 12);
                 let clock = |part: usize| ReactionType::Unicode(CLOCKS[part - 1].to_string());
                 let at = |seconds: f64| Duration::from_secs_f64(seconds.max(0.0));
@@ -134,26 +131,26 @@ impl Messager for HiddenMessage {
                 return responses;
             }
         }
-        state.last_guess = Some(now);
+        self.last_guess = Some(now);
         let guess = guess.to_ascii_lowercase();
 
-        let reaction = if !state.guessed.insert(guess) {
-            &self.already_guessed
-        } else if self.message.to_ascii_lowercase().contains(guess) {
-            &self.present
+        let reaction = if !self.guessed.insert(guess) {
+            &self.config.already_guessed
+        } else if self.config.message.to_ascii_lowercase().contains(guess) {
+            &self.config.present
         } else {
-            &self.absent
+            &self.config.absent
         };
 
         let mut responses = vec![
             Response::immediate(Action::AddReaction(ReactionType::Unicode(reaction.clone()))),
-            Response::immediate(Action::Message(self.board(state))),
+            Response::immediate(Action::Message(self.board())),
         ];
-        if self.obfuscated(state) == self.message {
-            if !self.prize.is_empty() {
+        if self.obfuscated() == self.config.message {
+            if !self.config.prize.is_empty() {
                 responses.push(Response::immediate(Action::Command(BotCommand::Dj(
                     DjBotCommand::Advance(AdvanceDjStateRequest {
-                        playlist: Some(self.prize.clone()),
+                        playlist: Some(self.config.prize.clone()),
                     }),
                 ))));
             }
@@ -162,13 +159,14 @@ impl Messager for HiddenMessage {
         responses
     }
 
-    fn activation_messages(
-        &self,
-        state: &mut HiddenMessageState,
-        active: bool,
-    ) -> Vec<(OutgoingMessage, Duration)> {
+    fn configure(&mut self, config: serde_json::Value) -> serde_json::Result<()> {
+        self.config = serde_json::from_value(config)?;
+        Ok(())
+    }
+
+    fn activation_messages(&mut self, active: bool) -> Vec<(OutgoingMessage, Duration)> {
         if active {
-            vec![(self.board(state), Duration::ZERO)]
+            vec![(self.board(), Duration::ZERO)]
         } else {
             Vec::new()
         }
