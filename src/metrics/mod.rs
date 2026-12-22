@@ -23,6 +23,10 @@ pub struct BotMetrics {
     schedule_triggers: Counter<u64>,
     schedule_runner_ticks: Counter<u64>,
 
+    // Messager metrics
+    messager_commands: Counter<u64>,
+    messager_responses: Counter<u64>,
+
     // Audio generation metrics
     audio_drift: Histogram<f64>,
     audio_silent_chunks: Counter<u64>,
@@ -90,6 +94,18 @@ impl BotMetrics {
             .u64_counter("schedule_runner_ticks")
             .with_description("Wakeups of the schedule runner loop")
             .with_unit("ticks")
+            .build();
+
+        let messager_commands = meter
+            .u64_counter("messager_commands")
+            .with_description("Commands handled by messager runners")
+            .with_unit("commands")
+            .build();
+
+        let messager_responses = meter
+            .u64_counter("messager_responses")
+            .with_description("Messager response actions that fired")
+            .with_unit("responses")
             .build();
 
         let tts_message_loops = meter
@@ -168,6 +184,8 @@ impl BotMetrics {
             audio_silent_chunks,
             schedule_triggers,
             schedule_runner_ticks,
+            messager_commands,
+            messager_responses,
             tts_message_loops,
             file_cache_sweep_duration,
             file_cache_evictions,
@@ -233,6 +251,38 @@ pub fn record_schedule_runner_tick(kind: &str) {
         metrics
             .schedule_runner_ticks
             .add(1, &[KeyValue::new("kind", kind.to_string())]);
+    }
+}
+
+pub fn record_messager_command(guild_id: u64, messager_type: &str, command_type: &str) {
+    if let Some(metrics) = METRICS.get() {
+        metrics.messager_commands.add(
+            1,
+            &[
+                KeyValue::new("guild_id", guild_id.to_string()),
+                KeyValue::new("messager_type", messager_type.to_string()),
+                KeyValue::new("command_type", command_type.to_string()),
+            ],
+        );
+    }
+}
+
+pub fn record_messager_response(
+    guild_id: u64,
+    messager_type: &str,
+    response_type: &str,
+    response_style: &str,
+) {
+    if let Some(metrics) = METRICS.get() {
+        metrics.messager_responses.add(
+            1,
+            &[
+                KeyValue::new("guild_id", guild_id.to_string()),
+                KeyValue::new("messager_type", messager_type.to_string()),
+                KeyValue::new("response_type", response_type.to_string()),
+                KeyValue::new("response_style", response_style.to_string()),
+            ],
+        );
     }
 }
 

@@ -63,6 +63,19 @@ pub enum Action {
     Activate(bool),
 }
 
+impl Action {
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Message(_) => "message",
+            Self::EditMessage(_) => "edit_message",
+            Self::AddReaction(_) => "add_reaction",
+            Self::RemoveReaction(_) => "remove_reaction",
+            Self::Activate(_) => "activate",
+            Self::Command(command) => command.name(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MessageContents {

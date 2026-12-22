@@ -13,6 +13,15 @@ pub enum MessagerCommand {
     Activate(bool),
 }
 
+impl MessagerCommand {
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Message(_) => "message",
+            Self::Activate(_) => "activate",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct MessagerStatus {
     pub active: bool,
@@ -90,19 +99,30 @@ impl MessagerRunner {
                 tracing::error!("Failed to save messager: {e:#}");
             }
             let deadline = self.next_deadline();
-            let mut ready = tokio::select! {
+            let (ready, style) = tokio::select! {
                 command = self.commands.recv() => match command {
-                    Some(command) => self.command(command),
+                    Some(command) => (self.command(command), "immediate"),
                     None => return,
                 },
-                () = deadline => self.binding.get_ready_actions(),
+                () = deadline => (self.binding.get_ready_actions(), "delayed"),
             };
-            while let Some((target, action)) = ready.pop_front() {
+            let mut queue: VecDeque<_> = ready
+                .into_iter()
+                .map(|(target, action)| (target, action, style))
+                .collect();
+            while let Some((target, action, style)) = queue.pop_front() {
+                crate::metrics::record_messager_response(
+                    self.binding.guild_id.get(),
+                    self.binding.handler.typetag_name(),
+                    action.kind(),
+                    style,
+                );
                 match self.binding.execute(self.data, target, action).await {
-                    Ok(mut chained) => {
-                        chained.append(&mut ready);
-                        ready = chained;
-                    }
+                    Ok(chained) => queue.extend(
+                        chained
+                            .into_iter()
+                            .map(|(target, action)| (target, action, "chained")),
+                    ),
                     Err(e) => tracing::error!("Failed to run messager action: {e:#}"),
                 }
             }
@@ -110,6 +130,11 @@ impl MessagerRunner {
     }
 
     fn command(&mut self, command: MessagerCommand) -> VecDeque<(serenity::MessageId, Action)> {
+        crate::metrics::record_messager_command(
+            self.binding.guild_id.get(),
+            self.binding.handler.typetag_name(),
+            command.name(),
+        );
         match command {
             MessagerCommand::Activate(active) => self.binding.activate(active),
             MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),
