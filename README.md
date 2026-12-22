@@ -87,7 +87,7 @@ A guild is active when its DJ runs. Joining voice activates a guild and does not
 
 ## Metrics
 
-The bot serves Prometheus metrics at `/metrics` on the web port, so a scraper can pull them. To also push metrics to Grafana Cloud, set `GRAFANA_METRICS_URL` and `GRAFANA_API_KEY`. See [METRICS.md](METRICS.md) for details.
+The bot serves Prometheus metrics at `/metrics` on the web port (`WEB_PORT`), so a scraper can pull them. The endpoint has no authentication. To also push metrics to Grafana Cloud every 30 seconds, set `GRAFANA_METRICS_URL` (the OTLP metrics endpoint for your region, ending in `/otlp/v1/metrics`) and `GRAFANA_API_KEY`. Without them the bot does not push metrics.
 
 ## Commands
 
