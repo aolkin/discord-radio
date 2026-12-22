@@ -152,7 +152,7 @@ impl MessagerRunner {
         match command {
             MessagerCommand::Activate(active) => self.binding.activate(active),
             MessagerCommand::Configure(config) => {
-                self.binding.config = config;
+                self.binding.configure(config);
                 VecDeque::new()
             }
             MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),

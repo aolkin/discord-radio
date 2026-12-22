@@ -11,10 +11,12 @@ use serenity::model::id::{ChannelId, GuildId, MessageId, RoleId, UserId};
 use std::collections::VecDeque;
 use std::time::{Duration, SystemTime};
 
-pub trait Messager {
+pub trait Messager: Sized {
     type State;
 
     fn handle(&self, state: &mut Self::State, message: &IncomingMessage) -> Vec<Response>;
+
+    fn configure(&mut self, config: Self, state: &mut Self::State);
 
     fn activation_messages(
         &self,
@@ -164,6 +166,16 @@ impl MessagerBinding {
             (MessagerConfig::HiddenMessage(config), MessagerState::HiddenMessage(state)) => {
                 config.handle(state, message)
             }
+        }
+    }
+
+    pub fn configure(&mut self, config: MessagerConfig) {
+        match (&mut self.config, &mut self.state, config) {
+            (
+                MessagerConfig::HiddenMessage(current),
+                MessagerState::HiddenMessage(state),
+                MessagerConfig::HiddenMessage(config),
+            ) => current.configure(config, state),
         }
     }
 

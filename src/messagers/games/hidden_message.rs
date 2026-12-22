@@ -95,6 +95,10 @@ impl HiddenMessage {
 impl Messager for HiddenMessage {
     type State = HiddenMessageState;
 
+    fn configure(&mut self, config: Self, _state: &mut HiddenMessageState) {
+        *self = config;
+    }
+
     fn handle(&self, state: &mut HiddenMessageState, message: &IncomingMessage) -> Vec<Response> {
         if self.obfuscated(state) == self.message {
             return Vec::new();
