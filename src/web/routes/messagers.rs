@@ -1,4 +1,4 @@
-use crate::messagers::Messager;
+use crate::messagers::{MessagerCommand, MessagerConfig};
 use crate::state::Data;
 use crate::web::error::ApiError;
 use crate::web::routes::discord::sendable_channels;
@@ -12,7 +12,7 @@ use serenity::model::id::{ChannelId, GuildId};
 pub struct BindRequest {
     pub channel_id: ChannelId,
     pub name: String,
-    pub handler: Box<dyn Messager>,
+    pub config: MessagerConfig,
     pub active: bool,
 }
 
@@ -38,7 +38,7 @@ pub async fn bind_messager(
             guild_id,
             request.channel_id,
             request.name.clone(),
-            request.handler,
+            request.config,
             request.active,
         )
         .ok_or_else(|| {
@@ -52,7 +52,8 @@ pub async fn bind_messager(
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateRequest {
-    pub active: bool,
+    pub active: Option<bool>,
+    pub config: Option<MessagerConfig>,
 }
 
 pub async fn update_messager(
@@ -60,8 +61,14 @@ pub async fn update_messager(
     Path((_guild_id, channel_id, name)): Path<(GuildId, ChannelId, String)>,
     AxumJson(request): AxumJson<UpdateRequest>,
 ) -> Result<StatusCode, ApiError> {
+    let commands = request
+        .config
+        .map(MessagerCommand::Configure)
+        .into_iter()
+        .chain(request.active.map(MessagerCommand::Activate))
+        .collect();
     bot_state
-        .activate_messager(channel_id, &name, request.active)
+        .update_messager(channel_id, &name, commands)
         .ok_or_else(|| {
             ApiError::not_found(format!("No game named {name:?} in channel {channel_id}"))
         })??;

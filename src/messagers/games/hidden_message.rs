@@ -32,7 +32,7 @@ impl MaskMode {
     }
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct HiddenMessage {
     pub message: String,
@@ -43,8 +43,6 @@ pub struct HiddenMessage {
     pub obfuscation: String,
     pub cooldown: f64,
     pub prize: String,
-    last_guess: Option<DateTime<Utc>>,
-    guessed: BTreeSet<char>,
 }
 
 impl Default for HiddenMessage {
@@ -58,28 +56,33 @@ impl Default for HiddenMessage {
             obfuscation: "⬛".to_string(),
             cooldown: 0.0,
             prize: String::new(),
-            last_guess: None,
-            guessed: BTreeSet::new(),
         }
     }
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HiddenMessageState {
+    last_guess: Option<DateTime<Utc>>,
+    guessed: BTreeSet<char>,
+}
+
 impl HiddenMessage {
-    fn board(&self) -> OutgoingMessage {
+    fn board(&self, state: &HiddenMessageState) -> OutgoingMessage {
         OutgoingMessage {
             contents: MessageContents {
-                content: self.obfuscated(),
+                content: self.obfuscated(state),
                 ..MessageContents::default()
             },
             ..OutgoingMessage::default()
         }
     }
 
-    fn obfuscated(&self) -> String {
+    fn obfuscated(&self, state: &HiddenMessageState) -> String {
         self.message
             .chars()
             .map(|c| {
-                if self.mode.masks(c) && !self.guessed.contains(&c.to_ascii_lowercase()) {
+                if self.mode.masks(c) && !state.guessed.contains(&c.to_ascii_lowercase()) {
                     self.obfuscation.clone()
                 } else {
                     c.to_string()
@@ -89,10 +92,11 @@ impl HiddenMessage {
     }
 }
 
-#[typetag::serde]
 impl Messager for HiddenMessage {
-    fn handle(&mut self, message: &IncomingMessage) -> Vec<Response> {
-        if self.obfuscated() == self.message {
+    type State = HiddenMessageState;
+
+    fn handle(&self, state: &mut HiddenMessageState, message: &IncomingMessage) -> Vec<Response> {
+        if self.obfuscated(state) == self.message {
             return Vec::new();
         }
         let mut chars = message.content.trim().chars();
@@ -103,7 +107,7 @@ impl Messager for HiddenMessage {
             return Vec::new();
         }
         let now = Utc::now();
-        if let Some(last) = self.last_guess {
+        if let Some(last) = state.last_guess {
             let elapsed = (now - last).as_seconds_f64();
             if elapsed < self.cooldown {
                 let remaining = self.cooldown - elapsed;
@@ -126,10 +130,10 @@ impl Messager for HiddenMessage {
                 return responses;
             }
         }
-        self.last_guess = Some(now);
+        state.last_guess = Some(now);
         let guess = guess.to_ascii_lowercase();
 
-        let reaction = if !self.guessed.insert(guess) {
+        let reaction = if !state.guessed.insert(guess) {
             &self.already_guessed
         } else if self.message.to_ascii_lowercase().contains(guess) {
             &self.present
@@ -139,9 +143,9 @@ impl Messager for HiddenMessage {
 
         let mut responses = vec![
             Response::immediate(Action::AddReaction(ReactionType::Unicode(reaction.clone()))),
-            Response::immediate(Action::Message(self.board())),
+            Response::immediate(Action::Message(self.board(state))),
         ];
-        if self.obfuscated() == self.message {
+        if self.obfuscated(state) == self.message {
             if !self.prize.is_empty() {
                 responses.push(Response::immediate(Action::Command(BotCommand::Dj(
                     DjBotCommand::Advance(AdvanceDjStateRequest {
@@ -154,9 +158,13 @@ impl Messager for HiddenMessage {
         responses
     }
 
-    fn activation_messages(&mut self, active: bool) -> Vec<(OutgoingMessage, Duration)> {
+    fn activation_messages(
+        &self,
+        state: &mut HiddenMessageState,
+        active: bool,
+    ) -> Vec<(OutgoingMessage, Duration)> {
         if active {
-            vec![(self.board(), Duration::ZERO)]
+            vec![(self.board(state), Duration::ZERO)]
         } else {
             Vec::new()
         }

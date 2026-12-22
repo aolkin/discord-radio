@@ -1,4 +1,4 @@
-use super::{Action, IncomingMessage, MessagerBinding};
+use super::{Action, IncomingMessage, MessagerBinding, MessagerConfig};
 use crate::audio::dj::segments::Completed;
 use crate::state::Data;
 use poise::serenity_prelude as serenity;
@@ -11,6 +11,7 @@ use tokio::task::JoinHandle;
 pub enum MessagerCommand {
     Message(IncomingMessage),
     Activate(bool),
+    Configure(MessagerConfig),
 }
 
 impl MessagerCommand {
@@ -25,6 +26,7 @@ impl MessagerCommand {
 #[derive(Debug, Clone, Default)]
 pub struct MessagerStatus {
     pub active: bool,
+    pub config: serde_json::Value,
     pub state: serde_json::Value,
 }
 
@@ -81,12 +83,16 @@ impl MessagerRunner {
     }
 
     fn publish_state(&self) {
-        match serde_json::to_value(&self.binding.handler) {
-            Ok(state) => {
-                self.status.send_replace(MessagerStatus {
-                    active: self.binding.active,
-                    state,
-                });
+        let status = serde_json::to_value(&self.binding.config).and_then(|config| {
+            Ok(MessagerStatus {
+                active: self.binding.active,
+                config,
+                state: serde_json::to_value(&self.binding.state)?,
+            })
+        });
+        match status {
+            Ok(status) => {
+                self.status.send_replace(status);
             }
             Err(e) => tracing::error!("Failed to publish messager state: {e:#}"),
         }
@@ -145,9 +151,13 @@ impl MessagerRunner {
         );
         match command {
             MessagerCommand::Activate(active) => self.binding.activate(active),
+            MessagerCommand::Configure(config) => {
+                self.binding.config = config;
+                VecDeque::new()
+            }
             MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),
             MessagerCommand::Message(incoming) => {
-                let responses = self.binding.handler.handle(&incoming);
+                let responses = self.binding.handle(&incoming);
                 self.binding.extract_ready(incoming.message_id, responses)
             }
         }
