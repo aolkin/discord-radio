@@ -32,7 +32,7 @@ document.addEventListener('alpine:init', () => {
             read(({ guildId, ...settings }) => {
                 renderer.configure(settings);
                 disconnect ??= connectAnalysis(
-                    analysisUrl(guildId, `${window.location.origin}/activity/`),
+                    analysisUrl(guildId, `${window.location.origin}/api/`),
                     renderer,
                     (status) => element.dispatchEvent(new CustomEvent('visualizer-status', { detail: status })),
                 );
