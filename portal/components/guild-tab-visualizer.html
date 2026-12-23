@@ -65,6 +65,20 @@
                     <label for="visualizer-mirror">Left and right</label>
                 </div>
             </div>
+            <div class="form-group">
+                <label class="form-label" for="visualizer-delay">
+                    Sync delay: <span x-text="visualizerSettings.delayMs"></span> ms
+                </label>
+                <input
+                    id="visualizer-delay"
+                    type="range"
+                    min="0"
+                    max="1000"
+                    step="10"
+                    x-model.number="visualizerSettings.delayMs"
+                    @input="saveVisualizerSettings()"
+                >
+            </div>
         </div>
         <template x-if="route.subtab === 'visualizer'">
             <canvas
