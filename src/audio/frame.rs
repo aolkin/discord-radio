@@ -8,6 +8,10 @@ impl Frame {
         Self([sample; 2])
     }
 
+    pub fn to_mono(self) -> f32 {
+        (self[0] + self[1]) * 0.5
+    }
+
     pub fn map_samples(self, f: impl FnMut(f32) -> f32) -> Self {
         Self(self.0.map(f))
     }
