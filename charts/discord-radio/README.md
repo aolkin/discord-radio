@@ -29,8 +29,9 @@ Object storage is used only when all four `BUCKET_*` keys are present. Metrics a
 
 ## Settings
 
-- `web.port` is the port of the portal and API. `web.publicPort` is the port of the public, unauthenticated pages, such as the visualizer Activity (`PUBLIC_PORT`). The Service exposes them on `service.port` and `service.publicPort`.
-- `web.corsAllowedOrigins` lists the origins allowed by CORS. `web.botName` sets the portal heading and tab title (`BOT_NAME`); when empty, the bot uses `Discord Bot Portal`. `web.discordClientId` sets the Discord application ID the visualizer Activity uses (`DISCORD_CLIENT_ID`).
+- `web.port` is the port of the portal and API; the Service exposes it on `service.port`.
+- `web.publicPort` is the port of the public, unauthenticated pages, such as the visualizer Activity (`PUBLIC_PORT`); the Service exposes it on `service.publicPort`.
+- `web.corsAllowedOrigins` lists the origins allowed by CORS. `web.botName` sets the portal heading and tab title (`BOT_NAME`); when empty, the bot uses `Discord Bot Portal`. `web.discordClientId` sets the Discord client ID the visualizer Activity uses (`DISCORD_CLIENT_ID`).
 - `cache.ttlSecs`, `cache.maxBytes` and `cache.sweepIntervalSecs` set how long cached files live, how large the cache may grow, and how often expired files are removed.
 - `guildIdleUnloadSecs` sets how long a loaded guild must be idle before the bot unloads it (`0` disables this). A guild is idle when the bot is not in a voice channel, nobody is listening to its audio stream, and no portal change or command has touched it.
 - `persistence.size`, `persistence.storageClass` and `persistence.accessModes` configure the state claim.
