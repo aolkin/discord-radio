@@ -1,14 +1,11 @@
 mod loudness;
-mod peak;
 mod spectrum;
 
 use crate::audio::frame::Frame;
 use crate::logging::LogThrottle;
 use loudness::rms;
-use peak::peak;
 use spectrum::Spectrum;
 pub use spectrum::band_edges_hz;
-use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::broadcast;
 
@@ -23,10 +20,6 @@ pub const DB_FLOOR: f32 = -80.0;
 const CHANNEL_CAPACITY: usize = 16;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
 
-// One frame per audio chunk: sequence (u32 LE), RMS left and right, peak left and right,
-// then BANDS band levels, low to high. Each level is one byte from quantize_db.
-pub type AnalysisFrame = Arc<[u8]>;
-
 pub fn quantize_db(db: f32) -> u8 {
     ((db - DB_FLOOR) / -DB_FLOOR)
         .clamp(0.0, 1.0)
@@ -38,12 +31,30 @@ fn quantize_amplitude(amplitude: f32) -> u8 {
     quantize_db(20.0 * amplitude.log10())
 }
 
-// Per audio chunk: RMS and peak of each channel, and band levels of the (L+R)/2 mix, each
-// quantized to a byte. Skips the work when no client is listening.
+// Levels of one audio chunk, each one byte from quantize_db.
+#[derive(Clone, Copy)]
+pub struct AnalysisFrame {
+    rms: u8,
+    bands: [u8; BANDS],
+}
+
+impl AnalysisFrame {
+    pub const RMS_OFFSET: usize = 0;
+    pub const BANDS_OFFSET: usize = 1;
+
+    pub fn to_bytes(self) -> Vec<u8> {
+        let mut bytes = Vec::with_capacity(Self::BANDS_OFFSET + BANDS);
+        bytes.push(self.rms);
+        bytes.extend_from_slice(&self.bands);
+        bytes
+    }
+}
+
+// Per audio chunk: RMS and band levels of the (L+R)/2 mix. Skips the work when no client is
+// listening.
 pub struct AnalysisOutput {
     pub stream: broadcast::Sender<AnalysisFrame>,
     spectrum: Spectrum,
-    sequence: u32,
     warnings: LogThrottle,
 }
 
@@ -52,14 +63,11 @@ impl AnalysisOutput {
         Self {
             stream: broadcast::channel(CHANNEL_CAPACITY).0,
             spectrum: Spectrum::new(),
-            sequence: 0,
             warnings: LogThrottle::new(WARN_INTERVAL),
         }
     }
 
     pub fn send(&mut self, chunk: &[Frame]) {
-        // Advances on every chunk, including unsent ones, so gaps show dropped frames.
-        self.sequence = self.sequence.wrapping_add(1);
         if self.stream.receiver_count() == 0 {
             return;
         }
@@ -76,15 +84,10 @@ impl AnalysisOutput {
     }
 
     fn analyze(&mut self, chunk: &[Frame]) -> anyhow::Result<AnalysisFrame> {
-        let channel = |index: usize| chunk.iter().map(move |frame| frame[index]);
-        let bands = self
-            .spectrum
-            .bands(chunk.iter().map(|frame| frame.to_mono()))?;
-        let mut frame = Vec::with_capacity(8 + BANDS);
-        frame.extend_from_slice(&self.sequence.to_le_bytes());
-        frame.extend([0, 1].map(|index| quantize_amplitude(rms(channel(index)))));
-        frame.extend([0, 1].map(|index| quantize_amplitude(peak(channel(index)))));
-        frame.extend_from_slice(&bands);
-        Ok(frame.into())
+        let mono = || chunk.iter().map(|frame| frame.to_mono());
+        Ok(AnalysisFrame {
+            rms: quantize_amplitude(rms(mono())),
+            bands: self.spectrum.bands(mono())?,
+        })
     }
 }

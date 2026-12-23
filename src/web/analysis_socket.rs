@@ -20,6 +20,10 @@ fn hello() -> String {
         "bands": BANDS,
         "band_edges_hz": band_edges_hz().to_vec(),
         "db_floor": DB_FLOOR,
+        "offsets": {
+            "rms": AnalysisFrame::RMS_OFFSET,
+            "bands": AnalysisFrame::BANDS_OFFSET,
+        },
     })
     .to_string()
 }
@@ -53,7 +57,7 @@ async fn stream_analysis(mut socket: WebSocket, mut receiver: Receiver<AnalysisF
             },
         };
         if socket
-            .send(Message::Binary(Bytes::copy_from_slice(&frame)))
+            .send(Message::Binary(Bytes::from(frame.to_bytes())))
             .await
             .is_err()
         {
