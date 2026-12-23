@@ -66,15 +66,22 @@
                 </div>
             </div>
             <div class="form-group">
-                <label class="form-label" for="visualizer-delay">
-                    Sync delay: <span x-text="visualizerSettings.delayMs"></span> ms
-                </label>
+                <label class="form-label" for="visualizer-delay-number">Sync delay (ms)</label>
                 <input
-                    id="visualizer-delay"
+                    id="visualizer-delay-number"
+                    class="form-input"
+                    type="number"
+                    min="0"
+                    step="any"
+                    x-model.number="visualizerSettings.delayMs"
+                    @input="saveVisualizerSettings()"
+                >
+                <input
                     type="range"
+                    aria-label="Sync delay"
                     min="0"
                     max="1000"
-                    step="10"
+                    step="4"
                     x-model.number="visualizerSettings.delayMs"
                     @input="saveVisualizerSettings()"
                 >
