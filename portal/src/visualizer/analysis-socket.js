@@ -10,6 +10,7 @@ export function analysisUrl(guildId, base) {
 
 export function connectAnalysis(url, renderer, onStatus) {
     let socket;
+    let hello;
     let retry;
     let closed = false;
 
@@ -19,10 +20,11 @@ export function connectAnalysis(url, renderer, onStatus) {
         socket.binaryType = 'arraybuffer';
         socket.onmessage = ({ data }) => {
             if (typeof data === 'string') {
-                renderer.setLayout(JSON.parse(data));
+                hello = JSON.parse(data);
+                renderer.setLayout(hello);
                 onStatus('live');
             } else {
-                renderer.push(parseFrame(data));
+                renderer.push(parseFrame(data, hello));
             }
         };
         socket.onclose = () => {

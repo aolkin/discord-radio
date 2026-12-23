@@ -3,9 +3,8 @@ const ATTACK_MS = 25;
 const RELEASE_MS = 220;
 const PEAK_HOLD_MS = 400;
 const PEAK_FALL_PER_SECOND = 0.7;
-// Bytes below this fraction of 0..255 (-60 dBFS with the server's -80 dB floor) draw as
-// zero; the rest stretch to fill 0..1.
-const LEVEL_FLOOR = 0.25;
+// Levels at or below this draw as zero; louder levels stretch linearly to 1 at 0 dBFS.
+const DISPLAY_FLOOR_DB = -60;
 const BACKGROUND = '#05050a';
 
 export const styles = [
@@ -39,14 +38,14 @@ export const brightnessModes = [
 
 export const defaultSettings = { style: 'bars', theme: 'neon', brightness: 'normal' };
 
-export function parseFrame(data) {
+export function parseFrame(data, hello) {
     const bytes = new Uint8Array(data);
-    const level = (byte) => Math.max(0, (byte / 255 - LEVEL_FLOOR) / (1 - LEVEL_FLOOR));
+    const { rms, bands } = hello.offsets;
+    // Each byte maps db_floor..0 dBFS onto 0..255.
+    const level = (byte) => Math.max(0, 1 - (hello.db_floor * (1 - byte / 255)) / DISPLAY_FLOOR_DB);
     return {
-        sequence: new DataView(data).getUint32(0, true),
-        rms: [level(bytes[4]), level(bytes[5])],
-        peak: [level(bytes[6]), level(bytes[7])],
-        bands: Array.from(bytes.subarray(8), level),
+        rms: level(bytes[rms]),
+        bands: Array.from(bytes.subarray(bands, bands + hello.bands), level),
     };
 }
 
@@ -176,7 +175,7 @@ export function createVisualizer(canvas, settings = {}) {
             }
             return now < heldUntil[index] ? peak : Math.max(level, peak - (PEAK_FALL_PER_SECOND * dt) / 1000);
         });
-        energy = follow(energy, target ? (target.rms[0] + target.rms[1]) / 2 : 0, dt);
+        energy = follow(energy, target?.rms ?? 0, dt);
     };
 
     const draw = () => {
