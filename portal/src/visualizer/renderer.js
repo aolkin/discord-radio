@@ -1,4 +1,4 @@
-export const SYNC_DELAY_MS = 120;
+const SYNC_DELAY_MS = 120;
 const ATTACK_MS = 25;
 const RELEASE_MS = 220;
 const PEAK_HOLD_MS = 400;
@@ -29,7 +29,13 @@ export const brightnessModes = [
     { id: 'pulse', label: 'Pulse', lightness: () => 1, alpha: (energy) => 0.2 + energy },
 ];
 
-export const defaultSettings = { style: 'bars', theme: 'neon', brightness: 'normal', mirror: false };
+export const defaultSettings = {
+    style: 'bars',
+    theme: 'neon',
+    brightness: 'normal',
+    mirror: false,
+    delayMs: SYNC_DELAY_MS,
+};
 
 export function parseFrame(data, hello) {
     const bytes = new Uint8Array(data);
@@ -154,7 +160,7 @@ const drawers = { bars: drawBars, mirror: drawMirror, radial: drawRadial, wave: 
 
 export function createVisualizer(canvas, settings = {}) {
     const context = canvas.getContext('2d');
-    const config = { ...defaultSettings, delayMs: SYNC_DELAY_MS, ...settings };
+    const config = { ...defaultSettings, ...settings };
     const queue = [];
     let target = null;
     let levels = [];
