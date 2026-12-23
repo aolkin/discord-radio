@@ -19,6 +19,7 @@ export const radioTabs = [
     { id: 'signal-preset', label: 'Signal preset' },
     { id: 'channel-status', label: 'Channel status' },
     { id: 'announcements', label: 'Announcements' },
+    { id: 'visualizer', label: 'Visualizer' },
 ];
 
 const editors = {

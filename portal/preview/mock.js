@@ -561,8 +561,72 @@
         return fail(404, 'Not mocked in preview');
     };
 
-    class MockWebSocket extends EventTarget {
+    const analysisBands = 32;
+
+    const analysisHello = {
+        type: 'hello',
+        sample_rate: 48000,
+        frame_ms: 20,
+        bands: analysisBands,
+        band_edges_hz: Array.from({ length: analysisBands + 1 }, (_, i) => 20 * 1000 ** (i / analysisBands)),
+        db_floor: -80,
+        offsets: { rms: 0, bands: 1 },
+    };
+
+    const analysisLevel = (db) =>
+        Math.round(Math.min(Math.max(1 - db / analysisHello.db_floor, 0), 1) * 255);
+
+    class MockAnalysisSocket {
         constructor() {
+            this.readyState = 0;
+            this.binaryType = 'blob';
+            this.onopen = null;
+            this.onmessage = null;
+            this.onclose = null;
+            this.onerror = null;
+            this.tick = 0;
+            ready.then(() => {
+                this.readyState = 1;
+                this.onopen?.({});
+                this.onmessage?.({ data: JSON.stringify(analysisHello) });
+                this.timer = setInterval(() => this.sendFrame(), 20);
+            });
+        }
+
+        sendFrame() {
+            this.tick += 1;
+            const time = this.tick * 0.02;
+            const kick = Math.exp(-(time % 0.5) * 10);
+            const hat = Math.exp(-((time + 0.25) % 0.5) * 25);
+            const { offsets } = analysisHello;
+            const frame = new Uint8Array(offsets.bands + analysisBands);
+            frame[offsets.rms] = analysisLevel(-16 + kick * 6 + Math.random() * 2);
+            for (let band = 0; band < analysisBands; band++) {
+                const position = band / (analysisBands - 1);
+                const db =
+                    -32 -
+                    position * 16 +
+                    6 * Math.sin(time * 0.7 + band * 0.45) +
+                    Math.random() * 6 +
+                    (position < 0.25 ? 24 * kick * (1 - position / 0.25) : 0) +
+                    (position > 0.7 ? 16 * hat : 0);
+                frame[offsets.bands + band] = analysisLevel(db);
+            }
+            this.onmessage?.({ data: frame.buffer });
+        }
+
+        close() {
+            clearInterval(this.timer);
+            this.readyState = 3;
+            this.onclose?.({});
+        }
+    }
+
+    class MockWebSocket extends EventTarget {
+        constructor(url) {
+            if (url.includes('/analysis')) {
+                return new MockAnalysisSocket();
+            }
             super();
             this.readyState = 0;
             this.onopen = null;
