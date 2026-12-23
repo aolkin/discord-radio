@@ -24,9 +24,9 @@ export const themes = [
 ];
 
 export const brightnessModes = [
-    { id: 'soft', label: 'Soft', lightness: () => 0.75, alpha: 0.75 },
-    { id: 'normal', label: 'Normal', lightness: () => 1, alpha: 1 },
-    { id: 'pulse', label: 'Pulse', lightness: (energy) => 0.2 + energy * 1.4, alpha: 1 },
+    { id: 'soft', label: 'Soft', lightness: () => 0.75, alpha: () => 0.75 },
+    { id: 'normal', label: 'Normal', lightness: () => 1, alpha: () => 1 },
+    { id: 'pulse', label: 'Pulse', lightness: () => 1, alpha: (energy) => 0.3 + energy * 0.8 },
 ];
 
 export const defaultSettings = { style: 'bars', theme: 'neon', brightness: 'normal' };
@@ -182,7 +182,8 @@ export function createVisualizer(canvas, settings = {}) {
         const brightness = byId(brightnessModes, config.brightness);
         const scale = devicePixelRatio;
         const lightnessScale = brightness.lightness(energy);
-        const color = (position, level, alpha = brightness.alpha) => {
+        const opacity = brightness.alpha(energy);
+        const color = (position, level, alpha = opacity) => {
             const [hue, saturation, lightness] = theme.color(position, level);
             return `hsl(${hue} ${saturation}% ${Math.min(lightness * lightnessScale, 95)}% / ${alpha})`;
         };
@@ -194,7 +195,7 @@ export function createVisualizer(canvas, settings = {}) {
         const gradient = (alpha) => {
             const fill = context.createLinearGradient(0, 0, width, 0);
             for (let stop = 0; stop <= 8; stop++) {
-                fill.addColorStop(stop / 8, color(stop / 8, 0.6, alpha * brightness.alpha));
+                fill.addColorStop(stop / 8, color(stop / 8, 0.6, alpha * opacity));
             }
             return fill;
         };
