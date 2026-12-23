@@ -24,16 +24,9 @@ export const themes = [
 ];
 
 export const brightnessModes = [
-    { id: 'soft', label: 'Soft', lightness: () => 0.75, alpha: 0.75, glow: () => 0 },
-    { id: 'normal', label: 'Normal', lightness: () => 1, alpha: 1, glow: () => 0 },
-    { id: 'glow', label: 'Glow', lightness: () => 1.1, alpha: 1, glow: () => 18 },
-    {
-        id: 'pulse',
-        label: 'Pulse',
-        lightness: (energy) => 0.55 + energy * 0.7,
-        alpha: 1,
-        glow: (energy) => energy * 28,
-    },
+    { id: 'soft', label: 'Soft', lightness: () => 0.75, alpha: 0.75 },
+    { id: 'normal', label: 'Normal', lightness: () => 1, alpha: 1 },
+    { id: 'pulse', label: 'Pulse', lightness: (energy) => 0.55 + energy * 0.7, alpha: 1 },
 ];
 
 export const defaultSettings = { style: 'bars', theme: 'neon', brightness: 'normal' };
@@ -180,7 +173,6 @@ export function createVisualizer(canvas, settings = {}) {
 
     const draw = () => {
         const { width, height } = canvas;
-        context.shadowBlur = 0;
         context.fillStyle = BACKGROUND;
         context.fillRect(0, 0, width, height);
         if (levels.length < 2) {
@@ -198,8 +190,6 @@ export function createVisualizer(canvas, settings = {}) {
             const fill = color(position, level);
             context.fillStyle = fill;
             context.strokeStyle = fill;
-            context.shadowColor = fill;
-            context.shadowBlur = brightness.glow(energy) * scale;
         };
         const gradient = (alpha) => {
             const fill = context.createLinearGradient(0, 0, width, 0);
