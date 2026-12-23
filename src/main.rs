@@ -128,7 +128,7 @@ async fn main() -> anyhow::Result<()> {
         .and_then(|s| s.parse::<u16>().ok())
         .unwrap_or(3000);
 
-    let activity_port = std::env::var("ACTIVITY_PORT")
+    let public_port = std::env::var("PUBLIC_PORT")
         .ok()
         .and_then(|s| s.parse::<u16>().ok())
         .unwrap_or(3001);
@@ -379,12 +379,14 @@ async fn main() -> anyhow::Result<()> {
     // Set up graceful shutdown handling
     shutdown::setup_shutdown_handler(data).await;
 
-    // Start web server in background
     tokio::spawn(async move {
-        if let Err(e) =
-            web::run_web_server(data, web_port, activity_port, &bot_name, &discord_client_id).await
-        {
-            tracing::error!("Web server error: {e:#}");
+        if let Err(e) = web::run_portal_server(data, web_port, &bot_name).await {
+            tracing::error!("Portal server error: {e:#}");
+        }
+    });
+    tokio::spawn(async move {
+        if let Err(e) = web::run_public_server(data, public_port, &discord_client_id).await {
+            tracing::error!("Public server error: {e:#}");
         }
     });
 

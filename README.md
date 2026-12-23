@@ -47,7 +47,7 @@ Set these in the environment or in a `.env` file.
 | --- | --- | --- |
 | `DISCORD_TOKEN` | required | Discord bot token |
 | `WEB_PORT` | `3000` | Port of the web portal |
-| `ACTIVITY_PORT` | `3001` | Port of the visualizer Activity |
+| `PUBLIC_PORT` | `3001` | Port of the public, unauthenticated pages, such as the visualizer Activity |
 | `BOT_NAME` | `Discord Bot Portal` | Portal heading and tab title |
 | `DISCORD_CLIENT_ID` | empty | Discord application ID, for the visualizer Activity |
 | `RUST_LOG` | `info` | Log filter |

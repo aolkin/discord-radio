@@ -11,9 +11,9 @@ spec:
       port: {{ .Values.service.port }}
       targetPort: http
       protocol: TCP
-    - name: activity
-      port: {{ .Values.service.activityPort }}
-      targetPort: activity
+    - name: public
+      port: {{ .Values.service.publicPort }}
+      targetPort: public
       protocol: TCP
   selector:
     {{- include "discord-radio.selectorLabels" . | nindent 4 }}

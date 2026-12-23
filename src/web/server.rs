@@ -37,7 +37,7 @@ async fn guild_scope(
     next.run(request).await
 }
 
-async fn request_span(request: Request, next: Next) -> Response {
+pub async fn request_span(request: Request, next: Next) -> Response {
     let span = tracing::info_span!(
         "request",
         method = %request.method(),
@@ -47,17 +47,9 @@ async fn request_span(request: Request, next: Next) -> Response {
     next.run(request).instrument(span).await
 }
 
-pub async fn run_web_server(
-    bot_state: Data,
-    port: u16,
-    activity_port: u16,
-    bot_name: &str,
-    discord_client_id: &str,
-) -> anyhow::Result<()> {
+pub async fn run_portal_server(bot_state: Data, port: u16, bot_name: &str) -> anyhow::Result<()> {
     let index =
         routes::pages::render_index(bot_name).context("Failed to render the portal page")?;
-    let activity = routes::pages::render_activity(discord_client_id)
-        .context("Failed to render the Activity page")?;
 
     // Configure CORS - secure by default (localhost only), configurable via env var
     let localhost_predicate = AllowOrigin::predicate(|origin: &http::header::HeaderValue, _| {
@@ -180,31 +172,13 @@ pub async fn run_web_server(
         .layer(cors)
         .with_state(bot_state);
 
-    let activity_app = Router::new()
-        .route("/", get(move || std::future::ready(activity.clone())))
-        .route("/static/{*path}", get(routes::pages::static_file))
-        .route(
-            "/guilds/{guild_id}/analysis",
-            get(analysis_socket::analysis_socket),
-        )
-        .route_layer(middleware::from_fn(request_span))
-        .with_state(bot_state);
-
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
-    let activity_addr = SocketAddr::from(([0, 0, 0, 0], activity_port));
     let listener = tokio::net::TcpListener::bind(addr)
         .await
         .with_context(|| format!("Failed to bind the portal port {port}"))?;
-    let activity_listener = tokio::net::TcpListener::bind(activity_addr)
-        .await
-        .with_context(|| format!("Failed to bind the Activity port {activity_port}"))?;
     tracing::info!("Web portal listening on http://{addr}");
-    tracing::info!("Activity listening on http://{activity_addr}");
 
-    tokio::try_join!(
-        axum::serve(listener, app).into_future(),
-        axum::serve(activity_listener, activity_app).into_future(),
-    )?;
+    axum::serve(listener, app).await?;
 
     Ok(())
 }

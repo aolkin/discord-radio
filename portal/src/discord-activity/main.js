@@ -27,9 +27,12 @@ const discord = new DiscordSDK(document.querySelector('meta[name="discord-client
 await discord.ready();
 
 if (discord.guildId) {
-    connectAnalysis(analysisUrl(discord.guildId, window.location.href), renderer, (state) => {
+    connectAnalysis(analysisUrl(discord.guildId, window.location.href), renderer, (state, hello) => {
         status.textContent = statusText[state];
+        if (hello?.voice_channel) {
+            document.title = hello.voice_channel;
+        }
     });
 } else {
-    status.textContent = 'Open the visualizer from a server voice channel.';
+    status.textContent = "Launch the activity from the radio's voice channel.";
 }

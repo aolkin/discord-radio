@@ -22,7 +22,7 @@ export function connectAnalysis(url, renderer, onStatus) {
             if (typeof data === 'string') {
                 hello = JSON.parse(data);
                 renderer.setLayout(hello);
-                onStatus('live');
+                onStatus('live', hello);
             } else {
                 renderer.push(parseFrame(data, hello));
             }
