@@ -93,15 +93,17 @@ function drawRadial(context, { width, height, levels, energy, paint, mirror }) {
     const size = Math.min(width, height);
     const radius = size * 0.2 * (1 + energy * 0.2);
     const reach = size * 0.27;
-    const spokes = layout(levels.length, mirror);
+    const spokes = levels.length * (mirror ? 4 : 2);
     context.lineCap = 'round';
-    context.lineWidth = ((Math.PI * 2 * radius) / spokes.length) * 0.55;
-    for (const { index, center, position } of spokes) {
+    context.lineWidth = ((Math.PI * 2 * radius) / spokes) * 0.55;
+    for (let spoke = 0; spoke < spokes; spoke++) {
+        const fold = spoke % (levels.length * 2);
+        const index = fold < levels.length ? fold : levels.length * 2 - 1 - fold;
         const level = levels[index];
-        const angle = (mirror ? center - 0.5 : center) * Math.PI * 2 - Math.PI / 2;
+        const angle = (spoke / spokes) * Math.PI * 2 - Math.PI / 2;
         const cos = Math.cos(angle);
         const sin = Math.sin(angle);
-        paint(position, level);
+        paint(index / (levels.length - 1), level);
         context.beginPath();
         context.moveTo(width / 2 + cos * radius, height / 2 + sin * radius);
         context.lineTo(width / 2 + cos * (radius + reach * level + 2), height / 2 + sin * (radius + reach * level + 2));
