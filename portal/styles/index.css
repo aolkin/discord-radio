@@ -3051,3 +3051,19 @@ fieldset.form-group {
     width: 6rem;
     accent-color: var(--color-primary);
 }
+
+.visualizer-inline-control {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--control-height);
+}
+
+.visualizer-inline-control input[type="range"] {
+    flex: 1;
+    min-width: 0;
+}
+
+.visualizer-inline-control input[type="number"] {
+    width: 6rem;
+}
