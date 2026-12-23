@@ -3046,3 +3046,8 @@ fieldset.form-group {
     border-radius: var(--radius-md);
     background: #05050a;
 }
+
+.live-stream input[type="range"] {
+    width: 6rem;
+    accent-color: var(--color-primary);
+}
