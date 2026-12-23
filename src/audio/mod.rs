@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+pub mod analysis;
 pub mod codec;
 pub mod connection;
 pub mod dj;

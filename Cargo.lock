@@ -3578,6 +3578,7 @@ dependencies = [
  "poise",
  "prometheus",
  "rand 0.10.3",
+ "realfft",
  "rrule",
  "rubato 5.0.1",
  "rust-embed",
