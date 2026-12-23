@@ -4,7 +4,7 @@
         <div class="row-center-8 live-stream" x-data="{ streamPlaying: false, streamVolume: 1 }">
             <!-- biome-ignore lint/a11y/useMediaCaption: live stream, no caption track exists -->
             <audio
-                x-audio-stream="{ src: '/api/guilds/' + guild.guild_id + '/audio-stream', playing: streamPlaying, volume: streamVolume }"
+                x-audio-stream="{ src: '/api/guilds/' + guild.guild_id + '/audio-stream', playing: streamPlaying, volume: streamVolume, setPlaying: (value) => (streamPlaying = value) }"
             ></audio>
             <button
                 type="button"
