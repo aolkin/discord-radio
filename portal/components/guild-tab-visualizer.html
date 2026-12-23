@@ -53,6 +53,17 @@
                     </template>
                 </select>
             </div>
+            <div class="form-group">
+                <label class="form-label" for="visualizer-mirror">
+                    <input
+                        id="visualizer-mirror"
+                        type="checkbox"
+                        x-model="visualizerSettings.mirror"
+                        @change="saveVisualizerSettings()"
+                    >
+                    Mirror left and right
+                </label>
+            </div>
         </div>
         <template x-if="route.subtab === 'visualizer'">
             <canvas

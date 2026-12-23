@@ -29,7 +29,7 @@ export const brightnessModes = [
     { id: 'pulse', label: 'Pulse', lightness: () => 1, alpha: (energy) => 0.2 + energy },
 ];
 
-export const defaultSettings = { style: 'bars', theme: 'neon', brightness: 'normal' };
+export const defaultSettings = { style: 'bars', theme: 'neon', brightness: 'normal', mirror: false };
 
 export function parseFrame(data, hello) {
     const bytes = new Uint8Array(data);
@@ -50,46 +50,58 @@ function follow(current, goal, dt) {
     return current + (goal - current) * (1 - Math.exp(-dt / time));
 }
 
-function drawBars(context, { width, height, levels, peaks, paint, scale }) {
-    const step = width / levels.length;
-    const barWidth = step * 0.78;
-    levels.forEach((level, index) => {
-        const x = index * step + (step - barWidth) / 2;
-        const position = index / (levels.length - 1);
-        const barHeight = level * height * 0.95;
-        paint(position, level);
+function layout(count, mirror) {
+    const slot = (index, start, end) => ({
+        index,
+        start,
+        end,
+        center: (start + end) / 2,
+        position: index / (count - 1),
+    });
+    return Array.from({ length: mirror ? count * 2 : count }, (_, place) => {
+        if (!mirror) {
+            return slot(place, place / count, (place + 1) / count);
+        }
+        const index = place < count ? count - 1 - place : place - count;
+        return slot(index, place / (count * 2), (place + 1) / (count * 2));
+    });
+}
+
+function drawBars(context, { width, height, levels, peaks, paint, scale, mirror }) {
+    layout(levels.length, mirror).forEach(({ index, start, end, position }) => {
+        const step = (end - start) * width;
+        const barWidth = step * 0.78;
+        const x = start * width + (step - barWidth) / 2;
+        const barHeight = levels[index] * height * 0.95;
+        paint(position, levels[index]);
         context.fillRect(x, height - barHeight, barWidth, barHeight);
         context.fillRect(x, height - peaks[index] * height * 0.95 - 4 * scale, barWidth, 2 * scale);
     });
 }
 
-function drawMirror(context, { width, height, levels, paint }) {
-    const middle = width / 2;
-    const step = middle / levels.length;
-    const barWidth = step * 0.7;
-    levels.forEach((level, index) => {
-        const position = index / (levels.length - 1);
-        const half = Math.max(level * height * 0.47, 1);
-        paint(position, level);
-        context.fillRect(middle + index * step + (step - barWidth) / 2, height / 2 - half, barWidth, half * 2);
-        context.fillRect(middle - (index + 1) * step + (step - barWidth) / 2, height / 2 - half, barWidth, half * 2);
+function drawMirror(context, { width, height, levels, paint, mirror }) {
+    layout(levels.length, mirror).forEach(({ index, start, end, position }) => {
+        const step = (end - start) * width;
+        const barWidth = step * 0.7;
+        const half = Math.max(levels[index] * height * 0.47, 1);
+        paint(position, levels[index]);
+        context.fillRect(start * width + (step - barWidth) / 2, height / 2 - half, barWidth, half * 2);
     });
 }
 
-function drawRadial(context, { width, height, levels, energy, paint }) {
+function drawRadial(context, { width, height, levels, energy, paint, mirror }) {
     const size = Math.min(width, height);
     const radius = size * 0.2 * (1 + energy * 0.2);
     const reach = size * 0.27;
-    const spokes = levels.length * 2;
+    const spokes = layout(levels.length, mirror);
     context.lineCap = 'round';
-    context.lineWidth = ((Math.PI * 2 * radius) / spokes) * 0.55;
-    for (let spoke = 0; spoke < spokes; spoke++) {
-        const index = spoke < levels.length ? spoke : spokes - 1 - spoke;
+    context.lineWidth = ((Math.PI * 2 * radius) / spokes.length) * 0.55;
+    for (const { index, center, position } of spokes) {
         const level = levels[index];
-        const angle = (spoke / spokes) * Math.PI * 2 - Math.PI / 2;
+        const angle = (mirror ? center - 0.5 : center) * Math.PI * 2 - Math.PI / 2;
         const cos = Math.cos(angle);
         const sin = Math.sin(angle);
-        paint(index / (levels.length - 1), level);
+        paint(position, level);
         context.beginPath();
         context.moveTo(width / 2 + cos * radius, height / 2 + sin * radius);
         context.lineTo(width / 2 + cos * (radius + reach * level + 2), height / 2 + sin * (radius + reach * level + 2));
@@ -113,11 +125,13 @@ function traceCurve(context, points) {
     context.lineTo(lastX, lastY);
 }
 
-function drawWave(context, { width, height, levels, paint, gradient, scale }) {
+function drawWave(context, { width, height, levels, paint, gradient, scale, mirror }) {
     const middle = height / 2;
-    const step = width / (levels.length - 1);
-    const top = levels.map((level, index) => [index * step, middle - level * middle * 0.9 - scale]);
-    const bottom = levels.map((level, index) => [index * step, middle + level * middle * 0.9 + scale]).reverse();
+    const spots = layout(levels.length, mirror);
+    const top = spots.map(({ index, center }) => [center * width, middle - levels[index] * middle * 0.9 - scale]);
+    const bottom = spots
+        .map(({ index, center }) => [center * width, middle + levels[index] * middle * 0.9 + scale])
+        .reverse();
     paint(0.5, 0.5);
     context.fillStyle = gradient(0.45);
     context.beginPath();
@@ -199,7 +213,17 @@ export function createVisualizer(canvas, settings = {}) {
             }
             return fill;
         };
-        drawers[config.style](context, { width, height, levels, peaks, energy, paint, gradient, scale });
+        drawers[config.style](context, {
+            width,
+            height,
+            levels,
+            peaks,
+            energy,
+            paint,
+            gradient,
+            scale,
+            mirror: config.mirror,
+        });
     };
 
     let frameId = requestAnimationFrame(function tick(now) {
