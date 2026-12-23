@@ -3,7 +3,7 @@ mod spectrum;
 
 use crate::audio::frame::Frame;
 use crate::logging::LogThrottle;
-use loudness::rms;
+use loudness::mean_square;
 use spectrum::Spectrum;
 pub use spectrum::band_edges_hz;
 use std::time::Duration;
@@ -20,18 +20,13 @@ pub const DB_FLOOR: f32 = -80.0;
 const CHANNEL_CAPACITY: usize = 16;
 const WARN_INTERVAL: Duration = Duration::from_secs(5);
 
-pub fn quantize_db(db: f32) -> u8 {
-    ((db - DB_FLOOR) / -DB_FLOOR)
+pub fn quantize_power(power: f32) -> u8 {
+    ((10.0 * power.log10() - DB_FLOOR) / -DB_FLOOR)
         .clamp(0.0, 1.0)
         .mul_add(255.0, 0.5) as u8
 }
 
-// Amplitude ratios use 20·log10; power ratios (band levels) use 10·log10.
-fn quantize_amplitude(amplitude: f32) -> u8 {
-    quantize_db(20.0 * amplitude.log10())
-}
-
-// Levels of one audio chunk, each one byte from quantize_db.
+// Levels of one audio chunk, each one byte from quantize_power.
 #[derive(Clone, Copy)]
 pub struct AnalysisFrame {
     rms: u8,
@@ -86,7 +81,7 @@ impl AnalysisOutput {
     fn analyze(&mut self, chunk: &[Frame]) -> anyhow::Result<AnalysisFrame> {
         let mono = || chunk.iter().map(|frame| frame.to_mono());
         Ok(AnalysisFrame {
-            rms: quantize_amplitude(rms(mono())),
+            rms: quantize_power(mean_square(mono())),
             bands: self.spectrum.bands(mono())?,
         })
     }

@@ -1,4 +1,4 @@
-use super::{BANDS, quantize_db};
+use super::{BANDS, quantize_power};
 use crate::audio::SAMPLE_RATE;
 use crate::audio::dsp::filter::FILTER_HZ;
 use realfft::RealToComplex;
@@ -77,7 +77,7 @@ impl Spectrum {
                 .iter()
                 .map(Complex::norm_sqr)
                 .sum::<f32>();
-            quantize_db(10.0 * (power * self.power_scale).log10())
+            quantize_power(power * self.power_scale)
         }))
     }
 }
