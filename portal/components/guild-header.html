@@ -1,6 +1,20 @@
 <div class="guild-header">
     <div class="guild-id" x-text="guildName(guild.guild_id)"></div>
     <div class="row-center-8">
+        <div class="row-center-8 live-stream" x-data="{ streamPlaying: false, streamVolume: 1 }">
+            <!-- biome-ignore lint/a11y/useMediaCaption: live stream, no caption track exists -->
+            <audio
+                x-audio-stream="{ src: '/api/guilds/' + guild.guild_id + '/audio-stream', playing: streamPlaying, volume: streamVolume }"
+            ></audio>
+            <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                :title="streamPlaying ? 'Stop listening' : 'Listen to the live audio'"
+                @click="streamPlaying = !streamPlaying"
+                x-text="streamPlaying ? '■ Stop' : '▶ Listen'"
+            ></button>
+            <input type="range" min="0" max="1" step="0.01" aria-label="Listening volume" x-model.number="streamVolume">
+        </div>
         <button
             type="button"
             class="voice-badge voice-toggle"
