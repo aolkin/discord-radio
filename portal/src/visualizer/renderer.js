@@ -26,7 +26,7 @@ export const themes = [
 export const brightnessModes = [
     { id: 'soft', label: 'Soft', lightness: () => 0.75, alpha: 0.75 },
     { id: 'normal', label: 'Normal', lightness: () => 1, alpha: 1 },
-    { id: 'pulse', label: 'Pulse', lightness: (energy) => 0.55 + energy * 0.7, alpha: 1 },
+    { id: 'pulse', label: 'Pulse', lightness: (energy) => 0.2 + energy * 1.4, alpha: 1 },
 ];
 
 export const defaultSettings = { style: 'bars', theme: 'neon', brightness: 'normal' };
