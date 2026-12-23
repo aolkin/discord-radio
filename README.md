@@ -50,6 +50,7 @@ Set these in the environment or in a `.env` file.
 | `PUBLIC_PORT` | `3001` | Port of the public, unauthenticated pages, such as the visualizer Activity |
 | `BOT_NAME` | `Discord Bot Portal` | Portal heading and tab title |
 | `DISCORD_CLIENT_ID` | empty | Discord client ID, for the visualizer Activity |
+| `DISCORD_CLIENT_SECRET` | empty | Discord OAuth client secret, for signing in to the visualizer Activity |
 | `RUST_LOG` | `info` | Log filter |
 
 An audio folder can be a local path under `<content_path>` or an object storage location such as `s3://tts/`. The bot adds a trailing `/` when it is missing.

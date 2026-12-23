@@ -18,6 +18,7 @@ The image comes from `image.repository`. `image.tag` defaults to the chart's `ap
 | Key | Required | Purpose |
 | --- | --- | --- |
 | `DISCORD_TOKEN` | yes | Discord bot token |
+| `DISCORD_CLIENT_SECRET` | no | Discord OAuth client secret, for signing in to the visualizer Activity |
 | `BUCKET_ENDPOINT` | no | S3-compatible object storage endpoint |
 | `BUCKET_ACCESS_KEY_ID` | no | Object storage access key ID |
 | `BUCKET_SECRET_ACCESS_KEY` | no | Object storage secret access key |
