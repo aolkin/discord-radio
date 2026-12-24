@@ -200,6 +200,7 @@ pub async fn join_voice_channel(
         ));
     }
 
+    bot_state.set_auto_voice_channel(guild_id, None).await?;
     bot_state
         .join_voice_channel(guild_id, channel_id)
         .await
@@ -211,9 +212,10 @@ pub async fn join_voice_channel(
 pub async fn leave_voice_channel(
     State(bot_state): State<Data>,
     Path(guild_id): Path<GuildId>,
-) -> StatusCode {
+) -> Result<StatusCode, ApiError> {
+    bot_state.set_auto_voice_channel(guild_id, None).await?;
     bot_state.leave_voice(guild_id).await;
-    StatusCode::OK
+    Ok(StatusCode::OK)
 }
 
 #[derive(Debug, Deserialize)]

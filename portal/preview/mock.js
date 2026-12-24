@@ -430,7 +430,7 @@
             store.radio.schedule = body.schedule ?? '';
             return ok();
         }),
-        guildRoute('POST', 'auto-mode', ({ body }) => {
+        guildRoute('POST', 'voice-channels/auto', ({ body }) => {
             store.radio.autoChannel = body.channel_id ?? '';
             return ok();
         }),

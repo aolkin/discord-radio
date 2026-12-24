@@ -237,7 +237,7 @@ export function dj() {
                 saving: 'autoModeSaving',
                 label: 'saving auto mode',
                 request: () =>
-                    apiRequest(`/api/guilds/${this.route.name}/auto-mode`, {
+                    apiRequest(`/api/guilds/${this.route.name}/voice-channels/auto`, {
                         method: 'POST',
                         body: { channel_id: channelId },
                         errorMessage: bodyOrStatus,
