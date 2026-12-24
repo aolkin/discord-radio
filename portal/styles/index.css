@@ -3047,6 +3047,10 @@ fieldset.form-group {
     background: #05050a;
 }
 
+.guild-header-actions .btn {
+    white-space: nowrap;
+}
+
 .live-stream input[type="range"] {
     width: 6rem;
     accent-color: var(--color-primary);
@@ -3066,4 +3070,18 @@ fieldset.form-group {
 
 .visualizer-inline-control input[type="number"] {
     width: 6rem;
+}
+
+@media (max-width: 600px) {
+    .guild-header-actions {
+        flex-wrap: wrap;
+    }
+
+    .live-stream {
+        flex-wrap: wrap;
+    }
+
+    .live-stream input[type="range"] {
+        width: 4rem;
+    }
 }
