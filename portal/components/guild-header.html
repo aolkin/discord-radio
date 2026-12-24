@@ -1,7 +1,7 @@
 <div class="guild-header">
     <div class="guild-id" x-text="guildName(guild.guild_id)"></div>
-    <div class="row-center-8">
-        <div class="row-center-8 live-stream" x-data="{ streamPlaying: false, streamVolume: 1 }">
+    <div class="row-center-8 guild-header-actions" x-data="{ streamPlaying: false, streamVolume: 1 }">
+        <div class="row-center-8 live-stream">
             <!-- biome-ignore lint/a11y/useMediaCaption: live stream, no caption track exists -->
             <audio
                 x-audio-stream="{ src: '/api/guilds/' + guild.guild_id + '/audio-stream', playing: streamPlaying, volume: streamVolume, setPlaying: (value) => (streamPlaying = value) }"
@@ -50,6 +50,7 @@
         </button>
         <button
             type="button"
+            x-show="!guild.in_voice && !streamPlaying"
             class="btn btn-secondary btn-sm"
             :disabled="guildToggling"
             @click="unloadGuild(guild.guild_id)"
