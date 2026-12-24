@@ -7,8 +7,8 @@
             <div class="dj-details" x-show="guild.dj_state.requested">Requested</div>
             <div
                 class="dj-details"
-                x-show="guild.dj_state.progress"
-                x-text="'Playlist ' + guild.dj_state.playlist + ': ' + guild.dj_state.progress?.played + ' of ' + guild.dj_state.progress?.total + ' played'"
+                x-show="guild.dj_state.playlist"
+                x-text="'Playlist: ' + guild.dj_state.playlist + (guild.dj_state.progress ? ' (' + guild.dj_state.progress.played + ' of ' + guild.dj_state.progress.total + ' played)' : '')"
             ></div>
         </div>
         <details class="disclosure mt-12" @toggle="$el.open && (djConfigSelection = guild.dj_config)">
