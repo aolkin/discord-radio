@@ -7,8 +7,8 @@
                     <span class="guild-list-state">
                         <span x-text="row.live.dj_state.segment_type"></span>
                         <span
-                            x-show="row.live.dj_state.progress"
-                            x-text="row.live.dj_state.playlist + ' · ' + row.live.dj_state.progress?.played + ' / ' + row.live.dj_state.progress?.total"
+                            x-show="row.live.dj_state.playlist"
+                            x-text="row.live.dj_state.playlist + (row.live.dj_state.progress ? ' · ' + row.live.dj_state.progress.played + ' / ' + row.live.dj_state.progress.total : '')"
                         ></span>
                     </span>
                 </template>
