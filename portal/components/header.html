@@ -22,22 +22,38 @@
         <span aria-hidden="true">☰</span>
         Edit
     </button>
-    <select
-        class="form-input guild-switcher"
-        aria-label="Open a guild"
-        x-show="guildList.length > 0"
-        @change="$event.target.value ? openGuild($event.target.value) : navigate('#/live')"
+    <div class="guild-picker" x-show="guildList.length > 0">
+        <select
+            class="form-input guild-switcher"
+            aria-label="Open a guild"
+            @change="$event.target.value ? openGuild($event.target.value) : navigate('#/live')"
+        >
+            <option value="" :selected="!route.name">All guilds</option>
+            <template x-for="row in guildRows()" :key="row.guild_id">
+                <option
+                    :value="row.guild_id"
+                    :selected="route.name === row.guild_id"
+                    x-text="row.live ? row.name : row.name + ' (not loaded)'"
+                ></option>
+            </template>
+        </select>
+        <div class="now-playing" x-show="currentGuild()?.dj_state">
+            <span class="now-playing-part now-playing-type" x-text="currentGuild()?.dj_state.segment_type"></span>
+            <span class="now-playing-part" x-text="currentGuild()?.dj_state.details"></span>
+            <span
+                class="now-playing-part now-playing-playlist"
+                x-show="currentGuild()?.dj_state.playlist"
+                x-text="playlistProgress(currentGuild()?.dj_state)"
+            ></span>
+        </div>
+    </div>
+    <button
+        type="button"
+        class="activity-display"
+        title="Edit bot activity"
+        aria-label="Edit bot activity"
+        @click="openModal('activity')"
     >
-        <option value="" :selected="!route.name">All guilds</option>
-        <template x-for="row in guildRows()" :key="row.guild_id">
-            <option
-                :value="row.guild_id"
-                :selected="route.name === row.guild_id"
-                x-text="row.live ? row.name : row.name + ' (not loaded)'"
-            ></option>
-        </template>
-    </select>
-    <button type="button" class="activity-display" title="Edit bot activity" @click="openModal('activity')">
         <span
             class="activity-icon"
             :class="{ 'glyph-note': getActivityIcon(currentActivity.activity_type) === '🎵' }"

@@ -6,10 +6,7 @@
                 <template x-if="row.live">
                     <span class="guild-list-state">
                         <span x-text="row.live.dj_state.segment_type"></span>
-                        <span
-                            x-show="row.live.dj_state.playlist"
-                            x-text="row.live.dj_state.playlist + (row.live.dj_state.progress ? ' · ' + row.live.dj_state.progress.played + ' / ' + row.live.dj_state.progress.total : '')"
-                        ></span>
+                        <span x-show="row.live.dj_state.playlist" x-text="playlistProgress(row.live.dj_state)"></span>
                     </span>
                 </template>
             </button>

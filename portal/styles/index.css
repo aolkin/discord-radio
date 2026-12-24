@@ -17,9 +17,7 @@
 }
 
 .form-input.guild-switcher {
-    width: auto;
-    min-width: 200px;
-    max-width: 100%;
+    width: 100%;
 }
 
 .activity-display {
@@ -1887,9 +1885,7 @@ fieldset.form-group {
         padding: var(--space-4);
     }
 
-    .header-left,
-    .form-input.guild-switcher,
-    .activity-display {
+    .header-left {
         flex: 1 1 100%;
     }
 
@@ -3083,5 +3079,61 @@ fieldset.form-group {
 
     .live-stream input[type="range"] {
         width: 4rem;
+    }
+}
+
+.guild-picker {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    width: 18rem;
+    max-width: 100%;
+}
+
+.now-playing {
+    display: flex;
+    gap: var(--space-2);
+    width: 0;
+    min-width: 100%;
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
+}
+
+.now-playing-part {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.now-playing-type {
+    flex: none;
+}
+
+.now-playing-playlist {
+    max-width: 40%;
+}
+
+@media (max-width: 600px) {
+    .header-left {
+        flex: 1 1 calc(100% - 4rem);
+        min-width: 0;
+    }
+
+    .guild-picker {
+        order: 2;
+        flex: 1 1 100%;
+    }
+
+    .activity-display {
+        flex: 0 0 auto;
+        min-height: var(--control-height-sm);
+        padding: var(--space-1) var(--space-2);
+    }
+
+    .activity-info,
+    .activity-edit {
+        display: none;
     }
 }
