@@ -10,6 +10,7 @@ use rust_embed::RustEmbed;
 struct PortalFiles;
 
 const BOT_NAME_PLACEHOLDER: &str = "__BOT_NAME__";
+const CLIENT_ID_PLACEHOLDER: &str = "__DISCORD_CLIENT_ID__";
 
 fn serve(path: &str) -> Result<impl IntoResponse + use<>, StatusCode> {
     let file = PortalFiles::get(&format!("static/{path}")).ok_or(StatusCode::NOT_FOUND)?;
@@ -25,13 +26,19 @@ fn escape_html(text: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-pub fn render_index(bot_name: &str) -> anyhow::Result<Html<String>> {
-    let file = PortalFiles::get("index.html")
-        .ok_or_else(|| anyhow::anyhow!("index.html is missing from the embedded files"))?;
+fn render(page: &str, placeholder: &str, value: &str) -> anyhow::Result<Html<String>> {
+    let file = PortalFiles::get(page)
+        .ok_or_else(|| anyhow::anyhow!("{page} is missing from the embedded files"))?;
     let html = std::str::from_utf8(&file.data)?;
-    Ok(Html(
-        html.replace(BOT_NAME_PLACEHOLDER, &escape_html(bot_name)),
-    ))
+    Ok(Html(html.replace(placeholder, &escape_html(value))))
+}
+
+pub fn render_index(bot_name: &str) -> anyhow::Result<Html<String>> {
+    render("index.html", BOT_NAME_PLACEHOLDER, bot_name)
+}
+
+pub fn render_activity(client_id: &str) -> anyhow::Result<Html<String>> {
+    render("activity.html", CLIENT_ID_PLACEHOLDER, client_id)
 }
 
 pub async fn static_file(Path(path): Path<String>) -> Result<impl IntoResponse, StatusCode> {

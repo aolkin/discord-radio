@@ -37,7 +37,7 @@ async fn guild_scope(
     next.run(request).await
 }
 
-async fn request_span(request: Request, next: Next) -> Response {
+pub async fn request_span(request: Request, next: Next) -> Response {
     let span = tracing::info_span!(
         "request",
         method = %request.method(),
@@ -47,7 +47,7 @@ async fn request_span(request: Request, next: Next) -> Response {
     next.run(request).instrument(span).await
 }
 
-pub async fn run_web_server(bot_state: Data, port: u16, bot_name: &str) -> anyhow::Result<()> {
+pub async fn run_portal_server(bot_state: Data, port: u16, bot_name: &str) -> anyhow::Result<()> {
     let index =
         routes::pages::render_index(bot_name).context("Failed to render the portal page")?;
 
@@ -173,9 +173,11 @@ pub async fn run_web_server(bot_state: Data, port: u16, bot_name: &str) -> anyho
         .with_state(bot_state);
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
-    tracing::info!("Web portal listening on http://{}", addr);
+    let listener = tokio::net::TcpListener::bind(addr)
+        .await
+        .with_context(|| format!("Failed to bind the portal port {port}"))?;
+    tracing::info!("Web portal listening on http://{addr}");
 
-    let listener = tokio::net::TcpListener::bind(addr).await?;
     axum::serve(listener, app).await?;
 
     Ok(())

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="discord-client-id" content="__DISCORD_CLIENT_ID__">
+        <title>Radio</title>
+        <script type="module" src="/src/discord-activity/main.js"></script>
+        <link rel="stylesheet" href="/styles/activity.css">
+    </head>
+    <body>
+        <canvas class="visualizer"></canvas>
+        <p class="status" aria-live="polite"></p>
+        <form class="controls">
+            <select name="style" aria-label="Style"></select>
+            <select name="theme" aria-label="Colors"></select>
+            <select name="brightness" aria-label="Brightness"></select>
+        </form>
+    </body>
+</html>

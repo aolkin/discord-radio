@@ -9,7 +9,9 @@ secret:
   # Only the Discord token is required.
 web:
   port: 3000
+  publicPort: 3001
   botName: ""
+  discordClientId: ""
   corsAllowedOrigins: []
 cache:
   ttlSecs: 2592000
@@ -41,6 +43,7 @@ content:
 service:
   type: ClusterIP
   port: 80
+  publicPort: 3001
 httpRoute:
   enabled: false
   parentRef:

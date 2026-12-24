@@ -39,9 +39,14 @@ spec:
             - name: http
               containerPort: {{ .Values.web.port }}
               protocol: TCP
+            - name: public
+              containerPort: {{ .Values.web.publicPort }}
+              protocol: TCP
           env:
             - name: WEB_PORT
               value: {{ .Values.web.port | quote }}
+            - name: PUBLIC_PORT
+              value: {{ .Values.web.publicPort | quote }}
             - name: FILE_CACHE_TTL_SECS
               value: {{ .Values.cache.ttlSecs | int64 | quote }}
             - name: FILE_CACHE_MAX_BYTES
@@ -55,6 +60,10 @@ spec:
             {{- with .Values.web.corsAllowedOrigins }}
             - name: WEB_CORS_ALLOWED_ORIGINS
               value: {{ join "," . | quote }}
+            {{- end }}
+            {{- with .Values.web.discordClientId }}
+            - name: DISCORD_CLIENT_ID
+              value: {{ . | quote }}
             {{- end }}
             {{- with .Values.web.botName }}
             - name: BOT_NAME

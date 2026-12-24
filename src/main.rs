@@ -128,7 +128,13 @@ async fn main() -> anyhow::Result<()> {
         .and_then(|s| s.parse::<u16>().ok())
         .unwrap_or(3000);
 
+    let public_port = std::env::var("PUBLIC_PORT")
+        .ok()
+        .and_then(|s| s.parse::<u16>().ok())
+        .unwrap_or(3001);
+
     let bot_name = std::env::var("BOT_NAME").unwrap_or_else(|_| "Discord Bot Portal".to_string());
+    let discord_client_id = std::env::var("DISCORD_CLIENT_ID").unwrap_or_default();
 
     let content_path = args
         .get(1)
@@ -373,10 +379,14 @@ async fn main() -> anyhow::Result<()> {
     // Set up graceful shutdown handling
     shutdown::setup_shutdown_handler(data).await;
 
-    // Start web server in background
     tokio::spawn(async move {
-        if let Err(e) = web::run_web_server(data, web_port, &bot_name).await {
-            tracing::error!("Web server error: {e:#}");
+        if let Err(e) = web::run_portal_server(data, web_port, &bot_name).await {
+            tracing::error!("Portal server error: {e:#}");
+        }
+    });
+    tokio::spawn(async move {
+        if let Err(e) = web::run_public_server(data, public_port, &discord_client_id).await {
+            tracing::error!("Public server error: {e:#}");
         }
     });
 

@@ -12,9 +12,10 @@ use serenity::model::id::GuildId;
 use tokio::sync::broadcast::{Receiver, error::RecvError};
 use tracing::Instrument;
 
-fn hello() -> String {
+fn hello(voice_channel: Option<String>) -> String {
     serde_json::json!({
         "type": "hello",
+        "voice_channel": voice_channel,
         "sample_rate": SAMPLE_RATE,
         "frame_ms": frames_to_duration(FRAME_SIZE as u64).as_millis(),
         "bands": BANDS,
@@ -36,12 +37,24 @@ pub async fn analysis_socket(
     let receiver = bot_state
         .analysis_stream(guild_id)
         .ok_or_else(|| ApiError::not_found(format!("No audio stream for guild {guild_id}")))?;
+    let voice_channel = bot_state
+        .get_voice_channel_id(guild_id)
+        .await
+        .and_then(|channel_id| bot_state.channel_name(guild_id, channel_id));
     let span = tracing::Span::current();
-    Ok(ws.on_upgrade(|socket| stream_analysis(socket, receiver).instrument(span)))
+    Ok(ws.on_upgrade(|socket| stream_analysis(socket, receiver, voice_channel).instrument(span)))
 }
 
-async fn stream_analysis(mut socket: WebSocket, mut receiver: Receiver<AnalysisFrame>) {
-    if socket.send(Message::Text(hello().into())).await.is_err() {
+async fn stream_analysis(
+    mut socket: WebSocket,
+    mut receiver: Receiver<AnalysisFrame>,
+    voice_channel: Option<String>,
+) {
+    if socket
+        .send(Message::Text(hello(voice_channel).into()))
+        .await
+        .is_err()
+    {
         return;
     }
     loop {
