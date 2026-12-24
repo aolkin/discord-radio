@@ -9,6 +9,7 @@
       "dj_state": { "segment_type": "tts_message", "details": "once upon a time (3.5s / 12.0s)", "requested": false, "playlist": "tts", "progress": null },
       "dj_config": "default",
       "schedule": "weekday",
+      "auto_channel": "",
       "schedule_events": [
         { "time": "Mon 2026-12-21 09:00 EST", "command": "set DJ config \"default\"" },
         { "time": "Mon 2026-12-21 22:00 EST", "command": "set DJ config \"quiet\"" }

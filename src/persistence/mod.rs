@@ -37,6 +37,12 @@ pub trait StateStore: Send + Sync {
     async fn save_guild_schedule(&self, guild_id: GuildId, schedule: &str) -> Result<()>;
     async fn remove_guild_schedule(&self, guild_id: GuildId) -> Result<()>;
     async fn load_guild_schedules(&self) -> Result<HashMap<GuildId, String>>;
+
+    async fn save_auto_voice_channel(&self, guild_id: GuildId, channel_id: ChannelId)
+    -> Result<()>;
+    async fn remove_auto_voice_channel(&self, guild_id: GuildId) -> Result<()>;
+    async fn load_auto_voice_channels(&self) -> Result<HashMap<GuildId, ChannelId>>;
+
     async fn save_schedule_run_through(&self, run_through: DateTime<Utc>) -> Result<()>;
     async fn load_schedule_run_through(&self) -> Result<Option<DateTime<Utc>>>;
 

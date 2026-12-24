@@ -86,6 +86,7 @@
             channelStatus: null,
             djConfig: live.dj_config,
             schedule: live.schedule,
+            autoChannel: live.auto_channel,
             scheduleEvents: structuredClone(live.schedule_events),
             announcements: structuredClone(live.announcement_channels),
             activity: structuredClone(store.snapshots.track.current_activity),
@@ -234,6 +235,7 @@
         guild.announcement_channels = radio.announcements;
         guild.dj_config = radio.djConfig;
         guild.schedule = radio.schedule;
+        guild.auto_channel = radio.autoChannel;
         guild.schedule_events = radio.schedule === 'weekday' ? radio.scheduleEvents : [];
     };
 
@@ -426,6 +428,10 @@
                 return fail(400, `no schedule "${body.schedule}"`);
             }
             store.radio.schedule = body.schedule ?? '';
+            return ok();
+        }),
+        guildRoute('POST', 'voice-channels/auto', ({ body }) => {
+            store.radio.autoChannel = body.channel_id ?? '';
             return ok();
         }),
         guildRoute('POST', 'dj/signal-preset', ({ body }, guildId) => {

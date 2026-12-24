@@ -200,6 +200,7 @@ pub async fn join_voice_channel(
         ));
     }
 
+    bot_state.set_auto_voice_channel(guild_id, None).await?;
     bot_state
         .join_voice_channel(guild_id, channel_id)
         .await
@@ -211,9 +212,10 @@ pub async fn join_voice_channel(
 pub async fn leave_voice_channel(
     State(bot_state): State<Data>,
     Path(guild_id): Path<GuildId>,
-) -> StatusCode {
+) -> Result<StatusCode, ApiError> {
+    bot_state.set_auto_voice_channel(guild_id, None).await?;
     bot_state.leave_voice(guild_id).await;
-    StatusCode::OK
+    Ok(StatusCode::OK)
 }
 
 #[derive(Debug, Deserialize)]
@@ -352,4 +354,20 @@ fn discord_error(e: serenity::Error) -> ApiError {
             anyhow::Error::msg(e.to_string()).context("Discord request failed"),
         ),
     }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AutoModeRequest {
+    pub channel_id: Option<ChannelId>,
+}
+
+pub async fn set_auto_mode(
+    State(bot_state): State<Data>,
+    Path(guild_id): Path<GuildId>,
+    AxumJson(request): AxumJson<AutoModeRequest>,
+) -> Result<StatusCode, ApiError> {
+    bot_state
+        .set_auto_voice_channel(guild_id, request.channel_id)
+        .await?;
+    Ok(StatusCode::OK)
 }

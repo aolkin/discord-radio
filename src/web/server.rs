@@ -124,6 +124,7 @@ pub async fn run_web_server(bot_state: Data, port: u16, bot_name: &str) -> anyho
             "/voice-channels/leave",
             post(routes::discord::leave_voice_channel),
         )
+        .route("/voice-channels/auto", post(routes::discord::set_auto_mode))
         .route(
             "/voice-channels/{channel_id}/join",
             post(routes::discord::join_voice_channel),

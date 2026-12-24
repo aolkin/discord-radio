@@ -94,6 +94,10 @@ impl FileStore {
         PersistedMap::new(self.base_path.clone(), "guild_schedules.json")
     }
 
+    fn auto_voice_channels(&self) -> PersistedMap<GuildId, ChannelId> {
+        PersistedMap::new(self.base_path.clone(), "auto_voice_channels.json")
+    }
+
     fn schedule_run_through_path(&self) -> PathBuf {
         self.base_path.join("schedule_run_through.json")
     }
@@ -167,6 +171,24 @@ impl StateStore for FileStore {
 
     async fn load_guild_schedules(&self) -> Result<HashMap<GuildId, String>> {
         self.guild_schedules().load_all().await
+    }
+
+    async fn save_auto_voice_channel(
+        &self,
+        guild_id: GuildId,
+        channel_id: ChannelId,
+    ) -> Result<()> {
+        self.auto_voice_channels()
+            .insert(guild_id, &channel_id)
+            .await
+    }
+
+    async fn remove_auto_voice_channel(&self, guild_id: GuildId) -> Result<()> {
+        self.auto_voice_channels().remove(&guild_id).await
+    }
+
+    async fn load_auto_voice_channels(&self) -> Result<HashMap<GuildId, ChannelId>> {
+        self.auto_voice_channels().load_all().await
     }
 
     async fn save_schedule_run_through(&self, run_through: DateTime<Utc>) -> Result<()> {
