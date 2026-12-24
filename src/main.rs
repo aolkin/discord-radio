@@ -383,11 +383,13 @@ async fn main() -> anyhow::Result<()> {
         if let Err(e) = web::run_portal_server(data, web_port, &bot_name).await {
             tracing::error!("Portal server error: {e:#}");
         }
+        std::process::exit(1);
     });
     tokio::spawn(async move {
         if let Err(e) = web::run_public_server(data, public_port, &discord_client_id).await {
             tracing::error!("Public server error: {e:#}");
         }
+        std::process::exit(1);
     });
 
     client.start().await?;
