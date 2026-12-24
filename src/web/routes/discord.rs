@@ -353,3 +353,19 @@ fn discord_error(e: serenity::Error) -> ApiError {
         ),
     }
 }
+
+#[derive(Debug, Deserialize)]
+pub struct AutoModeRequest {
+    pub channel_id: Option<ChannelId>,
+}
+
+pub async fn set_auto_mode(
+    State(bot_state): State<Data>,
+    Path(guild_id): Path<GuildId>,
+    AxumJson(request): AxumJson<AutoModeRequest>,
+) -> Result<StatusCode, ApiError> {
+    bot_state
+        .set_auto_voice_channel(guild_id, request.channel_id)
+        .await?;
+    Ok(StatusCode::OK)
+}

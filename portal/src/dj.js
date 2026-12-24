@@ -4,6 +4,7 @@ export const playForms = () => ({
     djAdvancePlaylist: '',
     djConfigSelection: '',
     scheduleSelection: '',
+    autoModeSelection: '',
     idleSignalPreset: '',
     idleDuration: null,
     ttsMessageText: '',
@@ -24,6 +25,7 @@ export function dj() {
         djSaving: false,
         djConfigSaving: false,
         scheduleSaving: false,
+        autoModeSaving: false,
         scheduleOptions: [],
         idleSaving: false,
         ttsSaving: false,
@@ -226,6 +228,22 @@ export function dj() {
                     }),
                 success: schedule ? `Schedule set to "${schedule}".` : 'Schedule cleared.',
                 failure: 'Failed to set schedule',
+            });
+        },
+
+        async setAutoMode() {
+            const channelId = this.autoModeSelection || null;
+            await this.runAction({
+                saving: 'autoModeSaving',
+                label: 'saving auto mode',
+                request: () =>
+                    apiRequest(`/api/guilds/${this.route.name}/auto-mode`, {
+                        method: 'POST',
+                        body: { channel_id: channelId },
+                        errorMessage: bodyOrStatus,
+                    }),
+                success: channelId ? 'Auto mode enabled.' : 'Auto mode disabled.',
+                failure: 'Failed to save auto mode',
             });
         },
 

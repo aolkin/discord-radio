@@ -42,6 +42,7 @@
       "dj_state": { "segment_type": "track", "details": "s3://tracks/signal.mp3 (42.0s / 187.5s)", "requested": false, "playlist": "track", "progress": { "played": 1, "total": 2 } },
       "dj_config": "default",
       "schedule": "weekday",
+      "auto_channel": "",
       "schedule_events": [
         { "time": "Mon 2026-12-21 09:00 EST", "command": "set DJ config \"default\"" },
         { "time": "Mon 2026-12-21 22:00 EST", "command": "set DJ config \"quiet\"" }

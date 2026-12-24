@@ -440,6 +440,35 @@ impl BotState {
         }
     }
 
+    pub async fn auto_voice_channel(&self, guild_id: GuildId) -> Option<ChannelId> {
+        match self.state_store.load_auto_voice_channels().await {
+            Ok(channels) => channels.get(&guild_id).copied(),
+            Err(e) => {
+                tracing::error!("Failed to load auto mode channels: {e:#}");
+                None
+            }
+        }
+    }
+
+    pub async fn set_auto_voice_channel(
+        &self,
+        guild_id: GuildId,
+        channel_id: Option<ChannelId>,
+    ) -> anyhow::Result<()> {
+        match channel_id {
+            Some(channel_id) => self
+                .state_store
+                .save_auto_voice_channel(guild_id, channel_id)
+                .await
+                .context("saving the auto mode channel"),
+            None => self
+                .state_store
+                .remove_auto_voice_channel(guild_id)
+                .await
+                .context("removing the auto mode channel"),
+        }
+    }
+
     /// Count the guilds with a Call that is in a voice channel
     pub async fn voice_connection_count(&self) -> usize {
         let mut count = 0;

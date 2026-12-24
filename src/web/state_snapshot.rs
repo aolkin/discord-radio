@@ -36,6 +36,7 @@ pub struct GuildState {
     pub dj_state: DJStateInfo,
     pub dj_config: String,
     pub schedule: String,
+    pub auto_channel: String,
     pub schedule_events: Vec<ScheduleEventInfo>,
     pub signal_preset: SignalPresetInfo,
     pub channel_status: ChannelStatusInfo,
@@ -110,6 +111,11 @@ impl BotSnapshot {
                 .schedule_choices
                 .get(guild_id)
                 .await
+                .unwrap_or_default();
+            let auto_channel = bot_state
+                .auto_voice_channel(guild_id)
+                .await
+                .map(|channel_id| channel_id.to_string())
                 .unwrap_or_default();
             let schedule_events = bot_state
                 .dj_config_manager
@@ -188,6 +194,7 @@ impl BotSnapshot {
                 dj_state,
                 dj_config,
                 schedule,
+                auto_channel,
                 schedule_events,
                 signal_preset,
                 channel_status: ChannelStatusInfo {

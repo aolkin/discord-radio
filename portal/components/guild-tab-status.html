@@ -44,6 +44,20 @@
                 {{> submit-button cls="btn-secondary btn-sm" saving="scheduleSaving" busy="Saving..." label="Save"}}
             </form>
         </details>
+        <details class="disclosure mt-12" @toggle="$el.open && (autoModeSelection = guild.auto_channel)">
+            <summary
+                x-text="'Auto mode: ' + (voiceChannelOptions.find((channel) => channel.channel_id === guild.auto_channel)?.name ?? (guild.auto_channel ? 'on' : 'off'))"
+            ></summary>
+            <form class="row-center-8" @submit.prevent="setAutoMode()">
+                <select class="form-input" aria-label="Auto mode channel" x-model="autoModeSelection">
+                    <option value="">off</option>
+                    <template x-for="channel in voiceChannelOptions" :key="channel.channel_id">
+                        <option :value="channel.channel_id" x-text="channel.name"></option>
+                    </template>
+                </select>
+                {{> submit-button cls="btn-secondary btn-sm" saving="autoModeSaving" busy="Saving..." label="Save"}}
+            </form>
+        </details>
         <div class="dj-details mt-12" x-show="guild.schedule_events.length">
             <div>Upcoming events</div>
             <template x-for="event in guild.schedule_events" :key="event.time + event.command">

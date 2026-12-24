@@ -40,6 +40,52 @@ fn get_author_roles(
         .collect()
 }
 
+impl Handler {
+    async fn apply_auto_mode(
+        &self,
+        ctx: &serenity::Context,
+        guild_id: serenity::GuildId,
+        old: Option<&serenity::VoiceState>,
+        new: &serenity::VoiceState,
+    ) {
+        let Some(auto_channel) = self.data.auto_voice_channel(guild_id).await else {
+            return;
+        };
+        if new.member.as_ref().is_some_and(|member| member.user.bot) {
+            return;
+        }
+        let current_channel = self.data.get_voice_channel_id(guild_id).await;
+        match current_channel {
+            None if new.channel_id == Some(auto_channel) => {
+                tracing::info!("Auto mode joining voice channel {auto_channel}");
+                if let Err(e) = self.data.join_voice_channel(guild_id, auto_channel).await {
+                    tracing::error!("Auto mode failed to join voice channel: {e:#}");
+                }
+            }
+            Some(current) if old.and_then(|old| old.channel_id) == Some(current) => {
+                let listeners = {
+                    let Some(guild) = ctx.cache.guild(guild_id) else {
+                        return;
+                    };
+                    guild
+                        .voice_states
+                        .values()
+                        .filter(|state| state.channel_id == Some(current))
+                        .filter(|state| {
+                            !state.member.as_ref().is_some_and(|member| member.user.bot)
+                        })
+                        .count()
+                };
+                if listeners == 0 {
+                    tracing::info!("Auto mode leaving empty voice channel {current}");
+                    self.data.leave_voice(guild_id).await;
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 #[serenity::async_trait]
 impl serenity::EventHandler for Handler {
     async fn ready(&self, ctx: serenity::Context, ready: serenity::Ready) {
@@ -207,6 +253,9 @@ impl serenity::EventHandler for Handler {
             }
             return;
         }
+
+        self.apply_auto_mode(&ctx, guild_id, old.as_ref(), &new)
+            .await;
 
         if self.data.get_voice_channel_id(guild_id).await.is_none() {
             return;
