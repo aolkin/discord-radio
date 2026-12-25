@@ -395,6 +395,7 @@ impl BotState {
     pub async fn leave_voice(&self, guild_id: GuildId) {
         let lifecycle = self.lifecycle(guild_id);
         let _lifecycle = lifecycle.lock().await;
+        self.touch(guild_id);
         self.leave_voice_locked(guild_id).await;
         if let Some(radio) = self.radio(guild_id) {
             radio.start_clock(guild_id);
