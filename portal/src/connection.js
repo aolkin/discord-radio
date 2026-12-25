@@ -55,6 +55,12 @@ export function connection() {
             return this.guildNames[guildId] || guildId;
         },
 
+        playlistProgress(djState) {
+            return djState.progress
+                ? `${djState.playlist} · ${djState.progress.played} / ${djState.progress.total}`
+                : djState.playlist;
+        },
+
         guildRows() {
             return this.guildList.map((guild) => ({
                 ...guild,

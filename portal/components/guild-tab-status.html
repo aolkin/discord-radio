@@ -8,7 +8,7 @@
             <div
                 class="dj-details"
                 x-show="guild.dj_state.playlist"
-                x-text="'Playlist: ' + guild.dj_state.playlist + (guild.dj_state.progress ? ' (' + guild.dj_state.progress.played + ' of ' + guild.dj_state.progress.total + ' played)' : '')"
+                x-text="'Playlist: ' + playlistProgress(guild.dj_state)"
             ></div>
         </div>
         <details class="disclosure mt-12" @toggle="$el.open && (djConfigSelection = guild.dj_config)">
