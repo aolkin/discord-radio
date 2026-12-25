@@ -343,7 +343,18 @@ async fn main() -> anyhow::Result<()> {
         })
         .setup(move |ctx, _ready, framework| {
             Box::pin(async move {
-                poise::builtins::register_globally(ctx, &framework.options().commands).await?;
+                let mut global_commands =
+                    poise::builtins::create_application_commands(&framework.options().commands)
+                        .into_iter()
+                        .map(serde_json::to_value)
+                        .collect::<Result<Vec<_>, _>>()
+                        .context("serialize commands")?;
+                for existing in ctx.http.get_global_commands().await? {
+                    if existing.kind == serenity::CommandType::PrimaryEntryPoint {
+                        global_commands.push(serde_json::to_value(existing)?);
+                    }
+                }
+                ctx.http.create_global_commands(&global_commands).await?;
                 let command_names: Vec<_> = framework
                     .options()
                     .commands
