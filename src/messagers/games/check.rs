@@ -4,7 +4,7 @@ use super::definition::{
     RuleAction, Slot, TextPart, TriggerKind, text_parts,
 };
 use super::formula::{Formula, Operation, Reach};
-use super::script_engine::check_code;
+use super::script::{CodeProblem, check_code};
 use super::value::{StoredValues, Type};
 use anyhow::{Context as _, bail, ensure};
 use serde_json::{Map, Value as Json};
@@ -130,6 +130,22 @@ fn check_name<'a>(name: &'a str, names: &mut HashSet<&'a str>) -> anyhow::Result
     Ok(())
 }
 
+fn check_timer(timer: &str) -> anyhow::Result<()> {
+    ensure!(!timer.is_empty(), "the timer's name is empty");
+    Ok(())
+}
+
+/// Names the row that a problem in a script's code is in. The words of every other problem name
+/// what is wrong.
+fn in_row(problem: anyhow::Error, row: impl FnOnce() -> String) -> anyhow::Error {
+    if problem.is::<CodeProblem>() {
+        problem.context(row())
+    } else {
+        problem
+    }
+}
+
+/// How many "if" actions can be inside each other.
 const MAX_IFS: usize = 2;
 
 struct RuleCheck<'a> {
@@ -149,7 +165,10 @@ impl RuleCheck<'_> {
     }
 
     fn rule(&self, rule: &Rule) -> anyhow::Result<()> {
-        rule.conditions.iter().try_for_each(|c| self.condition(c))?;
+        for (index, condition) in rule.conditions.iter().enumerate() {
+            self.condition(condition)
+                .map_err(|e| in_row(e, || format!("condition {}", index + 1)))?;
+        }
         self.actions(&rule.actions, 0)
     }
 
@@ -157,7 +176,7 @@ impl RuleCheck<'_> {
         let ConditionRow {
             left, op, right, ..
         } = match condition {
-            Condition::Script { script } => return check_code(script),
+            Condition::Script { script } => return Ok(check_code(script)?),
             Condition::Row(row) => row,
         };
         let left_type = self.slot_type(left)?;
@@ -177,7 +196,11 @@ impl RuleCheck<'_> {
     }
 
     fn actions(&self, actions: &[RuleAction], ifs: usize) -> anyhow::Result<()> {
-        actions.iter().try_for_each(|a| self.action(a, ifs))
+        for (index, action) in actions.iter().enumerate() {
+            self.action(action, ifs)
+                .map_err(|e| in_row(e, || format!("action {}", index + 1)))?;
+        }
+        Ok(())
     }
 
     fn action(&self, action: &RuleAction, ifs: usize) -> anyhow::Result<()> {
@@ -219,7 +242,8 @@ impl RuleCheck<'_> {
             }
             RuleAction::If { condition, actions } => {
                 ensure!(ifs < MAX_IFS, "an 'if' can hold one more 'if', no deeper");
-                self.condition(condition)?;
+                self.condition(condition)
+                    .map_err(|e| in_row(e, || "condition".to_string()))?;
                 self.actions(actions, ifs + 1)
             }
             RuleAction::Set { var, value } => self.set(var, value),
@@ -231,7 +255,12 @@ impl RuleCheck<'_> {
                 self.expect(&Slot::Var(var.clone()), &Type::Number)?;
                 self.expect(by, &Type::Number)
             }
-            RuleAction::Script { code } => check_code(code),
+            RuleAction::StartTimer { timer, seconds } => {
+                check_timer(timer)?;
+                self.expect(seconds, &Type::Number)
+            }
+            RuleAction::CancelTimer { timer } => check_timer(timer),
+            RuleAction::Script { code } => Ok(check_code(code)?),
             RuleAction::Deactivate {} => Ok(()),
         }
     }

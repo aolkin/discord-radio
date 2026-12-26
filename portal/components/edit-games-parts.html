@@ -115,11 +115,8 @@
             <template x-if="slotUnpicked()">
                 <option value="" selected>pick a value</option>
             </template>
-            <template x-if="slotScript() !== null">
-                <option value="script" selected>script</option>
-            </template>
             <template x-if="slotFormulaOffered()">
-                <option value="formula" :selected="slotKey() === 'formula'">formula…</option>
+                <option value="formula" :selected="slotIsFormula()">formula…</option>
             </template>
             <template x-for="group in slotGroups()" :key="group.label">
                 <optgroup :label="group.label">
@@ -140,10 +137,7 @@
                 x-include="#game-value"
             ></span>
         </template>
-        <template x-if="slotScript() !== null">
-            <code class="game-script" x-text="slotScript()"></code>
-        </template>
-        <template x-if="slotKey() === 'formula'">
+        <template x-if="slotIsFormula()">
             <span class="game-formula">
                 <span
                     class="game-formula-parts"
@@ -215,31 +209,28 @@
                 >
                 <span class="game-word">=</span>
             </span>
-            <template x-if="namedScript() !== null">
-                <code class="game-script" x-text="namedScript()"></code>
-            </template>
-            <template x-if="namedScript() === null">
-                <span
-                    class="game-formula-parts"
-                    x-data="gameFormula(() => namedFormulaAt())"
-                    x-include="#game-formula"
-                ></span>
-            </template>
+            <span
+                class="game-formula-parts"
+                x-data="gameFormula(() => namedFormulaAt())"
+                x-include="#game-formula"
+            ></span>
         </span>
     </template>
 </template>
 
 <template id="game-formula">
-    <select class="form-input" :aria-label="`${place().label}, operation`" @change="setOperation($event.target.value)">
-        <template x-for="option in operationOptions()" :key="option.value">
-            <option
-                :value="option.value"
-                :selected="option.value === place().formula.op"
-                x-text="option.label"
-            ></option>
-        </template>
-    </select>
-    <template x-for="part in parts()" :key="part.key">
+    <template x-if="formula()">
+        <select
+            class="form-input"
+            :aria-label="`${place().label}, operation`"
+            @change="setOperation($event.target.value)"
+        >
+            <template x-for="option in operationOptions()" :key="option.value">
+                <option :value="option.value" :selected="option.value === formula().op" x-text="option.label"></option>
+            </template>
+        </select>
+    </template>
+    <template x-for="part in formula() ? parts() : []" :key="part.key">
         <span class="game-formula-part">
             <template x-if="part.word !== null">
                 <span class="game-word" x-text="part.word"></span>
@@ -249,14 +240,61 @@
             </template>
         </span>
     </template>
+    <template x-if="script()">
+        <span class="game-formula-script">
+            <textarea
+                class="form-input game-script"
+                :aria-label="`${place().label}, script`"
+                placeholder="Rhai expression"
+                autocapitalize="off"
+                autocomplete="off"
+                spellcheck="false"
+                x-model="script().code"
+            ></textarea>
+            <label class="game-switch">
+                result
+                <select
+                    class="form-input"
+                    :aria-label="`${place().label}, result type`"
+                    @change="setResultType($event.target.value)"
+                >
+                    <template x-for="group in resultOptions()" :key="group.label">
+                        <optgroup :label="group.label">
+                            <template x-for="option in group.options" :key="option.value">
+                                <option
+                                    :value="option.value"
+                                    :selected="resultPicked(option.value)"
+                                    x-text="option.label"
+                                ></option>
+                            </template>
+                        </optgroup>
+                    </template>
+                </select>
+            </label>
+        </span>
+    </template>
+    <label class="game-switch">
+        <input
+            type="checkbox"
+            :aria-label="`${place().label}, advanced`"
+            :checked="script() !== null"
+            @change="switchFormula()"
+        >
+        advanced
+    </label>
 </template>
 
 <template id="game-condition">
     <template x-if="conditionScripted()">
-        <span class="game-slot">
-            <span class="game-word">script</span>
-            <code class="game-script" x-text="condition().script"></code>
-        </span>
+        <textarea
+            class="form-input game-script"
+            aria-label="Condition script"
+            placeholder="Rhai condition"
+            autocapitalize="off"
+            autocomplete="off"
+            spellcheck="false"
+            x-model="condition().script"
+        ></textarea>
     </template>
     <template x-if="!conditionScripted()">
         <span class="game-comparison">
@@ -282,6 +320,15 @@
             </template>
         </span>
     </template>
+    <label class="game-switch game-row-end">
+        <input
+            type="checkbox"
+            :checked="conditionScripted()"
+            :disabled="conditionScripted() && !conditionHasPickers()"
+            @change="switchCondition()"
+        >
+        advanced
+    </label>
     <button
         type="button"
         class="btn btn-icon game-row-end"
@@ -298,19 +345,32 @@
     <template x-for="(action, actionIndex) in actionsAt().actions" :key="actionIndex">
         <div>
             <div class="game-row">
-                <select
-                    class="form-input game-action-type"
-                    aria-label="Action"
-                    @change="setActionType(actionIndex, $event.target.value)"
-                >
-                    <template x-for="option in actionOptions(action)" :key="option.value">
-                        <option
-                            :value="option.value"
-                            :selected="option.value === action.type"
-                            x-text="option.label"
-                        ></option>
-                    </template>
-                </select>
+                <template x-if="!actionScripted(action)">
+                    <select
+                        class="form-input game-action-type"
+                        aria-label="Action"
+                        @change="setActionType(actionIndex, $event.target.value)"
+                    >
+                        <template x-for="option in actionOptions(action)" :key="option.value">
+                            <option
+                                :value="option.value"
+                                :selected="option.value === action.type"
+                                x-text="option.label"
+                            ></option>
+                        </template>
+                    </select>
+                </template>
+                <template x-if="actionScripted(action)">
+                    <textarea
+                        class="form-input game-script"
+                        aria-label="Action script"
+                        placeholder="Rhai action"
+                        autocapitalize="off"
+                        autocomplete="off"
+                        spellcheck="false"
+                        x-model="action.code"
+                    ></textarea>
+                </template>
                 <template x-for="field in actionFields(action)" :key="`${action.type} ${action.command} ${field.key}`">
                     <span class="game-field" :class="`game-field-${field.kind}`">
                         <template x-if="field.before">
@@ -381,6 +441,10 @@
                         </template>
                     </span>
                 </template>
+                <label class="game-switch game-row-end">
+                    <input type="checkbox" :checked="actionScripted(action)" @change="switchAction(actionIndex)">
+                    advanced
+                </label>
                 <button
                     type="button"
                     class="btn btn-icon game-row-end"
@@ -391,9 +455,6 @@
                     ×
                 </button>
             </div>
-            <template x-if="action.type === 'script'">
-                <div class="game-row"><code class="game-script" x-text="action.code"></code></div>
-            </template>
             <template x-if="action.type === 'if'">
                 <section class="game-nested" aria-label="Inside the if">
                     <div
