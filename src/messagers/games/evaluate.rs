@@ -1,16 +1,24 @@
+use super::command::{bot_command, command_fields};
 use super::definition::{
     Comparison, Condition, Declared as _, GameDefinition, Join, MessageDetail, Rule, RuleAction,
     Slot, TextPart, TriggerKind, text_parts,
 };
 use super::formula::{Formula, Operation};
 use super::value::{StoredValues, Type, Value, comparable, emoji, finite};
-use crate::messagers::{Action, IncomingMessage, MessageContents, OutgoingMessage, Response};
+use crate::bot_command::BotCommand;
+use crate::messagers::{
+    Action, Countdown, IncomingMessage, Mention, MessageContents, OutgoingMessage, RepliedTo,
+    Response, delay_from_secs,
+};
 use anyhow::{Context as _, ensure};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use serde_json::Value as Json;
+use serde_json::{Map, Value as Json};
+use serenity::constants::MESSAGE_CODE_LIMIT;
+use serenity::model::channel::ReactionType;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 #[derive(Debug, Clone, Copy)]
 pub enum Event<'a> {
@@ -48,32 +56,29 @@ pub fn evaluate(
         responses: Vec::new(),
         errors: Vec::new(),
     };
-    let mut run = RuleRun {
-        game,
-        settings,
-        event,
-        now,
-        vars: vars.clone(),
-        responses: Vec::new(),
-    };
+    let mut run = RuleRun::new(game, settings, vars, event, now);
     let rules = game
         .triggers
         .iter()
         .find(|trigger| trigger.on == on)
         .map_or(&[][..], |trigger| &trigger.rules);
     for (index, rule) in rules.iter().enumerate() {
-        let place = || format!("{on}, rule {}", index + 1);
-        if !run.rule_holds(rule, |e| outcome.errors.push(e.context(place()))) {
-            continue;
-        }
-        match rule.actions.iter().try_for_each(|a| run.act(a)) {
-            Ok(()) => {
-                outcome.vars = run.vars;
-                outcome.responses = run.responses;
+        let holds = run.rule_holds(rule);
+        if holds {
+            match run.act_all(&rule.actions) {
+                Ok(()) => {
+                    outcome.vars = std::mem::take(&mut run.vars);
+                    outcome.responses = std::mem::take(&mut run.responses);
+                }
+                Err(e) => run.errors.push(e),
             }
-            Err(e) => outcome.errors.push(e.context(place())),
         }
-        break;
+        let place = || format!("{on}, rule {}", index + 1);
+        let errors = run.errors.drain(..).map(|e| e.context(place()));
+        outcome.errors.extend(errors);
+        if holds {
+            break;
+        }
     }
     outcome
 }
@@ -91,14 +96,7 @@ pub fn named_results(
     vars: &StoredValues,
     now: DateTime<Utc>,
 ) -> BTreeMap<String, NamedResult> {
-    let run = RuleRun {
-        game,
-        settings,
-        event: Event::Activated,
-        now,
-        vars: vars.clone(),
-        responses: Vec::new(),
-    };
+    let run = RuleRun::new(game, settings, vars, Event::Activated, now);
     let result = |formula: &Slot| {
         let ty = game.slot_type(formula)?;
         ty.to_json(&run.read(formula, &ty)?)
@@ -122,20 +120,43 @@ struct RuleRun<'a> {
     now: DateTime<Utc>,
     vars: StoredValues,
     responses: Vec<Response>,
+    /// Why conditions that count as false because of an error failed.
+    errors: Vec<anyhow::Error>,
 }
 
-impl RuleRun<'_> {
-    fn rule_holds(&self, rule: &Rule, mut failed: impl FnMut(anyhow::Error)) -> bool {
-        let mut holds = |condition| {
-            self.condition_holds(condition).unwrap_or_else(|e| {
-                failed(e);
-                false
-            })
-        };
+impl<'a> RuleRun<'a> {
+    fn new(
+        game: &'a GameDefinition,
+        settings: &'a StoredValues,
+        vars: &StoredValues,
+        event: Event<'a>,
+        now: DateTime<Utc>,
+    ) -> Self {
+        Self {
+            game,
+            settings,
+            event,
+            now,
+            vars: vars.clone(),
+            responses: Vec::new(),
+            errors: Vec::new(),
+        }
+    }
+
+    fn rule_holds(&mut self, rule: &Rule) -> bool {
+        let mut holds = |condition| self.condition_counts(condition);
         match rule.join {
             Join::All => rule.conditions.iter().all(holds),
             Join::Any => rule.conditions.is_empty() || rule.conditions.iter().any(&mut holds),
         }
+    }
+
+    /// Whether the condition holds. One that fails counts as false, even with "not".
+    fn condition_counts(&mut self, condition: &Condition) -> bool {
+        self.condition_holds(condition).unwrap_or_else(|e| {
+            self.errors.push(e);
+            false
+        })
     }
 
     fn condition_holds(&self, condition: &Condition) -> anyhow::Result<bool> {
@@ -165,22 +186,64 @@ impl RuleRun<'_> {
         Ok(holds != condition.not)
     }
 
+    fn act_all(&mut self, actions: &[RuleAction]) -> anyhow::Result<()> {
+        actions.iter().try_for_each(|action| self.act(action))
+    }
+
     fn act(&mut self, action: &RuleAction) -> anyhow::Result<()> {
         match action {
-            RuleAction::Send { text, reply } => {
+            RuleAction::Send { text, reply, delay } => {
                 let content = self.render(text)?;
-                self.respond(Action::Message(OutgoingMessage {
-                    contents: MessageContents {
-                        content,
-                        ..MessageContents::default()
-                    },
-                    reply: *reply,
-                    ..OutgoingMessage::default()
-                }));
+                let length = content.chars().count();
+                ensure!(
+                    length <= MESSAGE_CODE_LIMIT,
+                    "the message has {length} characters, more than Discord's limit of {MESSAGE_CODE_LIMIT}"
+                );
+                if !content.trim().is_empty() {
+                    let message = OutgoingMessage {
+                        contents: MessageContents {
+                            content,
+                            ..MessageContents::default()
+                        },
+                        reply: *reply,
+                        ..OutgoingMessage::default()
+                    };
+                    self.respond(Action::Message(message), delay.as_ref())?;
+                }
             }
-            RuleAction::React { emoji: slot } => {
-                let reaction = emoji(self.read(slot, &Type::Emoji)?.text()?)?;
-                self.respond(Action::AddReaction(reaction));
+            RuleAction::React { emoji, delay } => {
+                let reaction = self.read_emoji(emoji)?;
+                self.respond(Action::AddReaction(reaction), delay.as_ref())?;
+            }
+            RuleAction::Unreact { emoji, delay } => {
+                let reaction = self.read_emoji(emoji)?;
+                self.respond(Action::RemoveReaction(reaction), delay.as_ref())?;
+            }
+            RuleAction::Countdown {
+                remaining,
+                total,
+                delay,
+            } => {
+                let countdown = Countdown {
+                    remaining: self.read_finite(remaining)?,
+                    total: self.read_finite(total)?,
+                };
+                self.respond(Action::Countdown(countdown), delay.as_ref())?;
+            }
+            RuleAction::Command {
+                command,
+                fields,
+                delay,
+            } => {
+                let command = self
+                    .bot_command(command, fields)
+                    .with_context(|| format!("bot command '{command}'"))?;
+                self.respond(Action::Command(command), delay.as_ref())?;
+            }
+            RuleAction::If { condition, actions } => {
+                if self.condition_counts(condition) {
+                    self.act_all(actions)?;
+                }
             }
             RuleAction::Set { var, value } => {
                 let value = self.read(value, self.game.var_type(var)?)?;
@@ -212,13 +275,43 @@ impl RuleRun<'_> {
                     .start()?;
                 self.write(var, &initial)?;
             }
-            RuleAction::Deactivate {} => self.respond(Action::Activate(false)),
+            RuleAction::Deactivate {} => self.respond(Action::Activate(false), None)?,
         }
         Ok(())
     }
 
-    fn respond(&mut self, action: Action) {
-        self.responses.push(Response::immediate(action));
+    fn respond(&mut self, action: Action, delay: Option<&Slot>) -> anyhow::Result<()> {
+        let delay = match delay {
+            Some(slot) => delay_from_secs(self.read_finite(slot)?)?,
+            None => Duration::ZERO,
+        };
+        self.responses.push(Response { action, delay });
+        Ok(())
+    }
+
+    fn bot_command(
+        &self,
+        command: &str,
+        given: &BTreeMap<String, Slot>,
+    ) -> anyhow::Result<BotCommand> {
+        let mut values = Map::new();
+        for field in command_fields(command).context("there is no such command")? {
+            let value = given
+                .get(field.name)
+                .map(|slot| self.read(slot, &field.ty))
+                .transpose()
+                .with_context(|| format!("field '{}'", field.name))?;
+            field.fill(value, &mut values)?;
+        }
+        bot_command(command, values)
+    }
+
+    fn read_finite(&self, slot: &Slot) -> anyhow::Result<f64> {
+        finite(self.read(slot, &Type::Number)?.number()?)
+    }
+
+    fn read_emoji(&self, slot: &Slot) -> anyhow::Result<ReactionType> {
+        emoji(self.read(slot, &Type::Emoji)?.text()?)
     }
 
     fn write(&mut self, var: &str, value: &Value) -> anyhow::Result<()> {
@@ -261,6 +354,20 @@ impl RuleRun<'_> {
                 };
                 Ok(match detail {
                     MessageDetail::Text => Value::Text(message.content.trim().to_string()),
+                    MessageDetail::Author => Value::User(Some(message.author_id)),
+                    MessageDetail::Mentions => Value::List(
+                        message
+                            .mentions
+                            .iter()
+                            .filter_map(|mention| match mention {
+                                Mention::User(id) => Some(Value::User(Some(*id))),
+                                Mention::Role(_) | Mention::Channel(_) => None,
+                            })
+                            .collect(),
+                    ),
+                    MessageDetail::RepliesToBot => {
+                        Value::YesNo(message.replied_to == RepliedTo::Bot)
+                    }
                 })
             }
         }

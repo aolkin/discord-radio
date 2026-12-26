@@ -3382,15 +3382,8 @@ fieldset:is(.game-list, .game-options) {
     padding: var(--space-2);
 }
 
-.game-row:has(> .btn-icon) {
-    position: relative;
-    padding-right: calc(var(--control-height-sm) + var(--space-3));
-}
-
-.game-row > .btn-icon {
-    position: absolute;
-    top: var(--space-2);
-    right: var(--space-1);
+:is(.game-row, .game-field) > * {
+    min-width: 0;
 }
 
 .game-rule .game-row:not(.game-rule-head) {
@@ -3399,6 +3392,11 @@ fieldset:is(.game-list, .game-options) {
 
 .game-rule-head {
     background: var(--color-surface-hover);
+}
+
+.game-nested {
+    margin-left: var(--space-4);
+    border-left: 2px solid var(--color-border);
 }
 
 .game-condition {

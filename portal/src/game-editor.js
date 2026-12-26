@@ -32,6 +32,9 @@ import {
     blankValue,
     canBeNamed,
     choiceOptions,
+    commandOptions,
+    comparisonOptions,
+    fieldOwner,
     firstFormula,
     formulaDepth,
     isCustomEmoji,
@@ -192,6 +195,9 @@ const parts = {
         },
     }),
 
+    // slotAt() returns { owner, key, on, expected, typed, label, changed, depth, inside, blankLabel }.
+    // `depth` counts the formulas around the slot, and `inside` is the named value it is part of.
+    // A slot with a `blankLabel` can be left out.
     gameSlot: (slotAt) => ({
         slotAt,
         namedOpen: false,
@@ -233,7 +239,7 @@ const parts = {
         },
 
         slotNamed() {
-            const { named } = this.slot();
+            const named = this.slot()?.named;
             return this.gameForm.named.find((item) => item.name === named) ?? null;
         },
 
@@ -270,6 +276,7 @@ const parts = {
             const key = this.slotKey();
             return (
                 key !== 'formula' &&
+                !(key === 'none' && this.slotAt().blankLabel !== undefined) &&
                 !(key === 'value' && this.slotTyped()) &&
                 !this.slotGroups().some(({ options }) => options.some(({ value }) => value === key))
             );
@@ -282,8 +289,12 @@ const parts = {
 
         pickSlot(picked) {
             const { owner, key, on, expected, changed } = this.slotAt();
-            owner[key] =
-                picked === 'formula' ? firstFormula(this.gameForm, on, expected) : slotFromKey(picked, expected);
+            if (picked === 'none') {
+                delete owner[key];
+            } else {
+                owner[key] =
+                    picked === 'formula' ? firstFormula(this.gameForm, on, expected) : slotFromKey(picked, expected);
+            }
             changed?.();
         },
     }),
@@ -361,15 +372,17 @@ const parts = {
         },
     }),
 
+    // actionsAt() returns { actions, on, ifs }. `ifs` counts the "if" actions around these.
     gameActions: (actionsAt) => ({
         actionsAt,
 
         actionOptions(action) {
-            return actionOptions(this.gameForm, this.actionsAt().on, action.type);
+            const { on, ifs } = this.actionsAt();
+            return actionOptions(this.gameForm, on, action.type, ifs);
         },
 
         actionFields(action) {
-            return actionFields(this.actionsAt().on, action.type);
+            return actionFields(this.actionsAt().on, action);
         },
 
         setActionType(index, type) {
@@ -381,6 +394,37 @@ const parts = {
             return mentionedNamed(this.gameForm, text);
         },
 
+        setActionCommand(index, command) {
+            const { actions, on } = this.actionsAt();
+            const { delay } = actions[index];
+            actions[index] = blankAction(this.gameForm, on, 'command', {
+                command,
+                fields: {},
+                ...(delay && { delay }),
+            });
+        },
+
+        fieldSlotAt(action, field) {
+            return {
+                owner: fieldOwner(action, field),
+                key: field.key,
+                on: this.actionsAt().on,
+                expected: field.type(this.gameForm, action),
+                typed: true,
+                label: field.label,
+                blankLabel: field.blankLabel,
+            };
+        },
+
+        ifConditionAt(action) {
+            return { condition: action.condition, on: this.actionsAt().on };
+        },
+
+        ifActionsAt(action) {
+            const { on, ifs } = this.actionsAt();
+            return { actions: action.actions, on, ifs: ifs + 1 };
+        },
+
         addAction() {
             const { actions, on } = this.actionsAt();
             actions.push(blankAction(this.gameForm, on, 'send'));
@@ -388,10 +432,6 @@ const parts = {
 
         removeAction(index) {
             this.actionsAt().actions.splice(index, 1);
-        },
-
-        fieldType(action, field) {
-            return field.type(this.gameForm, action);
         },
 
         varOptions(field) {
@@ -411,6 +451,7 @@ export function gameEditorState() {
         ...gameEditor.methods,
         ...parts,
         gameValueKinds: Object.entries(valueKinds).map(([kind, spec]) => ({ kind, types: typeOptions(kind), ...spec })),
+        gameCommandOptions: commandOptions,
         gameTypeOption: typeOption,
         gameTakesTyped: takesTyped,
         gameChoiceOptions: choiceOptions,

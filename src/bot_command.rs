@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use serenity::model::id::{ChannelId, GuildId};
 
 #[derive(Debug, Clone, Serialize, Deserialize, strum::IntoStaticStr)]
+#[cfg_attr(test, derive(strum::VariantNames))]
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 pub enum BotCommand {
@@ -29,6 +30,7 @@ pub struct VoiceChannelRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, strum::IntoStaticStr)]
+#[cfg_attr(test, derive(strum::VariantNames))]
 #[serde(tag = "type", rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 pub enum DjBotCommand {

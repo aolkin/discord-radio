@@ -1,4 +1,5 @@
 mod check;
+mod command;
 mod definition;
 mod evaluate;
 mod formula;

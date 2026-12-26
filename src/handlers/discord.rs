@@ -188,6 +188,7 @@ impl serenity::EventHandler for Handler {
         let mentions = msg
             .mentions
             .iter()
+            .filter(|user| user.id != bot_id)
             .map(|user| Mention::User(user.id))
             .chain(msg.mention_roles.iter().map(|id| Mention::Role(*id)))
             .chain(

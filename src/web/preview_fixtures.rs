@@ -65,6 +65,8 @@ fn preview_fixtures_round_trip() {
     fixture!(DJConfig, "dj-configs/default.json");
     fixture!(DJConfig, "dj-configs/quiet.json");
     fixture!(GameDefinition, "games/combination-lock.json");
+    fixture!(GameDefinition, "games/escape-room.json");
+    fixture!(GameDefinition, "games/passphrase-lock.json");
     fixture!(GameDefinition, "games/three-strikes.json");
     fixture!(GameDefinition, "games/word-hunt.json");
     fixture!(Value, "bot-profile.json");

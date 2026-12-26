@@ -4,6 +4,7 @@ use crate::bucket::registry::registry_entry;
 use anyhow::{Context as _, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
+use std::collections::BTreeMap;
 use std::fmt::{Display, Formatter};
 use strum::IntoEnumIterator as _;
 
@@ -300,12 +301,21 @@ impl Display for Slot {
 pub enum MessageDetail {
     #[strum(to_string = "message text")]
     Text,
+    #[strum(to_string = "message author")]
+    Author,
+    #[strum(to_string = "message mentions")]
+    Mentions,
+    #[strum(to_string = "replies to the bot")]
+    RepliesToBot,
 }
 
 impl MessageDetail {
     pub fn ty(self) -> Type {
         match self {
             Self::Text => Type::Text,
+            Self::Author => Type::User,
+            Self::Mentions => Type::List(Box::new(Type::User)),
+            Self::RepliesToBot => Type::YesNo,
         }
     }
 }
@@ -317,9 +327,31 @@ pub enum RuleAction {
         text: String,
         #[serde(default)]
         reply: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        delay: Option<Slot>,
     },
     React {
         emoji: Slot,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        delay: Option<Slot>,
+    },
+    Unreact {
+        emoji: Slot,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        delay: Option<Slot>,
+    },
+    Countdown {
+        remaining: Slot,
+        total: Slot,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        delay: Option<Slot>,
+    },
+    Command {
+        command: String,
+        #[serde(default)]
+        fields: BTreeMap<String, Slot>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        delay: Option<Slot>,
     },
     Set {
         var: String,
@@ -340,6 +372,12 @@ pub enum RuleAction {
     Reset {
         var: String,
     },
+    If {
+        condition: Condition,
+        #[serde(default)]
+        actions: Vec<RuleAction>,
+    },
+    // serde skips unknown fields on a variant without braces, even with deny_unknown_fields.
     Deactivate {},
 }
 

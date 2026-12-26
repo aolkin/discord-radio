@@ -1,8 +1,11 @@
+mod countdown;
 mod executor;
 pub mod games;
 mod runner;
 
 use crate::bot_command::BotCommand;
+use anyhow::ensure;
+pub use countdown::Countdown;
 pub use runner::{MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
@@ -60,12 +63,27 @@ impl Response {
     }
 }
 
+const MAX_DELAY_DAYS: u64 = 365;
+
+/// Less than no time counts as no delay.
+pub fn delay_from_secs(seconds: f64) -> anyhow::Result<Duration> {
+    let max = Duration::from_secs(MAX_DELAY_DAYS * 24 * 60 * 60);
+    ensure!(
+        seconds <= max.as_secs_f64(),
+        "the wait is more than {MAX_DELAY_DAYS} days"
+    );
+    Ok(Duration::from_secs_f64(seconds.max(0.0)))
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Action {
     Message(OutgoingMessage),
     EditMessage(MessageContents),
     AddReaction(ReactionType),
     RemoveReaction(ReactionType),
+    Countdown(Countdown),
+    /// Moves the clock of a countdown on to this many twelfths.
+    ClockTick(usize),
     Command(BotCommand),
     Activate(bool),
 }
@@ -77,6 +95,8 @@ impl Action {
             Self::EditMessage(_) => "edit_message",
             Self::AddReaction(_) => "add_reaction",
             Self::RemoveReaction(_) => "remove_reaction",
+            Self::Countdown(_) => "countdown",
+            Self::ClockTick(_) => "clock_tick",
             Self::Activate(_) => "activate",
             Self::Command(command) => command.name(),
         }
@@ -142,12 +162,18 @@ impl MessagerBinding {
             return VecDeque::new();
         }
         self.active = active;
+        if !active {
+            // A clock that stops halfway would stay on its message for good.
+            self.pending
+                .retain(|pending| matches!(pending.action, Action::ClockTick(_)));
+        }
         let responses = self.handler.activated(active);
         self.extract_ready(MessageId::new(1), responses)
     }
 
     pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {
         let now = SystemTime::now();
+        self.pending.sort_by_key(|pending| pending.deadline);
         self.pending
             .extract_if(.., |pending| pending.deadline <= now)
             .map(|pending| (pending.target, pending.action))

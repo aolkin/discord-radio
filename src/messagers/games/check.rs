@@ -1,12 +1,14 @@
+use super::command::command_fields;
 use super::definition::{
     Condition, Declared, GameDefinition, MessageDetail, NamedValue, Rule, RuleAction, Slot,
     TextPart, TriggerKind, text_parts,
 };
 use super::formula::{Formula, Operation, Reach};
 use super::value::{StoredValues, Type};
+use crate::messagers::delay_from_secs;
 use anyhow::{Context as _, bail, ensure};
-use serenity::model::guild::Guild;
-use std::collections::{HashMap, HashSet};
+use serde_json::Map;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use strum::IntoEnumIterator as _;
 
 impl GameDefinition {
@@ -117,6 +119,9 @@ fn check_name<'a>(name: &'a str, names: &mut HashSet<&'a str>) -> anyhow::Result
     Ok(())
 }
 
+/// How many "if" actions can be inside each other.
+const MAX_IFS: usize = 2;
+
 struct RuleCheck<'a> {
     game: &'a GameDefinition,
     named_reaches: &'a HashMap<&'a str, Reach>,
@@ -135,7 +140,7 @@ impl RuleCheck<'_> {
 
     fn rule(&self, rule: &Rule) -> anyhow::Result<()> {
         rule.conditions.iter().try_for_each(|c| self.condition(c))?;
-        rule.actions.iter().try_for_each(|a| self.action(a))
+        self.actions(&rule.actions, 0)
     }
 
     fn condition(&self, condition: &Condition) -> anyhow::Result<()> {
@@ -152,12 +157,18 @@ impl RuleCheck<'_> {
         }
     }
 
-    fn action(&self, action: &RuleAction) -> anyhow::Result<()> {
+    /// `ifs` counts the "if" actions around these.
+    fn actions(&self, actions: &[RuleAction], ifs: usize) -> anyhow::Result<()> {
+        actions.iter().try_for_each(|a| self.action(a, ifs))
+    }
+
+    fn action(&self, action: &RuleAction, ifs: usize) -> anyhow::Result<()> {
         match action {
-            RuleAction::Send { text, reply } => {
+            RuleAction::Send { text, reply, delay } => {
                 if *reply {
                     self.needs_message("a reply")?;
                 }
+                ensure!(!text.trim().is_empty(), "the message text is empty");
                 for part in text_parts(text) {
                     if let TextPart::Name(name) = part {
                         let slot = self
@@ -167,11 +178,36 @@ impl RuleCheck<'_> {
                         self.slot_type(&slot)?;
                     }
                 }
-                Ok(())
+                self.delay(delay.as_ref())
             }
-            RuleAction::React { emoji } => {
+            RuleAction::React { emoji, delay } | RuleAction::Unreact { emoji, delay } => {
                 self.needs_message("a reaction")?;
-                self.expect(emoji, &Type::Emoji)
+                self.expect(emoji, &Type::Emoji)?;
+                self.delay(delay.as_ref())
+            }
+            RuleAction::Countdown {
+                remaining,
+                total,
+                delay,
+            } => {
+                self.needs_message("a countdown")?;
+                self.expect(remaining, &Type::Number)?;
+                self.expect(total, &Type::Number)?;
+                self.delay(delay.as_ref())
+            }
+            RuleAction::Command {
+                command,
+                fields,
+                delay,
+            } => {
+                self.command(command, fields)
+                    .with_context(|| format!("bot command '{command}'"))?;
+                self.delay(delay.as_ref())
+            }
+            RuleAction::If { condition, actions } => {
+                ensure!(ifs < MAX_IFS, "an 'if' can hold one more 'if', no deeper");
+                self.condition(condition)?;
+                self.actions(actions, ifs + 1)
             }
             RuleAction::Set { var, value } => {
                 let ty = self.game.var_type(var)?;
@@ -191,6 +227,40 @@ impl RuleCheck<'_> {
             }
             RuleAction::Deactivate {} => Ok(()),
         }
+    }
+
+    fn command(&self, command: &str, given: &BTreeMap<String, Slot>) -> anyhow::Result<()> {
+        let fields = command_fields(command).context("there is no such command")?;
+        if let Some(name) = given
+            .keys()
+            .find(|name| fields.iter().all(|field| field.name != name.as_str()))
+        {
+            bail!("there is no field '{name}'");
+        }
+        let mut typed = Map::new();
+        for field in &fields {
+            let slot = given.get(field.name);
+            let value = match slot {
+                None => None,
+                Some(slot) => {
+                    self.expect(slot, &field.ty)
+                        .with_context(|| format!("field '{}'", field.name))?;
+                    let Slot::Value(json) = slot else { continue };
+                    Some(field.ty.parse(json)?)
+                }
+            };
+            field.fill(value, &mut typed)?;
+        }
+        Ok(())
+    }
+
+    fn delay(&self, delay: Option<&Slot>) -> anyhow::Result<()> {
+        let Some(slot) = delay else { return Ok(()) };
+        self.expect(slot, &Type::Number)?;
+        if let Slot::Value(json) = slot {
+            delay_from_secs(Type::Number.parse(json)?.number()?)?;
+        }
+        Ok(())
     }
 
     fn needs_message(&self, what: &str) -> anyhow::Result<()> {
