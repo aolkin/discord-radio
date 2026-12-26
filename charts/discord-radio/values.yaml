@@ -29,7 +29,7 @@ metrics:
 heapProfiling:
   enabled: false
 logging:
-  rustLog: info,songbird=warn,symphonia_core=warn,symphonia_format_ogg=warn
+  rustLog: info,songbird=warn,symphonia_core=warn,symphonia_format_ogg=warn,symphonia_metadata=error
 persistence:
   size: 64Mi
   storageClass: ""
