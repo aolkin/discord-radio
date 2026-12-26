@@ -134,7 +134,10 @@ async fn main() -> anyhow::Result<()> {
         .unwrap_or(3001);
 
     let bot_name = std::env::var("BOT_NAME").unwrap_or_else(|_| "Discord Bot Portal".to_string());
-    let discord_client_id = std::env::var("DISCORD_CLIENT_ID").unwrap_or_default();
+    let oauth = web::activity_auth::OAuthApp {
+        client_id: std::env::var("DISCORD_CLIENT_ID").unwrap_or_default(),
+        client_secret: std::env::var("DISCORD_CLIENT_SECRET").unwrap_or_default(),
+    };
 
     let content_path = args
         .get(1)
@@ -396,7 +399,7 @@ async fn main() -> anyhow::Result<()> {
         }
     });
     tokio::spawn(async move {
-        if let Err(e) = web::run_public_server(data, public_port, &discord_client_id).await {
+        if let Err(e) = web::run_public_server(data, public_port, oauth).await {
             tracing::error!("Public server error: {e:#}");
         }
     });

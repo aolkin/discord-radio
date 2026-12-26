@@ -23,11 +23,32 @@ for (const [name, options] of Object.entries({ style: styles, theme: themes, bri
     });
 }
 
-const discord = new DiscordSDK(document.querySelector('meta[name="discord-client-id"]').content);
+const clientId = document.querySelector('meta[name="discord-client-id"]').content;
+const discord = new DiscordSDK(clientId);
 await discord.ready();
 
+async function authenticate() {
+    const { code } = await discord.commands.authorize({
+        client_id: clientId,
+        response_type: 'code',
+        state: '',
+        prompt: 'none',
+        scope: ['identify'],
+    });
+    const response = await fetch(new URL('token', window.location.href), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+    });
+    const { access_token } = await response.json();
+    await discord.commands.authenticate({ access_token });
+    return access_token;
+}
+
 if (discord.guildId) {
-    connectAnalysis(analysisUrl(discord.guildId, window.location.href), renderer, (state, hello) => {
+    const url = new URL(analysisUrl(discord.guildId, window.location.href));
+    url.searchParams.set('access_token', await authenticate());
+    connectAnalysis(url.href, renderer, (state, hello) => {
         status.textContent = statusText[state];
         if (hello?.voice_channel) {
             document.title = hello.voice_channel;
