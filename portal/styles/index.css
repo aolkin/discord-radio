@@ -3438,6 +3438,10 @@ fieldset:is(.game-list, .game-options) {
     margin-left: auto;
 }
 
+.game-switch + .game-row-end {
+    margin-left: 0;
+}
+
 .game-switch {
     display: inline-flex;
     align-items: center;
@@ -3454,6 +3458,7 @@ fieldset:is(.game-list, .game-options) {
 .game-slot {
     display: inline-flex;
     flex-wrap: wrap;
+    align-items: flex-start;
     gap: var(--space-1) var(--space-2);
     min-width: 0;
     max-width: 100%;
@@ -3495,13 +3500,20 @@ fieldset:is(.game-list, .game-options) {
     display: contents;
 }
 
-.game-script {
+.form-input.game-script {
+    flex: 1 1 16rem;
+    width: 100%;
+    min-height: calc(2 * var(--control-height));
+    field-sizing: content;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+.game-formula-script {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
     min-width: 0;
-    max-width: 100%;
-    padding: var(--space-2) 0;
-    font-size: var(--font-size-sm);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
 }
 
 .game-error {
