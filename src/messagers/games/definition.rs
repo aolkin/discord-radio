@@ -368,6 +368,18 @@ pub enum RuleAction {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         delay: Option<Slot>,
     },
+    GiveRole {
+        role: Slot,
+        user: Slot,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        delay: Option<Slot>,
+    },
+    RemoveRole {
+        role: Slot,
+        user: Slot,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        delay: Option<Slot>,
+    },
     Set {
         var: String,
         value: Slot,
