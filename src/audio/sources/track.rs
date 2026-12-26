@@ -282,6 +282,11 @@ impl Track {
         )
     }
 
+    /// See [`AudioSource::take_read_time`].
+    pub fn take_read_time(&mut self) -> Duration {
+        self.source.take_read_time()
+    }
+
     /// Applies the edits sent through the track's [`TrackHandle`].
     pub fn apply_commands(&mut self) {
         while let Ok(command) = self.commands.try_recv() {

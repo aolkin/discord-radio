@@ -4,7 +4,7 @@ use crate::audio::frame::Frame;
 use crate::audio::sources::{AudioSource, Seekable};
 use anyhow::Context;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use symphonia::core::codecs::audio::AudioDecoder;
 use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::{FormatReader, SeekMode, SeekTo};
@@ -19,6 +19,7 @@ pub struct SymphoniaSource {
     sample_rate: u32,
     channels: usize,
     file_path: String,
+    read_time: Duration,
 }
 
 impl SymphoniaSource {
@@ -48,6 +49,7 @@ impl SymphoniaSource {
             sample_rate,
             channels,
             file_path: path_str,
+            read_time: Duration::ZERO,
         })
     }
 
@@ -55,7 +57,10 @@ impl SymphoniaSource {
     /// `false` at the end of the stream.
     fn decode_next_packet(&mut self) -> Result<bool, SymphoniaError> {
         loop {
-            let Some(packet) = self.format.next_packet()? else {
+            let read_start = Instant::now();
+            let packet = self.format.next_packet();
+            self.read_time += read_start.elapsed();
+            let Some(packet) = packet? else {
                 return Ok(false);
             };
 
@@ -73,6 +78,48 @@ impl SymphoniaSource {
             self.current_frame_idx = 0;
             return Ok(true);
         }
+    }
+
+    fn restart(&mut self) {
+        // Try to seek to beginning first
+        if self
+            .format
+            .seek(
+                SeekMode::Accurate,
+                SeekTo::Time {
+                    time: Time::ZERO,
+                    track_id: None,
+                },
+            )
+            .is_ok()
+        {
+            self.decoder.reset();
+            self.current_frame_idx = 0;
+            self.sample_buf.clear();
+            tracing::debug!("Reset audio source by seeking to beginning");
+            return;
+        }
+
+        // If seek fails, recreate from file
+        tracing::debug!("Seek failed, recreating audio source from file");
+        match Self::from_file(&self.file_path, self.sample_rate) {
+            Ok(new_source) => {
+                *self = new_source;
+            }
+            Err(e) => {
+                tracing::error!(
+                    "Failed to reset audio source for '{}': {}",
+                    self.file_path,
+                    e
+                );
+            }
+        }
+    }
+}
+
+impl AudioSource for SymphoniaSource {
+    fn take_read_time(&mut self) -> Duration {
+        std::mem::take(&mut self.read_time)
     }
 }
 
@@ -143,39 +190,10 @@ impl Seekable for SymphoniaSource {
     }
 
     fn reset(&mut self) {
-        // Try to seek to beginning first
-        if self
-            .format
-            .seek(
-                SeekMode::Accurate,
-                SeekTo::Time {
-                    time: Time::ZERO,
-                    track_id: None,
-                },
-            )
-            .is_ok()
-        {
-            self.decoder.reset();
-            self.current_frame_idx = 0;
-            self.sample_buf.clear();
-            tracing::debug!("Reset audio source by seeking to beginning");
-            return;
-        }
-
-        // If seek fails, recreate from file
-        tracing::debug!("Seek failed, recreating audio source from file");
-        match Self::from_file(&self.file_path, self.sample_rate) {
-            Ok(new_source) => {
-                *self = new_source;
-            }
-            Err(e) => {
-                tracing::error!(
-                    "Failed to reset audio source for '{}': {}",
-                    self.file_path,
-                    e
-                );
-            }
-        }
+        let start = Instant::now();
+        let read_time = self.read_time;
+        self.restart();
+        self.read_time = read_time + start.elapsed();
     }
 }
 
@@ -244,8 +262,11 @@ mod tests {
             count += 1;
         }
         assert_eq!(count, frames);
+        assert!(source.take_read_time() > Duration::ZERO);
+        assert_eq!(source.take_read_time(), Duration::ZERO);
 
         source.reset();
+        assert!(source.take_read_time() > Duration::ZERO);
         assert_eq!(source.next(), Some(Frame::default()));
 
         source.seek(Duration::from_millis(50)).unwrap();

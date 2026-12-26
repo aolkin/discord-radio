@@ -12,6 +12,7 @@ use crate::audio::sources::track::{Track, TrackCommand, TrackHandle};
 use crate::audio::{duration_to_frames, frames_to_duration};
 use crate::logging::LogThrottle;
 use anyhow::Context;
+use rustix::time::{ClockId, clock_gettime};
 use serde::Deserialize;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -25,6 +26,11 @@ struct OutgoingChain {
     chain: SignalChain,
     sources: SignalSources,
     ramp: Ramp,
+}
+
+/// CPU time used by the current thread.
+fn thread_cpu_time() -> Duration {
+    Duration::try_from(clock_gettime(ClockId::ThreadCPUTime)).unwrap_or_default()
 }
 
 pub type ProcessorRef = Arc<RwLock<AudioProcessor>>;
@@ -48,6 +54,8 @@ pub struct AudioProcessor {
     pub output: OpusOutput,
     pub analysis: AnalysisOutput,
     slow_warnings: LogThrottle,
+    /// Read time of the tracks that ended during the current chunk.
+    ended_read_time: Duration,
 }
 
 impl AudioProcessor {
@@ -72,6 +80,7 @@ impl AudioProcessor {
             output: OpusOutput::new(),
             analysis: AnalysisOutput::new(),
             slow_warnings: LogThrottle::new(WARN_INTERVAL),
+            ended_read_time: Duration::ZERO,
         }
     }
 
@@ -184,13 +193,17 @@ impl AudioProcessor {
                 mixed += frame;
                 true
             }
-            None => false,
+            None => {
+                self.ended_read_time += track.take_read_time();
+                false
+            }
         });
         mixed
     }
 
     pub fn process_next_chunk(&mut self) -> [Frame; FRAME_SIZE] {
         let start = Instant::now();
+        let cpu_start = thread_cpu_time();
 
         let mut buffer = [Frame::default(); FRAME_SIZE];
 
@@ -205,12 +218,23 @@ impl AudioProcessor {
                 .map_samples(|sample| sample.clamp(-1.0, 1.0));
         }
 
+        let read_time = std::mem::take(&mut self.ended_read_time)
+            + self
+                .tracks
+                .iter_mut()
+                .map(Track::take_read_time)
+                .sum::<Duration>();
+
         // Track total frames processed (stereo frames, not individual samples)
         self.samples_processed += FRAME_SIZE as u64;
 
         // Encode to Opus and broadcast to web clients
+        let opus_start = Instant::now();
         self.output.send(&buffer);
+        let analysis_start = Instant::now();
         self.analysis.send(&buffer);
+        let opus_time = analysis_start - opus_start;
+        let analysis_time = analysis_start.elapsed();
 
         // Check if generation is keeping up with real-time
         let elapsed = start.elapsed();
@@ -222,10 +246,14 @@ impl AudioProcessor {
         {
             tracing::warn!(
                 suppressed,
-                "Audio generation too slow: took {:.2?} to generate {:.2?} of audio ({}% real-time)",
+                "Audio generation too slow: took {:.2?} to generate {:.2?} of audio ({}% real-time); CPU: {:.2?}, track reads: {:.2?}, Opus: {:.2?}, analysis: {:.2?}",
                 elapsed,
                 audio_duration,
-                (audio_duration.as_secs_f64() / elapsed.as_secs_f64() * 100.0) as u32
+                (audio_duration.as_secs_f64() / elapsed.as_secs_f64() * 100.0) as u32,
+                thread_cpu_time().saturating_sub(cpu_start),
+                read_time,
+                opus_time,
+                analysis_time,
             );
         }
 
