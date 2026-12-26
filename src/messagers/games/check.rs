@@ -100,7 +100,7 @@ impl RuleCheck<'_> {
                 self.expect(left, &Type::Text)?;
                 None
             }
-            Comparison::IsYes => {
+            Comparison::IsYes | Comparison::IsNo => {
                 self.expect(left, &Type::YesNo)?;
                 None
             }

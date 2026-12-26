@@ -78,6 +78,93 @@ fn a_game_plays_through_and_survives_a_restart() {
         described(game.handle(&message(" Tuna "))),
         ["active false", "send Right after 1"]
     );
+    assert_eq!(state["vars"]["misses"], 1.0);
+}
+
+#[test]
+fn conditions_compare_values() {
+    let text = |s: &str| json!({"value": s});
+    let cases = [
+        (text(" Ünder "), "equals", Some(text("üNDER")), true),
+        (text("ab"), "equals", Some(text("a b")), false),
+        (
+            json!({"value": 2}),
+            "equals",
+            Some(json!({"value": 2.0})),
+            true,
+        ),
+        (
+            json!({"value": 3}),
+            "more_than",
+            Some(json!({"value": 2})),
+            true,
+        ),
+        (
+            json!({"value": 2}),
+            "more_than",
+            Some(json!({"value": 2})),
+            false,
+        ),
+        (
+            json!({"value": 1}),
+            "less_than",
+            Some(json!({"value": 2})),
+            true,
+        ),
+        (text("The Cat sat"), "contains", Some(text(" cat ")), true),
+        (text("cat"), "contains", Some(text("cats")), false),
+        (text(" é "), "is_one_letter", None, true),
+        (text("ab"), "is_one_letter", None, false),
+        (text("1"), "is_one_letter", None, false),
+        (json!({"value": true}), "is_yes", None, true),
+        (json!({"value": false}), "is_yes", None, false),
+        (json!({"value": true}), "is_no", None, false),
+        (json!({"value": false}), "is_no", None, true),
+        (text("  "), "is_empty", None, true),
+        (text("a"), "is_empty", None, false),
+    ];
+    for (left, op, right, holds) in cases {
+        for not in [false, true] {
+            let mut condition = json!({"left": left, "op": op, "not": not});
+            if let Some(right) = &right {
+                condition["right"] = right.clone();
+            }
+            let rule = json!({
+                "conditions": [condition],
+                "actions": [{"type": "send", "text": "ran"}],
+            });
+            let mut game = place(game_with(json!([]), "message", rule), json!({})).unwrap();
+            assert_eq!(
+                !game.handle(&message("")).is_empty(),
+                holds != not,
+                "{condition}"
+            );
+        }
+    }
+}
+
+#[test]
+fn conditions_join_with_all_or_any() {
+    let is = |yes: bool| json!({"left": {"value": yes}, "op": "is_yes"});
+    for (join, conditions, runs) in [
+        ("all", json!([is(true), is(false)]), false),
+        ("all", json!([is(true), is(true)]), true),
+        ("any", json!([is(false), is(true)]), true),
+        ("any", json!([is(false), is(false)]), false),
+        ("any", json!([]), true),
+    ] {
+        let rule = json!({
+            "join": join,
+            "conditions": conditions,
+            "actions": [{"type": "deactivate"}],
+        });
+        let mut game = place(game_with(json!([]), "message", rule), json!({})).unwrap();
+        assert_eq!(
+            !game.handle(&message("")).is_empty(),
+            runs,
+            "{join} {conditions}"
+        );
+    }
 }
 
 #[test]

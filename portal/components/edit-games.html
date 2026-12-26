@@ -1,0 +1,193 @@
+<section class="card" x-show="route.kind === 'games' && !draftReviewing">
+    <!-- biome-ignore lint/a11y/useHeadingContent: the heading text comes from x-text -->
+    <h2 class="card-title" x-text="gameEditorIsNew ? 'New Game' : 'Edit Game'"></h2>
+    <div class="loading" x-show="gameEditorLoading">Loading...</div>
+    <form x-show="!gameEditorLoading" @submit.prevent="reviewDraft('games')">
+        <button type="submit" hidden></button>
+        {{#> name-field id="game-editor-name" form="gameForm" isNew="gameEditorIsNew" kind="games"}}{{/name-field}}
+
+        <section class="modal-section" aria-labelledby="game-values-title">
+            <h3 id="game-values-title" class="section-title">Game values</h3>
+            <div class="game-values">
+                <template x-for="group in gameValueKinds" :key="group.kind">
+                    <div class="game-value-group">
+                        <!-- biome-ignore lint/a11y/useHeadingContent: the heading text comes from x-text -->
+                        <h4 x-text="group.label"></h4>
+                        <span
+                            class="hint"
+                            x-text="group.kind === 'setting' ? 'What whoever places the game fills in. Rules only read settings.' : 'Stored values that rules change.'"
+                        ></span>
+                        <template x-for="item in gameForm[group.list]" :key="item.id">
+                            <div class="game-value">
+                                <label class="form-label">
+                                    <span>Name</span>
+                                    <input
+                                        type="text"
+                                        class="form-input"
+                                        :value="item.rejectedName ?? item.name"
+                                        @change="nameGameValue(item, $event.target.value)"
+                                        :aria-invalid="gameNameProblem(item) !== ''"
+                                    >
+                                </label>
+                                <label class="form-label">
+                                    <span>Type</span>
+                                    <select
+                                        class="form-input"
+                                        @change="retypeGameValue(group.kind, item, $event.target.value)"
+                                    >
+                                        <template x-for="type in gameValueTypes" :key="type.value">
+                                            <option
+                                                :value="type.value"
+                                                :selected="type.value === item.type"
+                                                x-text="type.label"
+                                            ></option>
+                                        </template>
+                                    </select>
+                                </label>
+                                <div class="form-label">
+                                    <span x-text="group.startLabel"></span>
+                                    <div
+                                        x-data="gameValue(() => ({ owner: item, key: group.start, type: item.type, label: `${group.startLabel} of ${item.name}` }))"
+                                        x-include="#game-value"
+                                    ></div>
+                                </div>
+                                <button
+                                    type="button"
+                                    class="btn btn-icon"
+                                    :aria-label="`Remove ${group.kind} ${item.name}`"
+                                    title="Remove"
+                                    @click="removeGameValue(group.kind, item)"
+                                >
+                                    ×
+                                </button>
+                                <span
+                                    class="game-problem"
+                                    x-show="gameNameProblem(item) !== ''"
+                                    x-text="gameNameProblem(item)"
+                                ></span>
+                            </div>
+                        </template>
+                        <button
+                            type="button"
+                            class="btn btn-text btn-sm"
+                            @click="addGameValue(group.kind)"
+                            x-text="`+ ${group.kind}`"
+                        ></button>
+                    </div>
+                </template>
+            </div>
+        </section>
+
+        <section class="modal-section" aria-labelledby="game-rules-title">
+            <h3 id="game-rules-title" class="section-title">Rules</h3>
+            <span class="hint">
+                Rules sit under the trigger they run for. Under a trigger, the first rule whose condition holds runs.
+                Use the arrows to reorder rules within a trigger. Each condition's "not" switch flips it. Message text
+                can include game values in braces, such as {message text}.
+            </span>
+            <template x-for="trigger in gameForm.triggers" :key="trigger.on">
+                <section class="game-trigger" :aria-label="`When ${gameTriggerLabel(trigger.on)}`">
+                    <div class="game-row">
+                        <span class="game-word">When</span>
+                        <!-- biome-ignore lint/a11y/useHeadingContent: the heading text comes from x-text -->
+                        <h4 x-text="gameTriggerLabel(trigger.on)"></h4>
+                        <button
+                            type="button"
+                            class="btn btn-icon game-row-end"
+                            :aria-label="`Remove trigger ${gameTriggerLabel(trigger.on)}`"
+                            title="Remove trigger"
+                            @click="gameForm.triggers.splice(gameForm.triggers.indexOf(trigger), 1)"
+                        >
+                            ×
+                        </button>
+                    </div>
+                    <template x-for="(rule, index) in trigger.rules" :key="rule.id">
+                        <section class="game-rule" :aria-label="`Rule ${index + 1}`">
+                            <div class="game-row game-rule-head">
+                                <strong x-text="index + 1"></strong>
+                                <span class="game-word" x-show="rule.conditions.length > 0">If</span>
+                                <select
+                                    class="form-input"
+                                    aria-label="Combine conditions"
+                                    x-show="rule.conditions.length > 1"
+                                    x-model="rule.join"
+                                >
+                                    <option value="all">all of these</option>
+                                    <option value="any">any of these</option>
+                                </select>
+                                <span class="game-row-end">
+                                    <button
+                                        type="button"
+                                        class="btn btn-icon"
+                                        :aria-label="`Move rule ${index + 1} up`"
+                                        title="Move up"
+                                        :disabled="index === 0"
+                                        @click="moveGameRule(trigger, index, -1, $el)"
+                                    >
+                                        ▲
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="btn btn-icon"
+                                        :aria-label="`Move rule ${index + 1} down`"
+                                        title="Move down"
+                                        :disabled="index === trigger.rules.length - 1"
+                                        @click="moveGameRule(trigger, index, 1, $el)"
+                                    >
+                                        ▼
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="btn btn-icon"
+                                        :aria-label="`Remove rule ${index + 1}`"
+                                        title="Remove rule"
+                                        @click="trigger.rules.splice(index, 1)"
+                                    >
+                                        ×
+                                    </button>
+                                </span>
+                            </div>
+                            <template x-for="(ruleCondition, conditionIndex) in rule.conditions" :key="conditionIndex">
+                                <div
+                                    class="game-row game-condition"
+                                    x-data="gameCondition(() => ({ condition: ruleCondition, on: trigger.on, remove: () => rule.conditions.splice(conditionIndex, 1) }))"
+                                    x-include="#game-condition"
+                                ></div>
+                            </template>
+                            <div class="game-row game-condition">
+                                <button
+                                    type="button"
+                                    class="btn btn-text btn-sm"
+                                    :disabled="newGameCondition(trigger) === null"
+                                    :title="newGameCondition(trigger) === null ? 'Add a setting or var to compare first' : ''"
+                                    @click="rule.conditions.push(newGameCondition(trigger))"
+                                >
+                                    + condition
+                                </button>
+                            </div>
+                            <div class="game-row empty-state" x-show="rule.actions.length === 0">
+                                (no actions: matching events are ignored)
+                            </div>
+                            <div
+                                x-data="gameActions(() => ({ actions: rule.actions, on: trigger.on }))"
+                                x-include="#game-actions"
+                            ></div>
+                        </section>
+                    </template>
+                    <button type="button" class="btn btn-text btn-sm" @click="addGameRule(trigger)">+ rule</button>
+                </section>
+            </template>
+            <select
+                class="form-input game-add-trigger"
+                aria-label="Add a trigger"
+                x-show="unusedGameTriggers().length > 0"
+                @change="addGameTrigger($event.target.value); $event.target.value = ''"
+            >
+                <option value="">+ trigger</option>
+                <template x-for="trigger in unusedGameTriggers()" :key="trigger.value">
+                    <option :value="trigger.value" x-text="trigger.label"></option>
+                </template>
+            </select>
+        </section>
+    </form>
+</section>

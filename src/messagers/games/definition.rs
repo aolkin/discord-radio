@@ -192,8 +192,23 @@ pub enum Comparison {
     IsOneLetter,
     #[strum(to_string = "is yes")]
     IsYes,
-    #[strum(to_string = "is empty")]
+    IsNo,
     IsEmpty,
+}
+
+impl Display for Comparison {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Equals => "equals",
+            Self::MoreThan => "is more than",
+            Self::LessThan => "is less than",
+            Self::Contains => "contains",
+            Self::IsOneLetter => "is one letter",
+            Self::IsYes => "is yes",
+            Self::IsNo => "is no",
+            Self::IsEmpty => "is empty",
+        })
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -114,6 +114,7 @@ impl RuleRun<'_> {
                 chars.next().is_some_and(char::is_alphabetic) && chars.next().is_none()
             }
             Comparison::IsYes => left.yes_no()?,
+            Comparison::IsNo => !left.yes_no()?,
             Comparison::IsEmpty => left.text()?.trim().is_empty(),
         };
         Ok(holds != condition.not)
