@@ -115,15 +115,14 @@ export const commandTypes = {
         ],
         summary: (command) => `Send ${quoted(command.content)} to channel ${command.channel_id}`,
     },
-    trigger_messager: {
-        label: 'Send a trigger to games',
+    turn_game: {
+        label: 'Turn a game on or off',
         fields: [
-            { ...channelField('Channel', (app) => app.scheduleTextChannels), optional: true, blankLabel: 'Any' },
-            { ...optionalText('name', 'Title'), placeholder: 'Any', blankLabel: 'Any' },
-            { key: 'trigger', label: 'Trigger', type: 'text' },
+            channelField('Channel', (app) => app.scheduleTextChannels),
+            { key: 'title', label: 'Title', type: 'text', list: 'schedule-editor-game-titles' },
+            { key: 'state', label: 'State', type: 'select', options: ['on', 'off'], default: 'on' },
         ],
-        summary: ({ trigger, name, channel_id }) =>
-            `Send trigger ${quoted(trigger)} to every game${name ? ` named ${quoted(name)}` : ''}${channel_id ? ` in channel ${channel_id}` : ''}`,
+        summary: (command) => `Turn ${command.state} game ${quoted(command.title)} in channel ${command.channel_id}`,
     },
     voice_channel: {
         label: 'Voice channel',

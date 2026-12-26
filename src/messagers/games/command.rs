@@ -78,10 +78,10 @@ pub fn command_fields(command: &str) -> Option<Vec<CommandField>> {
             with_braces(required("content", Type::Text)),
         ],
         "voice_channel" => vec![optional("channel_id", Type::Channel)],
-        "trigger_messager" => vec![
-            optional("channel_id", Type::Channel),
-            optional("name", Type::Text),
-            required("trigger", Type::Text),
+        "turn_game" => vec![
+            required("channel_id", Type::Channel),
+            required("title", Type::Text),
+            required("state", choice(["on", "off"])),
         ],
         _ => return None,
     })
@@ -124,10 +124,7 @@ pub fn bot_command(command: &str, mut values: Map<String, Json>) -> anyhow::Resu
             values.insert("status".to_string(), json!({"fixed": text}));
         }
     }
-    let json = if matches!(
-        command,
-        "send_message" | "voice_channel" | "trigger_messager"
-    ) {
+    let json = if matches!(command, "send_message" | "voice_channel" | "turn_game") {
         json!({command: values})
     } else {
         values.insert("type".to_string(), Json::from(command));

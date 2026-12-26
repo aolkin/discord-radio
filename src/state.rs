@@ -207,26 +207,33 @@ impl BotState {
         Some(activated)
     }
 
-    pub fn send_messager_command(
+    pub fn update_messager(
         &self,
-        selection: MessagerSelection,
+        channel_id: ChannelId,
+        name: &str,
         command: MessagerCommand,
-    ) -> anyhow::Result<usize> {
-        let mut sent = 0;
-        for (channel, runners) in &*self.messagers.lock().unwrap() {
-            for (title, runner) in runners {
-                if selection.guild_id.is_none_or(|id| id == runner.guild_id)
-                    && selection.channel_id.is_none_or(|id| id == *channel)
-                    && selection.name.as_ref().is_none_or(|name| name == title)
-                {
-                    runner.commands.send(command.clone()).with_context(|| {
-                        format!("the messager {title:?} in channel {channel} has stopped")
-                    })?;
-                    sent += 1;
-                }
-            }
-        }
-        Ok(sent)
+    ) -> Option<anyhow::Result<()>> {
+        let runners = self.messagers.lock().unwrap();
+        let runner = runners.get(&channel_id)?.get(name)?;
+        Some(send_command(runner, channel_id, name, command))
+    }
+
+    pub fn turn_game(
+        &self,
+        guild_id: GuildId,
+        channel_id: ChannelId,
+        title: &str,
+        active: bool,
+    ) -> anyhow::Result<()> {
+        let messagers = self.messagers.lock().unwrap();
+        let runner = messagers
+            .get(&channel_id)
+            .and_then(|runners| runners.get(title))
+            .filter(|runner| runner.guild_id == guild_id)
+            .with_context(|| {
+                format!("this server has no game named {title:?} in channel {channel_id}")
+            })?;
+        send_command(runner, channel_id, title, MessagerCommand::Activate(active))
     }
 
     pub async fn remove_messager(&self, channel_id: ChannelId, name: String) -> anyhow::Result<()> {

@@ -16,7 +16,7 @@ pub enum BotCommand {
     Dj(DjBotCommand),
     SendMessage(SendMessageRequest),
     VoiceChannel(VoiceChannelRequest),
-    TriggerMessager(TriggerMessagerRequest),
+    TurnGame(TurnGameRequest),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -31,10 +31,18 @@ pub struct VoiceChannelRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TriggerMessagerRequest {
-    #[serde(flatten)]
-    pub selection: MessagerSelection,
-    pub trigger: String,
+pub struct TurnGameRequest {
+    pub channel_id: ChannelId,
+    pub title: String,
+    pub state: GameState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, strum::Display)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+pub enum GameState {
+    On,
+    Off,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, strum::IntoStaticStr)]
@@ -65,16 +73,11 @@ impl std::fmt::Display for BotCommand {
                 Some(channel_id) => write!(f, "join voice channel {channel_id}"),
                 None => write!(f, "leave voice"),
             },
-            Self::TriggerMessager(request) => {
-                write!(f, "send trigger {:?} to every game", request.trigger)?;
-                if let Some(name) = &request.selection.name {
-                    write!(f, " named {name:?}")?;
-                }
-                if let Some(channel_id) = request.selection.channel_id {
-                    write!(f, " in channel {channel_id}")?;
-                }
-                Ok(())
-            }
+            Self::TurnGame(request) => write!(
+                f,
+                "turn {} game {:?} in channel {}",
+                request.state, request.title, request.channel_id
+            ),
         }
     }
 }
@@ -113,16 +116,12 @@ impl BotCommand {
                     Ok(())
                 }
             },
-            Self::TriggerMessager(request) => {
-                bot_state.send_messager_command(
-                    MessagerSelection {
-                        guild_id: Some(guild_id),
-                        ..request.selection.clone()
-                    },
-                    MessagerCommand::Trigger(request.trigger.clone()),
-                )?;
-                Ok(())
-            }
+            Self::TurnGame(request) => bot_state.turn_game(
+                guild_id,
+                request.channel_id,
+                &request.title,
+                request.state == GameState::On,
+            ),
         }
     }
 }
