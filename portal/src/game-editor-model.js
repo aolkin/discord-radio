@@ -23,7 +23,7 @@ export const valueKinds = {
 };
 
 // `right` is the type of the value to compare with: `left` means the left slot's own type.
-export const comparisons = {
+const comparisons = {
     is_yes: { label: 'is yes', left: (type) => type === 'yes_no' },
     is_no: { label: 'is no', left: (type) => type === 'yes_no' },
     equals: { label: 'equals', left: () => true, right: 'left' },
@@ -267,7 +267,7 @@ function renameReads(node, kind, from, to) {
     }
 }
 
-export function renameValue(form, kind, item, to) {
+function renameValue(form, kind, item, to) {
     renameReads(form.triggers, kind, item.name, to);
     item.name = to;
 }

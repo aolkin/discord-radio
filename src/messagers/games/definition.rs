@@ -1,6 +1,6 @@
 use super::value::{StoredValues, Type};
 use crate::bucket::registry::registry_entry;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value as Json;
 use std::fmt::{Display, Formatter};
 use strum::IntoEnumIterator as _;
@@ -61,7 +61,11 @@ pub struct Setting {
     pub name: String,
     #[serde(rename = "type")]
     pub ty: Type,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "keep_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub default: Option<Json>,
 }
 
@@ -85,7 +89,11 @@ pub struct Var {
     pub name: String,
     #[serde(rename = "type")]
     pub ty: Type,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "keep_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub initial: Option<Json>,
 }
 
@@ -103,22 +111,15 @@ impl Declared for Var {
     }
 }
 
-pub trait Declared {
-    fn name(&self) -> &str;
-
-    fn ty(&self) -> &Type;
-
-    fn typed_start(&self) -> Option<&Json>;
-
-    fn start(&self) -> anyhow::Result<Json> {
-        self.typed_start()
-            .map_or_else(|| Ok(self.ty().blank()), |json| self.ty().parse(json))?
-            .to_json()
-    }
+/// Without this, serde reads a null as a value that was left out.
+fn keep_null<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Json>, D::Error> {
+    Json::deserialize(deserializer).map(Some)
 }
 
-fn find<'a, T: Declared>(declared: &'a [T], name: &str) -> Option<&'a T> {
-    declared.iter().find(|item| item.name() == name)
+fn starting_value(ty: &Type, declared: Option<&Json>) -> anyhow::Result<Json> {
+    declared
+        .map_or_else(|| Ok(ty.blank()), |json| ty.parse(json))?
+        .to_json()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

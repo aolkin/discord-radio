@@ -185,3 +185,179 @@ fn a_failed_action_undoes_its_rule() {
         json!({"said": "", "total": 1e308})
     );
 }
+
+#[test]
+fn a_failed_condition_counts_as_false_even_with_not() {
+    let game = json!({
+        "name": "test",
+        "vars": [{"name": "solved", "type": "yes_no"}],
+        "triggers": [{"on": "message", "rules": [
+            {
+                "conditions": [{"left": {"var": "solved"}, "op": "is_yes", "not": true}],
+                "actions": [{"type": "send", "text": "first"}],
+            },
+            {"actions": [{"type": "send", "text": "second"}]},
+        ]}],
+    });
+    let mut game: RunningGame =
+        serde_json::from_value(json!({"game": game, "vars": {"solved": "broken"}})).unwrap();
+    assert_eq!(described(game.handle(&message(""))), ["send second"]);
+}
+
+#[test]
+fn placing_points_at_the_first_problem() {
+    let vars = json!([{"name": "misses", "type": "number"}, {"name": "last", "type": "text"}]);
+    let act = |action: Json| json!({"actions": [action]});
+    let when = |condition: Json| json!({"conditions": [condition]});
+    let rules = [
+        (
+            "message",
+            act(json!({"type": "increase", "var": "last", "by": {"value": 1}})),
+            "'last' is text, not a number",
+        ),
+        (
+            "message",
+            act(json!({"type": "increase", "var": "misses", "by": {"value": "1"}})),
+            "\"1\" is text, not a number",
+        ),
+        (
+            "message",
+            act(json!({"type": "set", "var": "score", "value": {"value": 1}})),
+            "there is no var 'score'",
+        ),
+        (
+            "message",
+            act(json!({"type": "set", "var": "last", "value": {"value": 1}})),
+            "1 is a number, not text",
+        ),
+        (
+            "message",
+            act(json!({"type": "send", "text": "{score}"})),
+            "there is no game value 'score'",
+        ),
+        (
+            "message",
+            act(json!({"type": "react", "emoji": {"value": "<:blob:1234>"}})),
+            "'<:blob:1234>' is not a standard emoji",
+        ),
+        (
+            "activated",
+            act(json!({"type": "react", "emoji": {"value": "✅"}})),
+            "a reaction needs a player's message",
+        ),
+        (
+            "activated",
+            act(json!({"type": "send", "text": "hi", "reply": true})),
+            "a reply needs a player's message",
+        ),
+        (
+            "deactivated",
+            act(json!({"type": "send", "text": "{message text}"})),
+            "'message text' needs a player's message",
+        ),
+        (
+            "message",
+            when(json!({"left": {"setting": "answer"}, "op": "is_empty"})),
+            "there is no setting 'answer'",
+        ),
+        (
+            "message",
+            when(json!({"left": {"var": "last"}, "op": "equals", "right": {"var": "misses"}})),
+            "'misses' is a number, not text",
+        ),
+        (
+            "message",
+            when(json!({"left": {"var": "last"}, "op": "more_than", "right": {"value": 1}})),
+            "'last' is text, not a number",
+        ),
+        (
+            "message",
+            when(json!({"left": {"var": "last"}, "op": "contains"})),
+            "'contains' needs a value to compare with",
+        ),
+        (
+            "message",
+            when(json!({"left": {"var": "last"}, "op": "is_empty", "right": {"value": 1}})),
+            "'is empty' takes no value to compare with",
+        ),
+    ];
+    for (on, rule, expected) in rules {
+        let place_name = match on {
+            "message" => "player's message",
+            "activated" => "turned on",
+            _ => "turned off",
+        };
+        assert_eq!(
+            problem(place(game_with(vars.clone(), on, rule), json!({}))),
+            format!("{place_name}, rule 1: {expected}")
+        );
+    }
+
+    let var = |name: &str| json!({"name": name, "type": "number"});
+    for (game, expected) in [
+        (json!({"vars": [var("")]}), "var '': the name is empty"),
+        (
+            json!({"vars": [var("a ")]}),
+            "var 'a ': the name starts or ends with a space",
+        ),
+        (
+            json!({"vars": [var("a}")]}),
+            "var 'a}': the name contains a brace",
+        ),
+        (
+            json!({"vars": [var("message text")]}),
+            "var 'message text': the name is taken by a message detail",
+        ),
+        (
+            json!({"settings": [var("a")], "vars": [var("a")]}),
+            "var 'a': the name is used twice",
+        ),
+        (
+            json!({"vars": [{"name": "a", "type": "yes_no", "initial": "yes"}]}),
+            "var 'a': \"yes\" is text, not a yes/no value",
+        ),
+        (
+            json!({"vars": [{"name": "a", "type": "number", "initial": null}]}),
+            "var 'a': null is not text, a number or a yes/no value",
+        ),
+        (
+            json!({"triggers": [{"on": "activated"}, {"on": "activated"}]}),
+            "turned on: a game can have this trigger only once",
+        ),
+    ] {
+        let mut game = game;
+        game["name"] = json!("test");
+        assert_eq!(problem(place(game, json!({}))), expected);
+    }
+}
+
+#[test]
+fn message_text_splits_at_braces() {
+    use TextPart::{Literal, Name};
+    for (text, parts) in [
+        ("plain", vec![Literal("plain")]),
+        ("a { b }c", vec![Literal("a "), Name("b"), Literal("c")]),
+        ("} {open", vec![Literal("} {open")]),
+    ] {
+        assert_eq!(text_parts(text), parts);
+    }
+    assert_eq!(Value::Number(2.0).to_string(), "2");
+    assert_eq!(Value::Number(2.5).to_string(), "2.5");
+}
+
+#[test]
+fn an_action_with_an_unknown_field_is_an_error() {
+    for (action, expected) in [
+        (
+            json!({"type": "deactivate", "dealy": 5}),
+            "unknown field `dealy`",
+        ),
+        (
+            json!({"type": "send", "text": "hi", "dealy": 5}),
+            "unknown field `dealy`",
+        ),
+    ] {
+        let error = serde_json::from_value::<RuleAction>(action).unwrap_err();
+        assert!(error.to_string().starts_with(expected), "{error}");
+    }
+}
