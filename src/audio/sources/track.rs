@@ -1,6 +1,5 @@
 use crate::audio::duration_to_frames;
 use crate::audio::frame::Frame;
-use crate::audio::frame_counter::FrameCounter;
 use crate::audio::ramp::Ramp;
 use crate::audio::sources::AudioSource;
 use std::collections::BTreeMap;
@@ -130,7 +129,7 @@ struct Automation {
     /// User-facing volume (0.0-2.0).
     volume: f32,
     amplitude: f32,
-    played_frames: FrameCounter,
+    played_frames: u64,
     /// Keyed by the played frame at which the keyframe applies, then by the
     /// order the keyframes were added.
     keyframes: BTreeMap<(u64, u64), Keyframe>,
@@ -145,7 +144,7 @@ impl Automation {
         Self {
             volume,
             amplitude: perceptual_level_to_amplitude(volume),
-            played_frames: FrameCounter::new(),
+            played_frames: 0,
             keyframes: BTreeMap::new(),
             next_keyframe_id: 0,
             stop: None,
@@ -154,7 +153,7 @@ impl Automation {
         }
     }
     fn start_frame(&self, at: Option<u64>) -> u64 {
-        let played_frames = self.played_frames.get();
+        let played_frames = self.played_frames;
         at.map_or(played_frames, |at| at.max(played_frames))
     }
 
@@ -189,12 +188,12 @@ impl Automation {
     fn active_stop(&self) -> Option<&Stop> {
         self.stop
             .as_ref()
-            .filter(|stop| self.played_frames.get() >= stop.start)
+            .filter(|stop| self.played_frames >= stop.start)
     }
 
     /// Skips `StartFade` keyframes while the stop's fade runs.
     fn apply_due_keyframes(&mut self) {
-        let played_frames = self.played_frames.get();
+        let played_frames = self.played_frames;
         while let Some(entry) = self.keyframes.first_entry()
             && entry.key().0 <= played_frames
         {
@@ -206,7 +205,6 @@ impl Automation {
                             to: target,
                             start: played_frames,
                             end: played_frames + frames,
-                            clock: self.played_frames.clone(),
                         });
                     }
                 }
@@ -223,15 +221,14 @@ impl Automation {
                 to: 0.0,
                 start: stop.start,
                 end: stop.end,
-                clock: self.played_frames.clone(),
             });
         }
     }
 
     fn update_amplitude(&mut self) {
         if let Some(ramp) = &self.ramp {
-            self.volume = ramp.current_value();
-            if ramp.is_done() {
+            self.volume = ramp.current_value(self.played_frames);
+            if ramp.is_done(self.played_frames) {
                 self.ramp = None;
             }
             self.amplitude = perceptual_level_to_amplitude(self.volume);
@@ -242,13 +239,13 @@ impl Automation {
         self.apply_due_keyframes();
         if self
             .active_stop()
-            .is_some_and(|stop| self.played_frames.get() >= stop.end)
+            .is_some_and(|stop| self.played_frames >= stop.end)
         {
             self.end(StopReason::Stopped);
             return None;
         }
         self.update_amplitude();
-        self.played_frames.advance();
+        self.played_frames += 1;
         Some(self.amplitude)
     }
 }

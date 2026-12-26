@@ -5,7 +5,6 @@ use crate::audio::dsp::chain::{ChainEdit, SignalChain};
 use crate::audio::dsp::sources::SignalSources;
 use crate::audio::dsp::sources::SourceEdit;
 use crate::audio::frame::Frame;
-use crate::audio::frame_counter::FrameCounter;
 use crate::audio::presets::SignalParameters;
 use crate::audio::ramp::Ramp;
 use crate::audio::sources::AudioSource;
@@ -43,7 +42,7 @@ pub struct AudioProcessor {
     sources: SignalSources,
     outgoing: Vec<OutgoingChain>,
     live_ramp: Ramp,
-    clock: FrameCounter,
+    clock: u64,
     edited: bool,
     samples_processed: u64, // Total stereo frames processed (not individual samples)
     pub output: OpusOutput,
@@ -55,7 +54,6 @@ impl AudioProcessor {
     pub fn new() -> Self {
         let initial_preset = SignalParameters::default();
         let dsp_chain = (&initial_preset).into();
-        let clock = FrameCounter::new();
 
         Self {
             tracks: Vec::new(),
@@ -67,9 +65,8 @@ impl AudioProcessor {
                 to: 1.0,
                 start: 0,
                 end: 0,
-                clock: clock.clone(),
             },
-            clock,
+            clock: 0,
             edited: false,
             samples_processed: 0,
             output: OpusOutput::new(),
@@ -91,14 +88,13 @@ impl AudioProcessor {
 
     pub fn start_preset_transition(&mut self, to_preset: SignalParameters, duration: Duration) {
         let fade_frames = duration_to_frames(duration).max(1);
-        let start = self.clock.get();
+        let start = self.clock;
         for outgoing in &mut self.outgoing {
             outgoing.ramp = Ramp {
-                from: outgoing.ramp.current_value(),
+                from: outgoing.ramp.current_value(self.clock),
                 to: 0.0,
                 start,
                 end: start + fade_frames,
-                clock: self.clock.clone(),
             };
         }
         let previous = std::mem::replace(&mut self.dsp_chain, (&to_preset).into());
@@ -107,11 +103,10 @@ impl AudioProcessor {
             chain: previous,
             sources: previous_sources,
             ramp: Ramp {
-                from: self.live_ramp.current_value(),
+                from: self.live_ramp.current_value(self.clock),
                 to: 0.0,
                 start,
                 end: start + fade_frames,
-                clock: self.clock.clone(),
             },
         });
         self.live_ramp = Ramp {
@@ -119,7 +114,6 @@ impl AudioProcessor {
             to: 1.0,
             start,
             end: start + fade_frames,
-            clock: self.clock.clone(),
         };
         self.edited = false;
     }
@@ -165,19 +159,20 @@ impl AudioProcessor {
             return live;
         }
 
-        self.clock.advance();
-        let mut mixed = live * self.live_ramp.current_value();
+        self.clock += 1;
+        let mut mixed = live * self.live_ramp.current_value(self.clock);
         for outgoing in &mut self.outgoing {
-            mixed += outgoing.chain.process_frame(input) * outgoing.ramp.current_value();
+            mixed += outgoing.chain.process_frame(input) * outgoing.ramp.current_value(self.clock);
         }
-        self.outgoing.retain(|outgoing| !outgoing.ramp.is_done());
+        self.outgoing
+            .retain(|outgoing| !outgoing.ramp.is_done(self.clock));
         mixed
     }
 
     fn mix_sources(&mut self) -> Frame {
-        let mut mixed = self.sources.process_frame(()) * self.live_ramp.current_value();
+        let mut mixed = self.sources.process_frame(()) * self.live_ramp.current_value(self.clock);
         for outgoing in &mut self.outgoing {
-            mixed += outgoing.sources.process_frame(()) * outgoing.ramp.current_value();
+            mixed += outgoing.sources.process_frame(()) * outgoing.ramp.current_value(self.clock);
         }
         mixed
     }
