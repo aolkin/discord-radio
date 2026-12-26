@@ -66,6 +66,7 @@ axum-valid = { version = "0.25.0", default-features = false, features = ["garde"
 opentelemetry-prometheus = "0.33.1"
 prometheus = "0.14.0"
 tempfile = "3.0"
+rustix = { version = "1", default-features = false, features = ["std", "time"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 tikv-jemallocator = { version = "0.7", features = ["profiling", "stats", "unprefixed_malloc_on_supported_platforms"] }
