@@ -12,4 +12,5 @@ mod value;
 
 pub use definition::GameDefinition;
 pub use running_game::RunningGame;
+pub use script::is_running as script_is_running;
 pub use value::StoredValues;
