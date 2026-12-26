@@ -42,6 +42,17 @@
       ]
     },
     {
+      "on": "deactivated",
+      "rules": [
+        {
+          "actions": [
+            { "type": "cancel_timer", "timer": "next hint" },
+            { "type": "cancel_timer", "timer": "time limit" }
+          ]
+        }
+      ]
+    },
+    {
       "on": "message",
       "rules": [
         {

@@ -175,16 +175,14 @@ impl MessagerBinding {
         self.extract_ready(MessageId::new(1), responses)
     }
 
-    /// Starts the timer, or restarts it when it already runs. A game that is off starts none.
+    /// Starts the timer, or restarts it when it already runs.
     pub fn start_timer(&mut self, timer: String, length: Duration) {
         self.cancel_timer(&timer);
-        if self.active {
-            self.pending.push(PendingAction {
-                deadline: SystemTime::now() + length.max(MIN_TIMER),
-                target: MessageId::new(1),
-                action: Action::TimerFinished(timer),
-            });
-        }
+        self.pending.push(PendingAction {
+            deadline: SystemTime::now() + length.max(MIN_TIMER),
+            target: MessageId::new(1),
+            action: Action::TimerFinished(timer),
+        });
     }
 
     pub fn cancel_timer(&mut self, timer: &str) {

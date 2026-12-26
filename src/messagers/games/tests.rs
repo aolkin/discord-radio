@@ -1533,7 +1533,7 @@ fn timed_hints_play_through() {
 }
 
 #[test]
-fn timers_restart_cancel_and_end_with_the_game() {
+fn timers_restart_cancel_and_go_on_when_the_game_is_off() {
     let start = |timer: &str, seconds: f64| json!({"type": "start_timer", "timer": timer, "seconds": {"value": seconds}});
     let on = |text: &str, actions: Json| {
         json!({
@@ -1548,9 +1548,8 @@ fn timers_restart_cancel_and_end_with_the_game() {
                 on("start", json!([start(" a ", 10.0), start("b", 10.0)])),
                 on("cancel", json!([{"type": "cancel_timer", "timer": "a "}])),
                 on("loop", json!([start("loop", 0.0)])),
-                on("stop", json!([start("a", 10.0), {"type": "deactivate"}, start("b", 10.0)])),
             ]},
-            {"on": "deactivated", "rules": [{"actions": [start("a", 0.0), {"type": "send", "text": "bye"}]}]},
+            {"on": "deactivated", "rules": [{"actions": [start("b", 0.0), {"type": "send", "text": "bye"}]}]},
             {"on": "timer", "timer": "a", "rules": [{"actions": [
                 {"type": "send", "text": "a"},
                 {"type": "cancel_timer", "timer": "b"},
@@ -1581,11 +1580,11 @@ fn timers_restart_cancel_and_end_with_the_game() {
     assert_eq!(pass(&mut game, 1), ["send again"]);
     assert_eq!(pass(&mut game, 1000), ["send again"]);
 
+    say(&mut game, "start");
     assert_eq!(turn(&mut game, false), ["send bye"]);
-    assert!(game.pending.is_empty());
-    turn(&mut game, true);
-    assert_eq!(say(&mut game, "stop"), ["send bye"]);
-    assert!(game.pending.is_empty());
+    assert_eq!(pass(&mut game, 1), ["send again", "send b"]);
+    assert_eq!(pass(&mut game, 9), ["send again", "send a"]);
+    assert!(!game.active);
 }
 
 #[test]
@@ -1762,7 +1761,6 @@ async fn games_that_save_at_once_all_keep_their_timers() {
         .map(|index| {
             let mut game = bound(json!({"name": "test"}), json!({}));
             game.name = index.to_string();
-            game.active = true;
             game
         })
         .collect();

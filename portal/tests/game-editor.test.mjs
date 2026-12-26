@@ -511,6 +511,11 @@ test('renaming a timer in its trigger reaches every action that uses it', () => 
                 'changed',
                 'Then | reset hints sent, then send "{riddle}", then start timer "next hint" for hint wait s, then start timer "next hint" for time limit s | start timer "next hint" for 60 s, then cancel timer "next hint"',
             ],
+            [
+                'Turned off, rule 1',
+                'changed',
+                'Then | cancel timer "next hint", then cancel timer "next hint" | cancel timer "clue", then cancel timer "next hint"',
+            ],
             ["Trigger: timer 'next hint' finishes", 'changed', 'Timer name | time limit | next hint'],
             ["Trigger: timer 'next hint' finishes", 'removed'],
             [
