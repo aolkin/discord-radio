@@ -20,12 +20,6 @@ impl Seekable for Constant {
     fn reset(&mut self) {}
 }
 
-impl AudioSource for Constant {
-    fn take_read_time(&mut self) -> Duration {
-        Duration::ZERO
-    }
-}
-
 fn playing_track() -> (Vec<Track>, TrackHandle, oneshot::Receiver<StopReason>) {
     let (callback, ended) = TrackCallback::oneshot();
     let (track, handle) = Track::new(

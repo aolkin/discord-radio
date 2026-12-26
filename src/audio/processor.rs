@@ -1,5 +1,6 @@
 use crate::audio::analysis::AnalysisOutput;
 use crate::audio::codec::opus_encoder::OpusOutput;
+use crate::audio::codec::timed_file::thread_read_time;
 use crate::audio::dsp::FrameProcessor;
 use crate::audio::dsp::chain::{ChainEdit, SignalChain};
 use crate::audio::dsp::sources::SignalSources;
@@ -54,8 +55,6 @@ pub struct AudioProcessor {
     pub output: OpusOutput,
     pub analysis: AnalysisOutput,
     slow_warnings: LogThrottle,
-    /// Read time of the tracks that ended during the current chunk.
-    ended_read_time: Duration,
 }
 
 impl AudioProcessor {
@@ -80,7 +79,6 @@ impl AudioProcessor {
             output: OpusOutput::new(),
             analysis: AnalysisOutput::new(),
             slow_warnings: LogThrottle::new(WARN_INTERVAL),
-            ended_read_time: Duration::ZERO,
         }
     }
 
@@ -193,10 +191,7 @@ impl AudioProcessor {
                 mixed += frame;
                 true
             }
-            None => {
-                self.ended_read_time += track.take_read_time();
-                false
-            }
+            None => false,
         });
         mixed
     }
@@ -204,6 +199,7 @@ impl AudioProcessor {
     pub fn process_next_chunk(&mut self) -> [Frame; FRAME_SIZE] {
         let start = Instant::now();
         let cpu_start = thread_cpu_time();
+        let read_start = thread_read_time();
 
         let mut buffer = [Frame::default(); FRAME_SIZE];
 
@@ -217,13 +213,6 @@ impl AudioProcessor {
                 .mix_frame(mixed)
                 .map_samples(|sample| sample.clamp(-1.0, 1.0));
         }
-
-        let read_time = std::mem::take(&mut self.ended_read_time)
-            + self
-                .tracks
-                .iter_mut()
-                .map(Track::take_read_time)
-                .sum::<Duration>();
 
         // Track total frames processed (stereo frames, not individual samples)
         self.samples_processed += FRAME_SIZE as u64;
@@ -246,12 +235,12 @@ impl AudioProcessor {
         {
             tracing::warn!(
                 suppressed,
-                "Audio generation too slow: took {:.2?} to generate {:.2?} of audio ({}% real-time); CPU: {:.2?}, track reads: {:.2?}, Opus: {:.2?}, analysis: {:.2?}",
+                "Audio generation too slow: took {:.2?} to generate {:.2?} of audio ({}% real-time); CPU: {:.2?}, file reads: {:.2?}, Opus: {:.2?}, analysis: {:.2?}",
                 elapsed,
                 audio_duration,
                 (audio_duration.as_secs_f64() / elapsed.as_secs_f64() * 100.0) as u32,
                 thread_cpu_time().saturating_sub(cpu_start),
-                read_time,
+                thread_read_time() - read_start,
                 opus_time,
                 analysis_time,
             );

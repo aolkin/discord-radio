@@ -9,8 +9,6 @@ pub trait Seekable {
     fn reset(&mut self);
 }
 
-pub trait AudioSource: Send + Sync + Iterator<Item = Frame> + Seekable {
-    /// Returns the time spent reading the file during playback since the last
-    /// call.
-    fn take_read_time(&mut self) -> Duration;
-}
+pub trait AudioSource: Send + Sync + Iterator<Item = Frame> + Seekable {}
+
+impl<T: Send + Sync + Iterator<Item = Frame> + Seekable> AudioSource for T {}
