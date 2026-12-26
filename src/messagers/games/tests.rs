@@ -216,6 +216,116 @@ fn timers_restart_cancel_and_are_dropped_while_the_game_is_off() {
     assert!(game.pending.is_empty());
 }
 
+#[test]
+fn an_edit_runs_the_rules_once_per_changed_setting() {
+    let game = json!({
+        "name": "test",
+        "settings": [
+            {"name": "word", "type": "text", "default": "tuna"},
+            {"name": "limit", "type": "number", "default": 5},
+            {"name": "hints", "type": {"list": "text"}, "default": ["a", "b"]},
+        ],
+        "vars": [{"name": "runs", "type": "number"}],
+        "named": [
+            {"name": "is word", "formula": formula("equals", &[json!({"message": "changed_setting"}), json!({"value": "word"})])},
+        ],
+        "triggers": [{"on": "settings_changed", "rules": [
+            {
+                "conditions": [{"left": {"named": "is word"}, "op": "is_yes"}],
+                "actions": [
+                    {"type": "increase", "var": "runs", "by": {"value": 1}},
+                    {"type": "send", "text": "{runs}: word {word}, limit {limit}"},
+                ],
+            },
+            {
+                "conditions": [{"left": {"message": "changed_setting"}, "op": "equals", "right": {"value": "limit"}}],
+                "actions": [
+                    {"type": "increase", "var": "runs", "by": {"value": 1}},
+                    {"type": "send", "text": "{runs}: {changed setting}"},
+                ],
+            },
+        ]}],
+    });
+    let edit = |binding: &mut MessagerBinding, settings: Json| {
+        let ready = binding.configure(settings).unwrap();
+        run(binding, ready)
+    };
+    let mut binding = restarted(&bound(game, json!({})));
+    assert_eq!(edit(&mut binding, json!({"limit": 5})), [""; 0]);
+    assert_eq!(
+        edit(&mut binding, json!({"limit": 6, "word": "Tuna"})),
+        ["send 1: word Tuna, limit 6", "send 2: limit"]
+    );
+    assert_eq!(
+        edit(
+            &mut binding,
+            json!({"limit": 6.0, "word": "Tuna", "hints": ["b", "a"]})
+        ),
+        [""; 0]
+    );
+    turn(&mut binding, true);
+    assert_eq!(
+        edit(&mut binding, json!({"limit": 6})),
+        ["send 3: word tuna, limit 6"]
+    );
+    assert!(binding.configure(json!({"limit": "x"})).is_err());
+    assert_eq!(state(binding.handler.as_ref())["vars"]["runs"], 3.0);
+}
+
+#[test]
+fn the_changed_setting_is_read_only_when_settings_change() {
+    let detail = json!({"message": "changed_setting"});
+    let equals = |right: &str| json!({"conditions": [{"left": detail, "op": "equals", "right": {"value": right}}]});
+    let send = |text: &str| json!({"actions": [{"type": "send", "text": text}]});
+    let react = json!({"actions": [{"type": "react", "emoji": {"value": "✅"}}]});
+    let reply = json!({"actions": [{"type": "send", "text": "hi", "reply": true}]});
+    let place_rule = |on: &str, rule: &Json| {
+        let mut trigger = json!({"on": on, "rules": [rule]});
+        if on == "timer" {
+            trigger["timer"] = json!("a");
+        }
+        let game = json!({
+            "name": "test",
+            "settings": [{"name": "word", "type": "text"}],
+            "named": [
+                {"name": "changed", "formula": formula("lower", std::slice::from_ref(&detail))},
+                {"name": "said", "formula": formula("lower", &[json!({"message": "text"})])},
+            ],
+            "triggers": [trigger],
+        });
+        place(game, json!({}))
+    };
+    for rule in [equals("word"), send("{changed setting} {changed}")] {
+        place_rule("settings_changed", &rule).unwrap();
+    }
+    for (rule, expected) in [
+        (equals("words"), "\"words\" is not one of the options"),
+        (react, "a reaction needs a player's message"),
+        (reply, "a reply needs a player's message"),
+        (
+            send("{message author}"),
+            "'message author' needs a player's message",
+        ),
+        (send("{said}"), "'said' needs a player's message"),
+    ] {
+        assert_eq!(
+            problem(place_rule("settings_changed", &rule)),
+            format!("settings change, rule 1: {expected}")
+        );
+    }
+    for on in ["message", "activated", "deactivated", "timer"] {
+        for (rule, name) in [
+            (equals("word"), "changed setting"),
+            (send("{changed setting}"), "changed setting"),
+            (send("{changed}"), "changed"),
+        ] {
+            let problem = problem(place_rule(on, &rule));
+            let expected = format!("rule 1: '{name}' needs a settings change");
+            assert!(problem.ends_with(&expected), "{problem}");
+        }
+    }
+}
+
 async fn bot_state(dir: &tempfile::TempDir) -> Data {
     let folder = dir.path().to_path_buf();
     let files = FileResolver::new(folder.to_string_lossy().to_string(), None);

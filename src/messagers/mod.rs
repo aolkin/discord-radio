@@ -19,17 +19,18 @@ use std::time::{Duration, SystemTime};
 pub trait Messager: Send + Sync + Debug {
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response>;
 
-    fn configure(
-        &mut self,
-        config: serde_json::Value,
-        guild: &Guild,
-    ) -> anyhow::Result<Vec<Response>>;
+    /// Replaces the settings. Returns the name of each one whose value changed.
+    fn configure(&mut self, config: serde_json::Value) -> anyhow::Result<Vec<String>>;
 
     fn activated(&mut self, _active: bool) -> Vec<Response> {
         Vec::new()
     }
 
     fn timer_finished(&mut self, _timer: &str) -> Vec<Response> {
+        Vec::new()
+    }
+
+    fn setting_changed(&mut self, _setting: &str) -> Vec<Response> {
         Vec::new()
     }
 }
@@ -178,6 +179,19 @@ impl MessagerBinding {
         self.extract_ready(MessageId::new(1), responses)
     }
 
+    pub fn configure(
+        &mut self,
+        config: serde_json::Value,
+    ) -> anyhow::Result<VecDeque<(MessageId, Action)>> {
+        let changed = self.handler.configure(config)?;
+        let responses = changed
+            .iter()
+            .flat_map(|setting| self.handler.setting_changed(setting))
+            .collect();
+        Ok(self.extract_ready(MessageId::new(1), responses))
+    }
+
+    /// Starts the timer, or restarts it when it already runs.
     pub fn start_timer(&mut self, timer: String, length: Duration) {
         self.cancel_timer(&timer);
         self.pending.push(PendingAction {

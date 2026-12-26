@@ -139,11 +139,7 @@ impl Messager for HiddenMessage {
         responses
     }
 
-    fn configure(
-        &mut self,
-        config: serde_json::Value,
-        _guild: &Guild,
-    ) -> anyhow::Result<Vec<Response>> {
+    fn configure(&mut self, config: serde_json::Value) -> anyhow::Result<Vec<String>> {
         self.config =
             serde_json::from_value(config).context("parsing the hidden message config")?;
         Ok(Vec::new())
