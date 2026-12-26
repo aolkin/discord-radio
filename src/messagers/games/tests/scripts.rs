@@ -1,5 +1,5 @@
 use super::*;
-use crate::messagers::games::script::MAX_RUNNING_TIME;
+use crate::messagers::games::script::{MAX_RUNNING_TIME, catch_crash, is_running};
 use std::time::Instant;
 
 const BOARD: &str = r#"let mode = settings["hidden characters"];
@@ -385,6 +385,10 @@ fn a_failed_action_script_undoes_its_rule() {
             "start_timer: 'timer' is empty (line 2, position 1)",
         ),
         (
+            r#"message.text = "x""#,
+            "No writable property 'text' - a setter is not registered for type 'message' to handle 'string' (line 2, position 9)",
+        ),
+        (
             r#"command("dance")"#,
             "command: there is no such command (line 2, position 1)",
         ),
@@ -565,6 +569,30 @@ fn hostile_scripts_end_soon() {
         let found = problem(found);
         assert!(found.contains("exceeds"), "{open}: {found}");
     }
+}
+
+#[test]
+fn a_script_after_the_time_limit_does_not_start() {
+    let named = json!([
+        {"name": "endless", "formula": script("loop {}", json!("number"))},
+        {"name": "next", "formula": script("1", json!("number"))},
+    ]);
+    let game = place(values_game(named, json!({})), json!({})).unwrap();
+    assert_eq!(
+        game.named_results()["next"],
+        NamedResult::Problem("the scripts took too long".to_string())
+    );
+}
+
+#[test]
+fn a_crash_ends_only_the_script() {
+    let crash = catch_crash(|| {
+        catch_crash(|| panic!("inner")).unwrap_err();
+        assert!(is_running());
+        panic!("outer")
+    });
+    assert_eq!(problem(crash), "the script crashed");
+    assert!(!is_running());
 }
 
 /// Each script waits deep inside its functions for the next, between long formulas.

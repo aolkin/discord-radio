@@ -8,7 +8,7 @@ use rhai::packages::{Package as _, StandardPackage};
 use rhai::{Array, Dynamic, Engine, EvalAltResult, FLOAT, INT, ImmutableString, Map, Scope};
 use serde_json::{Map as JsonMap, Value as Json, json};
 use std::any::TypeId;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
@@ -132,14 +132,26 @@ pub fn check_code(code: &str) -> anyhow::Result<()> {
         code.chars().count() <= MAX_CODE_LENGTH,
         "the script has more than {MAX_CODE_LENGTH} characters"
     );
-    script_engine()
-        .compile(code)
+    catch_crash(|| script_engine().compile(code))?
         .map(drop)
         .map_err(|e| anyhow!("the script has an error: {e}"))
 }
 
 thread_local! {
     static STANDARD: StandardPackage = StandardPackage::new();
+    static RUNNING: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether this thread is inside a script, where a panic only ends the script.
+pub fn is_running() -> bool {
+    RUNNING.get()
+}
+
+pub fn catch_crash<T>(work: impl FnOnce() -> T) -> anyhow::Result<T> {
+    let outer = RUNNING.replace(true);
+    let result = catch_unwind(AssertUnwindSafe(work));
+    RUNNING.set(outer);
+    result.map_err(|_| anyhow!("the script crashed"))
 }
 
 fn script_engine() -> Engine {
@@ -475,6 +487,8 @@ struct Message(Rc<RefCell<RuleRun>>);
 
 fn register_reads(engine: &mut Engine, run: &Rc<RefCell<RuleRun>>) {
     engine
+        .register_type_with_name::<Values>("game values")
+        .register_type_with_name::<Message>("message")
         .register_indexer_get(|values: &mut Values, name: &str| values.read(name).map_err(failure))
         .register_indexer_set(|values: &mut Values, name: &str, value: Dynamic| {
             values.write(name, &value).map_err(failure)
@@ -581,6 +595,8 @@ impl RuleRun {
             self.nested_scripts < MAX_NESTED,
             "more than {MAX_NESTED} scripts read each other"
         );
+        // The time limit does not cover compiling the code.
+        ensure!(Instant::now() < self.deadline, "the scripts took too long");
         let mut run = self.clone();
         run.nested_scripts += 1;
         run.script_acts = acts;
@@ -597,9 +613,7 @@ impl RuleRun {
             let script = engine.compile(code)?;
             engine.eval_ast_with_scope::<Dynamic>(&mut scope(&run), &script)
         };
-        let result = catch_unwind(AssertUnwindSafe(work))
-            .map_err(|_| anyhow!("the script crashed"))?
-            .map_err(|e| anyhow!(problem(&e)))?;
+        let result = catch_crash(work)?.map_err(|e| anyhow!(problem(&e)))?;
         let done = run.borrow().clone();
         Ok((result, done))
     }
