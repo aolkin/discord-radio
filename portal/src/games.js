@@ -13,7 +13,7 @@ const gameUrl = ({ guild_id, channel_id, name }) =>
     `/api/guilds/${guild_id}/messagers/${channel_id}/${encodeURIComponent(name)}`;
 
 /** What a setting can take from the guild, by type, as the options of a picker. */
-const noGuildChoices = () => ({ user: [], role: [], channel: [], emoji: [] });
+const noGuildChoices = () => ({ role: [], channel: [], emoji: [] });
 
 async function loadGuildList(guildId, path, list = path) {
     const response = await apiRequest(`/api/guilds/${guildId}/${path}`, { errorMessage: bodyOrStatus });
@@ -38,8 +38,8 @@ export function games() {
         settingLabel,
         settingsFilledIn,
 
-        gameValues(state) {
-            return currentValues(state, this.guildChoices);
+        gameValues(binding) {
+            return currentValues(binding, this.guildChoices);
         },
 
         gameBindings() {
@@ -59,17 +59,15 @@ export function games() {
             this.settingsEdit = null;
             this.gamesLoading = true;
             try {
-                const [channels, voiceChannels, roles, members, emojis] = await Promise.all([
+                const [channels, voiceChannels, roles, emojis] = await Promise.all([
                     loadGuildList(guildId, 'channels'),
                     loadGuildList(guildId, 'voice-channels', 'channels'),
                     loadGuildList(guildId, 'roles'),
-                    loadGuildList(guildId, 'members'),
                     loadGuildList(guildId, 'emojis'),
                 ]);
                 if (guildId === this.route.name) {
                     this.gameChannels = channels;
                     this.guildChoices = {
-                        user: members.map(({ user_id, name }) => ({ value: user_id, label: name })),
                         role: roles.map(({ role_id, name }) => ({ value: role_id, label: name })),
                         channel: [
                             ...channels.map(({ channel_id, name }) => ({ value: channel_id, label: `#${name}` })),
@@ -82,8 +80,8 @@ export function games() {
                     };
                 }
             } catch (error) {
-                console.error('Error loading the channels, roles, members and emoji:', error);
-                this.showToast(`Failed to load the channels, roles, members and emoji: ${error.message}`, 'error');
+                console.error('Error loading the channels, roles and emoji:', error);
+                this.showToast(`Failed to load the channels, roles and emoji: ${error.message}`, 'error');
             } finally {
                 this.gamesLoading = false;
             }

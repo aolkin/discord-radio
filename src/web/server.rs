@@ -126,7 +126,6 @@ pub async fn run_portal_server(bot_state: Data, port: u16, bot_name: &str) -> an
             delete(routes::messagers::unbind_messager).patch(routes::messagers::update_messager),
         )
         .route("/roles", get(routes::discord::get_roles))
-        .route("/members", get(routes::discord::get_members))
         .route("/emojis", get(routes::discord::get_emojis))
         .route("/voice-channels", get(routes::discord::get_voice_channels))
         .route(

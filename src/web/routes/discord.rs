@@ -219,36 +219,6 @@ pub async fn get_roles(
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct MemberResponse {
-    pub user_id: String,
-    pub name: String,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct MembersResponse {
-    pub members: Vec<MemberResponse>,
-}
-
-pub async fn get_members(
-    State(bot_state): State<Data>,
-    Path(guild_id): Path<GuildId>,
-) -> Result<AxumJson<MembersResponse>, ApiError> {
-    let guild = cached_guild(&bot_state, guild_id)?;
-    let mut members: Vec<_> = guild.members.values().collect();
-    members.sort_by_key(|member| (member.display_name().to_lowercase(), member.user.id));
-
-    Ok(AxumJson(MembersResponse {
-        members: members
-            .into_iter()
-            .map(|member| MemberResponse {
-                user_id: member.user.id.to_string(),
-                name: member.display_name().to_string(),
-            })
-            .collect(),
-    }))
-}
-
-#[derive(Debug, Serialize, Deserialize)]
 pub struct EmojiResponse {
     /// The emoji as message text.
     pub emoji: String,

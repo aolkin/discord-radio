@@ -3,9 +3,12 @@ use super::definition::{Comparison, GameDefinition, RuleAction, TextPart, text_p
 use super::running_game::RunningGame;
 use super::value::{Type, Value};
 use crate::messagers::{Action, IncomingMessage, Messager, RepliedTo, Response};
+use crate::state::cached_user_name;
 use serde_json::{Value as Json, json};
+use serenity::cache::Cache;
+use serenity::model::event::GuildCreateEvent;
 use serenity::model::guild::Guild;
-use serenity::model::id::{MessageId, UserId};
+use serenity::model::id::{GuildId, MessageId, UserId};
 
 fn message(content: &str) -> IncomingMessage {
     IncomingMessage {
@@ -392,6 +395,16 @@ fn declared_types_are_checked() {
             "a time can only be a var",
         ),
         (
+            "settings",
+            json!({"type": "user"}),
+            "a user can only be a var",
+        ),
+        (
+            "settings",
+            json!({"type": {"list": "user"}}),
+            "a user can only be a var",
+        ),
+        (
             "vars",
             json!({"type": {"choice": ["a"]}}),
             "a choice can only be a setting",
@@ -465,12 +478,12 @@ fn hunt() -> Json {
             {"name": "mark", "type": "emoji", "default": "✅"},
             {"name": "prize", "type": "playlist"},
             {"name": "solver", "type": "role"},
-            {"name": "helpers", "type": {"list": "user"}},
         ],
         "vars": [
             {"name": "found", "type": {"list": "text"}, "initial": ["start"]},
             {"name": "last", "type": "time"},
             {"name": "winner role", "type": "role"},
+            {"name": "helpers", "type": {"list": "user"}},
         ],
         "triggers": [{"on": "message", "rules": [
             {
@@ -497,12 +510,12 @@ fn hunt() -> Json {
 
 #[test]
 fn rules_change_lists_times_and_guild_values() {
-    let settings = json!({"solver": "7", "helpers": ["8"], "mark": "<:blob:9>"});
+    let settings = json!({"solver": "7", "mark": "<:blob:9>"});
     let mut game = place(hunt(), settings).unwrap();
     assert_eq!(state(&*game)["settings"]["prize"], Json::Null);
     assert_eq!(
         state(&*game)["vars"],
-        json!({"found": ["start"], "last": null, "winner role": null})
+        json!({"found": ["start"], "last": null, "winner role": null, "helpers": []})
     );
     for _ in 0..2 {
         assert_eq!(
@@ -573,7 +586,9 @@ fn slots_take_only_what_their_type_allows() {
             "a role cannot be typed in",
         ),
         (
-            when("helpers", "contains", json!({"value": "7"})),
+            json!({"conditions": [
+                {"left": {"var": "helpers"}, "op": "contains", "right": {"value": "7"}},
+            ]}),
             "a user cannot be typed in",
         ),
         (
@@ -627,26 +642,8 @@ fn slots_take_only_what_their_type_allows() {
     }
 }
 
-#[test]
-fn guild_values_are_required_and_must_be_the_guilds() {
-    for (settings, expected) in [
-        (
-            json!({"helpers": ["8"]}),
-            "setting 'solver': a role must be filled in",
-        ),
-        (
-            json!({"solver": "7", "helpers": []}),
-            "setting 'helpers': a user must be filled in",
-        ),
-        (
-            json!({"solver": "Admin", "helpers": ["8"]}),
-            "setting 'solver': \"Admin\" is not a role",
-        ),
-    ] {
-        assert_eq!(problem(place(hunt(), settings)), expected);
-    }
-
-    let guild: Guild = serde_json::from_value(json!({
+fn guild() -> Json {
+    json!({
         "id": "1", "name": "Night Shift", "owner_id": "8", "afk_timeout": 60,
         "verification_level": 0, "default_message_notifications": 0,
         "explicit_content_filter": 0, "features": [], "mfa_level": 0,
@@ -662,34 +659,56 @@ fn guild_values_are_required_and_must_be_the_guilds() {
         "emojis": [{"id": "9", "name": "blob"}],
         "members": [{
             "user": {"id": "8", "username": "sam", "discriminator": "0"},
-            "roles": [], "deaf": false, "mute": false, "flags": 0,
+            "nick": "Sammy", "roles": [], "deaf": false, "mute": false, "flags": 0,
         }],
-    }))
-    .unwrap();
-    for (mark, solver, helper, expected) in [
-        ("<:blob:9>", "7", "8", None),
-        ("👀", "7", "8", None),
+    })
+}
+
+#[test]
+fn guild_values_are_required_and_must_be_the_guilds() {
+    for (settings, expected) in [
+        (json!({}), "setting 'solver': a role must be filled in"),
+        (
+            json!({"solver": "Admin"}),
+            "setting 'solver': \"Admin\" is not a role",
+        ),
+    ] {
+        assert_eq!(problem(place(hunt(), settings)), expected);
+    }
+
+    let guild: Guild = serde_json::from_value(guild()).unwrap();
+    for (mark, solver, expected) in [
+        ("<:blob:9>", "7", None),
+        ("👀", "7", None),
         (
             "<:blob:10>",
             "7",
-            "8",
             Some("setting 'mark': '<:blob:10>' is not an emoji of this server"),
         ),
         (
             "✅",
             "8",
-            "8",
             Some("setting 'solver': '<@&8>' is not a role of this server"),
         ),
-        (
-            "✅",
-            "7",
-            "9",
-            Some("setting 'helpers': '<@9>' is not a user of this server"),
-        ),
     ] {
-        let settings = json!({"mark": mark, "solver": solver, "helpers": [helper]});
+        let settings = json!({"mark": mark, "solver": solver});
         let checked = place(hunt(), settings).unwrap().check_guild(&guild);
         assert_eq!(checked.err().map(|e| format!("{e:#}")).as_deref(), expected);
+    }
+}
+
+#[test]
+fn users_in_vars_have_the_names_the_bot_knows() {
+    let mut saved = state(&*place(hunt(), json!({"solver": "7"})).unwrap());
+    assert!(load(&saved).users().is_empty());
+    saved["vars"]["helpers"] = json!(["8", "9"]);
+    let users: Vec<_> = load(&saved).users().into_iter().collect();
+    assert_eq!(users, [UserId::new(8), UserId::new(9)]);
+
+    let cache = Cache::new();
+    cache.update(&mut serde_json::from_value::<GuildCreateEvent>(guild()).unwrap());
+    for (guild_id, user_id, name) in [(1, 8, Some("Sammy")), (2, 8, Some("sam")), (1, 9, None)] {
+        let found = cached_user_name(&cache, GuildId::new(guild_id), UserId::new(user_id));
+        assert_eq!(found.as_deref(), name);
     }
 }

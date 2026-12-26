@@ -64,7 +64,11 @@ impl Type {
     }
 
     pub fn check_setting(&self) -> anyhow::Result<()> {
-        ensure!(*self.single() != Self::Time, "a time can only be a var");
+        let ty = self.single();
+        ensure!(
+            !matches!(ty, Self::Time | Self::User),
+            "{ty} can only be a var"
+        );
         self.check()
     }
 
@@ -208,10 +212,9 @@ impl Type {
         })
     }
 
-    /// Checks that the channels, roles, users and custom emoji in the value are the guild's.
+    /// Checks that the channels, roles and custom emoji in the value are the guild's.
     pub fn check_guild(&self, value: &Value, guild: &Guild) -> anyhow::Result<()> {
         let known = match (self, value) {
-            (Self::User, Value::User(Some(id))) => guild.members.contains_key(id),
             (Self::Role, Value::Role(Some(id))) => guild.roles.contains_key(id),
             (Self::Channel, Value::Channel(Some(id))) => guild.channels.contains_key(id),
             (Self::Emoji, Value::Text(text)) if !text.is_empty() => match emoji(text)? {
@@ -307,6 +310,15 @@ impl Value {
         match (self, other) {
             (Self::Text(left), Self::Text(right)) => comparable(left) == comparable(right),
             _ => self == other,
+        }
+    }
+
+    /// The users in the value.
+    pub fn users(&self) -> Vec<UserId> {
+        match self {
+            Self::User(Some(id)) => vec![*id],
+            Self::List(items) => items.iter().flat_map(Self::users).collect(),
+            _ => Vec::new(),
         }
     }
 

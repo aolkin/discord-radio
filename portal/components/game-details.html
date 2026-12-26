@@ -1,5 +1,5 @@
 <div class="hint">
-    <template x-for="group in gameValues(binding.state)" :key="group.label">
+    <template x-for="group in gameValues(binding)" :key="group.label">
         <div>
             <strong x-text="group.label"></strong>
             <template x-for="value in group.values" :key="value.name">

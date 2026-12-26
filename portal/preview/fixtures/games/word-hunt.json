@@ -6,13 +6,13 @@
     { "name": "found reaction", "type": "emoji", "default": "✅" },
     { "name": "prize", "type": "playlist" },
     { "name": "solver role", "type": "role" },
-    { "name": "news channel", "type": "channel" },
-    { "name": "judges", "type": { "list": "user" } }
+    { "name": "news channel", "type": "channel" }
   ],
   "vars": [
     { "name": "found", "type": { "list": "text" }, "initial": [] },
     { "name": "last find", "type": "time" },
-    { "name": "first solver", "type": "user" }
+    { "name": "first solver", "type": "user" },
+    { "name": "solvers", "type": { "list": "user" } }
   ],
   "triggers": [
     {

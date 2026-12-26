@@ -6,6 +6,8 @@ use anyhow::Context as _;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serenity::model::guild::Guild;
+use serenity::model::id::UserId;
+use std::collections::BTreeSet;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -48,6 +50,15 @@ impl Messager for RunningGame {
         let given = serde_json::from_value(config).context("reading the settings")?;
         self.settings = self.game.fill_settings(&given)?;
         Ok(Vec::new())
+    }
+
+    fn users(&self) -> BTreeSet<UserId> {
+        self.game
+            .vars
+            .iter()
+            .filter_map(|var| var.ty.parse(self.vars.get(&var.name)?).ok())
+            .flat_map(|value| value.users())
+            .collect()
     }
 
     fn activated(&mut self, active: bool) -> Vec<Response> {

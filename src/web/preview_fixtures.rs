@@ -1,7 +1,7 @@
 use crate::audio::dj::config::{DJConfig, Playlist};
 use crate::messagers::games::GameDefinition;
 use crate::web::routes::discord::{
-    ChannelsResponse, EmojisResponse, GuildsResponse, MembersResponse, RolesResponse,
+    ChannelsResponse, EmojisResponse, GuildsResponse, RolesResponse,
 };
 use crate::web::routes::files::BrowseFilesResponse;
 use crate::web::state_snapshot::BotSnapshot;
@@ -53,7 +53,6 @@ fn preview_fixtures_round_trip() {
     fixture!(ChannelsResponse, "channels.json");
     fixture!(ChannelsResponse, "voice-channels.json");
     fixture!(RolesResponse, "roles.json");
-    fixture!(MembersResponse, "members.json");
     fixture!(EmojisResponse, "emojis.json");
     fixture!(BrowseFilesResponse, "files/tracks.json");
     fixture!(BrowseFilesResponse, "files/images.json");
