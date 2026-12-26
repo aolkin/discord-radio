@@ -15,6 +15,7 @@ import {
     settleAction,
     settleCondition,
     slotGroups,
+    typedProblem,
     typeName,
 } from '../src/game-editor-model.js';
 import { gameReview } from '../src/game-editor-review.js';
@@ -91,6 +92,7 @@ test('removing or retyping a used value leaves problems that name the place', ()
     removeValue(form, 'setting', named(form.settings, 'answer'));
     retypeValue('var', named(form.vars, 'misses'), 'text');
     assert.equal(form.vars[0].initial, '');
+    assert.equal(typedProblem(null, 'number'), 'a number is missing');
     assert.deepEqual(gameProblems(form), [
         'turned on, rule 1: 0 is a number, not text',
         "player's message, rule 2: there is no setting 'answer'",

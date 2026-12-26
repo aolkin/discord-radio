@@ -144,8 +144,9 @@ export function slotType(form, slot) {
 // An `expected` type of null accepts every type.
 const typeFits = (expected, type) => expected === null || type === expected || (isNumeric(type) && isNumeric(expected));
 
+// Alpine reads an emptied number input as null.
 export function typedProblem(value, expected) {
-    if (value === '' && isNumeric(expected)) {
+    if ((value === '' || value === null) && isNumeric(expected)) {
         return 'a number is missing';
     }
     const type = typeOfTyped(value);

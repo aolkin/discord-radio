@@ -25,6 +25,9 @@
             :aria-invalid="typedInvalid()"
             x-model.boolean="valueAt().owner[valueAt().key]"
         >
+            <template x-if="typedInvalid()">
+                <option value="">pick yes or no</option>
+            </template>
             <option value="false">no</option>
             <option value="true">yes</option>
         </select>
