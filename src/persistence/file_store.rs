@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use std::hash::Hash;
 use std::marker::PhantomData;
 use std::path::PathBuf;
+use tokio::sync::Mutex;
 
 struct PersistedMap<K, V> {
     base_path: PathBuf,
@@ -67,11 +68,16 @@ where
 
 pub struct FileStore {
     base_path: PathBuf,
+    /// Messagers save on their own but share a file, so each write waits for the one before it.
+    messagers_write: Mutex<()>,
 }
 
 impl FileStore {
     pub fn new(base_path: PathBuf) -> Self {
-        Self { base_path }
+        Self {
+            base_path,
+            messagers_write: Mutex::new(()),
+        }
     }
 
     fn voice_channels(&self) -> PersistedMap<GuildId, ChannelId> {
@@ -146,6 +152,7 @@ impl StateStore for FileStore {
     }
 
     async fn save_messager(&self, binding: &MessagerBinding) -> Result<()> {
+        let _write = self.messagers_write.lock().await;
         self.messagers()
             .insert(format!("{}/{}", binding.channel_id, binding.name), binding)
             .await
@@ -156,6 +163,7 @@ impl StateStore for FileStore {
     }
 
     async fn remove_messager(&self, channel_id: ChannelId, name: &str) -> Result<()> {
+        let _write = self.messagers_write.lock().await;
         self.messagers()
             .remove(&format!("{channel_id}/{name}"))
             .await

@@ -1,6 +1,12 @@
 use super::definition::GameDefinition;
 use super::running_game::RunningGame;
-use crate::messagers::{Action, IncomingMessage, Messager, RepliedTo, Response};
+use super::value::{StoredValues, Type, Value};
+use crate::bot_command::{BotCommand, DjBotCommand};
+use crate::messagers::{
+    Action, Countdown, IncomingMessage, Mention, Messager, MessagerBinding, RepliedTo, Response,
+};
+use crate::persistence::{FileStore, StateStore as _};
+use futures_util::future::join_all;
 use serde_json::{Value as Json, json};
 use serenity::model::guild::Guild;
 use serenity::model::id::{ChannelId, GuildId, MessageId, RoleId, UserId};
@@ -1746,4 +1752,36 @@ fn every_bot_command_has_its_fields() {
             expected.map_err(|e| format!("turned on, rule 1: bot command '{name}': {e}"));
         assert_eq!(run(name, &fields).map_err(|e| format!("{e:#}")), expected);
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn games_that_save_at_once_all_keep_their_timers() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = FileStore::new(dir.path().to_path_buf());
+    let mut games: Vec<_> = (0..8)
+        .map(|index| {
+            let mut game = bound(json!({"name": "test"}), json!({}));
+            game.name = index.to_string();
+            game.active = true;
+            game
+        })
+        .collect();
+    for game in &games {
+        store.save_messager(game).await.unwrap();
+    }
+    for game in &mut games {
+        game.start_timer("a".to_string(), Duration::from_secs(60));
+    }
+    let (removed, kept) = games.split_first().unwrap();
+    let saves = join_all(kept.iter().map(|game| store.save_messager(game)));
+    let (saves, remove) = tokio::join!(
+        saves,
+        store.remove_messager(removed.channel_id, &removed.name)
+    );
+    remove.unwrap();
+    saves.into_iter().for_each(Result::unwrap);
+
+    let saved = store.load_messagers().await.unwrap();
+    assert_eq!(saved.len(), kept.len());
+    assert!(saved.iter().all(|game| game.pending.len() == 1));
 }
