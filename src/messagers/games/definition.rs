@@ -1,4 +1,5 @@
 use super::value::{StoredValues, Type};
+use crate::bucket::registry::registry_entry;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use std::fmt::{Display, Formatter};
@@ -14,6 +15,23 @@ pub struct GameDefinition {
     pub vars: Vec<Var>,
     #[serde(default)]
     pub triggers: Vec<Trigger>,
+}
+
+registry_entry!(GameDefinition, "game");
+
+impl garde::Validate for GameDefinition {
+    type Context = ();
+
+    fn validate_into(
+        &self,
+        (): &(),
+        _parent: &mut dyn FnMut() -> garde::Path,
+        report: &mut garde::Report,
+    ) {
+        if let Err(e) = self.check() {
+            report.append(garde::Path::empty(), garde::Error::new(format!("{e:#}")));
+        }
+    }
 }
 
 impl GameDefinition {

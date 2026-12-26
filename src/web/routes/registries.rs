@@ -2,6 +2,7 @@ use crate::audio::dj::config::{DJConfig, Playlist};
 use crate::audio::dj::tts::TtsEncodingDef;
 use crate::audio::presets::SignalParameters;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, RegistryError};
+use crate::messagers::games::GameDefinition;
 use crate::schedule::Schedule;
 use crate::state::Data;
 use crate::web::error::{ApiError, WithStatus};
@@ -85,6 +86,14 @@ impl RoutedEntry for Schedule {
 
     fn registry(bot_state: Data) -> &'static JsonRegistry<Self> {
         &bot_state.schedules
+    }
+}
+
+impl RoutedEntry for GameDefinition {
+    const PATH: &'static str = "/api/games";
+
+    fn registry(bot_state: Data) -> &'static JsonRegistry<Self> {
+        &bot_state.games
     }
 }
 
@@ -174,5 +183,35 @@ fn registry_error(e: RegistryError) -> ApiError {
         RegistryError::Storage(e) => ApiError::object_store(e),
         RegistryError::Parse(e) => ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e),
         RegistryError::Default => ApiError::conflict(e.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bucket::FileResolver;
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn saving_a_broken_game_answers_with_the_problem_as_a_sentence() {
+        let resolver = FileResolver::new(env!("CARGO_MANIFEST_DIR").into(), None);
+        let games =
+            JsonRegistry::<GameDefinition>::from_storage("examples/games/".into(), resolver).await;
+        let action = json!({"type": "increase", "var": "guess", "by": {"value": 1}});
+        let body = json!({
+            "vars": [{"name": "guess", "type": "text"}],
+            "triggers": [{"on": "message", "rules": [{"actions": [action]}]}],
+        });
+        let error = games
+            .save("lock", body.as_object().unwrap().clone())
+            .await
+            .map_err(registry_error)
+            .err()
+            .unwrap();
+        assert_eq!(error.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            format!("{:#}", error.error),
+            "player's message, rule 1: 'guess' is text, not a number"
+        );
     }
 }

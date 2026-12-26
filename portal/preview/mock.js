@@ -15,6 +15,7 @@
         'dj-configs': ['default', 'quiet'],
         'tts-encodings': ['morse'],
         schedules: ['weekday', 'weekend'],
+        games: ['passphrase-lock'],
     };
     const defaultEntries = {
         'signal-presets': new Set(registries['signal-presets']),
@@ -193,7 +194,7 @@
             channel_name: store.channels.channels.find((channel) => channel.channel_id === game.channel_id)?.name,
             name: game.name,
             active: game.active,
-            state: { ...game.handler, last_guess: null, guessed: [] },
+            state: game.state,
         }));
         const template = snapshot.guilds[0];
         snapshot.guilds = store.guilds.guilds
@@ -249,6 +250,13 @@
         guild.auto_channel = radio.autoChannel;
         guild.schedule_events = radio.schedule === 'weekday' ? radio.scheduleEvents : [];
     };
+
+    const blankValues = { text: '', number: 0, duration: 0, yes_no: false };
+
+    const startingValues = (declared, field, given = {}) =>
+        Object.fromEntries(
+            declared.map((item) => [item.name, given[item.name] ?? item[field] ?? blankValues[item.type]]),
+        );
 
     const folderOf = (key) => key.slice(0, key.lastIndexOf('/') + 1);
 
@@ -467,12 +475,23 @@
             if (store.games.some((entry) => entry.channel_id === body.channel_id && entry.name === body.name)) {
                 return fail(409, `A game named "${body.name}" already exists in channel ${body.channel_id}`);
             }
+            const definition = store.registries.games[body.game];
+            if (body.game && !definition) {
+                return fail(422, `game "${body.game}" (games/${body.game}.json) is missing or invalid`);
+            }
             store.games.push({
                 guild_id: guildId,
                 channel_id: body.channel_id,
                 name: body.name,
-                handler: body.handler,
                 active: body.active,
+                state: definition
+                    ? {
+                          type: 'Game',
+                          game: structuredClone(definition),
+                          settings: startingValues(definition.settings, 'default', body.settings),
+                          vars: startingValues(definition.vars, 'initial'),
+                      }
+                    : { ...body.handler, last_guess: null, guessed: [] },
             });
             return ok();
         }),
@@ -481,7 +500,11 @@
                 (entry) => entry.channel_id === channelId && entry.name === decodeURIComponent(name),
             );
             game.active = body.active ?? game.active;
-            game.handler.config = body.config ?? game.handler.config;
+            if (body.config && game.state.type === 'Game') {
+                game.state.settings = startingValues(game.state.game.settings, 'default', body.config);
+            } else if (body.config) {
+                game.state.config = body.config;
+            }
             return ok();
         }),
         guildRoute('DELETE', 'messagers/([^/]+)/([^/]+)', (_request, _guildId, [channelId, name]) => {
