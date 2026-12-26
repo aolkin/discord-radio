@@ -253,7 +253,7 @@
 
     const blankValues = { text: '', number: 0, duration: 0, yes_no: false };
 
-    const startingValues = (declared, field, given = {}) =>
+    const startingValues = (declared = [], field, given = {}) =>
         Object.fromEntries(
             declared.map((item) => [item.name, given[item.name] ?? item[field] ?? blankValues[item.type]]),
         );
