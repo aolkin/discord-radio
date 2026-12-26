@@ -112,6 +112,16 @@ test('a game keeps its scripts, and renames reach them', () => {
     assert.ok(rule.actions[2].code.includes('start_timer("clue", 30)'));
     assert.equal(rule.actions[3].code, 'add("tried", "guessed"); "guessed".remove("guessed"); vars["guessed" + 1];');
     assert.deepEqual([triggerHint(form, timer), unusedNamed(form)], ['', []]);
+
+    form.named = [{ name: 'shown', formula: { value: 1 } }];
+    const unusedWith = (code) => {
+        form.triggers = [{ on: 'message', rules: [{ conditions: [{ script: code }], actions: [] }] }];
+        return unusedNamed(form).length;
+    };
+    for (const code of ['named.shown', 'named?.shown', 'named[`shown`]', 'let name = "shown"; named[name]']) {
+        assert.equal(unusedWith(code), 0, code);
+    }
+    assert.deepEqual([unusedWith('named.shown_2'), unusedWith('"shown"')], [1, 1]);
 });
 
 test('the advanced switch puts pickers aside, and renames still reach them', () => {
