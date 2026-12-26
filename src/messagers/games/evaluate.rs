@@ -113,6 +113,15 @@ pub fn named_results(
         .collect()
 }
 
+fn check_length(message: &str) -> anyhow::Result<()> {
+    let length = message.chars().count();
+    ensure!(
+        length <= MESSAGE_CODE_LIMIT,
+        "the message has {length} characters, more than Discord's limit of {MESSAGE_CODE_LIMIT}"
+    );
+    Ok(())
+}
+
 struct RuleRun<'a> {
     game: &'a GameDefinition,
     settings: &'a StoredValues,
@@ -194,11 +203,7 @@ impl<'a> RuleRun<'a> {
         match action {
             RuleAction::Send { text, reply, delay } => {
                 let content = self.render(text)?;
-                let length = content.chars().count();
-                ensure!(
-                    length <= MESSAGE_CODE_LIMIT,
-                    "the message has {length} characters, more than Discord's limit of {MESSAGE_CODE_LIMIT}"
-                );
+                check_length(&content)?;
                 if !content.trim().is_empty() {
                     let message = OutgoingMessage {
                         contents: MessageContents {
@@ -298,12 +303,21 @@ impl<'a> RuleRun<'a> {
         for field in command_fields(command).context("there is no such command")? {
             let value = given
                 .get(field.name)
-                .map(|slot| self.read(slot, &field.ty))
+                .map(|slot| match slot {
+                    Slot::Value(Json::String(text)) if field.braces => {
+                        self.render(text).map(Value::Text)
+                    }
+                    _ => self.read(slot, &field.ty),
+                })
                 .transpose()
                 .with_context(|| format!("field '{}'", field.name))?;
             field.fill(value, &mut values)?;
         }
-        bot_command(command, values)
+        let command = bot_command(command, values)?;
+        if let BotCommand::SendMessage(request) = &command {
+            check_length(&request.content)?;
+        }
+        Ok(command)
     }
 
     fn read_finite(&self, slot: &Slot) -> anyhow::Result<f64> {

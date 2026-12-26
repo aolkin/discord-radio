@@ -1159,6 +1159,28 @@ fn what_a_rule_cannot_do_undoes_it() {
         (json!({"type": "send", "text": "{long}"}), true),
         (json!({"type": "send", "text": "{long}."}), false),
         (
+            command("tts_message", json!({"message": {"value": "{long}."}})),
+            true,
+        ),
+        (
+            command("tts_message", json!({"message": {"value": "{blank}"}})),
+            false,
+        ),
+        (
+            command(
+                "send_message",
+                json!({"channel_id": {"setting": "room"}, "content": {"value": "{long}"}}),
+            ),
+            true,
+        ),
+        (
+            command(
+                "send_message",
+                json!({"channel_id": {"setting": "room"}, "content": {"value": "{long}."}}),
+            ),
+            false,
+        ),
+        (
             command("play_track", json!({"filename": {"var": "blank"}})),
             false,
         ),
@@ -1173,6 +1195,13 @@ fn what_a_rule_cannot_do_undoes_it() {
             command(
                 "force_idle",
                 json!({"duration": formula("minus", &[number(0.0), number(1.0)])}),
+            ),
+            false,
+        ),
+        (
+            command(
+                "force_idle",
+                json!({"duration": formula("times", &[number(1e10), number(1e9)])}),
             ),
             false,
         ),
@@ -1203,7 +1232,9 @@ fn what_a_rule_cannot_do_undoes_it() {
             {"type": "set", "var": "ran", "value": {"value": true}},
             action,
         ]});
-        let mut game = place(game_with(vars, "message", rule), json!({})).unwrap();
+        let mut game = game_with(vars, "message", rule);
+        game["settings"] = json!([{"name": "room", "type": "channel"}]);
+        let mut game = place(game, json!({"room": "7"})).unwrap();
         assert_eq!(
             game.handle(&message("")).len(),
             usize::from(runs),
@@ -1363,6 +1394,7 @@ fn every_bot_command_has_its_fields() {
     let settings = json!([
         {"name": "room", "type": "channel"},
         {"name": "prize", "type": "playlist", "default": "victory"},
+        {"name": "motto", "type": "text", "default": "{prize}"},
     ]);
     let run = |name: &str, fields: &Json| {
         let mut game = game_with(
@@ -1426,9 +1458,9 @@ fn every_bot_command_has_its_fields() {
         ("voice_channel", json!({}), Ok(json!({"channel_id": null}))),
         (
             "set_channel_status",
-            json!({"tier": manual(), "status": {"value": "fixed"}, "text": {"value": "on air"}}),
+            json!({"tier": manual(), "status": {"value": "fixed"}, "text": {"value": "on {prize}"}}),
             Ok(
-                json!({"type": "set_channel_status", "tier": "manual", "status": {"fixed": "on air"}, "duration": null}),
+                json!({"type": "set_channel_status", "tier": "manual", "status": {"fixed": "on victory"}, "duration": null}),
             ),
         ),
         (
@@ -1442,6 +1474,21 @@ fn every_bot_command_has_its_fields() {
             "set_channel_status",
             json!({"tier": manual(), "status": {"value": "fixed"}}),
             Err("the field 'text' is empty"),
+        ),
+        (
+            "send_message",
+            json!({"channel_id": {"setting": "room"}, "content": {"setting": "motto"}}),
+            Ok(json!({"channel_id": "7", "content": "{prize}"})),
+        ),
+        (
+            "send_message",
+            json!({"channel_id": {"setting": "room"}, "content": {"value": "{gone}"}}),
+            Err("field 'content': there is no game value 'gone'"),
+        ),
+        (
+            "tts_message",
+            json!({"message": {"value": "{message text}"}}),
+            Err("field 'message': 'message text' needs a player's message"),
         ),
         ("dance", json!({}), Err("there is no such command")),
         (
@@ -1479,6 +1526,11 @@ fn every_bot_command_has_its_fields() {
             "tts_message",
             json!({"message": {"value": "hi"}, "volume": {"value": -1}}),
             Err("field 'volume': the number is negative"),
+        ),
+        (
+            "force_idle",
+            json!({"duration": {"value": 1e19}}),
+            Err("field 'duration': the duration is more than 365 days"),
         ),
     ] {
         let expected =

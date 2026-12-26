@@ -72,7 +72,7 @@
             {
               "type": "command",
               "command": "tts_message",
-              "fields": { "message": { "value": "Wrong!" }, "loops": { "value": 1 } }
+              "fields": { "message": { "value": "Wrong! That was try {tries}." }, "loops": { "value": 1 } }
             }
           ]
         }

@@ -3417,6 +3417,7 @@ fieldset:is(.game-list, .game-options) {
 }
 
 .game-word {
+    min-width: min-content;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
     font-weight: 600;

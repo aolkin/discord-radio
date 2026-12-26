@@ -63,7 +63,7 @@ impl Response {
     }
 }
 
-const MAX_DELAY_DAYS: u64 = 365;
+pub const MAX_DELAY_DAYS: u64 = 365;
 
 /// Less than no time counts as no delay.
 pub fn delay_from_secs(seconds: f64) -> anyhow::Result<Duration> {

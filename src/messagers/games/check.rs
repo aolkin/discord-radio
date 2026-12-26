@@ -7,7 +7,7 @@ use super::formula::{Formula, Operation, Reach};
 use super::value::{StoredValues, Type};
 use crate::messagers::delay_from_secs;
 use anyhow::{Context as _, bail, ensure};
-use serde_json::Map;
+use serde_json::{Map, Value as Json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use strum::IntoEnumIterator as _;
 
@@ -169,15 +169,7 @@ impl RuleCheck<'_> {
                     self.needs_message("a reply")?;
                 }
                 ensure!(!text.trim().is_empty(), "the message text is empty");
-                for part in text_parts(text) {
-                    if let TextPart::Name(name) = part {
-                        let slot = self
-                            .game
-                            .slot_named(name)
-                            .with_context(|| format!("there is no game value '{name}'"))?;
-                        self.slot_type(&slot)?;
-                    }
-                }
+                self.braces(text)?;
                 self.delay(delay.as_ref())
             }
             RuleAction::React { emoji, delay } | RuleAction::Unreact { emoji, delay } => {
@@ -243,13 +235,29 @@ impl RuleCheck<'_> {
             let value = match slot {
                 None => None,
                 Some(slot) => {
-                    self.expect(slot, &field.ty)
-                        .with_context(|| format!("field '{}'", field.name))?;
+                    let place = || format!("field '{}'", field.name);
+                    self.expect(slot, &field.ty).with_context(place)?;
                     let Slot::Value(json) = slot else { continue };
+                    if let (true, Json::String(text)) = (field.braces, json) {
+                        self.braces(text).with_context(place)?;
+                    }
                     Some(field.ty.parse(json)?)
                 }
             };
             field.fill(value, &mut typed)?;
+        }
+        Ok(())
+    }
+
+    fn braces(&self, text: &str) -> anyhow::Result<()> {
+        for part in text_parts(text) {
+            if let TextPart::Name(name) = part {
+                let slot = self
+                    .game
+                    .slot_named(name)
+                    .with_context(|| format!("there is no game value '{name}'"))?;
+                self.slot_type(&slot)?;
+            }
         }
         Ok(())
     }

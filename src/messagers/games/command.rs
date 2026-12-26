@@ -1,5 +1,6 @@
 use super::value::{Type, Value};
 use crate::bot_command::BotCommand;
+use crate::messagers::{MAX_DELAY_DAYS, delay_from_secs};
 use anyhow::{Context as _, ensure};
 use serde_json::{Map, Value as Json, json};
 
@@ -16,6 +17,9 @@ pub struct CommandField {
     pub required_with: Option<(&'static str, &'static str)>,
     #[cfg_attr(test, serde(skip_serializing_if = "std::ops::Not::not"))]
     pub whole: bool,
+    /// Typed text can name game values in braces, as message text does.
+    #[cfg_attr(test, serde(skip_serializing_if = "std::ops::Not::not"))]
+    pub braces: bool,
 }
 
 fn required(name: &'static str, ty: Type) -> CommandField {
@@ -25,6 +29,14 @@ fn required(name: &'static str, ty: Type) -> CommandField {
         required: true,
         required_with: None,
         whole: false,
+        braces: false,
+    }
+}
+
+fn with_braces(field: CommandField) -> CommandField {
+    CommandField {
+        braces: true,
+        ..field
     }
 }
 
@@ -45,7 +57,7 @@ pub fn command_fields(command: &str) -> Option<Vec<CommandField>> {
         "set_config" => vec![required("config", Type::Text)],
         "advance" => vec![optional("playlist", Type::Playlist)],
         "tts_message" => vec![
-            required("message", Type::Text),
+            with_braces(required("message", Type::Text)),
             volume(),
             CommandField {
                 whole: true,
@@ -72,13 +84,13 @@ pub fn command_fields(command: &str) -> Option<Vec<CommandField>> {
             optional("status", choice(["fixed", "unmanaged"])),
             CommandField {
                 required_with: Some(("status", "fixed")),
-                ..optional("text", Type::Text)
+                ..with_braces(optional("text", Type::Text))
             },
             duration(),
         ],
         "send_message" => vec![
             required("channel_id", Type::Channel),
-            required("content", Type::Text),
+            with_braces(required("content", Type::Text)),
         ],
         "voice_channel" => vec![optional("channel_id", Type::Channel)],
         _ => return None,
@@ -113,6 +125,11 @@ impl CommandField {
 
     fn number(&self, number: f64) -> anyhow::Result<Json> {
         ensure!(number >= 0.0, "the number is negative");
+        // The DJ adds a duration to the current time, which panics past the clock's range.
+        ensure!(
+            self.ty != Type::Duration || delay_from_secs(number).is_ok(),
+            "the duration is more than {MAX_DELAY_DAYS} days"
+        );
         // The commands hold their numbers as f32 and u32.
         ensure!(number <= f64::from(f32::MAX), "the number is too large");
         if !self.whole {
