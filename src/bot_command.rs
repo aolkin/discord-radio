@@ -15,6 +15,7 @@ pub enum BotCommand {
     Dj(DjBotCommand),
     SendMessage(SendMessageRequest),
     VoiceChannel(VoiceChannelRequest),
+    TurnGame(TurnGameRequest),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -26,6 +27,21 @@ pub struct SendMessageRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VoiceChannelRequest {
     pub channel_id: Option<ChannelId>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TurnGameRequest {
+    pub channel_id: ChannelId,
+    pub title: String,
+    pub state: GameState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, strum::Display)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+pub enum GameState {
+    On,
+    Off,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, strum::IntoStaticStr)]
@@ -56,6 +72,11 @@ impl std::fmt::Display for BotCommand {
                 Some(channel_id) => write!(f, "join voice channel {channel_id}"),
                 None => write!(f, "leave voice"),
             },
+            Self::TurnGame(request) => write!(
+                f,
+                "turn {} game {:?} in channel {}",
+                request.state, request.title, request.channel_id
+            ),
         }
     }
 }
@@ -94,6 +115,12 @@ impl BotCommand {
                     Ok(())
                 }
             },
+            Self::TurnGame(request) => bot_state.turn_game(
+                guild_id,
+                request.channel_id,
+                &request.title,
+                request.state == GameState::On,
+            ),
         }
     }
 }
