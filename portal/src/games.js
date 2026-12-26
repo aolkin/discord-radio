@@ -37,8 +37,8 @@ export function games() {
         settingLabel,
         settingsFilledIn,
 
-        gameValues(state) {
-            return currentValues(state, this.guildChoices);
+        gameValues({ state, named }) {
+            return currentValues(state, named, this.guildChoices);
         },
 
         gameBindings() {

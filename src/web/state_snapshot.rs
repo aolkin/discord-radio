@@ -4,8 +4,11 @@ use crate::audio::dj::tiered::TieredValue;
 use crate::audio::multitrack::TrackSnapshot;
 use crate::audio::presets::SignalParameters;
 use crate::commands::dj::SCHEDULE_EVENT_COUNT;
+use crate::messagers::Messager;
+use crate::messagers::games::NamedResult;
 use crate::state::Data;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DJStateInfo {
@@ -85,6 +88,17 @@ pub struct MessagerInfo {
     pub name: String,
     pub active: bool,
     pub state: serde_json::Value,
+    pub named: BTreeMap<String, NamedResult>,
+}
+
+/// Reads the messager back from its state, because the messager itself belongs to its runner.
+fn named_results(state: &serde_json::Value) -> BTreeMap<String, NamedResult> {
+    Box::<dyn Messager>::deserialize(state)
+        .map(|messager| messager.named_results())
+        .unwrap_or_else(|e| {
+            tracing::error!("Failed to read the state of a messager: {e:#}");
+            BTreeMap::new()
+        })
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -216,6 +230,7 @@ impl BotSnapshot {
                 channel_name: bot_state.channel_name(listed.guild_id, listed.channel_id),
                 name: listed.name,
                 active: listed.status.active,
+                named: named_results(&listed.status.state),
                 state: listed.status.state,
             })
             .collect();

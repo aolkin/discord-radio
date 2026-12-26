@@ -15,7 +15,7 @@
         'dj-configs': ['default', 'quiet'],
         'tts-encodings': ['morse'],
         schedules: ['weekday', 'weekend'],
-        games: ['passphrase-lock', 'three-strikes', 'word-hunt'],
+        games: ['combination-lock', 'passphrase-lock', 'three-strikes', 'word-hunt'],
     };
     const defaultEntries = {
         'signal-presets': new Set(registries['signal-presets']),
@@ -182,6 +182,18 @@
         return new Response(null, { status: 200 });
     };
 
+    // The bot works out every named value. This only knows the ones in the fixtures.
+    const namedResults = ({ game }) =>
+        Object.fromEntries(
+            (game?.named ?? []).map(({ name }) => [
+                name,
+                {
+                    wait: { value: 10 - (Date.now() / 1000) % 10 },
+                    'next step': { value: 'red' },
+                }[name] ?? { problem: "'message text' needs a player's message" },
+            ]),
+        );
+
     const buildSnapshot = () => {
         const { radio } = store;
         const modeTotal = durationOf(store.snapshots[radio.mode].guilds[0]);
@@ -198,6 +210,7 @@
             name: game.name,
             active: game.active,
             state: game.state,
+            named: namedResults(game.state),
         }));
         const template = snapshot.guilds[0];
         snapshot.guilds = store.guilds.guilds

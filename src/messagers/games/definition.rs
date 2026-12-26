@@ -1,3 +1,4 @@
+use super::formula::Formula;
 use super::value::{StoredValues, Type, Value};
 use crate::bucket::registry::registry_entry;
 use anyhow::{Context as _, bail};
@@ -16,6 +17,8 @@ pub struct GameDefinition {
     pub settings: Vec<Setting>,
     #[serde(default)]
     pub vars: Vec<Var>,
+    #[serde(default)]
+    pub named: Vec<NamedValue>,
     #[serde(default)]
     pub triggers: Vec<Trigger>,
 }
@@ -36,6 +39,14 @@ impl GameDefinition {
         find(&self.vars, name)
     }
 
+    pub fn named_value(&self, name: &str) -> anyhow::Result<&NamedValue> {
+        self.named
+            .iter()
+            .find(|named| named.name == name)
+            .with_context(|| format!("there is no named value '{name}'"))
+    }
+
+    /// The slot's type, or an error when it reads a game value that does not exist.
     pub fn slot_type(&self, slot: &Slot) -> anyhow::Result<Type> {
         match slot {
             Slot::Value(json) => Type::of_typed(json),
@@ -44,6 +55,10 @@ impl GameDefinition {
                 .map(|setting| setting.ty.clone())
                 .with_context(|| format!("there is no setting '{name}'")),
             Slot::Var(name) => self.var_type(name).cloned(),
+            Slot::Named(name) => self
+                .slot_type(&self.named_value(name)?.formula)
+                .with_context(|| format!("named value '{name}'")),
+            Slot::Formula(formula) => self.formula_type(formula),
             Slot::Message(detail) => Ok(detail.ty()),
             Slot::Now => Ok(Type::Time),
         }
@@ -67,6 +82,8 @@ impl GameDefinition {
             Some(Slot::Setting(name.to_string()))
         } else if self.var(name).is_some() {
             Some(Slot::Var(name.to_string()))
+        } else if self.named_value(name).is_ok() {
+            Some(Slot::Named(name.to_string()))
         } else {
             MessageDetail::iter()
                 .find(|detail| detail.to_string() == name)
@@ -130,17 +147,16 @@ impl Declared for Var {
     }
 }
 
-pub trait Declared {
-    fn name(&self) -> &str;
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NamedValue {
+    pub name: String,
+    pub formula: Slot,
+}
 
-    fn ty(&self) -> &Type;
-
-    fn typed_start(&self) -> Option<&Json>;
-
-    fn start(&self) -> anyhow::Result<Value> {
-        self.typed_start()
-            .map_or_else(|| Ok(self.ty().blank()), |json| self.ty().parse_typed(json))
-    }
+/// Without this, serde reads a null as a value that was left out.
+fn keep_null<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Json>, D::Error> {
+    Json::deserialize(deserializer).map(Some)
 }
 
 fn find<'a, T: Declared>(declared: &'a [T], name: &str) -> Option<&'a T> {
@@ -254,17 +270,20 @@ pub enum Slot {
     Value(Json),
     Setting(String),
     Var(String),
+    Named(String),
     Message(MessageDetail),
     Now,
+    Formula(Formula),
 }
 
 impl Display for Slot {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Value(json) => write!(f, "{json}"),
-            Self::Setting(name) | Self::Var(name) => write!(f, "'{name}'"),
+            Self::Setting(name) | Self::Var(name) | Self::Named(name) => write!(f, "'{name}'"),
             Self::Message(detail) => write!(f, "'{detail}'"),
             Self::Now => f.write_str("now"),
+            Self::Formula(formula) => write!(f, "'{}'", formula.op),
         }
     }
 }

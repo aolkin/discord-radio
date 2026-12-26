@@ -1,11 +1,12 @@
 use super::definition::GameDefinition;
-use super::evaluate::{Event, evaluate};
+use super::evaluate::{Event, NamedResult, evaluate, named_results};
 use super::value::StoredValues;
 use crate::messagers::{IncomingMessage, Messager, Response};
 use anyhow::Context as _;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serenity::model::guild::Guild;
+use std::collections::BTreeMap;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -54,6 +55,10 @@ impl Messager for RunningGame {
         self.game.check_guild(&settings, guild)?;
         self.settings = settings;
         Ok(Vec::new())
+    }
+
+    fn named_results(&self) -> BTreeMap<String, NamedResult> {
+        named_results(&self.game, &self.settings, &self.vars, Utc::now())
     }
 
     fn activated(&mut self, active: bool) -> Vec<Response> {

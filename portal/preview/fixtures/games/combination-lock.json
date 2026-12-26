@@ -1,0 +1,82 @@
+{
+  "name": "combination-lock",
+  "settings": [
+    { "name": "steps", "type": { "list": "text" }, "default": ["red", "green", "blue"] },
+    { "name": "cooldown", "type": "duration", "default": 10 },
+    { "name": "right reaction", "type": "emoji", "default": "✅" }
+  ],
+  "vars": [
+    { "name": "progress", "type": "number", "initial": 0 },
+    { "name": "last try", "type": "time" }
+  ],
+  "named": [
+    { "name": "guess", "formula": { "formula": { "op": "lower", "args": [{ "message": "text" }] } } },
+    {
+      "name": "wait",
+      "formula": {
+        "formula": {
+          "op": "minus",
+          "args": [
+            { "setting": "cooldown" },
+            { "formula": { "op": "seconds_since", "args": [{ "var": "last try" }] } }
+          ]
+        }
+      }
+    },
+    {
+      "name": "next step",
+      "formula": {
+        "formula": {
+          "op": "item",
+          "args": [
+            { "formula": { "op": "plus", "args": [{ "var": "progress" }, { "value": 1 }] } },
+            { "setting": "steps" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "is right",
+      "formula": { "formula": { "op": "equals", "args": [{ "named": "guess" }, { "named": "next step" }] } }
+    }
+  ],
+  "triggers": [
+    {
+      "on": "message",
+      "rules": [
+        {
+          "conditions": [{ "left": { "named": "wait" }, "op": "more_than", "right": { "value": 0 } }],
+          "actions": [{ "type": "send", "text": "Wait {wait} seconds.", "reply": true }]
+        },
+        {
+          "actions": [
+            { "type": "set", "var": "last try", "value": "now" },
+            {
+              "type": "react",
+              "emoji": {
+                "formula": {
+                  "op": "if",
+                  "args": [{ "named": "is right" }, { "setting": "right reaction" }, { "value": "❌" }]
+                }
+              }
+            },
+            {
+              "type": "set",
+              "var": "progress",
+              "value": {
+                "formula": {
+                  "op": "if",
+                  "args": [
+                    { "named": "is right" },
+                    { "formula": { "op": "plus", "args": [{ "var": "progress" }, { "value": 1 }] } },
+                    { "value": 0 }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

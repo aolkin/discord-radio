@@ -1,11 +1,11 @@
 use super::definition::{
-    Condition, Declared, GameDefinition, MessageDetail, Rule, RuleAction, Slot, TextPart,
-    TriggerKind, text_parts,
+    Condition, GameDefinition, MessageDetail, NamedValue, Rule, RuleAction, Setting, Slot,
+    TextPart, TriggerKind, Var, text_parts,
 };
+use super::formula::{Formula, Operation, Reach};
 use super::value::{StoredValues, Type};
 use anyhow::{Context as _, bail, ensure};
-use serenity::model::guild::Guild;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use strum::IntoEnumIterator as _;
 
 impl GameDefinition {
@@ -24,6 +24,21 @@ impl GameDefinition {
                 .and_then(|()| check_declared(var, &mut names))
                 .with_context(|| format!("var '{}'", var.name))?;
         }
+        for named in &self.named {
+            check_name(&named.name, &mut names)
+                .with_context(|| format!("named value '{}'", named.name))?;
+        }
+        let named_reaches = &self.named_reaches()?;
+        for named in &self.named {
+            let check = RuleCheck {
+                game: self,
+                named_reaches,
+                on: TriggerKind::Message,
+            };
+            check
+                .named_value(named)
+                .with_context(|| format!("named value '{}'", named.name))?;
+        }
         for (index, trigger) in self.triggers.iter().enumerate() {
             let on = trigger.on;
             ensure!(
@@ -31,7 +46,12 @@ impl GameDefinition {
                 "{on}: a game can have this trigger only once"
             );
             for (index, rule) in trigger.rules.iter().enumerate() {
-                RuleCheck { game: self, on }
+                let check = RuleCheck {
+                    game: self,
+                    named_reaches,
+                    on,
+                };
+                check
                     .rule(rule)
                     .with_context(|| format!("{on}, rule {}", index + 1))?;
             }
@@ -98,10 +118,20 @@ fn check_name<'a>(name: &'a str, names: &mut HashSet<&'a str>) -> anyhow::Result
 
 struct RuleCheck<'a> {
     game: &'a GameDefinition,
+    named_reaches: &'a HashMap<&'a str, Reach>,
     on: TriggerKind,
 }
 
 impl RuleCheck<'_> {
+    fn named_value(&self, named: &NamedValue) -> anyhow::Result<()> {
+        ensure!(
+            matches!(named.formula, Slot::Formula(_)),
+            "{} is not a formula",
+            named.formula
+        );
+        self.slot_type(&named.formula).map(drop)
+    }
+
     fn rule(&self, rule: &Rule) -> anyhow::Result<()> {
         rule.conditions.iter().try_for_each(|c| self.condition(c))?;
         rule.actions.iter().try_for_each(|a| self.action(a))
@@ -171,10 +201,17 @@ impl RuleCheck<'_> {
     }
 
     fn expect(&self, slot: &Slot, expected: &Type) -> anyhow::Result<()> {
-        if let Slot::Value(json) = slot {
-            return expected.parse_typed(json).map(drop);
+        match slot {
+            Slot::Value(json) => return expected.parse_typed(json).map(drop),
+            Slot::Formula(formula) if formula.op == Operation::If => {
+                return self.formula(slot, formula, Some(expected));
+            }
+            _ => {}
         }
         let actual = self.slot_type(slot)?;
+        if let (Type::List(expected), Type::List(actual)) = (expected, &actual) {
+            ensure!(expected == actual, "{slot} holds {actual}, not {expected}");
+        }
         ensure!(
             expected.accepts(&actual),
             "{slot} is {actual}, not {expected}"
@@ -183,9 +220,28 @@ impl RuleCheck<'_> {
     }
 
     fn slot_type(&self, slot: &Slot) -> anyhow::Result<Type> {
-        if matches!(slot, Slot::Message(_)) {
-            self.needs_message(&slot.to_string())?;
+        match slot {
+            Slot::Formula(formula) => self.formula(slot, formula, None)?,
+            _ if slot.reach(self.named_reaches)?.needs_message => {
+                self.needs_message(&slot.to_string())?;
+            }
+            _ => {}
         }
         self.game.slot_type(slot)
+    }
+
+    fn formula(
+        &self,
+        slot: &Slot,
+        formula: &Formula,
+        expected: Option<&Type>,
+    ) -> anyhow::Result<()> {
+        slot.reach(self.named_reaches)?;
+        let types = self.game.arg_types(formula, expected)?;
+        formula
+            .args
+            .iter()
+            .zip(&types)
+            .try_for_each(|(arg, ty)| self.expect(arg, ty))
     }
 }

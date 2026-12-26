@@ -194,10 +194,7 @@ impl Type {
             (Self::Emoji, Value::Text(text)) => {
                 Json::from(Some(emoji_text(text)?).filter(|text| !text.is_empty()))
             }
-            (Self::Number | Self::Duration, Value::Number(number)) => {
-                ensure!(number.is_finite(), "the number is too large");
-                Json::from(*number)
-            }
+            (Self::Number | Self::Duration, Value::Number(number)) => Json::from(finite(*number)?),
             (Self::YesNo, Value::YesNo(yes)) => Json::from(*yes),
             (Self::Time, Value::Time(time)) => serde_json::to_value(time)?,
             (Self::User, Value::User(id)) => serde_json::to_value(id)?,
@@ -292,8 +289,23 @@ impl Value {
     pub fn equals(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Text(left), Self::Text(right)) => comparable(left) == comparable(right),
+            (Self::List(left), Self::List(right)) => {
+                left.len() == right.len()
+                    && left
+                        .iter()
+                        .zip(right)
+                        .all(|(left, right)| left.equals(right))
+            }
             _ => self == other,
         }
+    }
+
+    /// Whether a list holds the other value, or text has the other text in it.
+    pub fn contains(&self, other: &Self) -> anyhow::Result<bool> {
+        Ok(match self {
+            Self::List(items) => items.iter().any(|item| item.equals(other)),
+            _ => comparable(self.text()?).contains(&comparable(other.text()?)),
+        })
     }
 
     pub fn is_empty(&self) -> bool {
@@ -314,7 +326,7 @@ impl Display for Value {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Text(text) | Self::Playlist(Some(text)) => f.write_str(text),
-            Self::Number(number) => write!(f, "{number}"),
+            Self::Number(number) => write!(f, "{}", rounded(*number)),
             Self::YesNo(yes) => f.write_str(if *yes { "yes" } else { "no" }),
             Self::Time(Some(time)) => write!(f, "<t:{}:R>", time.timestamp()),
             Self::User(Some(id)) => write!(f, "<@{id}>"),
@@ -333,6 +345,24 @@ impl Display for Value {
                 Ok(())
             }
         }
+    }
+}
+
+pub fn finite(number: f64) -> anyhow::Result<f64> {
+    ensure!(number.is_finite(), "the number is infinite");
+    Ok(number)
+}
+
+/// Three decimals hide the error of binary arithmetic, as in 0.1 + 0.2.
+fn rounded(number: f64) -> f64 {
+    let rounded = (number * 1000.0).round() / 1000.0;
+    if !rounded.is_finite() {
+        number
+    } else if rounded == 0.0 {
+        // Drops the sign of -0.
+        0.0
+    } else {
+        rounded
     }
 }
 

@@ -1,4 +1,14 @@
-import { blankValue, isGuildType, isList, typedFits, typeKey, valueKinds, valueTypes } from './game-editor-types.js';
+import {
+    blankValue,
+    isGuildType,
+    isList,
+    namedKinds,
+    slotType,
+    typedFits,
+    typeKey,
+    valueKinds,
+    valueTypes,
+} from './game-editor-model.js';
 
 export const startingSettings = ({ settings }) =>
     Object.fromEntries(settings.map(({ name, type, default: start }) => [name, start ?? blankValue(type)]));
@@ -48,14 +58,36 @@ export function valueText(value, type, guildChoices = {}) {
     return ['user', 'choice', 'playlist'].includes(key) ? value : typedText(value);
 }
 
-export const currentValues = (state, guildChoices) =>
-    Object.values(valueKinds)
-        .map(({ label, list }) => ({
+/** Numbers look as they do in the game's messages, with up to three decimals. */
+function rounded(value) {
+    if (Array.isArray(value)) {
+        return value.map(rounded);
+    }
+    return typeof value === 'number' ? Number(value.toFixed(3)) || 0 : value;
+}
+
+function namedValues(game, results, guildChoices) {
+    const form = { settings: [], vars: [], named: [], ...game };
+    return form.named.map(({ name }) => {
+        const { value, problem } = results[name];
+        const text = problem ?? valueText(rounded(value), slotType(form, { named: name }), guildChoices);
+        return { name, label: name, text };
+    });
+}
+
+/**
+ * A running game's current values, grouped into settings, vars and named values.
+ * `results` has the value of each named value, or why it has none.
+ */
+export const currentValues = (state, results, guildChoices) =>
+    [
+        ...Object.values(valueKinds).map(({ label, list }) => ({
             label,
             values: state.game[list].map((item) => ({
                 name: item.name,
                 label: valueLabel(item),
-                text: valueText(state[list][item.name], item.type, guildChoices),
+                text: valueText(rounded(state[list][item.name]), item.type, guildChoices),
             })),
-        }))
-        .filter(({ values }) => values.length > 0);
+        })),
+        { label: namedKinds.named.label, values: namedValues(state.game, results, guildChoices) },
+    ].filter(({ values }) => values.length > 0);

@@ -3,11 +3,20 @@ import {
     actionFields,
     actionOptions,
     actionTypes,
+    addOption,
+    addValue,
+    argTypes,
     blankAction,
     blankCondition,
+    blankFormula,
     blankGame,
     blankRule,
+    blankValue,
+    canBeNamed,
+    choiceOptions,
     comparisonOptions,
+    firstFormula,
+    formulaDepth,
     gameFromServer,
     gameToServer,
     rightType,
@@ -21,19 +30,34 @@ import {
     blankValue,
     choiceOptions,
     isCustomEmoji,
+    nameAllowed,
+    namedKinds,
+    operationOptions,
+    operations,
+    rejectedNames,
     removeOption,
     renameOption,
     retypeValue,
-    slotFits,
+    rightType,
+    saveAsNamed,
+    settleAction,
+    settleCondition,
+    settleFormula,
     slotFromKey,
     slotGroups,
     slotKey,
+    slotName,
     takesTyped,
+    triggerLabels,
+    typedAs,
     typedFits,
     typedInput,
+    typedOption,
+    typedOptions,
     typeKey,
     typeOption,
     typeOptions,
+    unusedNamed,
     valueKinds,
 } from './game-editor-types.js';
 import { valueText } from './game-settings.js';
@@ -42,10 +66,12 @@ import { registryEditor } from './registry-editor.js';
 const reviewField = (key, label) => ({ key, label, optional: true });
 
 const blocks = (form) => [
-    ...Object.values(valueKinds).flatMap(({ list, start, label: title, startLabel }) =>
+    ...Object.values(namedKinds).flatMap(({ list, start, label: title, startLabel }) =>
         form[list].map((row, index) => ({
             row,
-            fields: [reviewField('name', 'Name'), reviewField('type', 'Type'), reviewField(start, startLabel)],
+            fields: [reviewField('name', 'Name'), reviewField('type', 'Type'), reviewField(start, startLabel)].filter(
+                ({ key }) => key in row,
+            ),
             title: `${title}: ${row.name}`,
             path: [list, index],
         })),
@@ -70,6 +96,18 @@ const formErrors = (form) =>
 
 const rowKeys = new WeakMap();
 let lastRowKey = 0;
+
+/** The formula as it reads in the editor. A formula in one of its slots is in brackets. */
+const formulaText = ({ formula: { op, args } }) =>
+    operations[op].parts.map((part) => (typeof part === 'string' ? part : slotText(args[part]))).join(' ');
+
+function slotText(slot) {
+    const key = slotKey(slot);
+    if (key === 'formula') {
+        return `(${formulaText(slot)})`;
+    }
+    return key === 'value' ? valueText(slot.value, 'text') : slotName(slot);
+}
 
 const gameEditor = registryEditor({
     path: '/api/games',
@@ -158,8 +196,13 @@ const parts = {
         },
     }),
 
+    // slotAt() returns { owner, key, on, expected, typed, label, changed, depth, inside }.
+    // `depth` counts the formulas around the slot, and `inside` is the named value it is part of.
     gameSlot: (slotAt) => ({
         slotAt,
+        namedOpen: false,
+        // The name being typed for the slot's formula, or null.
+        naming: null,
 
         slot() {
             const { owner, key } = this.slotAt();
@@ -175,25 +218,128 @@ const parts = {
             return (typed || this.slotKey() === 'value') && (expected === null || takesTyped(expected));
         },
 
+        typedOptions() {
+            return typedOptions(this.slotAt().expected);
+        },
+
+        typedPicked(option) {
+            return this.slotKey() === 'value' && typedOption(this.slot(), this.slotAt().expected) === option;
+        },
+
+        typedType() {
+            return typedAs(this.slotAt().expected);
+        },
+
+        slotFormulaOffered() {
+            return (this.slotAt().depth ?? 0) < formulaDepth || this.slotKey() === 'formula';
+        },
+
+        formulaAt() {
+            const { on, expected, label, changed, depth = 0, inside } = this.slotAt();
+            return { formula: this.slot().formula, on, expected, label, changed, inside, depth: depth + 1 };
+        },
+
+        slotNamed() {
+            const { named } = this.slot();
+            return this.gameForm.named.find((item) => item.name === named) ?? null;
+        },
+
+        namedFormulaAt() {
+            const inside = this.slotNamed();
+            const { on } = this.slotAt();
+            return { formula: inside.formula.formula, on, expected: null, label: inside.name, inside, depth: 1 };
+        },
+
+        canBeNamed() {
+            return canBeNamed(this.gameForm, this.slot(), this.slotAt().expected);
+        },
+
+        namingAllowed() {
+            return nameAllowed(this.gameForm, this.naming.trim());
+        },
+
+        saveNamed() {
+            if (!this.namingAllowed()) {
+                return;
+            }
+            const { owner, key } = this.slotAt();
+            saveAsNamed(this.gameForm, owner, key, this.naming.trim());
+            this.closeNaming();
+        },
+
+        closeNaming() {
+            const root = this.$root;
+            this.naming = null;
+            this.$nextTick(() => root.querySelector('select').focus());
+        },
+
+        // True while the picker has no option for what the slot holds.
         slotUnpicked() {
-            const { on, expected } = this.slotAt();
+            const key = this.slotKey();
             return (
-                !(this.slotKey() === 'value' && this.slotTyped()) && !slotFits(this.gameForm, on, this.slot(), expected)
+                key !== 'formula' &&
+                !(key === 'value' && this.slotTyped()) &&
+                !this.slotGroups().some(({ options }) => options.some(({ value }) => value === key))
             );
         },
 
         slotGroups() {
-            const { on, expected } = this.slotAt();
-            return slotGroups(this.gameForm, on, expected);
+            const { on, expected, inside } = this.slotAt();
+            return slotGroups(this.gameForm, on, expected, inside);
         },
 
         pickSlot(picked) {
-            const { owner, key, expected, changed } = this.slotAt();
-            owner[key] = slotFromKey(picked, expected);
+            const { owner, key, on, expected, changed } = this.slotAt();
+            owner[key] =
+                picked === 'formula' ? firstFormula(this.gameForm, on, expected) : slotFromKey(picked, expected);
             changed?.();
         },
     }),
 
+    // place() returns { formula, on, expected, label, changed, depth, inside }.
+    gameFormula: (place) => ({
+        place,
+
+        parts() {
+            const { op } = this.place().formula;
+            return operations[op].parts.map((part, index) => ({
+                key: `${op} ${index}`,
+                word: typeof part === 'string' ? part : null,
+                index: part,
+            }));
+        },
+
+        operationOptions() {
+            const { formula, expected } = this.place();
+            return operationOptions(expected, formula.op);
+        },
+
+        setOperation(op) {
+            const { formula, on, expected, changed } = this.place();
+            Object.assign(formula, blankFormula(this.gameForm, on, expected, op, formula.args));
+            changed?.();
+        },
+
+        argAt(index) {
+            const { formula, on, expected, label, changed, depth, inside } = this.place();
+            return {
+                owner: formula.args,
+                key: index,
+                on,
+                expected: argTypes(this.gameForm, formula, expected)[index],
+                typed: true,
+                label: `${label}, value ${index + 1}`,
+                depth,
+                inside,
+                changed: () => {
+                    settleFormula(this.gameForm, on, formula, expected);
+                    changed?.();
+                },
+            };
+        },
+    }),
+
+    // conditionAt() returns { condition, on, remove }.
     gameCondition: (conditionAt) => ({
         conditionAt,
 
@@ -294,6 +440,13 @@ export function gameEditorState() {
 
         nameGameValue(item, text) {
             typeName(this.gameForm, item, text);
+        },
+
+        unusedGameNamed() {
+            return unusedNamed(this.gameForm).map((item) => ({
+                item,
+                text: `${item.name} = ${formulaText(item.formula)}`,
+            }));
         },
 
         retypeGameValue(kind, item, type) {
