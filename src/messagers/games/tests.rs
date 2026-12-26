@@ -1,4 +1,4 @@
-use super::definition::{TextPart, text_parts};
+use super::definition::{RuleAction, TextPart, text_parts};
 use super::running_game::RunningGame;
 use super::value::Value;
 use crate::messagers::{Action, IncomingMessage, Messager, RepliedTo, Response};
@@ -410,4 +410,21 @@ fn message_text_splits_at_braces() {
     }
     assert_eq!(Value::Number(2.0).to_string(), "2");
     assert_eq!(Value::Number(2.5).to_string(), "2.5");
+}
+
+#[test]
+fn an_action_with_an_unknown_field_is_an_error() {
+    for (action, expected) in [
+        (
+            json!({"type": "turn_off", "dealy": 5}),
+            "unknown field `dealy`",
+        ),
+        (
+            json!({"type": "send", "text": "hi", "dealy": 5}),
+            "unknown field `dealy`",
+        ),
+    ] {
+        let error = serde_json::from_value::<RuleAction>(action).unwrap_err();
+        assert!(error.to_string().starts_with(expected), "{error}");
+    }
 }

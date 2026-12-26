@@ -219,7 +219,8 @@ pub enum RuleAction {
         var: String,
         by: Slot,
     },
-    TurnOff,
+    // serde skips unknown fields on a variant without braces, even with deny_unknown_fields.
+    TurnOff {},
 }
 
 #[derive(Debug, PartialEq)]

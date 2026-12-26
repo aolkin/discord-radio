@@ -147,7 +147,7 @@ impl RuleRun<'_> {
                 let by = self.read(by)?.number()?;
                 self.write(var, &Value::Number(current + by))?;
             }
-            RuleAction::TurnOff => self.respond(Action::Activate(false)),
+            RuleAction::TurnOff {} => self.respond(Action::Activate(false)),
         }
         Ok(())
     }

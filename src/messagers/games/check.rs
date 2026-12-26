@@ -140,7 +140,7 @@ impl RuleCheck<'_> {
                 self.expect(&Slot::Var(var.clone()), &Type::Number)?;
                 self.expect(by, &Type::Number)
             }
-            RuleAction::TurnOff => Ok(()),
+            RuleAction::TurnOff {} => Ok(()),
         }
     }
 
