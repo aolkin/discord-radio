@@ -7,4 +7,15 @@
             </template>
         </div>
     </template>
+    <template x-if="binding.state.latest_error">
+        <div class="hint-warning">
+            <strong>Latest error</strong>
+            <div class="game-error" x-text="binding.state.latest_error.problem"></div>
+            <div
+                class="game-error"
+                x-show="binding.state.latest_error.message !== undefined"
+                x-text="`Message: ${binding.state.latest_error.message}`"
+            ></div>
+        </div>
+    </template>
 </div>

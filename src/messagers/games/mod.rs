@@ -5,6 +5,7 @@ mod evaluate;
 mod formula;
 pub mod hidden_message;
 mod running_game;
+mod script;
 #[cfg(test)]
 mod tests;
 mod value;

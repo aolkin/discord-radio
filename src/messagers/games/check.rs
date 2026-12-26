@@ -1,9 +1,10 @@
-use super::command::command_fields;
+use super::command::known_fields;
 use super::definition::{
-    Comparison, Condition, Declared, GameDefinition, MessageDetail, NamedValue, Rule, RuleAction,
-    Slot, TextPart, TriggerKind, text_parts,
+    Comparison, Condition, ConditionRow, GameDefinition, MessageDetail, NamedValue, Rule,
+    RuleAction, Setting, Slot, TextPart, TimerName, TriggerKind, Var, text_parts,
 };
 use super::formula::{Formula, Operation, Reach};
+use super::script::check_code;
 use super::value::{StoredValues, Type};
 use crate::messagers::delay_from_secs;
 use anyhow::{Context as _, anyhow, bail, ensure};
@@ -145,7 +146,7 @@ struct RuleCheck<'a> {
 impl RuleCheck<'_> {
     fn named_value(&self, named: &NamedValue) -> anyhow::Result<()> {
         ensure!(
-            matches!(named.formula, Slot::Formula(_)),
+            matches!(named.formula, Slot::Formula(_) | Slot::Script(_)),
             "{} is not a formula",
             named.formula
         );
@@ -158,9 +159,12 @@ impl RuleCheck<'_> {
     }
 
     fn condition(&self, condition: &Condition) -> anyhow::Result<()> {
-        let Condition {
+        let ConditionRow {
             left, op, right, ..
-        } = condition;
+        } = match condition {
+            Condition::Script { script } => return check_code(script),
+            Condition::Row(row) => row,
+        };
         let left_type = self.slot_type(left)?;
         ensure!(op.fits(&left_type), "'{op}' does not fit {left_type}");
         match (right, op.right_type(&left_type)) {
@@ -182,13 +186,16 @@ impl RuleCheck<'_> {
     }
 
     fn action(&self, action: &RuleAction, ifs: usize) -> anyhow::Result<()> {
+        if let Some(what) = action.needs_message() {
+            self.needs_message(what)?;
+        }
         match action {
-            RuleAction::Send { text, reply, delay } => {
-                self.message(text, *reply)?;
+            RuleAction::Send { text, delay, .. } => {
+                ensure!(!text.trim().is_empty(), "the message text is empty");
+                self.braces(text)?;
                 self.delay(delay.as_ref())
             }
             RuleAction::React { emoji, delay } | RuleAction::Unreact { emoji, delay } => {
-                self.needs_message("a reaction")?;
                 self.expect(emoji, &Type::Emoji)?;
                 self.delay(delay.as_ref())
             }
@@ -197,7 +204,6 @@ impl RuleCheck<'_> {
                 total,
                 delay,
             } => {
-                self.needs_message("a countdown")?;
                 self.expect(remaining, &Type::Number)?;
                 self.expect(total, &Type::Number)?;
                 self.delay(delay.as_ref())
@@ -236,6 +242,7 @@ impl RuleCheck<'_> {
                 self.delay(Some(seconds))
             }
             RuleAction::CancelTimer { timer } => check_timer(timer),
+            RuleAction::Script { code } => check_code(code),
             RuleAction::Deactivate {} => Ok(()),
         }
     }
@@ -258,13 +265,7 @@ impl RuleCheck<'_> {
     }
 
     fn command(&self, command: &str, given: &BTreeMap<String, Slot>) -> anyhow::Result<()> {
-        let fields = command_fields(command).context("there is no such command")?;
-        if let Some(name) = given
-            .keys()
-            .find(|name| fields.iter().all(|field| field.name != name.as_str()))
-        {
-            bail!("there is no field '{name}'");
-        }
+        let fields = known_fields(command, given.keys().map(String::as_str))?;
         let mut typed = Map::new();
         for field in &fields {
             let slot = given.get(field.name);
@@ -337,6 +338,10 @@ impl RuleCheck<'_> {
     fn slot_type(&self, slot: &Slot) -> anyhow::Result<Type> {
         match slot {
             Slot::Formula(formula) => self.formula(slot, formula, None)?,
+            Slot::Script(script) => {
+                script.returns.check_var()?;
+                check_code(&script.code)?;
+            }
             _ => {
                 let reach = slot.reach(self.named_reaches)?;
                 if reach.needs_message {

@@ -15,7 +15,7 @@
         'dj-configs': ['default', 'quiet'],
         'tts-encodings': ['morse'],
         schedules: ['weekday', 'weekend'],
-        games: ['combination-lock', 'escape-room', 'passphrase-lock', 'three-strikes', 'timed-hints', 'word-hunt'],
+        games: ['combination-lock', 'escape-room', 'letter-board', 'passphrase-lock', 'three-strikes', 'timed-hints', 'word-hunt'],
     };
     const defaultEntries = {
         'signal-presets': new Set(registries['signal-presets']),
@@ -190,6 +190,8 @@
                     wait: { value: 10 - (Date.now() / 1000) % 10 },
                     'next step': { value: 'red' },
                     'hints left': { value: 3 },
+                    board: { value: '□□□□ □□ □□□ □□□ □□□□' },
+                    length: { value: 20 },
                     'latest hint': { problem: 'the list has no item 0' },
                 }[name] ?? { problem: "'message text' needs a player's message" },
             ]),
@@ -515,6 +517,14 @@
                 game: structuredClone(definition),
                 settings: startingValues(definition.settings, 'default', body.settings),
                 vars: startingValues(definition.vars, 'initial'),
+                // The mock runs no rules, so this shows what a failed one leaves.
+                ...(body.game === 'letter-board' && {
+                    latest_error: {
+                        problem:
+                            "player's message, rule 1: a number is divided by zero (line 4, position 37)",
+                        message: 'e',
+                    },
+                }),
             });
         }),
         guildRoute('PATCH', 'messagers/([^/]+)/([^/]+)', ({ body }, _guildId, [channelId, name]) => {

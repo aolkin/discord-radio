@@ -115,6 +115,9 @@
             <template x-if="slotUnpicked()">
                 <option value="" selected>pick a value</option>
             </template>
+            <template x-if="slotScript() !== null">
+                <option value="script" selected>script</option>
+            </template>
             <template x-if="slotFormulaOffered()">
                 <option value="formula" :selected="slotKey() === 'formula'">formula…</option>
             </template>
@@ -136,6 +139,9 @@
                 x-data="gameValue(() => ({ owner: slot(), key: 'value', type: typedType(), label: `${slotAt().label}, typed`, control: slotAt().control }))"
                 x-include="#game-value"
             ></span>
+        </template>
+        <template x-if="slotScript() !== null">
+            <code class="game-script" x-text="slotScript()"></code>
         </template>
         <template x-if="slotKey() === 'formula'">
             <span class="game-formula">
@@ -209,11 +215,16 @@
                 >
                 <span class="game-word">=</span>
             </span>
-            <span
-                class="game-formula-parts"
-                x-data="gameFormula(() => namedFormulaAt())"
-                x-include="#game-formula"
-            ></span>
+            <template x-if="namedScript() !== null">
+                <code class="game-script" x-text="namedScript()"></code>
+            </template>
+            <template x-if="namedScript() === null">
+                <span
+                    class="game-formula-parts"
+                    x-data="gameFormula(() => namedFormulaAt())"
+                    x-include="#game-formula"
+                ></span>
+            </template>
         </span>
     </template>
 </template>
@@ -241,21 +252,35 @@
 </template>
 
 <template id="game-condition">
-    <label class="game-switch"> <input type="checkbox" x-model="condition().not"> not </label>
-    <span
-        x-data="gameSlot(() => ({ owner: condition(), key: 'left', on: conditionAt().on, expected: null, typed: false, label: 'Value', changed: () => settleCondition() }))"
-        x-include="#game-slot"
-    ></span>
-    <select class="form-input" aria-label="Comparison" @change="setComparison($event.target.value)">
-        <template x-for="option in comparisonOptions()" :key="option.value">
-            <option :value="option.value" :selected="option.value === condition().op" x-text="option.label"></option>
-        </template>
-    </select>
-    <template x-if="condition().right">
-        <span
-            x-data="gameSlot(() => ({ owner: condition(), key: 'right', on: conditionAt().on, expected: rightType(), typed: true, label: 'Compare with' }))"
-            x-include="#game-slot"
-        ></span>
+    <template x-if="conditionScripted()">
+        <span class="game-slot">
+            <span class="game-word">script</span>
+            <code class="game-script" x-text="condition().script"></code>
+        </span>
+    </template>
+    <template x-if="!conditionScripted()">
+        <span class="game-comparison">
+            <label class="game-switch"> <input type="checkbox" x-model="condition().not"> not </label>
+            <span
+                x-data="gameSlot(() => ({ owner: condition(), key: 'left', on: conditionAt().on, expected: null, typed: false, label: 'Value', changed: () => settleCondition() }))"
+                x-include="#game-slot"
+            ></span>
+            <select class="form-input" aria-label="Comparison" @change="setComparison($event.target.value)">
+                <template x-for="option in comparisonOptions()" :key="option.value">
+                    <option
+                        :value="option.value"
+                        :selected="option.value === condition().op"
+                        x-text="option.label"
+                    ></option>
+                </template>
+            </select>
+            <template x-if="condition().right">
+                <span
+                    x-data="gameSlot(() => ({ owner: condition(), key: 'right', on: conditionAt().on, expected: rightType(), typed: true, label: 'Compare with' }))"
+                    x-include="#game-slot"
+                ></span>
+            </template>
+        </span>
     </template>
     <button
         type="button"
@@ -376,6 +401,9 @@
                     ×
                 </button>
             </div>
+            <template x-if="action.type === 'script'">
+                <div class="game-row"><code class="game-script" x-text="action.code"></code></div>
+            </template>
             <template x-if="action.type === 'if'">
                 <section class="game-nested" aria-label="Inside the if">
                     <div
