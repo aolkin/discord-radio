@@ -7,9 +7,11 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 use serenity::builder::CreateAttachment;
+use serenity::cache::GuildRef;
 use serenity::model::channel::ChannelType;
 use serenity::model::id::{ChannelId, GuildId};
 use serenity::model::permissions::Permissions;
+use std::cmp::Reverse;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct GuildResponse {
@@ -72,18 +74,17 @@ fn unknown_guild(guild_id: GuildId) -> ApiError {
     ApiError::not_found(format!("Guild {guild_id} is not known to the bot"))
 }
 
-fn require_guild(bot_state: &Data, guild_id: GuildId) -> Result<(), ApiError> {
-    match ready_cache(bot_state)?.guild(guild_id) {
-        Some(_) => Ok(()),
-        None => Err(unknown_guild(guild_id)),
-    }
+pub fn cached_guild(bot_state: &Data, guild_id: GuildId) -> Result<GuildRef<'_>, ApiError> {
+    ready_cache(bot_state)?
+        .guild(guild_id)
+        .ok_or_else(|| unknown_guild(guild_id))
 }
 
 pub async fn load_guild(
     State(bot_state): State<Data>,
     Path(guild_id): Path<GuildId>,
 ) -> Result<StatusCode, ApiError> {
-    require_guild(&bot_state, guild_id)?;
+    cached_guild(&bot_state, guild_id)?;
     let (_, loaded) = bot_state
         .load(guild_id)
         .await
@@ -100,7 +101,7 @@ pub async fn unload_guild(
     State(bot_state): State<Data>,
     Path(guild_id): Path<GuildId>,
 ) -> Result<StatusCode, ApiError> {
-    require_guild(&bot_state, guild_id)?;
+    cached_guild(&bot_state, guild_id)?;
     bot_state.unload(guild_id).await;
     Ok(StatusCode::OK)
 }
@@ -111,10 +112,7 @@ fn permitted_channels(
     kind: ChannelType,
     required: Permissions,
 ) -> Result<Vec<(ChannelId, String)>, ApiError> {
-    let cache = ready_cache(&bot_state)?;
-    let guild = cache
-        .guild(guild_id)
-        .ok_or_else(|| unknown_guild(guild_id))?;
+    let guild = cached_guild(&bot_state, guild_id)?;
     let member = guild.members.get(&bot_state.bot_user_id).ok_or_else(|| {
         ApiError::new(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -184,6 +182,105 @@ pub async fn get_voice_channels(
     Path(guild_id): Path<GuildId>,
 ) -> Result<AxumJson<ChannelsResponse>, ApiError> {
     Ok(channels_response(joinable_channels(bot_state, guild_id)?))
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct RoleResponse {
+    pub role_id: String,
+    pub name: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct RolesResponse {
+    pub roles: Vec<RoleResponse>,
+}
+
+pub async fn get_roles(
+    State(bot_state): State<Data>,
+    Path(guild_id): Path<GuildId>,
+) -> Result<AxumJson<RolesResponse>, ApiError> {
+    let guild = cached_guild(&bot_state, guild_id)?;
+    let mut roles: Vec<_> = guild
+        .roles
+        .values()
+        .filter(|role| role.id != guild_id.everyone_role())
+        .collect();
+    roles.sort_by_key(|role| (Reverse(role.position), role.id));
+
+    Ok(AxumJson(RolesResponse {
+        roles: roles
+            .into_iter()
+            .map(|role| RoleResponse {
+                role_id: role.id.to_string(),
+                name: role.name.clone(),
+            })
+            .collect(),
+    }))
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct MemberResponse {
+    pub user_id: String,
+    pub name: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct MembersResponse {
+    pub members: Vec<MemberResponse>,
+}
+
+pub async fn get_members(
+    State(bot_state): State<Data>,
+    Path(guild_id): Path<GuildId>,
+) -> Result<AxumJson<MembersResponse>, ApiError> {
+    let guild = cached_guild(&bot_state, guild_id)?;
+    let mut members: Vec<_> = guild.members.values().collect();
+    members.sort_by_key(|member| (member.display_name().to_lowercase(), member.user.id));
+
+    Ok(AxumJson(MembersResponse {
+        members: members
+            .into_iter()
+            .map(|member| MemberResponse {
+                user_id: member.user.id.to_string(),
+                name: member.display_name().to_string(),
+            })
+            .collect(),
+    }))
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct EmojiResponse {
+    /// The emoji as message text.
+    pub emoji: String,
+    pub name: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct EmojisResponse {
+    pub emojis: Vec<EmojiResponse>,
+}
+
+pub async fn get_emojis(
+    State(bot_state): State<Data>,
+    Path(guild_id): Path<GuildId>,
+) -> Result<AxumJson<EmojisResponse>, ApiError> {
+    let guild = cached_guild(&bot_state, guild_id)?;
+    let mut emojis: Vec<_> = guild
+        .emojis
+        .values()
+        .filter(|emoji| emoji.available)
+        .collect();
+    emojis.sort_by_key(|emoji| (emoji.name.to_lowercase(), emoji.id));
+
+    Ok(AxumJson(EmojisResponse {
+        emojis: emojis
+            .into_iter()
+            .map(|emoji| EmojiResponse {
+                emoji: emoji.to_string(),
+                name: emoji.name.clone(),
+            })
+            .collect(),
+    }))
 }
 
 pub async fn join_voice_channel(

@@ -28,6 +28,73 @@
             <option value="true">yes</option>
         </select>
     </template>
+    <template x-if="typedInput() === 'pick'">
+        <select class="form-input" :aria-label="valueAt().label" @change="setTyped($event.target.value)">
+            <template x-for="option in pickOptions()" :key="option.value">
+                <option
+                    :value="option.value"
+                    :selected="option.value === (typedValue() ?? '')"
+                    x-text="option.label"
+                ></option>
+            </template>
+        </select>
+    </template>
+    <template x-if="typedInput() === 'emoji'">
+        <span class="game-emoji">
+            <input
+                type="text"
+                class="form-input"
+                placeholder="emoji"
+                :aria-label="valueAt().label"
+                x-show="!hasCustomEmoji()"
+                :value="typedValue() ?? ''"
+                @input="setTyped($event.target.value.trim())"
+            >
+            <select
+                class="form-input"
+                :aria-label="`${valueAt().label}, server emoji`"
+                x-show="emojiOptions().length > 0"
+                @change="setTyped($event.target.value)"
+            >
+                <option value="" :selected="!hasCustomEmoji()">standard emoji</option>
+                <template x-for="option in emojiOptions()" :key="option.value">
+                    <option
+                        :value="option.value"
+                        :selected="option.value === typedValue()"
+                        x-text="option.label"
+                    ></option>
+                </template>
+            </select>
+        </span>
+    </template>
+    <template x-if="typedInput() === 'list'">
+        <fieldset class="game-list" :aria-label="valueAt().label">
+            <div>
+                <template x-for="(_item, itemIndex) in typedValue()" :key="itemIndex">
+                    <div class="game-list-item">
+                        <span class="grow" x-data="gameValue(() => itemAt(itemIndex))" x-include="#game-value"></span>
+                        <button
+                            type="button"
+                            class="btn btn-icon"
+                            :aria-label="`Remove item ${itemIndex + 1} of ${valueAt().label}`"
+                            title="Remove item"
+                            @click="removeItem(itemIndex)"
+                        >
+                            ×
+                        </button>
+                    </div>
+                </template>
+            </div>
+            <button
+                type="button"
+                class="btn btn-text btn-sm"
+                :aria-label="`Add an item to ${valueAt().label}`"
+                @click="addItem($el)"
+            >
+                + item
+            </button>
+        </fieldset>
+    </template>
 </template>
 
 <template id="game-slot">
@@ -36,7 +103,7 @@
             <template x-if="slotTyped()">
                 <option value="value" :selected="slotKey() === 'value'">typed value…</option>
             </template>
-            <template x-if="slotKey() !== 'value' && !slotFits()">
+            <template x-if="slotUnpicked()">
                 <option value="" selected>pick a value</option>
             </template>
             <template x-for="group in slotGroups()" :key="group.label">
@@ -51,7 +118,7 @@
                 </optgroup>
             </template>
         </select>
-        <template x-if="slotKey() === 'value'">
+        <template x-if="slotKey() === 'value' && slotTyped()">
             <span
                 class="game-typed"
                 x-data="gameValue(() => ({ owner: slot(), key: 'value', type: slotAt().expected, label: `${slotAt().label}, typed` }))"
@@ -132,12 +199,10 @@
                             :aria-label="field.label"
                             @change="setActionVar(action, $event.target.value)"
                         >
-                            <template
-                                x-if="!varOptions(action, field).some(({ value }) => value === action[field.key])"
-                            >
+                            <template x-if="!varOptions(field).some(({ value }) => value === action[field.key])">
                                 <option value="" selected>pick a var</option>
                             </template>
-                            <template x-for="option in varOptions(action, field)" :key="option.value">
+                            <template x-for="option in varOptions(field)" :key="option.value">
                                 <option
                                     :value="option.value"
                                     :selected="option.value === action[field.key]"

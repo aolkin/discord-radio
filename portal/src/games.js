@@ -1,5 +1,5 @@
 import { apiRequest, bodyOrStatus } from './api.js';
-import { currentValues, settingsFilledIn, startingSettings, valueLabel } from './game-settings.js';
+import { currentValues, settingLabel, settingsFilledIn, settingsForm } from './game-settings.js';
 
 const hiddenMessagePick = '+hidden-message';
 
@@ -12,9 +12,18 @@ const isSameGame = (one, other) => one.channel_id === other.channel_id && one.na
 const gameUrl = ({ guild_id, channel_id, name }) =>
     `/api/guilds/${guild_id}/messagers/${channel_id}/${encodeURIComponent(name)}`;
 
+/** What a setting can take from the guild, by type, as the options of a picker. */
+const noGuildChoices = () => ({ user: [], role: [], channel: [], emoji: [] });
+
+async function loadGuildList(guildId, path, list = path) {
+    const response = await apiRequest(`/api/guilds/${guildId}/${path}`, { errorMessage: bodyOrStatus });
+    return (await response.json())[list];
+}
+
 export function games() {
     return {
         gameChannels: [],
+        guildChoices: noGuildChoices(),
         gameChannelSelection: '',
         gamePick: '',
         gameTitle: '',
@@ -26,9 +35,12 @@ export function games() {
         settingsEdit: null,
         hiddenMessagePick,
         channelLabel,
-        currentValues,
+        settingLabel,
         settingsFilledIn,
-        valueLabel,
+
+        gameValues(state) {
+            return currentValues(state, this.guildChoices);
+        },
 
         gameBindings() {
             return this.messagers.filter((binding) => binding.guild_id === this.route.name);
@@ -42,20 +54,36 @@ export function games() {
         async loadGames() {
             const guildId = this.route.name;
             this.gameChannels = [];
+            this.guildChoices = noGuildChoices();
             this.resetGameForm();
             this.settingsEdit = null;
             this.gamesLoading = true;
             try {
-                const response = await apiRequest(`/api/guilds/${guildId}/channels`, {
-                    errorMessage: bodyOrStatus,
-                });
-                const data = await response.json();
+                const [channels, voiceChannels, roles, members, emojis] = await Promise.all([
+                    loadGuildList(guildId, 'channels'),
+                    loadGuildList(guildId, 'voice-channels', 'channels'),
+                    loadGuildList(guildId, 'roles'),
+                    loadGuildList(guildId, 'members'),
+                    loadGuildList(guildId, 'emojis'),
+                ]);
                 if (guildId === this.route.name) {
-                    this.gameChannels = data.channels;
+                    this.gameChannels = channels;
+                    this.guildChoices = {
+                        user: members.map(({ user_id, name }) => ({ value: user_id, label: name })),
+                        role: roles.map(({ role_id, name }) => ({ value: role_id, label: name })),
+                        channel: [
+                            ...channels.map(({ channel_id, name }) => ({ value: channel_id, label: `#${name}` })),
+                            ...voiceChannels.map(({ channel_id, name }) => ({
+                                value: channel_id,
+                                label: `${name} (voice)`,
+                            })),
+                        ],
+                        emoji: emojis.map(({ emoji, name }) => ({ value: emoji, label: `:${name}:` })),
+                    };
                 }
             } catch (error) {
-                console.error('Error loading channels:', error);
-                this.showToast(`Failed to load channels: ${error.message}`, 'error');
+                console.error('Error loading the channels, roles, members and emoji:', error);
+                this.showToast(`Failed to load the channels, roles, members and emoji: ${error.message}`, 'error');
             } finally {
                 this.gamesLoading = false;
             }

@@ -216,6 +216,16 @@ impl BotState {
         Some(activated)
     }
 
+    pub fn messager_state(
+        &self,
+        channel_id: ChannelId,
+        name: &str,
+    ) -> Option<(GuildId, serde_json::Value)> {
+        let runners = self.messagers.lock().unwrap();
+        let runner = runners.get(&channel_id)?.get(name)?;
+        Some((runner.guild_id, runner.status.borrow().state.clone()))
+    }
+
     pub fn update_messager(
         &self,
         channel_id: ChannelId,

@@ -3314,6 +3314,7 @@ fieldset.form-group {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
     gap: 0 var(--space-2);
+    align-items: start;
     padding: var(--space-2) 0;
     border-bottom: 1px solid var(--color-divider);
 }
@@ -3325,8 +3326,35 @@ fieldset.form-group {
 }
 
 .game-value > .btn-icon {
-    grid-area: 2 / -2;
-    align-self: start;
+    margin-top: 1.75rem;
+}
+
+.game-no-start {
+    display: flex;
+    align-items: center;
+    min-height: var(--control-height);
+}
+
+fieldset:is(.game-list, .game-options) {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+.game-options {
+    grid-column: 1 / -1;
+}
+
+.game-list-item,
+.game-emoji {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.game-list-item {
+    margin-bottom: var(--space-1);
 }
 
 .game-trigger {

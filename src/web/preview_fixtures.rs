@@ -1,6 +1,8 @@
 use crate::audio::dj::config::{DJConfig, Playlist};
 use crate::messagers::games::GameDefinition;
-use crate::web::routes::discord::{ChannelsResponse, GuildsResponse};
+use crate::web::routes::discord::{
+    ChannelsResponse, EmojisResponse, GuildsResponse, MembersResponse, RolesResponse,
+};
 use crate::web::routes::files::BrowseFilesResponse;
 use crate::web::state_snapshot::BotSnapshot;
 use serde::Serialize;
@@ -50,6 +52,9 @@ fn preview_fixtures_round_trip() {
     fixture!(GuildsResponse, "guilds.json");
     fixture!(ChannelsResponse, "channels.json");
     fixture!(ChannelsResponse, "voice-channels.json");
+    fixture!(RolesResponse, "roles.json");
+    fixture!(MembersResponse, "members.json");
+    fixture!(EmojisResponse, "emojis.json");
     fixture!(BrowseFilesResponse, "files/tracks.json");
     fixture!(BrowseFilesResponse, "files/images.json");
     fixture!(BotSnapshot, "snapshots/playing-track.json");
@@ -61,5 +66,6 @@ fn preview_fixtures_round_trip() {
     fixture!(DJConfig, "dj-configs/default.json");
     fixture!(DJConfig, "dj-configs/quiet.json");
     fixture!(GameDefinition, "games/three-strikes.json");
+    fixture!(GameDefinition, "games/word-hunt.json");
     fixture!(Value, "bot-profile.json");
 }

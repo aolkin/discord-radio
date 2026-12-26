@@ -6,6 +6,7 @@ use crate::bot_command::BotCommand;
 pub use runner::{MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
+use serenity::model::guild::Guild;
 use serenity::model::id::{ChannelId, GuildId, MessageId, RoleId, UserId};
 use std::collections::VecDeque;
 use std::fmt::Debug;
@@ -17,6 +18,7 @@ pub trait Messager: Send + Sync + Debug {
 
     fn configure(&mut self, config: serde_json::Value) -> anyhow::Result<Vec<Response>>;
 
+    /// Checks that every guild value in the settings belongs to the guild.
     fn activated(&mut self, _active: bool) -> Vec<Response> {
         Vec::new()
     }

@@ -112,6 +112,22 @@ impl serenity::EventHandler for Handler {
         }
     }
 
+    async fn guild_create(
+        &self,
+        ctx: serenity::Context,
+        guild: serenity::Guild,
+        _is_new: Option<bool>,
+    ) {
+        // Without the presences intent, Discord leaves out members who are not in a voice channel.
+        ctx.shard.chunk_guild(
+            guild.id,
+            None,
+            false,
+            serenity::ChunkGuildFilter::None,
+            None,
+        );
+    }
+
     async fn message(&self, ctx: serenity::Context, msg: serenity::Message) {
         if msg.author.bot {
             return;

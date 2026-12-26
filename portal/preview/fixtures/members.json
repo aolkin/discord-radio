@@ -1,0 +1,7 @@
+{
+  "members": [
+    { "user_id": "500000000000000001", "name": "Ana" },
+    { "user_id": "500000000000000002", "name": "Kim, the second" },
+    { "user_id": "500000000000000003", "name": "sam" }
+  ]
+}

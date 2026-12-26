@@ -3,7 +3,9 @@ use super::evaluate::{Event, evaluate};
 use super::value::StoredValues;
 use crate::messagers::{IncomingMessage, Messager, Response};
 use anyhow::Context as _;
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
+use serenity::model::guild::Guild;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -22,8 +24,12 @@ impl RunningGame {
         })
     }
 
+    pub fn check_guild(&self, guild: &Guild) -> anyhow::Result<()> {
+        self.game.check_guild(&self.settings, guild)
+    }
+
     fn run(&mut self, event: Event<'_>) -> Vec<Response> {
-        let outcome = evaluate(&self.game, &self.settings, &self.vars, event);
+        let outcome = evaluate(&self.game, &self.settings, &self.vars, event, Utc::now());
         for error in outcome.errors {
             tracing::error!("Game {:?} failed: {error:#}", self.game.name);
         }

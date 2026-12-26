@@ -31,21 +31,30 @@
                                         class="form-input"
                                         @change="retypeGameValue(group.kind, item, $event.target.value)"
                                     >
-                                        <template x-for="type in gameValueTypes" :key="type.value">
-                                            <option
-                                                :value="type.value"
-                                                :selected="type.value === item.type"
-                                                x-text="type.label"
-                                            ></option>
+                                        <template x-for="types in group.types" :key="types.label">
+                                            <optgroup :label="types.label">
+                                                <template x-for="type in types.options" :key="type.value">
+                                                    <option
+                                                        :value="type.value"
+                                                        :selected="type.value === gameTypeOption(item.type)"
+                                                        x-text="type.label"
+                                                    ></option>
+                                                </template>
+                                            </optgroup>
                                         </template>
                                     </select>
                                 </label>
                                 <div class="form-label">
                                     <span x-text="group.startLabel"></span>
-                                    <div
-                                        x-data="gameValue(() => ({ owner: item, key: group.start, type: item.type, label: `${group.startLabel} of ${item.name}`, multiline: group.kind === 'setting' }))"
-                                        x-include="#game-value"
-                                    ></div>
+                                    <template x-if="gameTakesTyped(item.type)">
+                                        <div
+                                            x-data="gameValue(() => ({ owner: item, key: group.start, type: item.type, label: `${group.startLabel} of ${item.name}` }))"
+                                            x-include="#game-value"
+                                        ></div>
+                                    </template>
+                                    <template x-if="!gameTakesTyped(item.type)">
+                                        <span class="hint game-no-start" x-text="group.noStart"></span>
+                                    </template>
                                 </div>
                                 <button
                                     type="button"
@@ -56,6 +65,42 @@
                                 >
                                     ×
                                 </button>
+                                <template x-if="gameChoiceOptions(item.type)">
+                                    <fieldset class="form-label game-options" :aria-label="`Options of ${item.name}`">
+                                        <span>Options</span>
+                                        <template
+                                            x-for="(option, optionIndex) in gameChoiceOptions(item.type)"
+                                            :key="optionIndex"
+                                        >
+                                            <div class="game-list-item">
+                                                <input
+                                                    type="text"
+                                                    class="form-input"
+                                                    :aria-label="`Option ${optionIndex + 1} of ${item.name}`"
+                                                    :value="option"
+                                                    @change="renameGameOption(item, optionIndex, $event.target.value)"
+                                                >
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-icon"
+                                                    :aria-label="`Remove option ${optionIndex + 1} of ${item.name}`"
+                                                    title="Remove option"
+                                                    @click="removeGameOption(item, optionIndex)"
+                                                >
+                                                    ×
+                                                </button>
+                                            </div>
+                                        </template>
+                                        <button
+                                            type="button"
+                                            class="btn btn-text btn-sm"
+                                            :aria-label="`Add an option to ${item.name}`"
+                                            @click="addGameOption(item)"
+                                        >
+                                            + option
+                                        </button>
+                                    </fieldset>
+                                </template>
                             </div>
                         </template>
                         <button
