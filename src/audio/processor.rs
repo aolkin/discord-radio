@@ -34,6 +34,14 @@ fn thread_cpu_time() -> Duration {
     Duration::try_from(clock_gettime(ClockId::ThreadCPUTime)).unwrap_or_default()
 }
 
+/// Time the current thread has been ready to run but waiting for a CPU. `None` where the OS
+/// doesn't report it.
+fn thread_cpu_wait() -> Option<Duration> {
+    let stats = std::fs::read_to_string("/proc/thread-self/schedstat").ok()?;
+    let wait_nanos = stats.split_whitespace().nth(1)?.parse().ok()?;
+    Some(Duration::from_nanos(wait_nanos))
+}
+
 pub type ProcessorRef = Arc<RwLock<AudioProcessor>>;
 
 #[derive(Debug, Deserialize)]
@@ -197,6 +205,8 @@ impl AudioProcessor {
     }
 
     pub fn process_next_chunk(&mut self) -> [Frame; FRAME_SIZE] {
+        // Read before the thread CPU clock, because the kernel can switch threads during that call.
+        let wait_start = thread_cpu_wait();
         let start = Instant::now();
         let cpu_start = thread_cpu_time();
         let read_start = thread_read_time();
@@ -233,13 +243,19 @@ impl AudioProcessor {
         if elapsed > audio_duration
             && let Some(suppressed) = self.slow_warnings.allow()
         {
+            let cpu_wait = thread_cpu_wait()
+                .zip(wait_start)
+                .map_or("unknown".into(), |(now, start)| {
+                    format!("{:.2?}", now - start)
+                });
             tracing::warn!(
                 suppressed,
-                "Audio generation too slow: took {:.2?} to generate {:.2?} of audio ({}% real-time); CPU: {:.2?}, file reads: {:.2?}, Opus: {:.2?}, analysis: {:.2?}",
+                "Audio generation too slow: took {:.2?} to generate {:.2?} of audio ({}% real-time); CPU: {:.2?}, waiting for CPU: {}, file reads: {:.2?}, Opus: {:.2?}, analysis: {:.2?}",
                 elapsed,
                 audio_duration,
                 (audio_duration.as_secs_f64() / elapsed.as_secs_f64() * 100.0) as u32,
                 thread_cpu_time().saturating_sub(cpu_start),
+                cpu_wait,
                 thread_read_time() - read_start,
                 opus_time,
                 analysis_time,
