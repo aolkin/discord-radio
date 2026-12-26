@@ -16,17 +16,18 @@ use std::time::{Duration, SystemTime};
 pub trait Messager: Send + Sync + Debug {
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response>;
 
-    fn configure(
-        &mut self,
-        config: serde_json::Value,
-        guild: &Guild,
-    ) -> anyhow::Result<Vec<Response>>;
+    /// Replaces the settings. Returns the name of each one whose value changed.
+    fn configure(&mut self, config: serde_json::Value) -> anyhow::Result<Vec<String>>;
 
     fn activated(&mut self, _active: bool) -> Vec<Response> {
         Vec::new()
     }
 
     fn triggered(&mut self, _trigger: &str) -> Vec<Response> {
+        Vec::new()
+    }
+
+    fn setting_changed(&mut self, _setting: &str) -> Vec<Response> {
         Vec::new()
     }
 }
@@ -160,6 +161,46 @@ impl MessagerBinding {
             });
         }
         responses
+    }
+
+    pub fn configure(
+        &mut self,
+        config: serde_json::Value,
+    ) -> anyhow::Result<VecDeque<(MessageId, Action)>> {
+        let changed = self.handler.configure(config)?;
+        let responses = changed
+            .iter()
+            .flat_map(|setting| self.handler.setting_changed(setting))
+            .collect();
+        Ok(self.extract_ready(MessageId::new(1), responses))
+    }
+
+    /// Starts the timer, or restarts it when it already runs.
+    pub fn start_timer(&mut self, timer: String, length: Duration) {
+        self.cancel_timer(&timer);
+        self.pending.push(PendingAction {
+            deadline: SystemTime::now() + length.max(MIN_PAUSE),
+            target: MessageId::new(1),
+            action: Action::TimerFinished(timer),
+        });
+    }
+
+    pub fn cancel_timer(&mut self, timer: &str) {
+        self.pending.retain(
+            |pending| !matches!(&pending.action, Action::TimerFinished(name) if name == timer),
+        );
+    }
+
+    pub fn finish_timer(
+        &mut self,
+        target: MessageId,
+        timer: &str,
+    ) -> VecDeque<(MessageId, Action)> {
+        if !self.active {
+            return VecDeque::new();
+        }
+        let responses = self.handler.timer_finished(timer);
+        self.extract_ready(target, responses)
     }
 
     pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {

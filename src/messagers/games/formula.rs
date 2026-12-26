@@ -1,4 +1,4 @@
-use super::definition::{Comparison, GameDefinition, Slot};
+use super::definition::{Comparison, GameDefinition, MessageDetail, Slot};
 use super::value::Type;
 use anyhow::{Context as _, ensure};
 use serde::{Deserialize, Serialize};
@@ -145,6 +145,7 @@ pub struct Reach {
     depth: usize,
     reads: usize,
     pub needs_message: bool,
+    pub needs_settings_change: bool,
 }
 
 impl Slot {
@@ -157,10 +158,12 @@ impl Slot {
     }
 
     pub fn reach(&self, named: &HashMap<&str, Reach>) -> anyhow::Result<Reach> {
+        let needs_settings_change = matches!(self, Self::Message(MessageDetail::ChangedSetting));
         let mut reach = Reach {
             depth: 0,
             reads: 1,
-            needs_message: matches!(self, Self::Message(_)),
+            needs_message: matches!(self, Self::Message(_)) && !needs_settings_change,
+            needs_settings_change,
         };
         match self {
             Self::Named(name) => {
@@ -180,6 +183,7 @@ impl Slot {
                     reach.depth = reach.depth.max(arg.depth);
                     reach.reads += arg.reads;
                     reach.needs_message |= arg.needs_message;
+                    reach.needs_settings_change |= arg.needs_settings_change;
                 }
                 reach.depth += 1;
                 ensure!(reach.depth <= MAX_DEPTH, too_deep());

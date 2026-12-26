@@ -158,27 +158,19 @@ impl MessagerRunner {
             self.binding.handler.typetag_name(),
             command.name(),
         );
-        let (target, responses) = match command {
-            MessagerCommand::Activate(active) => (None, self.binding.activate(active)),
-            MessagerCommand::Configure(config, reply) => match self.configure(config) {
-                Ok(responses) => {
-                    let _ = reply.send(Ok(()));
-                    (None, responses)
-                }
-                Err(e) => {
-                    let _ = reply.send(Err(e));
-                    (None, Vec::new())
-                }
-            },
-            MessagerCommand::Message(_) | MessagerCommand::Trigger(_) if !self.binding.active => {
-                (None, Vec::new())
+        match command {
+            MessagerCommand::Activate(active) => self.binding.activate(active),
+            MessagerCommand::Configure(config) => {
+                self.binding.configure(config).unwrap_or_else(|e| {
+                    tracing::error!("Failed to configure messager: {e:#}");
+                    VecDeque::new()
+                })
             }
-            MessagerCommand::Trigger(trigger) => (None, self.binding.handler.triggered(&trigger)),
-            MessagerCommand::Message(incoming) => (
-                Some(incoming.message_id),
-                self.binding.handler.handle(&incoming),
-            ),
-        };
-        self.binding.extract_ready(target, responses)
+            MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),
+            MessagerCommand::Message(incoming) => {
+                let responses = self.binding.handler.handle(&incoming);
+                self.binding.extract_ready(incoming.message_id, responses)
+            }
+        }
     }
 }

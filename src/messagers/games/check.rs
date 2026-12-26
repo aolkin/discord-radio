@@ -36,7 +36,7 @@ impl GameDefinition {
             let check = RuleCheck {
                 game: self,
                 named_reaches,
-                on: TriggerKind::Message,
+                on: None,
             };
             check
                 .named_value(named)
@@ -62,7 +62,7 @@ impl GameDefinition {
                 let check = RuleCheck {
                     game: self,
                     named_reaches,
-                    on,
+                    on: Some(on),
                 };
                 check
                     .rule(rule)
@@ -134,7 +134,8 @@ const MAX_IFS: usize = 2;
 struct RuleCheck<'a> {
     game: &'a GameDefinition,
     named_reaches: &'a HashMap<&'a str, Reach>,
-    on: TriggerKind,
+    /// The trigger of the rule, or nothing for a named value, which fits any trigger until a rule reads it.
+    on: Option<TriggerKind>,
 }
 
 impl RuleCheck<'_> {
@@ -282,7 +283,7 @@ impl RuleCheck<'_> {
 
     fn needs_message(&self, what: &str) -> anyhow::Result<()> {
         ensure!(
-            self.on == TriggerKind::Message,
+            self.on.is_none_or(|on| on == TriggerKind::Message),
             "{what} needs a player's message"
         );
         Ok(())
@@ -310,10 +311,17 @@ impl RuleCheck<'_> {
     fn slot_type(&self, slot: &Slot) -> anyhow::Result<Type> {
         match slot {
             Slot::Formula(formula) => self.formula(slot, formula, None)?,
-            _ if slot.reach(self.named_reaches)?.needs_message => {
-                self.needs_message(&slot.to_string())?;
+            _ => {
+                let reach = slot.reach(self.named_reaches)?;
+                if reach.needs_message {
+                    self.needs_message(&slot.to_string())?;
+                }
+                ensure!(
+                    !reach.needs_settings_change
+                        || self.on.is_none_or(|on| on == TriggerKind::SettingsChanged),
+                    "{slot} needs a settings change"
+                );
             }
-            _ => {}
         }
         self.game.slot_type(slot)
     }

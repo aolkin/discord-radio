@@ -99,3 +99,282 @@ fn a_failed_action_undoes_its_rule() {
 fn state(game: &dyn Messager) -> Json {
     serde_json::to_value(game).unwrap()
 }
+
+fn run(binding: &mut MessagerBinding, mut ready: VecDeque<(MessageId, Action)>) -> Vec<String> {
+    let mut seen = Vec::new();
+    while let Some((target, action)) = ready.pop_front() {
+        match action {
+            Action::Activate(active) => ready.extend(binding.activate(active)),
+            Action::StartTimer { timer, length } => binding.start_timer(timer, length),
+            Action::CancelTimer(timer) => binding.cancel_timer(&timer),
+            Action::TimerFinished(timer) => ready.extend(binding.finish_timer(target, &timer)),
+            action => seen.push(described_action(&action)),
+        }
+    }
+    seen
+}
+
+fn activate(binding: &mut MessagerBinding, active: bool) -> Vec<String> {
+    let ready = binding.activate(active);
+    run(binding, ready)
+}
+
+fn say(binding: &mut MessagerBinding, text: &str) -> Vec<String> {
+    let responses = binding.handler.handle(&message(text));
+    let ready = binding.extract_ready(MessageId::new(9), responses);
+    run(binding, ready)
+}
+
+fn pass(binding: &mut MessagerBinding, seconds: u64) -> Vec<String> {
+    for pending in &mut binding.pending {
+        pending.deadline -= Duration::from_secs(seconds);
+    }
+    let mut seen = Vec::new();
+    loop {
+        let ready = binding.get_ready_actions();
+        if ready.is_empty() {
+            return seen;
+        }
+        seen.extend(run(binding, ready));
+    }
+}
+
+#[test]
+fn timers_restart_cancel_and_are_dropped_while_the_game_is_inactive() {
+    let start = |timer: &str, seconds: f64| json!({"type": "start_timer", "timer": timer, "seconds": {"value": seconds}});
+    let on = |text: &str, actions: Json| {
+        json!({
+            "conditions": [{"left": {"message": "text"}, "op": "equals", "right": {"value": text}}],
+            "actions": actions,
+        })
+    };
+    let game = json!({
+        "name": "test",
+        "triggers": [
+            {"on": "message", "rules": [
+                on("start", json!([start("a", 10.0), start("b", 10.0)])),
+                on("cancel", json!([{"type": "cancel_timer", "timer": "a"}])),
+                on("loop", json!([start("loop", 0.0)])),
+            ]},
+            {"on": "deactivated", "rules": [{"actions": [start("b", 0.0), {"type": "send", "text": "bye"}]}]},
+            {"on": "timer", "timer": "a", "rules": [{"actions": [
+                {"type": "send", "text": "a"},
+                {"type": "cancel_timer", "timer": "b"},
+            ]}]},
+            {"on": "timer", "timer": "b", "rules": [{"actions": [{"type": "send", "text": "b"}]}]},
+            {"on": "timer", "timer": "loop", "rules": [{"actions": [
+                {"type": "send", "text": "again"},
+                start("loop", -5.0),
+            ]}]},
+        ],
+    });
+    let mut game = bound(game, json!({}));
+    activate(&mut game, true);
+
+    say(&mut game, "start");
+    pass(&mut game, 6);
+    say(&mut game, "start");
+    assert_eq!(pass(&mut game, 6), [""; 0]);
+    assert_eq!(pass(&mut game, 4), ["send a"]);
+    assert!(game.pending.is_empty());
+
+    say(&mut game, "start");
+    say(&mut game, "cancel");
+    assert_eq!(pass(&mut game, 10), ["send b"]);
+
+    say(&mut game, "loop");
+    assert_eq!(pass(&mut game, 0), [""; 0]);
+    assert_eq!(pass(&mut game, 1), ["send again"]);
+    assert_eq!(pass(&mut game, 1000), ["send again"]);
+
+    say(&mut game, "start");
+    assert_eq!(activate(&mut game, false), ["send bye"]);
+    assert_eq!(pass(&mut game, 1), [""; 0]);
+    activate(&mut game, true);
+    assert_eq!(pass(&mut game, 9), ["send a"]);
+    assert!(game.pending.is_empty());
+}
+
+#[test]
+fn an_edit_runs_the_rules_once_per_changed_setting() {
+    let game = json!({
+        "name": "test",
+        "settings": [
+            {"name": "word", "type": "text", "default": "tuna"},
+            {"name": "limit", "type": "number", "default": 5},
+            {"name": "hints", "type": {"list": "text"}, "default": ["a", "b"]},
+        ],
+        "vars": [{"name": "runs", "type": "number"}],
+        "named": [
+            {"name": "is word", "formula": formula("equals", &[json!({"message": "changed_setting"}), json!({"value": "word"})])},
+        ],
+        "triggers": [{"on": "settings_changed", "rules": [
+            {
+                "conditions": [{"left": {"named": "is word"}, "op": "is_yes"}],
+                "actions": [
+                    {"type": "increase", "var": "runs", "by": {"value": 1}},
+                    {"type": "send", "text": "{runs}: word {word}, limit {limit}"},
+                ],
+            },
+            {
+                "conditions": [{"left": {"message": "changed_setting"}, "op": "equals", "right": {"value": "limit"}}],
+                "actions": [
+                    {"type": "increase", "var": "runs", "by": {"value": 1}},
+                    {"type": "send", "text": "{runs}: {changed setting}"},
+                ],
+            },
+        ]}],
+    });
+    let edit = |binding: &mut MessagerBinding, settings: Json| {
+        let ready = binding.configure(settings).unwrap();
+        run(binding, ready)
+    };
+    let mut binding = restarted(&bound(game, json!({})));
+    assert_eq!(edit(&mut binding, json!({"limit": 5})), [""; 0]);
+    assert_eq!(
+        edit(&mut binding, json!({"limit": 6, "word": "Tuna"})),
+        ["send 1: word Tuna, limit 6", "send 2: limit"]
+    );
+    assert_eq!(
+        edit(
+            &mut binding,
+            json!({"limit": 6.0, "word": "Tuna", "hints": ["b", "a"]})
+        ),
+        [""; 0]
+    );
+    activate(&mut binding, true);
+    assert_eq!(
+        edit(&mut binding, json!({"limit": 6})),
+        ["send 3: word tuna, limit 6"]
+    );
+    assert!(binding.configure(json!({"limit": "x"})).is_err());
+    assert_eq!(state(binding.handler.as_ref())["vars"]["runs"], 3.0);
+}
+
+#[test]
+fn the_changed_setting_is_read_only_when_settings_change() {
+    let detail = json!({"message": "changed_setting"});
+    let equals = |right: &str| json!({"conditions": [{"left": detail, "op": "equals", "right": {"value": right}}]});
+    let send = |text: &str| json!({"actions": [{"type": "send", "text": text}]});
+    let react = json!({"actions": [{"type": "react", "emoji": {"value": "✅"}}]});
+    let reply = json!({"actions": [{"type": "send", "text": "hi", "reply": true}]});
+    let place_rule = |on: &str, rule: &Json| {
+        let mut trigger = json!({"on": on, "rules": [rule]});
+        if on == "timer" {
+            trigger["timer"] = json!("a");
+        }
+        let game = json!({
+            "name": "test",
+            "settings": [{"name": "word", "type": "text"}],
+            "named": [
+                {"name": "changed", "formula": formula("lower", std::slice::from_ref(&detail))},
+                {"name": "said", "formula": formula("lower", &[json!({"message": "text"})])},
+            ],
+            "triggers": [trigger],
+        });
+        place(game, json!({}))
+    };
+    for rule in [equals("word"), send("{changed setting} {changed}")] {
+        place_rule("settings_changed", &rule).unwrap();
+    }
+    for (rule, expected) in [
+        (equals("words"), "\"words\" is not one of the options"),
+        (react, "a reaction needs a player's message"),
+        (reply, "a reply needs a player's message"),
+        (
+            send("{message author}"),
+            "'message author' needs a player's message",
+        ),
+        (send("{said}"), "'said' needs a player's message"),
+    ] {
+        assert_eq!(
+            problem(place_rule("settings_changed", &rule)),
+            format!("settings change, rule 1: {expected}")
+        );
+    }
+    for on in ["message", "activated", "deactivated", "timer"] {
+        for (rule, name) in [
+            (equals("word"), "changed setting"),
+            (send("{changed setting}"), "changed setting"),
+            (send("{changed}"), "changed"),
+        ] {
+            let problem = problem(place_rule(on, &rule));
+            let expected = format!("rule 1: '{name}' needs a settings change");
+            assert!(problem.ends_with(&expected), "{problem}");
+        }
+    }
+}
+
+async fn bot_state(dir: &tempfile::TempDir) -> Data {
+    let folder = dir.path().to_path_buf();
+    let files = FileResolver::new(folder.to_string_lossy().to_string(), None);
+    let store = Arc::new(FileStore::new(folder));
+    let songbird = songbird::Songbird::serenity();
+    Box::leak(Box::new(
+        BotState::new(files, store, UserId::new(1), songbird).await,
+    ))
+}
+
+#[tokio::test]
+async fn commands_activate_and_deactivate_only_the_games_of_their_server() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = bot_state(&dir).await;
+    let (guild, room) = (GuildId::new(1), ChannelId::new(2));
+    let count =
+        |var: &str| json!({"actions": [{"type": "increase", "var": var, "by": {"value": 1}}]});
+    let counter = json!({
+        "name": "counter",
+        "vars": [{"name": "activations", "type": "number"}, {"name": "deactivations", "type": "number"}],
+        "triggers": [
+            {"on": "activated", "rules": [count("activations")]},
+            {"on": "deactivated", "rules": [count("deactivations")]},
+        ],
+    });
+    let mut switcher = game_with(
+        json!([]),
+        "message",
+        json!({"actions": [{"type": "command", "command": "activate_messager", "fields": {
+            "channel_id": {"setting": "room"},
+            "name": {"value": "counter"},
+            "active": {"value": false},
+        }}]}),
+    );
+    switcher["settings"] = json!([{"name": "room", "type": "channel"}]);
+    let add = |name: &str, game: Json, settings: Json, active: bool| {
+        let handler = place(game, settings).unwrap();
+        data.add_messager(guild, room, name.to_string(), handler, active)
+            .unwrap()
+            .unwrap();
+    };
+    add("counter", counter, json!({}), false);
+    add("switcher", switcher, json!({"room": "2"}), true);
+    let mut status = data.messagers.lock().unwrap()[&room]["counter"]
+        .status
+        .clone();
+    let activate = |guild_id: u64, name: &str, active: bool| {
+        let command = BotCommand::ActivateMessager(ActivateMessagerRequest {
+            channel_id: room,
+            name: name.to_string(),
+            active,
+        });
+        async move { command.run(data, GuildId::new(guild_id)).await }
+    };
+
+    activate(1, "counter", true).await.unwrap();
+    activate(1, "counter", true).await.unwrap();
+    for (guild_id, name) in [(9, "counter"), (1, "Counter")] {
+        assert!(activate(guild_id, name, false).await.is_err());
+    }
+    let wait = Duration::from_secs(5);
+    let activated = tokio::time::timeout(wait, status.wait_for(|status| status.active));
+    assert_eq!(
+        activated.await.unwrap().unwrap().state["vars"]["deactivations"],
+        0.0
+    );
+    data.send_to_messagers(room, message("go")).unwrap();
+    let deactivated = tokio::time::timeout(wait, status.wait_for(|status| !status.active));
+    assert_eq!(
+        deactivated.await.unwrap().unwrap().state["vars"],
+        json!({"activations": 1.0, "deactivations": 1.0})
+    );
+}
