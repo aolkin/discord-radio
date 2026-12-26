@@ -13,11 +13,16 @@ use std::time::{Duration, SystemTime};
 
 #[typetag::serde(tag = "type")]
 pub trait Messager: Send + Sync + Debug {
+    /// Checks a new messager and puts it in its starting state.
+    fn place(&mut self) -> anyhow::Result<()> {
+        Ok(())
+    }
+
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response>;
 
     fn configure(&mut self, config: serde_json::Value) -> anyhow::Result<Vec<Response>>;
 
-    fn activation_messages(&mut self, _active: bool) -> Vec<(OutgoingMessage, Duration)> {
+    fn activated(&mut self, _active: bool) -> Vec<Response> {
         Vec::new()
     }
 }
@@ -137,15 +142,7 @@ impl MessagerBinding {
             return VecDeque::new();
         }
         self.active = active;
-        let responses = self
-            .handler
-            .activation_messages(active)
-            .into_iter()
-            .map(|(message, delay)| Response {
-                action: Action::Message(message),
-                delay,
-            })
-            .collect();
+        let responses = self.handler.activated(active);
         self.extract_ready(MessageId::new(1), responses)
     }
 

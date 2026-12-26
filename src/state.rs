@@ -202,7 +202,10 @@ impl BotState {
             return None;
         }
         let binding = MessagerBinding::new(guild_id, channel_id, name.clone(), handler);
-        let runner = MessagerRunner::spawn(self, binding);
+        let runner = match MessagerRunner::spawn(self, binding) {
+            Ok(runner) => runner,
+            Err(e) => return Some(Err(e).context("starting the messager")),
+        };
         let activated = if active {
             send_command(&runner, channel_id, &name, MessagerCommand::Activate(true))
         } else {
@@ -210,6 +213,12 @@ impl BotState {
         };
         channel.insert(name, runner);
         Some(activated)
+    }
+
+    pub fn messager_state(&self, channel_id: ChannelId, name: &str) -> Option<serde_json::Value> {
+        let runners = self.messagers.lock().unwrap();
+        let runner = runners.get(&channel_id)?.get(name)?;
+        Some(runner.status.borrow().state.clone())
     }
 
     pub fn update_messager(

@@ -162,7 +162,13 @@ pub async fn restore_messagers(bot_state: Data) -> anyhow::Result<()> {
     for binding in saved {
         let channel_id = binding.channel_id;
         let name = binding.name.clone();
-        let runner = MessagerRunner::spawn(bot_state, binding);
+        let runner = match MessagerRunner::spawn(bot_state, binding) {
+            Ok(runner) => runner,
+            Err(e) => {
+                tracing::error!("Failed to restore messager {name:?}: {e:#}");
+                continue;
+            }
+        };
         runners.entry(channel_id).or_default().insert(name, runner);
     }
     *bot_state.messagers.lock().unwrap() = runners;

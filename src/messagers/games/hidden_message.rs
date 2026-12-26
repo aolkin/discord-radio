@@ -166,9 +166,9 @@ impl Messager for HiddenMessage {
         Ok(Vec::new())
     }
 
-    fn activation_messages(&mut self, active: bool) -> Vec<(OutgoingMessage, Duration)> {
+    fn activated(&mut self, active: bool) -> Vec<Response> {
         if active {
-            vec![(self.board(), Duration::ZERO)]
+            vec![Response::immediate(Action::Message(self.board()))]
         } else {
             Vec::new()
         }

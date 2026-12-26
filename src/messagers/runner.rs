@@ -24,10 +24,19 @@ impl MessagerCommand {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct MessagerStatus {
     pub active: bool,
     pub state: serde_json::Value,
+}
+
+impl MessagerStatus {
+    fn of(binding: &MessagerBinding) -> serde_json::Result<Self> {
+        Ok(Self {
+            active: binding.active,
+            state: serde_json::to_value(&binding.handler)?,
+        })
+    }
 }
 
 pub struct MessagerHandle {
@@ -45,10 +54,10 @@ pub struct MessagerRunner {
 }
 
 impl MessagerRunner {
-    pub fn spawn(data: Data, binding: MessagerBinding) -> MessagerHandle {
+    pub fn spawn(data: Data, binding: MessagerBinding) -> serde_json::Result<MessagerHandle> {
         let guild_id = binding.guild_id;
         let (sender, commands) = mpsc::unbounded_channel();
-        let (status, receiver) = watch::channel(MessagerStatus::default());
+        let (status, receiver) = watch::channel(MessagerStatus::of(&binding)?);
         let task = tokio::spawn(
             Self {
                 data,
@@ -58,12 +67,12 @@ impl MessagerRunner {
             }
             .run(),
         );
-        MessagerHandle {
+        Ok(MessagerHandle {
             guild_id,
             commands: sender,
             task,
             status: receiver,
-        }
+        })
     }
 
     fn next_deadline(&self) -> Completed {
@@ -83,12 +92,9 @@ impl MessagerRunner {
     }
 
     fn publish_state(&self) {
-        match serde_json::to_value(&self.binding.handler) {
-            Ok(state) => {
-                self.status.send_replace(MessagerStatus {
-                    active: self.binding.active,
-                    state,
-                });
+        match MessagerStatus::of(&self.binding) {
+            Ok(status) => {
+                self.status.send_replace(status);
             }
             Err(e) => tracing::error!("Failed to publish messager state: {e:#}"),
         }
