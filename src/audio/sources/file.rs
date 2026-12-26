@@ -1,5 +1,6 @@
 use crate::audio::SAMPLE_RATE;
 use crate::audio::codec::opened_audio::OpenedAudio;
+use crate::audio::codec::timed_file::TimedFile;
 use crate::audio::frame::Frame;
 use crate::audio::sources::{AudioSource, Seekable};
 use anyhow::Context;
@@ -24,7 +25,7 @@ pub struct SymphoniaSource {
 impl SymphoniaSource {
     pub fn from_file(path: impl AsRef<Path>, required_sample_rate: u32) -> anyhow::Result<Self> {
         let path_str = path.as_ref().to_string_lossy().to_string();
-        let file = std::fs::File::open(&path).with_context(|| format!("opening {path_str}"))?;
+        let file = TimedFile::open(&path).with_context(|| format!("opening {path_str}"))?;
         let extension = path.as_ref().extension().and_then(|e| e.to_str());
 
         let audio = OpenedAudio::open(Box::new(file), extension)?;
@@ -194,6 +195,7 @@ pub fn open_track_source(
 mod tests {
     use super::*;
     use crate::audio::codec::convert::convert_upload;
+    use crate::audio::codec::timed_file::thread_read_time;
 
     const RATE: u32 = 48000;
 
@@ -237,7 +239,9 @@ mod tests {
 
         let path = std::env::temp_dir().join(format!("decoder_test_{}.wav", std::process::id()));
         std::fs::write(&path, wav_bytes(frames)).unwrap();
+        let read_time_before = thread_read_time();
         let mut source = SymphoniaSource::from_file(&path, RATE).unwrap();
+        assert!(thread_read_time() > read_time_before);
 
         let mut count = 0;
         while source.next().is_some() {
