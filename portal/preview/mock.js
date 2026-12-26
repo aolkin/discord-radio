@@ -253,10 +253,12 @@
 
     const blankValues = { text: '', number: 0, duration: 0, yes_no: false };
 
-    const startingValues = (declared = [], field, given = {}) =>
-        Object.fromEntries(
-            declared.map((item) => [item.name, given[item.name] ?? item[field] ?? blankValues[item.type]]),
+    const startingValues = (declared = [], field, given = {}) => {
+        const values = new Map(Object.entries(given));
+        return Object.fromEntries(
+            declared.map((item) => [item.name, values.get(item.name) ?? item[field] ?? blankValues[item.type]]),
         );
+    };
 
     // Refuses settings that do not fit the game, as the bot does.
     const settingsProblem = (declared = [], given = {}) => {

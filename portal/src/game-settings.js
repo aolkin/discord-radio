@@ -3,9 +3,10 @@ import { valueText } from './game-editor-review.js';
 
 /** A settings form: the game and a value for each of its settings, from `current` or else the default. */
 export function settingsForm(game, current = {}) {
+    const given = new Map(Object.entries(current));
     const values = (game.settings ?? []).map((setting) => [
         setting.name,
-        current[setting.name] ?? setting.default ?? valueTypes[setting.type].blank,
+        given.get(setting.name) ?? setting.default ?? valueTypes[setting.type].blank,
     ]);
     return { game, settings: Object.fromEntries(values) };
 }

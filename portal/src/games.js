@@ -150,6 +150,11 @@ export function games() {
         saveSettings() {
             const { binding, settings } = this.settingsEdit;
             return this.updateGameConfig(binding, settings, () => {
+                // The next snapshot can be a second away, and the edit form can open before it.
+                const saved = this.messagers.find((messager) => isSameGame(messager, binding));
+                if (saved) {
+                    saved.state.settings = settings;
+                }
                 this.settingsEdit = null;
             });
         },
