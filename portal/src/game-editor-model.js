@@ -526,10 +526,16 @@ const scriptsOf = (node) => ['script', 'code'].filter((key) => typeof node[key] 
 const scriptsIn = (node) =>
     node === null || typeof node !== 'object' ? [] : [...scriptsOf(node), ...Object.values(node).flatMap(scriptsIn)];
 
+// A script can also read `named.board`, or keep the name in a variable first, so every mention counts.
+const mentionsNamed = (code, name) =>
+    /\bnamed\b/.test(code) &&
+    (code.includes(`"${quoted(name)}"`) ||
+        code.includes(`\`${name}\``) ||
+        [...code.matchAll(/\bnamed\s*\??\.\s*(\w+)/g)].some(([, property]) => property === name));
+
 function scriptReads(form, code, found) {
-    const names = readsInScript.named.flatMap((pattern) => [...code.matchAll(pattern)].map(([, , name]) => name));
     for (const item of form.named) {
-        if (names.includes(quoted(item.name))) {
+        if (mentionsNamed(code, item.name)) {
             slotReads(form, { named: item.name }, found);
         }
     }
@@ -537,7 +543,7 @@ function scriptReads(form, code, found) {
 
 /**
  * The kind and name of every game value or message detail that the slot reads, through named
- * values too. A script adds only the named values it reads.
+ * values too. A script adds only the named values it mentions.
  */
 function slotReads(form, slot, found = new Map()) {
     const [kind, name] = slotSource(slot);
