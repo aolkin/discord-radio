@@ -9,7 +9,7 @@ import {
     comparisonOptions,
     gameFromServer,
     gameToServer,
-    hasRejectedName,
+    rejectedNames,
     removeValue,
     retypeValue,
     settleAction,
@@ -65,14 +65,14 @@ test('a rename reaches every slot and brace, and a name that is not allowed wait
 
     typeName(form, misses, 'answer');
     assert.equal(misses.name, 'misses');
-    assert.ok(hasRejectedName(form));
+    assert.deepEqual(rejectedNames(form), [misses]);
     for (const name of ['', 'a {b}', 'message text']) {
         typeName(form, answer, name);
         assert.equal(answer.rejectedName, name);
     }
 
     typeName(form, answer, ' $& word ');
-    assert.ok(!hasRejectedName(form));
+    assert.deepEqual(rejectedNames(form), []);
     assert.equal(misses.name, 'answer');
     assert.deepEqual(gameToServer(form).settings[1], { name: '$& word', type: 'text', default: 'swordfish' });
     const [, solved, wrong] = messageRules(form);

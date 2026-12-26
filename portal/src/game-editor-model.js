@@ -272,7 +272,7 @@ export function renameValue(form, kind, item, to) {
     item.name = to;
 }
 
-export const hasRejectedName = (form) => allValues(form).some((item) => item.rejectedName !== undefined);
+export const rejectedNames = (form) => allValues(form).filter((item) => item.rejectedName !== undefined);
 
 /** Applies each typed name that is now allowed. A name that is not stays in `rejectedName`. */
 function settleNames(form) {

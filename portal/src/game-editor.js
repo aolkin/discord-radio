@@ -10,7 +10,7 @@ import {
     comparisonOptions,
     gameFromServer,
     gameToServer,
-    hasRejectedName,
+    rejectedNames,
     removeValue,
     retypeValue,
     rightType,
@@ -55,7 +55,8 @@ const blocks = (form) => [
     }),
 ];
 
-const formErrors = (form) => (hasRejectedName(form) ? ['Marked names must be new and not empty, without braces'] : []);
+const formErrors = (form) =>
+    rejectedNames(form).map(({ name }) => `The new name of '${name}' must be unused and not empty, without braces`);
 
 const rowKeys = new WeakMap();
 let lastRowKey = 0;
