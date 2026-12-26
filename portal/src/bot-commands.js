@@ -119,7 +119,7 @@ export const commandTypes = {
         label: 'Turn a game on or off',
         fields: [
             channelField('Channel', (app) => app.scheduleTextChannels),
-            { key: 'title', label: 'Title', type: 'text', list: 'schedule-editor-game-titles' },
+            { key: 'title', label: 'Title', type: 'text' },
             { key: 'state', label: 'State', type: 'select', options: ['on', 'off'], default: 'on' },
         ],
         summary: (command) => `Turn ${command.state} game ${quoted(command.title)} in channel ${command.channel_id}`,
