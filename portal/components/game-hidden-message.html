@@ -76,7 +76,7 @@
     <button
         type="submit"
         class="btn btn-secondary btn-sm"
-        :disabled="gamesSaving"
+        :disabled="gamesSaving || !(editingGame || gameHasPlace())"
         x-text="editingGame ? 'Save' : 'Add'"
     ></button>
     <button

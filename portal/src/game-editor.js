@@ -23,6 +23,8 @@ import {
     slotGroups,
     slotKey,
     typedFits,
+    typedInput,
+    typeName,
     valueKinds,
     valueTypes,
 } from './game-editor-types.js';
@@ -79,10 +81,9 @@ const parts = {
     gameValue: (valueAt) => ({
         valueAt,
 
-        typedKind() {
+        typedInput() {
             const { owner, key, type } = this.valueAt();
-            const kind = type ?? { number: 'number', boolean: 'yes_no' }[typeof owner[key]] ?? 'text';
-            return kind === 'duration' ? 'number' : kind;
+            return typedInput(owner[key], type);
         },
 
         typedFits() {

@@ -3443,6 +3443,24 @@ fieldset.form-group {
     flex: 1;
 }
 
+.form-input.game-add-trigger {
+    width: auto;
+    color: var(--color-primary);
+    border-style: dashed;
+}
+
+.running-game {
+    flex-wrap: wrap;
+}
+
+.running-game > .grow {
+    flex-basis: 12rem;
+}
+
+.running-game > form {
+    flex: 1 0 100%;
+}
+
 @media (max-width: 600px) {
     .game-value {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;

@@ -9,23 +9,26 @@ const hiddenMessageForm = () => ({
     prize: '',
 });
 
+const filledIn = (fields) => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== ''));
+
 export function hiddenMessage() {
     return {
         hiddenMessageForm: hiddenMessageForm(),
 
         submitHiddenMessage() {
-            const done = () => {
-                this.hiddenMessageForm = hiddenMessageForm();
-            };
+            const config = filledIn(this.hiddenMessageForm);
             if (this.editingGame) {
-                return this.updateGameConfig(this.hiddenMessageForm, done);
+                return this.updateGameConfig(this.editingGame, config, () => this.cancelGameEdit());
             }
-            return this.addGame('HiddenMessage', this.hiddenMessageForm, done);
+            return this.addGame({ handler: { type: 'HiddenMessage', config } }, () => {
+                this.hiddenMessageForm = hiddenMessageForm();
+            });
         },
 
         editHiddenMessage(binding) {
             this.editingGame = binding;
-            this.gameType = 'HiddenMessage';
+            this.placementForm = null;
+            this.gamePick = this.hiddenMessagePick;
             this.hiddenMessageForm = { ...hiddenMessageForm(), ...binding.state.config };
         },
 
