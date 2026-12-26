@@ -1,0 +1,141 @@
+{
+  "name": "letter-board",
+  "settings": [
+    {
+      "name": "message",
+      "type": "text",
+      "default": "Meet at the old pier"
+    },
+    {
+      "name": "hidden characters",
+      "type": {
+        "choice": [
+          "letters",
+          "letters and digits",
+          "all"
+        ]
+      },
+      "default": "letters"
+    },
+    {
+      "name": "hidden symbol",
+      "type": "text",
+      "default": "□"
+    },
+    {
+      "name": "guesses per hint",
+      "type": "number",
+      "default": 5
+    }
+  ],
+  "vars": [
+    {
+      "name": "guessed",
+      "type": {
+        "list": "text"
+      },
+      "initial": []
+    }
+  ],
+  "named": [
+    {
+      "name": "board",
+      "formula": {
+        "script": {
+          "code": "let mode = settings[\"hidden characters\"];\nlet out = \"\";\nfor c in settings[\"message\"].chars() {\n  let hidable = if mode == \"letters\" { c.is_alphabetic() } else if mode == \"letters and digits\" { c.is_alphanumeric() } else { !c.is_whitespace() };\n  out += if hidable && !vars[\"guessed\"].contains(c.to_lower()) { settings[\"hidden symbol\"] } else { c };\n}\nout",
+          "returns": "text"
+        }
+      }
+    },
+    {
+      "name": "length",
+      "formula": {
+        "script": {
+          "code": "settings[\"message\"].len()",
+          "returns": "number"
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "on": "activated",
+      "rules": [
+        {
+          "actions": [
+            {
+              "type": "reset",
+              "var": "guessed"
+            },
+            {
+              "type": "send",
+              "text": "{board}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "message",
+      "rules": [
+        {
+          "conditions": [
+            {
+              "left": {
+                "message": "text"
+              },
+              "op": "is_one_letter"
+            },
+            {
+              "script": "!vars[\"guessed\"].contains(message.text.to_lower())"
+            }
+          ],
+          "actions": [
+            {
+              "type": "add",
+              "var": "guessed",
+              "value": {
+                "formula": {
+                  "op": "lower",
+                  "args": [
+                    {
+                      "message": "text"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "send",
+              "text": "{board}",
+              "delay": {
+                "script": {
+                  "code": "random(1, 3)",
+                  "returns": "number"
+                }
+              }
+            },
+            {
+              "type": "script",
+              "code": "if named[\"board\"] == settings[\"message\"] {\n  send(\"Solved: \" + named[\"board\"], true);\n  deactivate();\n} else if vars[\"guessed\"].len() % settings[\"guesses per hint\"] == 0 {\n  start_timer(\"hint\", 30);\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "timer",
+      "timer": "hint",
+      "rules": [
+        {
+          "actions": [
+            {
+              "type": "send",
+              "text": "The message has {length} characters."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

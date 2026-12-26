@@ -61,6 +61,7 @@ impl GameDefinition {
             Slot::Formula(formula) => self.formula_type(formula),
             Slot::Message(detail) => Ok(self.detail_type(*detail)),
             Slot::Now => Ok(Type::Time),
+            Slot::Script(script) => Ok(script.returns.clone()),
         }
     }
 
@@ -241,8 +242,19 @@ pub enum Join {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(
+    untagged,
+    deny_unknown_fields,
+    expecting = "a condition has either a script, or a left value and a comparison"
+)]
+pub enum Condition {
+    Script { script: String },
+    Row(ConditionRow),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Condition {
+pub struct ConditionRow {
     pub left: Slot,
     pub op: Comparison,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -306,6 +318,15 @@ pub enum Slot {
     Message(MessageDetail),
     Now,
     Formula(Formula),
+    Script(Script),
+}
+
+/// A script that works out a value.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Script {
+    pub code: String,
+    pub returns: Type,
 }
 
 impl Display for Slot {
@@ -316,6 +337,7 @@ impl Display for Slot {
             Self::Message(detail) => write!(f, "'{detail}'"),
             Self::Now => f.write_str("now"),
             Self::Formula(formula) => write!(f, "'{}'", formula.op),
+            Self::Script(_) => f.write_str("the script"),
         }
     }
 }
@@ -404,7 +426,23 @@ pub enum RuleAction {
         #[serde(default)]
         actions: Vec<RuleAction>,
     },
+    Script {
+        code: String,
+    },
+    // serde skips unknown fields on a variant without braces, even with deny_unknown_fields.
     Deactivate {},
+}
+
+impl RuleAction {
+    /// What the action does to a player's message, when it cannot run without one.
+    pub fn needs_message(&self) -> Option<&'static str> {
+        match self {
+            Self::Send { reply: true, .. } => Some("a reply"),
+            Self::React { .. } | Self::Unreact { .. } => Some("a reaction"),
+            Self::Countdown { .. } => Some("a countdown"),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, PartialEq)]

@@ -38,6 +38,9 @@ import {
     firstFormula,
     formulaDepth,
     isCustomEmoji,
+    isScripted,
+    mentionedNamed,
+    nameAllowed,
     namedKinds,
     operationOptions,
     operations,
@@ -107,6 +110,8 @@ function slotText(slot) {
     }
     return key === 'value' ? valueText(slot.value, 'text') : slotName(slot);
 }
+
+const namedText = (slot) => (slotKey(slot) === 'formula' ? formulaText(slot) : slotText(slot));
 
 const gameEditor = registryEditor({
     path: '/api/games',
@@ -244,6 +249,14 @@ const parts = {
             return this.gameForm.named.find((item) => item.name === named) ?? null;
         },
 
+        slotScript() {
+            return this.slot()?.script?.code ?? null;
+        },
+
+        namedScript() {
+            return this.slotNamed().formula.script?.code ?? null;
+        },
+
         namedFormulaAt() {
             const inside = this.slotNamed();
             const { on } = this.slotAt();
@@ -276,7 +289,7 @@ const parts = {
         slotUnpicked() {
             const key = this.slotKey();
             return (
-                key !== 'formula' &&
+                !['formula', 'script'].includes(key) &&
                 !(key === 'none' && this.slotAt().blankLabel !== undefined) &&
                 !(key === 'value' && this.slotTyped()) &&
                 !this.slotGroups().some(({ options }) => options.some(({ value }) => value === key))
@@ -352,6 +365,10 @@ const parts = {
 
         condition() {
             return this.conditionAt().condition;
+        },
+
+        conditionScripted() {
+            return isScripted(this.condition());
         },
 
         comparisonOptions() {
@@ -481,7 +498,7 @@ export function gameEditorState() {
         unusedGameNamed() {
             return unusedNamed(this.gameForm).map((item) => ({
                 item,
-                text: `${item.name} = ${formulaText(item.formula)}`,
+                text: `${item.name} = ${namedText(item.formula)}`,
             }));
         },
 
