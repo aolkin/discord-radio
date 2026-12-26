@@ -666,33 +666,51 @@ fn guild() -> Json {
 
 #[test]
 fn guild_values_are_required_and_must_be_the_guilds() {
+    let mut game = hunt();
+    let mods = json!({"name": "mods", "type": {"list": "role"}});
+    game["settings"].as_array_mut().unwrap().push(mods);
     for (settings, expected) in [
-        (json!({}), "setting 'solver': a role must be filled in"),
         (
-            json!({"solver": "Admin"}),
+            json!({"mods": ["7"]}),
+            "setting 'solver': a role must be filled in",
+        ),
+        (
+            json!({"solver": "7", "mods": []}),
+            "setting 'mods': a role must be filled in",
+        ),
+        (
+            json!({"solver": "Admin", "mods": ["7"]}),
             "setting 'solver': \"Admin\" is not a role",
         ),
     ] {
-        assert_eq!(problem(place(hunt(), settings)), expected);
+        assert_eq!(problem(place(game.clone(), settings)), expected);
     }
 
     let guild: Guild = serde_json::from_value(guild()).unwrap();
-    for (mark, solver, expected) in [
-        ("<:blob:9>", "7", None),
-        ("👀", "7", None),
+    for (mark, solver, moderator, expected) in [
+        ("<:blob:9>", "7", "7", None),
+        ("👀", "7", "7", None),
         (
             "<:blob:10>",
+            "7",
             "7",
             Some("setting 'mark': '<:blob:10>' is not an emoji of this server"),
         ),
         (
             "✅",
             "8",
+            "7",
             Some("setting 'solver': '<@&8>' is not a role of this server"),
         ),
+        (
+            "✅",
+            "7",
+            "8",
+            Some("setting 'mods': '<@&8>' is not a role of this server"),
+        ),
     ] {
-        let settings = json!({"mark": mark, "solver": solver});
-        let checked = place(hunt(), settings).unwrap().check_guild(&guild);
+        let settings = json!({"mark": mark, "solver": solver, "mods": [moderator]});
+        let checked = place(game.clone(), settings).unwrap().check_guild(&guild);
         assert_eq!(checked.err().map(|e| format!("{e:#}")).as_deref(), expected);
     }
 }
