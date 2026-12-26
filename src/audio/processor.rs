@@ -20,7 +20,7 @@ use tokio::sync::RwLock;
 
 pub const FRAME_SIZE: usize = 960; // 20ms at 48kHz
 
-const WARN_INTERVAL: Duration = Duration::from_secs(5);
+const WARN_INTERVAL: Duration = Duration::from_secs(1);
 
 struct OutgoingChain {
     chain: SignalChain,
