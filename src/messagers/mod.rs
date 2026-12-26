@@ -70,6 +70,8 @@ pub enum Action {
     EditMessage(MessageContents),
     AddReaction(ReactionType),
     RemoveReaction(ReactionType),
+    GiveRole { role: RoleId, user: UserId },
+    RemoveRole { role: RoleId, user: UserId },
     Command(BotCommand),
     Activate(bool),
 }
@@ -81,6 +83,8 @@ impl Action {
             Self::EditMessage(_) => "edit_message",
             Self::AddReaction(_) => "add_reaction",
             Self::RemoveReaction(_) => "remove_reaction",
+            Self::GiveRole { .. } => "give_role",
+            Self::RemoveRole { .. } => "remove_role",
             Self::Activate(_) => "activate",
             Self::Command(command) => command.name(),
         }

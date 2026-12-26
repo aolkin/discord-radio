@@ -73,6 +73,18 @@ impl MessagerBinding {
                     .await
                     .context("removing a reaction")?;
             }
+            Action::GiveRole { role, user } => {
+                crate::http()
+                    .add_member_role(self.guild_id, user, role, None)
+                    .await
+                    .context("giving a role")?;
+            }
+            Action::RemoveRole { role, user } => {
+                crate::http()
+                    .remove_member_role(self.guild_id, user, role, None)
+                    .await
+                    .context("removing a role")?;
+            }
             Action::Command(command) => {
                 command
                     .run(data, self.guild_id)
