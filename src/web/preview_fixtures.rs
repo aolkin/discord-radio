@@ -67,6 +67,7 @@ fn preview_fixtures_round_trip() {
     fixture!(GameDefinition, "games/combination-lock.json");
     fixture!(GameDefinition, "games/escape-room.json");
     fixture!(GameDefinition, "games/three-strikes.json");
+    fixture!(GameDefinition, "games/timed-hints.json");
     fixture!(GameDefinition, "games/word-hunt.json");
     fixture!(Value, "bot-profile.json");
 }

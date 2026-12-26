@@ -175,8 +175,42 @@ fn find<'a, T: Declared>(declared: &'a [T], name: &str) -> Option<&'a T> {
 #[serde(deny_unknown_fields)]
 pub struct Trigger {
     pub on: TriggerKind,
+    /// The timer whose finish runs the rules of a timer trigger.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timer: Option<TimerName>,
     #[serde(default)]
     pub rules: Vec<Rule>,
+}
+
+impl Display for Trigger {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self.on {
+            TriggerKind::Message => "player's message",
+            TriggerKind::Activated => "turned on",
+            TriggerKind::Deactivated => "turned off",
+            TriggerKind::Timer => {
+                let timer = self.timer.as_ref().map_or("", TimerName::as_str);
+                return write!(f, "timer '{timer}' finishes");
+            }
+        })
+    }
+}
+
+/// A timer's name without spaces around it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(from = "String")]
+pub struct TimerName(String);
+
+impl From<String> for TimerName {
+    fn from(name: String) -> Self {
+        Self(name.trim().to_string())
+    }
+}
+
+impl TimerName {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -185,16 +219,7 @@ pub enum TriggerKind {
     Message,
     Activated,
     Deactivated,
-}
-
-impl Display for TriggerKind {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::Message => "player's message",
-            Self::Activated => "turned on",
-            Self::Deactivated => "turned off",
-        })
-    }
+    Timer,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -371,6 +396,13 @@ pub enum RuleAction {
     },
     Reset {
         var: String,
+    },
+    StartTimer {
+        timer: TimerName,
+        seconds: Slot,
+    },
+    CancelTimer {
+        timer: TimerName,
     },
     If {
         condition: Condition,

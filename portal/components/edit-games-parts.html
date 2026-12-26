@@ -327,6 +327,29 @@
                         <template x-if="field.kind === 'slot'">
                             <span x-data="gameSlot(() => fieldSlotAt(action, field))" x-include="#game-slot"></span>
                         </template>
+                        <template x-if="field.kind === 'timer'">
+                            <span class="game-slot">
+                                <input
+                                    type="text"
+                                    class="form-input"
+                                    list="game-timer-names"
+                                    :aria-label="field.label"
+                                    :aria-invalid="fieldProblem(action, field) !== ''"
+                                    :value="action.timer"
+                                    @change="action.timer = $event.target.value.trim()"
+                                >
+                                <span
+                                    class="game-problem"
+                                    x-show="fieldProblem(action, field) !== ''"
+                                    x-text="fieldProblem(action, field)"
+                                ></span>
+                                <span
+                                    class="game-hint"
+                                    x-show="startHint(action) !== ''"
+                                    x-text="startHint(action)"
+                                ></span>
+                            </span>
+                        </template>
                         <template x-if="field.kind === 'command'">
                             <select
                                 class="form-input"

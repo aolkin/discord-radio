@@ -1,0 +1,84 @@
+{
+  "name": "timed-hints",
+  "settings": [
+    { "name": "riddle", "type": "text", "default": "What has keys but opens no locks?" },
+    { "name": "answer", "type": "text", "default": "piano" },
+    {
+      "name": "hints",
+      "type": { "list": "text" },
+      "default": ["You can hear it.", "It has 88 of them.", "Some are black and some are white."]
+    },
+    { "name": "hint wait", "type": "duration", "default": 300 },
+    { "name": "time limit", "type": "duration", "default": 1800 }
+  ],
+  "vars": [{ "name": "hints sent", "type": "number", "initial": 0 }],
+  "named": [
+    {
+      "name": "latest hint",
+      "formula": { "formula": { "op": "item", "args": [{ "var": "hints sent" }, { "setting": "hints" }] } }
+    },
+    {
+      "name": "hints left",
+      "formula": {
+        "formula": {
+          "op": "minus",
+          "args": [{ "formula": { "op": "count", "args": [{ "setting": "hints" }] } }, { "var": "hints sent" }]
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "on": "activated",
+      "rules": [
+        {
+          "actions": [
+            { "type": "reset", "var": "hints sent" },
+            { "type": "send", "text": "{riddle}" },
+            { "type": "start_timer", "timer": "next hint", "seconds": { "setting": "hint wait" } },
+            { "type": "start_timer", "timer": "time limit", "seconds": { "setting": "time limit" } }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "message",
+      "rules": [
+        {
+          "conditions": [{ "left": { "message": "text" }, "op": "contains", "right": { "setting": "answer" } }],
+          "actions": [
+            { "type": "react", "emoji": { "value": "✅" } },
+            { "type": "send", "text": "Solved with {hints left} hints left!", "reply": true },
+            { "type": "deactivate" }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "timer",
+      "timer": "next hint",
+      "rules": [
+        {
+          "conditions": [{ "left": { "named": "hints left" }, "op": "more_than", "right": { "value": 0 } }],
+          "actions": [
+            { "type": "increase", "var": "hints sent", "by": { "value": 1 } },
+            { "type": "send", "text": "Hint {hints sent}: {latest hint}" },
+            { "type": "start_timer", "timer": "next hint", "seconds": { "setting": "hint wait" } }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "timer",
+      "timer": "time limit",
+      "rules": [
+        {
+          "actions": [
+            { "type": "send", "text": "Time is up! The answer was {answer}." },
+            { "type": "deactivate" }
+          ]
+        }
+      ]
+    }
+  ]
+}

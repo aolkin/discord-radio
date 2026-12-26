@@ -80,6 +80,12 @@ impl MessagerBinding {
                     .context("running a bot command")?;
             }
             Action::Activate(active) => return Ok(self.activate(active)),
+            Action::StartTimer { timer, length } => self.start_timer(timer, length),
+            Action::CancelTimer(timer) => self.cancel_timer(&timer),
+            Action::TimerFinished(timer) => {
+                let responses = self.handler.timer_finished(&timer);
+                return Ok(self.extract_ready(target, responses));
+            }
         }
         Ok(VecDeque::new())
     }

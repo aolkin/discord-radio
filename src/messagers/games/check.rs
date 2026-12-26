@@ -1,12 +1,12 @@
 use super::command::command_fields;
 use super::definition::{
-    Condition, Declared, GameDefinition, MessageDetail, NamedValue, Rule, RuleAction, Slot,
-    TextPart, TriggerKind, text_parts,
+    Condition, GameDefinition, MessageDetail, NamedValue, Rule, RuleAction, Setting, Slot,
+    TextPart, TimerName, TriggerKind, Var, text_parts,
 };
 use super::formula::{Formula, Operation, Reach};
 use super::value::{StoredValues, Type};
 use crate::messagers::delay_from_secs;
-use anyhow::{Context as _, bail, ensure};
+use anyhow::{Context as _, anyhow, bail, ensure};
 use serde_json::{Map, Value as Json};
 use serenity::model::guild::Guild;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -45,9 +45,18 @@ impl GameDefinition {
         }
         for (index, trigger) in self.triggers.iter().enumerate() {
             let on = trigger.on;
+            match &trigger.timer {
+                Some(timer) if on == TriggerKind::Timer => check_timer(timer),
+                None if on == TriggerKind::Timer => Err(anyhow!("the timer's name is missing")),
+                Some(_) => Err(anyhow!("only a timer trigger names a timer")),
+                None => Ok(()),
+            }
+            .with_context(|| trigger.to_string())?;
             ensure!(
-                self.triggers[..index].iter().all(|other| other.on != on),
-                "{on}: a game can have this trigger only once"
+                self.triggers[..index]
+                    .iter()
+                    .all(|other| other.on != on || other.timer != trigger.timer),
+                "{trigger}: a game can have this trigger only once"
             );
             for (index, rule) in trigger.rules.iter().enumerate() {
                 let check = RuleCheck {
@@ -57,7 +66,7 @@ impl GameDefinition {
                 };
                 check
                     .rule(rule)
-                    .with_context(|| format!("{on}, rule {}", index + 1))?;
+                    .with_context(|| format!("{trigger}, rule {}", index + 1))?;
             }
         }
         Ok(())
@@ -120,6 +129,12 @@ fn check_name<'a>(name: &'a str, names: &mut HashSet<&'a str>) -> anyhow::Result
     Ok(())
 }
 
+fn check_timer(timer: &TimerName) -> anyhow::Result<()> {
+    ensure!(!timer.as_str().is_empty(), "the timer's name is empty");
+    Ok(())
+}
+
+/// How many "if" actions can be inside each other.
 const MAX_IFS: usize = 2;
 
 struct RuleCheck<'a> {
@@ -205,6 +220,11 @@ impl RuleCheck<'_> {
                 self.expect(&Slot::Var(var.clone()), &Type::Number)?;
                 self.expect(by, &Type::Number)
             }
+            RuleAction::StartTimer { timer, seconds } => {
+                check_timer(timer)?;
+                self.delay(Some(seconds))
+            }
+            RuleAction::CancelTimer { timer } => check_timer(timer),
             RuleAction::Deactivate {} => Ok(()),
         }
     }

@@ -12,6 +12,10 @@ import {
     actionFields,
     actionOptions,
     actionTypes,
+    addOption,
+    addTrigger,
+    addValue,
+    argTypes,
     blankAction,
     blankCondition,
     blankGame,
@@ -41,6 +45,8 @@ import {
     operationOptions,
     operations,
     removeOption,
+    removeTrigger,
+    removeValue,
     renameOption,
     retypeValue,
     settleFormula,
@@ -48,7 +54,12 @@ import {
     slotGroups,
     slotKey,
     slotName,
+    startHint,
     takesTyped,
+    timerNames,
+    triggerHint,
+    triggerLabel,
+    triggerLabels,
     typedAs,
     typedFits,
     typedInput,
@@ -57,6 +68,8 @@ import {
     typeKey,
     typeOption,
     typeOptions,
+    typeTimer,
+    unusedNamed,
     valueKinds,
 } from './game-editor-types.js';
 import { valueText } from './game-settings.js';
@@ -76,10 +89,10 @@ const blocks = (form) => [
         })),
     ),
     ...form.triggers.flatMap((trigger, index) => {
-        const title = `When ${triggerLabels[trigger.on]}`;
+        const title = `When ${triggerLabel(trigger)}`;
         const path = ['triggers', index];
         return [
-            { row: trigger, fields: [], title, path },
+            { row: trigger, fields: 'timer' in trigger ? [reviewField('timer', 'Timer name')] : [], title, path },
             ...trigger.rules.map((row, ruleIndex) => ({
                 row,
                 fields: [],
@@ -91,7 +104,11 @@ const blocks = (form) => [
 ];
 
 const formErrors = (form) =>
-    rejectedNames(form).map(({ name }) => `The new name of '${name}' must be unused and not empty, without braces`);
+    rejectedNames(form).map(({ name, timer }) =>
+        timer === undefined
+            ? `The new name of '${name}' must be unused and not empty, without braces`
+            : `The new name of timer '${timer}' must be unused and not empty`,
+    );
 
 const rowKeys = new WeakMap();
 let lastRowKey = 0;
@@ -435,6 +452,10 @@ const parts = {
             this.actionsAt().actions.splice(index, 1);
         },
 
+        startHint(action) {
+            return startHint(this.gameForm, action);
+        },
+
         varOptions(field) {
             return varOptions(this.gameForm, field);
         },
@@ -460,10 +481,19 @@ export function gameEditorState() {
         renameGameOption: renameOption,
         removeGameOption: removeOption,
 
-        gameActionTypes: actionTypes,
+        gameTriggerLabels: triggerLabels,
+        gameTriggerLabel: triggerLabel,
 
-        gameTriggerLabel(on) {
-            return triggerLabels[on];
+        gameTriggerHint(trigger) {
+            return triggerHint(this.gameForm, trigger);
+        },
+
+        gameTimerNames() {
+            return timerNames(this.gameForm);
+        },
+
+        nameGameTimer(trigger, text) {
+            typeTimer(this.gameForm, trigger, text);
         },
 
         gameRowKey(row) {
@@ -499,12 +529,16 @@ export function gameEditorState() {
 
         unusedGameTriggers() {
             return Object.entries(triggerLabels)
-                .filter(([on]) => !this.gameForm.triggers.some((trigger) => trigger.on === on))
+                .filter(([on]) => on === 'timer' || !this.gameForm.triggers.some((trigger) => trigger.on === on))
                 .map(([value, label]) => ({ value, label }));
         },
 
         addGameTrigger(on) {
-            this.gameForm.triggers.push({ on, rules: [] });
+            addTrigger(this.gameForm, on);
+        },
+
+        removeGameTrigger(trigger) {
+            removeTrigger(this.gameForm, trigger);
         },
 
         addGameRule(trigger) {

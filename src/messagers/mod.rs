@@ -28,7 +28,12 @@ pub trait Messager: Send + Sync + Debug {
     fn activated(&mut self, _active: bool) -> Vec<Response> {
         Vec::new()
     }
+
+    fn timer_finished(&mut self, _timer: &str) -> Vec<Response> {
+        Vec::new()
+    }
 }
+
 #[derive(Debug, Clone)]
 pub struct IncomingMessage {
     pub message_id: MessageId,
@@ -65,6 +70,10 @@ impl Response {
 
 const MAX_DELAY_DAYS: u64 = 365;
 
+/// The shortest a timer runs, so that one that restarts itself cannot keep the bot busy.
+const MIN_TIMER: Duration = Duration::from_secs(1);
+
+/// Less than no time counts as no delay.
 pub fn delay_from_secs(seconds: f64) -> anyhow::Result<Duration> {
     let max = Duration::from_secs(MAX_DELAY_DAYS * 24 * 60 * 60);
     ensure!(
@@ -82,6 +91,9 @@ pub enum Action {
     RemoveReaction(ReactionType),
     Command(BotCommand),
     Activate(bool),
+    StartTimer { timer: String, length: Duration },
+    CancelTimer(String),
+    TimerFinished(String),
 }
 
 impl Action {
@@ -92,6 +104,9 @@ impl Action {
             Self::AddReaction(_) => "add_reaction",
             Self::RemoveReaction(_) => "remove_reaction",
             Self::Activate(_) => "activate",
+            Self::StartTimer { .. } => "start_timer",
+            Self::CancelTimer(_) => "cancel_timer",
+            Self::TimerFinished(_) => "timer_finished",
             Self::Command(command) => command.name(),
         }
     }
@@ -160,11 +175,38 @@ impl MessagerBinding {
         self.extract_ready(MessageId::new(1), responses)
     }
 
+    /// Starts the timer, or restarts it when it already runs. A game that is off starts none.
+    pub fn start_timer(&mut self, timer: String, length: Duration) {
+        self.cancel_timer(&timer);
+        if self.active {
+            self.pending.push(PendingAction {
+                deadline: SystemTime::now() + length.max(MIN_TIMER),
+                target: MessageId::new(1),
+                action: Action::TimerFinished(timer),
+            });
+        }
+    }
+
+    pub fn cancel_timer(&mut self, timer: &str) {
+        self.pending.retain(
+            |pending| !matches!(&pending.action, Action::TimerFinished(name) if name == timer),
+        );
+    }
+
+    /// Takes the actions that are due, up to the first finished timer. Its rules can
+    /// still cancel what is due after it.
     pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {
         let now = SystemTime::now();
         self.pending.sort_by_key(|pending| pending.deadline);
+        let due = self
+            .pending
+            .partition_point(|pending| pending.deadline <= now);
+        let ready = self.pending[..due]
+            .iter()
+            .position(|pending| matches!(pending.action, Action::TimerFinished(_)))
+            .map_or(due, |timer| timer + 1);
         self.pending
-            .extract_if(.., |pending| pending.deadline <= now)
+            .drain(..ready)
             .map(|pending| (pending.target, pending.action))
             .collect()
     }

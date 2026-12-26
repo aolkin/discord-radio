@@ -74,4 +74,8 @@ impl Messager for RunningGame {
             Event::Deactivated
         })
     }
+
+    fn timer_finished(&mut self, timer: &str) -> Vec<Response> {
+        self.run(Event::Timer(timer))
+    }
 }

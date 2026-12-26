@@ -15,7 +15,7 @@
         'dj-configs': ['default', 'quiet'],
         'tts-encodings': ['morse'],
         schedules: ['weekday', 'weekend'],
-        games: ['combination-lock', 'escape-room', 'passphrase-lock', 'three-strikes', 'word-hunt'],
+        games: ['combination-lock', 'escape-room', 'passphrase-lock', 'three-strikes', 'timed-hints', 'word-hunt'],
     };
     const defaultEntries = {
         'signal-presets': new Set(registries['signal-presets']),
@@ -189,6 +189,8 @@
                 {
                     wait: { value: 10 - (Date.now() / 1000) % 10 },
                     'next step': { value: 'red' },
+                    'hints left': { value: 3 },
+                    'latest hint': { problem: 'the list has no item 0' },
                 }[name] ?? { problem: "'message text' needs a player's message" },
             ]),
         );
