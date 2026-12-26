@@ -1293,7 +1293,7 @@ fn a_countdown_ticks_for_each_twelfth() {
 }
 
 #[test]
-fn turning_off_drops_what_still_waits() {
+fn turning_off_drops_nothing_that_still_waits() {
     let game = json!({
         "name": "test",
         "triggers": [
@@ -1369,8 +1369,11 @@ fn turning_off_drops_what_still_waits() {
         ["send second", "react ✅", "tick 1", "send late"]
     );
     assert!(binding.activate(false).is_empty());
-    assert_eq!(waiting(&binding), ["tick 1", "send bye"]);
-    assert!(binding.pending[1].deadline <= SystemTime::now() + Duration::from_secs(5));
+    assert_eq!(
+        waiting(&binding),
+        ["send second", "react ✅", "tick 1", "send late", "send bye"]
+    );
+    assert!(binding.pending[4].deadline <= SystemTime::now() + Duration::from_secs(5));
 }
 
 #[test]

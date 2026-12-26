@@ -162,11 +162,6 @@ impl MessagerBinding {
             return VecDeque::new();
         }
         self.active = active;
-        if !active {
-            // A clock that stops halfway would stay on its message for good.
-            self.pending
-                .retain(|pending| matches!(pending.action, Action::ClockTick(_)));
-        }
         let responses = self.handler.activated(active);
         self.extract_ready(MessageId::new(1), responses)
     }
