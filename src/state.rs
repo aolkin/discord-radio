@@ -22,7 +22,7 @@ use crate::schedule::Schedule;
 use crate::schedule::choices::ScheduleChoices;
 use anyhow::{Context as _, anyhow, bail};
 use serde::Serialize;
-use serenity::all::{Cache, ChannelId, UserId};
+use serenity::all::{ChannelId, UserId};
 use serenity::model::id::GuildId;
 use songbird::Songbird;
 use std::collections::{BTreeMap, HashMap};
@@ -309,11 +309,6 @@ impl BotState {
         let cache = self.cache.get()?;
         let guild = cache.guild(guild_id)?;
         guild.channels.get(&channel_id).map(|c| c.name.clone())
-    }
-
-    /// The user's name in the guild, or their own name when the guild's members are not known.
-    pub fn user_name(&self, guild_id: GuildId, user_id: UserId) -> Option<String> {
-        cached_user_name(self.cache.get()?, guild_id, user_id)
     }
 
     /// Get the current voice channel ID for a guild
@@ -624,14 +619,6 @@ impl Debug for BotState {
 
 impl axum::extract::FromRef<Data> for () {
     fn from_ref(_: &Data) -> Self {}
-}
-
-pub fn cached_user_name(cache: &Cache, guild_id: GuildId, user_id: UserId) -> Option<String> {
-    let nickname = cache.guild(guild_id).and_then(|guild| {
-        let member = guild.members.get(&user_id)?;
-        Some(member.display_name().to_string())
-    });
-    nickname.or_else(|| Some(cache.user(user_id)?.display_name().to_string()))
 }
 
 fn send_command(

@@ -4,11 +4,8 @@ use crate::audio::dj::tiered::TieredValue;
 use crate::audio::multitrack::TrackSnapshot;
 use crate::audio::presets::SignalParameters;
 use crate::commands::dj::SCHEDULE_EVENT_COUNT;
-use crate::messagers::Messager;
 use crate::state::Data;
 use serde::{Deserialize, Serialize};
-use serenity::model::id::GuildId;
-use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DJStateInfo {
@@ -88,27 +85,6 @@ pub struct MessagerInfo {
     pub name: String,
     pub active: bool,
     pub state: serde_json::Value,
-    /// The names of the users in the messager's values, by id. A user the bot does not know is left out.
-    pub users: BTreeMap<String, String>,
-}
-
-/// Reads the messager back from its state, because the messager itself belongs to its runner.
-fn read_messager(state: &serde_json::Value) -> Option<Box<dyn Messager>> {
-    Box::<dyn Messager>::deserialize(state)
-        .inspect_err(|e| tracing::error!("Failed to read the state of a messager: {e:#}"))
-        .ok()
-}
-
-fn user_names(
-    bot_state: &Data,
-    guild_id: GuildId,
-    messager: &dyn Messager,
-) -> BTreeMap<String, String> {
-    messager
-        .users()
-        .into_iter()
-        .filter_map(|id| Some((id.to_string(), bot_state.user_name(guild_id, id)?)))
-        .collect()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -240,9 +216,6 @@ impl BotSnapshot {
                 channel_name: bot_state.channel_name(listed.guild_id, listed.channel_id),
                 name: listed.name,
                 active: listed.status.active,
-                users: read_messager(&listed.status.state)
-                    .map(|messager| user_names(bot_state, listed.guild_id, &*messager))
-                    .unwrap_or_default(),
                 state: listed.status.state,
             })
             .collect();

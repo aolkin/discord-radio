@@ -3,12 +3,9 @@ use super::definition::{Comparison, GameDefinition, RuleAction, TextPart, text_p
 use super::running_game::RunningGame;
 use super::value::{Type, Value};
 use crate::messagers::{Action, IncomingMessage, Messager, RepliedTo, Response};
-use crate::state::cached_user_name;
 use serde_json::{Value as Json, json};
-use serenity::cache::Cache;
-use serenity::model::event::GuildCreateEvent;
 use serenity::model::guild::Guild;
-use serenity::model::id::{GuildId, MessageId, UserId};
+use serenity::model::id::{MessageId, UserId};
 
 fn message(content: &str) -> IncomingMessage {
     IncomingMessage {
@@ -642,28 +639,6 @@ fn slots_take_only_what_their_type_allows() {
     }
 }
 
-fn guild() -> Json {
-    json!({
-        "id": "1", "name": "Night Shift", "owner_id": "8", "afk_timeout": 60,
-        "verification_level": 0, "default_message_notifications": 0,
-        "explicit_content_filter": 0, "features": [], "mfa_level": 0,
-        "system_channel_flags": 0, "premium_tier": 0, "preferred_locale": "en-US",
-        "nsfw_level": 0, "stickers": [], "premium_progress_bar_enabled": false,
-        "joined_at": "2026-01-02T03:04:05Z", "large": false, "unavailable": false,
-        "member_count": 1, "voice_states": [], "channels": [], "threads": [], "presences": [],
-        "stage_instances": [], "guild_scheduled_events": [],
-        "roles": [{
-            "id": "7", "name": "Solver", "color": 0, "colors": {"primary_color": 0}, "hoist": false,
-            "managed": false, "mentionable": false, "permissions": "0", "position": 1,
-        }],
-        "emojis": [{"id": "9", "name": "blob"}],
-        "members": [{
-            "user": {"id": "8", "username": "sam", "discriminator": "0"},
-            "nick": "Sammy", "roles": [], "deaf": false, "mute": false, "flags": 0,
-        }],
-    })
-}
-
 #[test]
 fn guild_values_are_required_and_must_be_the_guilds() {
     let mut game = hunt();
@@ -686,7 +661,23 @@ fn guild_values_are_required_and_must_be_the_guilds() {
         assert_eq!(problem(place(game.clone(), settings)), expected);
     }
 
-    let guild: Guild = serde_json::from_value(guild()).unwrap();
+    let guild: Guild = serde_json::from_value(json!({
+        "id": "1", "name": "Night Shift", "owner_id": "8", "afk_timeout": 60,
+        "verification_level": 0, "default_message_notifications": 0,
+        "explicit_content_filter": 0, "features": [], "mfa_level": 0,
+        "system_channel_flags": 0, "premium_tier": 0, "preferred_locale": "en-US",
+        "nsfw_level": 0, "stickers": [], "premium_progress_bar_enabled": false,
+        "joined_at": "2026-01-02T03:04:05Z", "large": false, "unavailable": false,
+        "member_count": 1, "voice_states": [], "channels": [], "threads": [], "presences": [],
+        "stage_instances": [], "guild_scheduled_events": [],
+        "roles": [{
+            "id": "7", "name": "Solver", "color": 0, "colors": {"primary_color": 0}, "hoist": false,
+            "managed": false, "mentionable": false, "permissions": "0", "position": 1,
+        }],
+        "emojis": [{"id": "9", "name": "blob"}],
+        "members": [],
+    }))
+    .unwrap();
     for (mark, solver, moderator, expected) in [
         ("<:blob:9>", "7", "7", None),
         ("👀", "7", "7", None),
@@ -712,21 +703,5 @@ fn guild_values_are_required_and_must_be_the_guilds() {
         let settings = json!({"mark": mark, "solver": solver, "mods": [moderator]});
         let checked = place(game.clone(), settings).unwrap().check_guild(&guild);
         assert_eq!(checked.err().map(|e| format!("{e:#}")).as_deref(), expected);
-    }
-}
-
-#[test]
-fn users_in_vars_have_the_names_the_bot_knows() {
-    let mut saved = state(&*place(hunt(), json!({"solver": "7"})).unwrap());
-    assert!(load(&saved).users().is_empty());
-    saved["vars"]["helpers"] = json!(["8", "9"]);
-    let users: Vec<_> = load(&saved).users().into_iter().collect();
-    assert_eq!(users, [UserId::new(8), UserId::new(9)]);
-
-    let cache = Cache::new();
-    cache.update(&mut serde_json::from_value::<GuildCreateEvent>(guild()).unwrap());
-    for (guild_id, user_id, name) in [(1, 8, Some("Sammy")), (2, 8, Some("sam")), (1, 9, None)] {
-        let found = cached_user_name(&cache, GuildId::new(guild_id), UserId::new(user_id));
-        assert_eq!(found.as_deref(), name);
     }
 }

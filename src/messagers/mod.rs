@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
 use serenity::model::guild::Guild;
 use serenity::model::id::{ChannelId, GuildId, MessageId, RoleId, UserId};
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::VecDeque;
 use std::fmt::Debug;
 use std::time::{Duration, SystemTime};
 
@@ -19,11 +19,6 @@ pub trait Messager: Send + Sync + Debug {
     fn configure(&mut self, config: serde_json::Value) -> anyhow::Result<Vec<Response>>;
 
     /// Checks that every guild value in the settings belongs to the guild.
-    /// The users in the messager's current values.
-    fn users(&self) -> BTreeSet<UserId> {
-        BTreeSet::new()
-    }
-
     fn activated(&mut self, _active: bool) -> Vec<Response> {
         Vec::new()
     }

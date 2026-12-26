@@ -313,15 +313,6 @@ impl Value {
         }
     }
 
-    /// The users in the value.
-    pub fn users(&self) -> Vec<UserId> {
-        match self {
-            Self::User(Some(id)) => vec![*id],
-            Self::List(items) => items.iter().flat_map(Self::users).collect(),
-            _ => Vec::new(),
-        }
-    }
-
     pub fn is_empty(&self) -> bool {
         match self {
             Self::Text(text) => text.trim().is_empty(),

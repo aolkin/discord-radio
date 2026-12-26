@@ -38,8 +38,8 @@ export function games() {
         settingLabel,
         settingsFilledIn,
 
-        gameValues(binding) {
-            return currentValues(binding, this.guildChoices);
+        gameValues(state) {
+            return currentValues(state, this.guildChoices);
         },
 
         gameBindings() {
