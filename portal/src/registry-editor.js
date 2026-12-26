@@ -84,9 +84,6 @@ function owningBlock(blocks, path) {
 }
 
 function reviewGroups(spec, draft) {
-    if (spec.review) {
-        return spec.review(draft.saved, draft.form);
-    }
     const formBlocks = spec.blocks(draft.form);
     const savedBlocks = spec.blocks(draft.saved);
     const groups = new Map();
@@ -125,13 +122,6 @@ function reviewGroups(spec, draft) {
     return [...groups.values()];
 }
 
-// At least 1, because a draft can differ in ways its review does not show, such as a rejected name.
-const reviewCount = (groups) =>
-    Math.max(
-        1,
-        groups.reduce((total, { status, rows }) => total + (status === 'changed' ? rows.length : 1), 0),
-    );
-
 export function registryEditor({
     path,
     prefix,
@@ -143,8 +133,7 @@ export function registryEditor({
     toForm,
     toBody,
     blankForm,
-    blocks = () => [],
-    review,
+    blocks,
     formErrors,
     afterSave,
     savedPath,
@@ -165,7 +154,6 @@ export function registryEditor({
         label,
         toBody,
         blocks,
-        review,
         formErrors,
         afterSave,
         savedPath,
@@ -302,11 +290,7 @@ export function drafts() {
 
         changeCount(kind, key) {
             const draft = this.drafts[kind][key];
-            if (!draft) {
-                return 0;
-            }
-            const count = diff(draft.saved, draft.form).length;
-            return count > 0 && specs[kind].review ? reviewCount(reviewGroups(specs[kind], draft)) : count;
+            return draft ? diff(draft.saved, draft.form).length : 0;
         },
 
         isChanged(kind, path) {

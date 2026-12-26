@@ -8,38 +8,57 @@ import {
     blankGame,
     blankRule,
     comparisonOptions,
-    comparisonProblem,
-    fieldProblem,
     gameFromServer,
-    gameProblems,
     gameToServer,
-    nameProblem,
+    hasRejectedName,
     removeValue,
     retypeValue,
     rightType,
     settleAction,
     settleCondition,
+    slotFits,
     slotFromKey,
     slotGroups,
     slotKey,
-    slotProblem,
     triggerLabels,
-    typedProblem,
+    typedFits,
     typeName,
     valueKinds,
     valueTypes,
     varOptions,
 } from './game-editor-model.js';
-import { gameReview } from './game-editor-review.js';
 import { registryEditor } from './registry-editor.js';
 
-const shownProblems = 3;
+const reviewField = (key, label) => ({ key, label, optional: true });
 
-function formErrors(form) {
-    const problems = gameProblems(form);
-    const hidden = problems.length - shownProblems;
-    return hidden > 0 ? [...problems.slice(0, shownProblems), `Marked below: ${hidden} more`] : problems;
-}
+const blocks = (form) => [
+    ...Object.values(valueKinds).flatMap(({ list, start, label: title, startLabel }) =>
+        form[list].map((row, index) => ({
+            row,
+            fields: [reviewField('name', 'Name'), reviewField('type', 'Type'), reviewField(start, startLabel)],
+            title: `${title}: ${row.name}`,
+            path: [list, index],
+        })),
+    ),
+    ...form.triggers.flatMap((trigger, index) => {
+        const title = `When ${triggerLabels[trigger.on]}`;
+        const path = ['triggers', index];
+        return [
+            { row: trigger, fields: [], title, path },
+            ...trigger.rules.map((row, ruleIndex) => ({
+                row,
+                fields: [],
+                title: `${title}, rule ${ruleIndex + 1}`,
+                path: [...path, 'rules', ruleIndex],
+            })),
+        ];
+    }),
+];
+
+const formErrors = (form) => (hasRejectedName(form) ? ['Marked names must be new and not empty, without braces'] : []);
+
+const rowKeys = new WeakMap();
+let lastRowKey = 0;
 
 const gameEditor = registryEditor({
     path: '/api/games',
@@ -51,7 +70,7 @@ const gameEditor = registryEditor({
     toForm: gameFromServer,
     toBody: gameToServer,
     blankForm: blankGame,
-    review: gameReview,
+    blocks,
     formErrors,
 });
 
@@ -68,9 +87,9 @@ const parts = {
             return kind === 'duration' ? 'number' : kind;
         },
 
-        typedInvalid() {
+        typedFits() {
             const { owner, key, type } = this.valueAt();
-            return typedProblem(owner[key], type) !== '';
+            return typedFits(owner[key], type);
         },
     }),
 
@@ -93,12 +112,12 @@ const parts = {
 
         slotGroups() {
             const { on, expected } = this.slotAt();
-            return slotGroups(this.gameForm, on, expected, this.slot());
+            return slotGroups(this.gameForm, on, expected);
         },
 
-        slotProblem() {
+        slotFits() {
             const { on, expected } = this.slotAt();
-            return slotProblem(this.gameForm, on, this.slot(), expected);
+            return slotFits(this.gameForm, on, this.slot(), expected);
         },
 
         pickSlot(picked) {
@@ -123,10 +142,6 @@ const parts = {
 
         comparisonOptions() {
             return comparisonOptions(this.gameForm, this.condition());
-        },
-
-        comparisonProblem() {
-            return comparisonProblem(this.gameForm, this.condition());
         },
 
         setComparison(op) {
@@ -178,12 +193,8 @@ const parts = {
             return field.type(this.gameForm, action);
         },
 
-        fieldProblem(action, field) {
-            return fieldProblem(this.gameForm, this.actionsAt().on, action, field);
-        },
-
         varOptions(action, field) {
-            return varOptions(this.gameForm, this.fieldType(action, field), action[field.key]);
+            return varOptions(this.gameForm, this.fieldType(action, field));
         },
 
         setActionVar(action, name) {
@@ -205,8 +216,12 @@ export function gameEditorState() {
             return triggerLabels[on];
         },
 
-        gameNameProblem(item) {
-            return nameProblem(this.gameForm, item);
+        gameRowKey(row) {
+            if (!rowKeys.has(row)) {
+                lastRowKey += 1;
+                rowKeys.set(row, lastRowKey);
+            }
+            return rowKeys.get(row);
         },
 
         nameGameValue(item, text) {

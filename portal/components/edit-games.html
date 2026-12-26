@@ -17,7 +17,7 @@
                             class="hint"
                             x-text="group.kind === 'setting' ? 'What whoever places the game fills in. Rules only read settings.' : 'Stored values that rules change.'"
                         ></span>
-                        <template x-for="item in gameForm[group.list]" :key="item.id">
+                        <template x-for="item in gameForm[group.list]" :key="gameRowKey(item)">
                             <div class="game-value">
                                 <label class="form-label">
                                     <span>Name</span>
@@ -26,7 +26,7 @@
                                         class="form-input"
                                         :value="item.rejectedName ?? item.name"
                                         @change="nameGameValue(item, $event.target.value)"
-                                        :aria-invalid="gameNameProblem(item) !== ''"
+                                        :aria-invalid="item.rejectedName !== undefined"
                                     >
                                 </label>
                                 <label class="form-label">
@@ -60,11 +60,6 @@
                                 >
                                     ×
                                 </button>
-                                <span
-                                    class="game-problem"
-                                    x-show="gameNameProblem(item) !== ''"
-                                    x-text="gameNameProblem(item)"
-                                ></span>
                             </div>
                         </template>
                         <button
@@ -101,7 +96,7 @@
                             ×
                         </button>
                     </div>
-                    <template x-for="(rule, index) in trigger.rules" :key="rule.id">
+                    <template x-for="(rule, index) in trigger.rules" :key="gameRowKey(rule)">
                         <section class="game-rule" :aria-label="`Rule ${index + 1}`">
                             <div class="game-row game-rule-head">
                                 <strong x-text="index + 1"></strong>

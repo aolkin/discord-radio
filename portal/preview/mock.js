@@ -300,7 +300,7 @@
         return ok();
     };
 
-    // The one check here that the editor does not do itself, so that a failed save can be shown.
+    // One of the bot's save checks, so that a failed save can be shown.
     const saveProblem = (kind, body) => {
         for (const { rules } of (kind === 'games' && body.triggers) || []) {
             for (const [index, rule] of rules.entries()) {
