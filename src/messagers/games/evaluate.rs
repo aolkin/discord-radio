@@ -196,11 +196,26 @@ impl RuleRun {
                 .with_context(|| format!("'{}' needs a value to compare with", condition.op))?;
             self.read(slot, &ty)
         };
+        // Choices and emoji are text values too, and their exact text counts.
+        let same = if *left_type.single() == Type::Text {
+            Value::matches
+        } else {
+            Value::equals
+        };
         let holds = match condition.op {
             Comparison::Equals => left.equals(&right()?),
+            Comparison::Matches => left.matches(&right()?),
+            Comparison::IsOneOf => right()?.list()?.iter().any(|item| same(&left, item)),
             Comparison::MoreThan => left.number()? > right()?.number()?,
             Comparison::LessThan => left.number()? < right()?.number()?,
             Comparison::Contains => left.contains(&right()?)?,
+            Comparison::ContainsAllOf => {
+                let items = left.list()?;
+                right()?
+                    .list()?
+                    .iter()
+                    .all(|wanted| items.iter().any(|item| same(item, wanted)))
+            }
             Comparison::IsOneLetter => {
                 let mut chars = left.text()?.trim().chars();
                 chars.next().is_some_and(char::is_alphabetic) && chars.next().is_none()

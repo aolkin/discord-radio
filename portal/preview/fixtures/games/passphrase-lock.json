@@ -1,0 +1,42 @@
+{
+  "name": "passphrase-lock",
+  "settings": [
+    { "name": "clue", "type": "text", "default": "What fish is also a blade?" },
+    { "name": "answer", "type": "text", "default": "swordfish" },
+    { "name": "reveal", "type": "text", "default": "The door swings open." }
+  ],
+  "vars": [{ "name": "misses", "type": "number", "initial": 0 }],
+  "triggers": [
+    {
+      "on": "activated",
+      "rules": [
+        {
+          "actions": [
+            { "type": "set", "var": "misses", "value": { "value": 0 } },
+            { "type": "send", "text": "{clue}" }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "message",
+      "rules": [
+        { "conditions": [{ "left": { "message": "text" }, "op": "is_empty" }] },
+        {
+          "conditions": [{ "left": { "message": "text" }, "op": "matches", "right": { "setting": "answer" } }],
+          "actions": [
+            { "type": "react", "emoji": { "value": "✅" } },
+            { "type": "send", "text": "{reveal} Wrong tries: {misses}.", "reply": true },
+            { "type": "deactivate" }
+          ]
+        },
+        {
+          "actions": [
+            { "type": "react", "emoji": { "value": "❌" } },
+            { "type": "increase", "var": "misses", "by": { "value": 1 } }
+          ]
+        }
+      ]
+    }
+  ]
+}
