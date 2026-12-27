@@ -196,7 +196,7 @@ impl RuleRun {
                 .with_context(|| format!("'{}' needs a value to compare with", condition.op))?;
             self.read(slot, &ty)
         };
-        // Choices and emoji are text values too, and their exact text counts.
+        // Choices and emoji are text values too, but their spaces and punctuation count.
         let same = if *left_type.single() == Type::Text {
             Value::matches
         } else {
