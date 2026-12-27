@@ -26,7 +26,9 @@ const BADGE_SPACING = 26;
 const BADGE_PADDING = 5;
 const MAX_BADGE_WIDTH = 180;
 const MIN_LABEL_WIDTH = 50;
-const MAX_TOOLTIP_EVENTS = 10;
+// How far the pointer can move between press and release and still count as a click.
+const CLICK_TOLERANCE = 4;
+const POPOVER_GAP = 6;
 const markerColors = { dj: '#f59e0b', members: '#34d399' };
 const colors = {
     background: '#05050a',
@@ -162,15 +164,6 @@ function fitText(context, text, maxWidth) {
     return `${characters.join('')}…`;
 }
 
-function markerTooltip(group) {
-    const lines = group.slice(0, MAX_TOOLTIP_EVENTS).map(({ time, icon, title, detail }) => {
-        const clock = new Date(time).toLocaleTimeString();
-        return `${clock} ${icon} ${title}${detail ? ` | ${detail}` : ''}`;
-    });
-    const hidden = group.length - lines.length;
-    return [...lines, ...(hidden > 0 ? [`${hidden} more`] : [])].join('\n');
-}
-
 function listen(element, listeners) {
     for (const [type, listener] of Object.entries(listeners)) {
         element.addEventListener(type, listener, { passive: false });
@@ -182,7 +175,7 @@ function listen(element, listeners) {
     };
 }
 
-function createTimeline(canvas, overview, onFollowing, onZoom) {
+function createTimeline(canvas, overview, onFollowing, onZoom, onPopover) {
     const context = canvas.getContext('2d');
     const overviewContext = overview.getContext('2d');
     let history = null;
@@ -321,13 +314,90 @@ function createTimeline(canvas, overview, onFollowing, onZoom) {
         badges.set(target.canvas, drawn);
     };
 
-    const showTooltip = (event) => {
+    const badgeAt = (event) => {
         const x = event.offsetX * devicePixelRatio;
         const y = event.offsetY * devicePixelRatio;
-        const badge = badges
+        return badges
             .get(event.target)
             ?.find((area) => x >= area.x && x < area.x + area.width && y >= area.y && y < area.y + area.height);
-        event.target.title = badge ? markerTooltip(badge.group) : '';
+    };
+
+    // Opens on hover until the pointer leaves the badge, or on click until dismissed. It stays where
+    // it opened, because badges scroll away while following.
+    let popover = null;
+    const setPopover = (next) => {
+        if (next !== popover) {
+            popover = next;
+            onPopover(next);
+        }
+    };
+    const closeHovered = () => {
+        if (!popover?.pinned) {
+            setPopover(null);
+        }
+    };
+    const openPopover = (target, badge, pinned) => {
+        const top = target.offsetTop + badge.y / devicePixelRatio;
+        const above = target === canvas;
+        setPopover({
+            events: badge.group,
+            pinned,
+            left: Math.max(badge.x / devicePixelRatio, 0),
+            top: above ? null : top + badge.height / devicePixelRatio + POPOVER_GAP,
+            bottom: above ? target.offsetParent.clientHeight - top + POPOVER_GAP : null,
+        });
+    };
+
+    let pressed = null;
+    const popoverListeners = {
+        pointerdown(event) {
+            pressed = { x: event.clientX, y: event.clientY, badge: badgeAt(event), moved: false };
+            closeHovered();
+        },
+        pointermove(event) {
+            if (event.buttons !== 0 && pressed) {
+                pressed.moved ||= Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > CLICK_TOLERANCE;
+            }
+            if (event.pointerType !== 'mouse' || event.buttons !== 0) {
+                return;
+            }
+            const badge = badgeAt(event);
+            event.target.style.cursor = badge ? 'pointer' : '';
+            if (popover?.pinned) {
+                return;
+            }
+            if (!badge) {
+                setPopover(null);
+            } else if (popover?.events[0] !== badge.group[0] || popover.events.length !== badge.group.length) {
+                openPopover(event.target, badge, false);
+            }
+        },
+        pointerleave: closeHovered,
+        wheel: closeHovered,
+        click(event) {
+            if (pressed.moved) {
+                return;
+            }
+            if (pressed.badge) {
+                openPopover(event.target, pressed.badge, true);
+            } else {
+                setPopover(null);
+            }
+        },
+    };
+    // A press on a badge moves the view only once it can no longer be a click.
+    const maybeBadgeClick = () => Boolean(pressed.badge) && !pressed.moved;
+    const documentListeners = {
+        pointerdown({ target }) {
+            if (target !== canvas && target !== overview && !target.closest('.waveform-popover')) {
+                setPopover(null);
+            }
+        },
+        keydown({ key }) {
+            if (key === 'Escape') {
+                setPopover(null);
+            }
+        },
     };
 
     // The whole history, with both channels in one lane and a box over the slice in view.
@@ -456,7 +526,7 @@ function createTimeline(canvas, overview, onFollowing, onZoom) {
             canvas.setPointerCapture(event.pointerId);
         },
         pointermove(event) {
-            if (dragX !== null) {
+            if (dragX !== null && !maybeBadgeClick()) {
                 pan(dragX - event.clientX);
                 dragX = event.clientX;
             }
@@ -495,11 +565,13 @@ function createTimeline(canvas, overview, onFollowing, onZoom) {
                 grab = time - start;
             } else {
                 grab = view / 2;
-                moveTo(time - grab);
+                if (!maybeBadgeClick()) {
+                    moveTo(time - grab);
+                }
             }
         },
         pointermove(event) {
-            if (grab !== null) {
+            if (grab !== null && !maybeBadgeClick()) {
                 moveTo(overviewTime(event) - grab);
             }
         },
@@ -511,10 +583,12 @@ function createTimeline(canvas, overview, onFollowing, onZoom) {
         },
     };
     const unlisten = [
+        // First, because the drag listeners read `pressed`.
+        listen(canvas, popoverListeners),
+        listen(overview, popoverListeners),
         listen(canvas, listeners),
         listen(overview, overviewListeners),
-        listen(canvas, { pointermove: showTooltip }),
-        listen(overview, { pointermove: showTooltip }),
+        listen(document, documentListeners),
     ];
 
     let frameId = requestAnimationFrame(function tick() {
@@ -539,11 +613,15 @@ function createTimeline(canvas, overview, onFollowing, onZoom) {
         // Markers are in time order. Null removes the log's lines and badges.
         setMarkers(logType, next) {
             markers[logType] = next;
+            if (!next) {
+                setPopover(null);
+            }
             for (const element of [canvas, overview]) {
                 element.style.setProperty('--badges-height', `${badgesHeight()}px`);
             }
             dirty = true;
         },
+        closePopover: () => setPopover(null),
         zoomIn: () => zoom(1 / ZOOM_STEP),
         zoomOut: () => zoom(ZOOM_STEP),
         fit: () => zoomTo(Number.POSITIVE_INFINITY),
@@ -597,6 +675,11 @@ function connectWaveform(guildId, timeline, onStatus) {
 export function waveform() {
     return {
         waveformLogs: { dj: false, members: false },
+
+        markerFieldValue({ channelId, value }) {
+            const channel = this.voiceChannelOptions.find((option) => option.channel_id === channelId);
+            return channel ? `${channel.name} (${channelId})` : value;
+        },
     };
 }
 
@@ -608,6 +691,7 @@ document.addEventListener('alpine:init', () => {
             evaluate('$refs.overview'),
             (following) => emit('waveform-following', following),
             (zoom) => emit('waveform-zoom', zoom),
+            (popover) => emit('waveform-popover', popover),
         );
         const { guildId } = evaluate(expression);
         const disconnect = connectWaveform(guildId, timeline, (status) => emit('waveform-status', status));

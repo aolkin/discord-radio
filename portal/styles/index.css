@@ -3089,6 +3089,68 @@ fieldset.form-group {
     accent-color: #34d399;
 }
 
+.waveform-canvases {
+    position: relative;
+}
+
+.waveform-popover {
+    --popover-width: min(380px, 100%);
+    position: absolute;
+    left: max(0px, min(var(--left), 100% - var(--popover-width)));
+    z-index: var(--z-menu);
+    width: var(--popover-width);
+    max-height: 320px;
+    padding: var(--space-3);
+    overflow-y: auto;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+    font-size: var(--font-size-sm);
+    pointer-events: none;
+}
+
+.waveform-popover.pinned {
+    pointer-events: auto;
+}
+
+.waveform-popover-close {
+    position: sticky;
+    top: 0;
+    float: right;
+}
+
+.waveform-popover-event + .waveform-popover-event {
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-divider);
+}
+
+.waveform-popover-title {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.waveform-popover dl {
+    margin: var(--space-2) 0 0;
+}
+
+.waveform-popover dl > div {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: var(--space-2);
+}
+
+.waveform-popover dt {
+    color: var(--color-text-muted);
+}
+
+.waveform-popover dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
 .waveform-overview {
     display: block;
     width: 100%;
