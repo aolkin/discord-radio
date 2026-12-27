@@ -272,13 +272,14 @@ pub struct ConditionRow {
 pub enum Comparison {
     #[strum(to_string = "equals")]
     Equals,
-    #[strum(to_string = "is more than")]
+    Matches,
+    IsOneOf,
     MoreThan,
     #[strum(to_string = "is less than")]
     LessThan,
     #[strum(to_string = "contains")]
     Contains,
-    #[strum(to_string = "is one letter")]
+    ContainsAllOf,
     IsOneLetter,
     #[strum(to_string = "is yes")]
     IsYes,
@@ -292,9 +293,11 @@ impl Comparison {
     pub fn fits(self, left: &Type) -> bool {
         match self {
             Self::Equals => !matches!(left, Type::YesNo | Type::Time | Type::List(_)),
+            Self::IsOneOf => Self::Equals.fits(left) && !left.is_number(),
             Self::MoreThan | Self::LessThan => left.is_number(),
             Self::Contains => matches!(left, Type::Text | Type::List(_)),
-            Self::IsOneLetter => *left == Type::Text,
+            Self::ContainsAllOf => matches!(left, Type::List(_)),
+            Self::Matches | Self::IsOneLetter => *left == Type::Text,
             Self::IsYes | Self::IsNo => *left == Type::YesNo,
             Self::IsEmpty => !matches!(
                 left,
@@ -305,10 +308,30 @@ impl Comparison {
 
     pub fn right_type(self, left: &Type) -> Option<Type> {
         match self {
-            Self::Equals | Self::Contains => Some(left.single().clone()),
+            Self::Equals | Self::Matches | Self::Contains => Some(left.single().clone()),
+            Self::IsOneOf => Some(Type::List(Box::new(left.clone()))),
+            Self::ContainsAllOf => Some(left.clone()),
             Self::MoreThan | Self::LessThan => Some(Type::Number),
             Self::IsOneLetter | Self::IsYes | Self::IsNo | Self::IsEmpty => None,
         }
+    }
+}
+
+impl Display for Comparison {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Equals => "equals",
+            Self::Matches => "matches",
+            Self::IsOneOf => "is one of",
+            Self::MoreThan => "is more than",
+            Self::LessThan => "is less than",
+            Self::Contains => "contains",
+            Self::ContainsAllOf => "contains all of",
+            Self::IsOneLetter => "is one letter",
+            Self::IsYes => "is yes",
+            Self::IsNo => "is no",
+            Self::IsEmpty => "is empty",
+        })
     }
 }
 
