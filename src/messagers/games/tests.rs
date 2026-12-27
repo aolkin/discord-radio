@@ -275,6 +275,8 @@ fn an_edited_game_keeps_what_its_running_games_still_declare() {
     new.check().unwrap();
     binding.update_game(Arc::clone(&new)).unwrap();
     binding.update_game(new).unwrap();
+    let waiting = binding.pending.iter().map(|pending| pending.action.kind());
+    assert_eq!(waiting.collect::<Vec<_>>(), ["message", "timer_finished"]);
     let mut binding = restarted(&binding);
 
     let state = state(binding.handler.as_ref());

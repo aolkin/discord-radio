@@ -172,9 +172,25 @@ export function games() {
 
         saveSettings() {
             const { binding, settings } = this.settingsEdit;
-            return this.updateGameConfig(binding, settings, () => {
-                this.messagers.find((messager) => isSameGame(messager, binding)).state.settings = settings;
-                this.settingsEdit = null;
+            await this.runAction({
+                saving: 'gamesSaving',
+                label: 'saving game',
+                request: () =>
+                    apiRequest(gameUrl(binding), {
+                        method: 'PATCH',
+                        body: { config: settings },
+                        errorMessage: bodyOrStatus,
+                    }),
+                success: 'Game saved.',
+                failure: 'Failed to save game',
+                onSuccess: () => {
+                    // The next snapshot can be a second away, and the edit form can open before it.
+                    const saved = this.messagers.find((messager) => isSameGame(messager, binding));
+                    if (saved) {
+                        Object.assign(saved.state.settings, settings);
+                    }
+                    this.settingsEdit = null;
+                },
             });
         },
 
