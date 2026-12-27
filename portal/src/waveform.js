@@ -3,6 +3,7 @@ const HEADER_BYTES = 16;
 // Where the recording head stays on screen while following, as a fraction of the width.
 const HEAD_POSITION = 0.9;
 const ZOOM_STEP = 1.5;
+const DEFAULT_MS_PER_PIXEL = 20;
 const RULER_HEIGHT = 24;
 const TICK_SPACING = 90;
 const TICK_SECONDS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900];
@@ -51,16 +52,18 @@ function createHistory({ column_ms: columnMs, capacity }) {
             return { oldest: timeOf(runs[0], firstIndex()), newest: timeOf(runs.at(-1), end) };
         },
         // Calls draw(x, [left min, left max, right min, right max]) for each pixel with audio.
-        eachPixel(start, msPerPixel, width, draw) {
+        // Pixel x covers the time slice number `first + x`, and slices are fixed in clock time,
+        // so a pixel's peaks stay the same while the view scrolls.
+        eachPixel(first, msPerPixel, width, draw) {
             runs.forEach((run, position) => {
                 const from = Math.max(run.index, firstIndex());
                 const to = runs[position + 1]?.index ?? end;
-                const origin = (timeOf(run, from) - start) / msPerPixel;
-                const columnsPerPixel = msPerPixel / columnMs;
-                const lastPixel = Math.min(width, Math.ceil(origin + (to - from) / columnsPerPixel));
-                for (let x = Math.max(0, Math.floor(origin)); x < lastPixel; x++) {
-                    const low = from + Math.max(0, Math.floor((x - origin) * columnsPerPixel));
-                    const high = Math.min(to, from + Math.max(1, Math.ceil((x + 1 - origin) * columnsPerPixel)));
+                const pixelAt = (index) => timeOf(run, index) / msPerPixel - first;
+                const indexAt = (x) => run.index + ((first + x) * msPerPixel - run.time) / columnMs;
+                const lastPixel = Math.min(width, Math.ceil(pixelAt(to)));
+                for (let x = Math.max(0, Math.floor(pixelAt(from))); x < lastPixel; x++) {
+                    const low = Math.max(from, Math.floor(indexAt(x)));
+                    const high = Math.min(to, Math.ceil(indexAt(x + 1)));
                     if (low >= high) {
                         continue;
                     }
@@ -82,7 +85,7 @@ function createHistory({ column_ms: columnMs, capacity }) {
 function createTimeline(canvas, onFollowing) {
     const context = canvas.getContext('2d');
     let history = null;
-    let msPerPixel = 20;
+    let msPerPixel = DEFAULT_MS_PER_PIXEL;
     let start = 0;
     let following = true;
     let dirty = true;
@@ -122,16 +125,16 @@ function createTimeline(canvas, onFollowing) {
         }
     };
 
-    const drawRuler = (scale) => {
+    const drawRuler = (scale, left) => {
         context.fillStyle = colors.ruler;
         context.fillRect(0, 0, canvas.width, RULER_HEIGHT * scale);
         const interval = 1000 * TICK_SECONDS.find((s) => (s * 1000) / msPerPixel >= TICK_SPACING);
         const format = { hour: 'numeric', minute: '2-digit', ...(interval < 60000 && { second: '2-digit' }) };
         context.font = `${11 * scale}px system-ui, sans-serif`;
         context.textBaseline = 'middle';
-        const last = start + width() * msPerPixel;
-        for (let time = Math.ceil(start / interval) * interval; time < last; time += interval) {
-            const x = Math.round(((time - start) / msPerPixel) * scale);
+        const last = left + width() * msPerPixel;
+        for (let time = Math.ceil(left / interval) * interval; time < last; time += interval) {
+            const x = Math.round(((time - left) / msPerPixel) * scale);
             context.fillStyle = colors.grid;
             context.fillRect(x, 0, scale, canvas.height);
             context.fillStyle = colors.text;
@@ -148,7 +151,11 @@ function createTimeline(canvas, onFollowing) {
             return;
         }
         start = following ? liveStart(bounds) : clampStart(start);
-        drawRuler(scale);
+        const msPerDevicePixel = msPerPixel / scale;
+        const firstSlice = Math.floor(start / msPerDevicePixel);
+        // The ruler, waveform and head all start on a whole slice, so they scroll together.
+        const left = firstSlice * msPerDevicePixel;
+        drawRuler(scale, left);
 
         const top = RULER_HEIGHT * scale;
         const lane = (canvas.height - top) / 2;
@@ -161,7 +168,7 @@ function createTimeline(canvas, onFollowing) {
 
         context.fillStyle = colors.wave;
         const half = (lane / 2) * 0.95;
-        history.eachPixel(start, msPerPixel / scale, canvas.width, (x, range) => {
+        history.eachPixel(firstSlice, msPerDevicePixel, canvas.width, (x, range) => {
             middles.forEach((middle, channel) => {
                 const high = middle - (range[channel * 2 + 1] / 127) * half;
                 const low = middle - (range[channel * 2] / 127) * half;
@@ -170,7 +177,7 @@ function createTimeline(canvas, onFollowing) {
         });
 
         context.fillStyle = colors.head;
-        context.fillRect(((bounds.newest - start) / msPerPixel) * scale, 0, 2 * scale, canvas.height);
+        context.fillRect(((bounds.newest - left) / msPerPixel) * scale, 0, 2 * scale, canvas.height);
     };
 
     const resize = new ResizeObserver(() => {
@@ -232,6 +239,7 @@ function createTimeline(canvas, onFollowing) {
         zoomIn: () => zoom(1 / ZOOM_STEP),
         zoomOut: () => zoom(ZOOM_STEP),
         fit: () => zoom(Number.POSITIVE_INFINITY),
+        resetZoom: () => zoom(DEFAULT_MS_PER_PIXEL / msPerPixel),
         follow: () => setFollowing(true),
         destroy() {
             cancelAnimationFrame(frameId);

@@ -4,18 +4,45 @@
         <template x-if="route.subtab === 'waveform'">
             <div x-data="{ following: true, status: 'connecting' }">
                 <div class="waveform-controls">
-                    <button type="button" class="btn btn-secondary" @click="$refs.waveform.timeline.zoomIn()">
-                        Zoom in
-                    </button>
-                    <button type="button" class="btn btn-secondary" @click="$refs.waveform.timeline.zoomOut()">
-                        Zoom out
-                    </button>
-                    <button type="button" class="btn btn-secondary" @click="$refs.waveform.timeline.fit()">
-                        Zoom to 1 hour
+                    <button
+                        type="button"
+                        class="btn btn-icon"
+                        aria-label="Zoom in"
+                        title="Zoom in"
+                        @click="$refs.waveform.timeline.zoomIn()"
+                    >
+                        +
                     </button>
                     <button
                         type="button"
-                        class="btn btn-primary"
+                        class="btn btn-icon"
+                        aria-label="Zoom out"
+                        title="Zoom out"
+                        @click="$refs.waveform.timeline.zoomOut()"
+                    >
+                        −
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-icon"
+                        aria-label="Zoom out fully"
+                        title="Zoom out fully"
+                        @click="$refs.waveform.timeline.fit()"
+                    >
+                        ⤢
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-icon"
+                        aria-label="Reset zoom"
+                        title="Reset zoom"
+                        @click="$refs.waveform.timeline.resetZoom()"
+                    >
+                        ↺
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-primary btn-sm"
                         :disabled="following"
                         @click="$refs.waveform.timeline.follow()"
                     >
