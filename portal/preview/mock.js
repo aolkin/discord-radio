@@ -628,8 +628,55 @@
         }
     }
 
+    class MockWaveformSocket {
+        constructor() {
+            this.binaryType = 'blob';
+            this.onmessage = null;
+            this.onclose = null;
+            this.index = 0;
+            ready.then(() => {
+                this.onmessage?.({ data: JSON.stringify({ type: 'hello', column_ms: 20, capacity: 180000 }) });
+                // Ten minutes of history with a 40 second pause near its end.
+                const now = Date.now();
+                this.send(29000, now - 650000 + 10000);
+                this.send(500, now - 10000);
+                this.next = now;
+                this.timer = setInterval(() => {
+                    this.send(1, this.next);
+                    this.next += 20;
+                }, 20);
+            });
+        }
+
+        send(columns, time) {
+            const data = new ArrayBuffer(16 + columns * 4);
+            const view = new DataView(data);
+            view.setBigUint64(0, BigInt(this.index), true);
+            view.setBigUint64(8, BigInt(time), true);
+            const peaks = new Int8Array(data, 16);
+            for (let column = 0; column < columns; column++, this.index++) {
+                const seconds = this.index * 0.02;
+                const loudness = 40 + 30 * Math.sin(seconds * 0.3) + 50 * Math.exp(-(seconds % 0.5) * 10);
+                for (let channel = 0; channel < 2; channel++) {
+                    const peak = loudness * (0.7 + Math.random() * 0.3);
+                    peaks[column * 4 + channel * 2] = -peak;
+                    peaks[column * 4 + channel * 2 + 1] = peak;
+                }
+            }
+            this.onmessage?.({ data });
+        }
+
+        close() {
+            clearInterval(this.timer);
+            this.onclose?.({});
+        }
+    }
+
     class MockWebSocket extends EventTarget {
         constructor(url) {
+            if (url.includes('/waveform')) {
+                return new MockWaveformSocket();
+            }
             if (url.includes('/analysis')) {
                 return new MockAnalysisSocket();
             }

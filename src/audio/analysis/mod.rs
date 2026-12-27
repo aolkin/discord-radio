@@ -1,5 +1,6 @@
 mod loudness;
 mod spectrum;
+pub mod waveform;
 
 use crate::audio::frame::Frame;
 use crate::logging::LogThrottle;

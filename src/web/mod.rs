@@ -10,6 +10,7 @@ pub mod public_server;
 pub mod routes;
 pub mod server;
 pub mod state_snapshot;
+pub mod waveform_socket;
 pub mod websocket;
 
 pub use public_server::run_public_server;

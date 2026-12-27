@@ -52,14 +52,14 @@
                             ></a>
                         </template>
                     </nav>
-                    <nav class="guild-tabs guild-subtabs" x-show="route.tab === 'radio'">
-                        <template x-for="tab in radioTabs" :key="tab.id">
+                    <nav class="guild-tabs guild-subtabs" x-show="route.subtab">
+                        <template x-for="tab in subtabs[route.tab] ?? []" :key="tab.id">
                             <!-- biome-ignore lint/a11y/useValidAnchor: the href is set by :href -->
                             <!-- biome-ignore lint/a11y/useAnchorContent: the label is set by x-text -->
                             <a
                                 class="guild-tab"
                                 :class="{ active: route.subtab === tab.id }"
-                                :href="'#/live/' + route.name + '/radio/' + tab.id"
+                                :href="'#/live/' + route.name + '/' + route.tab + '/' + tab.id"
                                 x-text="tab.label"
                             ></a>
                         </template>
@@ -72,7 +72,7 @@
                         <div>
                             {{> guild-tab-status}} {{> guild-tab-play}} {{> guild-tab-tracks}} {{>
                             guild-tab-signal-preset}} {{> guild-tab-channel-status}} {{> guild-tab-announcements}} {{>
-                            guild-tab-visualizer}}
+                            guild-tab-visualizer}} {{> guild-tab-waveform}}
                         </div>
                     </template>
                     <template x-if="!currentGuild() && (route.tab === 'status' || route.tab === 'radio')">
