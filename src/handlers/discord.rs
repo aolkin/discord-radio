@@ -103,12 +103,13 @@ impl serenity::EventHandler for Handler {
             tracing::error!("Failed to restore multitrack playback: {e:#}");
         }
 
-        if let Err(e) = crate::startup::restore_messagers(self.data).await {
-            tracing::error!("Failed to restore messagers: {e:#}");
-        }
-
         if let Err(e) = crate::startup::restore_voice_channels(self.data).await {
             tracing::error!("Failed to restore voice channels: {e:#}");
+        }
+
+        // An overdue action of a messager can need the radio of its guild.
+        if let Err(e) = crate::startup::restore_messagers(self.data).await {
+            tracing::error!("Failed to restore messagers: {e:#}");
         }
     }
 
