@@ -12,6 +12,7 @@ use crate::messagers::{
 };
 use crate::persistence::{FileStore, StateStore as _};
 use crate::state::{BotState, Data};
+use chrono::{TimeDelta, Utc};
 use futures_util::future::join_all;
 use serde_json::{Value as Json, json};
 use serenity::model::id::{ChannelId, GuildId, MessageId, UserId};
@@ -296,6 +297,63 @@ async fn commands_turn_only_the_games_of_their_server_on_and_off() {
         off.await.unwrap().unwrap().state["vars"],
         json!({"ons": 1.0, "offs": 1.0})
     );
+}
+
+#[test]
+fn a_game_that_turns_itself_back_on_waits_first() {
+    let turn_on = json!({"type": "command", "command": "turn_game", "fields": {
+        "channel_id": {"setting": "room"}, "title": {"value": "test"}, "state": {"value": "on"},
+    }});
+    let game = json!({
+        "name": "test",
+        "settings": [{"name": "room", "type": "channel"}],
+        "triggers": [
+            {"on": "message", "rules": [{"actions": [turn_on]}]},
+            {"on": "activated", "rules": [{"actions": [{"type": "deactivate"}]}]},
+            {"on": "deactivated", "rules": [{"actions": [turn_on]}]},
+        ],
+    });
+    let mut game = bound(game, json!({"room": "2"}));
+    let command = ["turn on game \"test\" in channel 2"];
+    assert_eq!(say(&mut game, "go"), command);
+    assert_eq!(turn(&mut game, true), [""; 0]);
+    assert_eq!(pass(&mut game, 1), command);
+}
+
+#[tokio::test]
+async fn a_schedule_catches_up_after_the_games_are_restored() {
+    let dir = tempfile::tempdir().unwrap();
+    let now = Utc::now();
+    let due = (now - TimeDelta::seconds(30)).format("%Y%m%dT%H%M%SZ");
+    let schedule = json!({"name": "late", "triggers": [{
+        "rrule": format!("DTSTART:{due}\nRRULE:FREQ=DAILY"),
+        "command": {"turn_game": {"channel_id": "2", "title": "test", "state": "on"}},
+    }]});
+    std::fs::create_dir(dir.path().join("schedules")).unwrap();
+    std::fs::write(dir.path().join("schedules/late.json"), schedule.to_string()).unwrap();
+    let data = bot_state(&dir).await;
+    let game = bound(json!({"name": "test"}), json!({}));
+    let store = &data.state_store;
+    store.save_messager(&game).await.unwrap();
+    store
+        .save_guild_schedule(game.guild_id, "late")
+        .await
+        .unwrap();
+    store
+        .save_schedule_run_through(now - TimeDelta::minutes(1))
+        .await
+        .unwrap();
+
+    tokio::spawn(crate::schedule::runner::run(data));
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    crate::startup::restore_messagers(data).await.unwrap();
+    data.restored.set(()).unwrap();
+    let mut status = data.messagers.lock().unwrap()[&game.channel_id]["test"]
+        .status
+        .clone();
+    let on = status.wait_for(|status| status.active);
+    let on = tokio::time::timeout(Duration::from_secs(5), on).await;
+    assert!(on.is_ok());
 }
 
 #[test]
