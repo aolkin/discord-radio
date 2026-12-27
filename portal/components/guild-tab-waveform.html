@@ -1,7 +1,7 @@
-<div class="guild-content" x-show="route.subtab === 'waveform'">
+<div class="guild-content" x-show="statusView === 'waveform'">
     <div class="section guild-content-wide">
         <div class="section-title">Waveform</div>
-        <template x-if="route.subtab === 'waveform'">
+        <template x-if="statusView === 'waveform'">
             <div x-data="{ following: true, status: 'connecting', zoom: {} }">
                 <div class="waveform-controls">
                     <button

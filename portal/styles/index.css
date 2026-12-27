@@ -181,6 +181,14 @@ h1 {
     }
 }
 
+button.guild-tab {
+    background: none;
+    border-width: 0 0 3px;
+    border-radius: 0;
+    font: inherit;
+    cursor: pointer;
+}
+
 .guild-tabs::-webkit-scrollbar {
     display: none;
 }
