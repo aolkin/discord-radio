@@ -3,6 +3,10 @@ const HEADER_BYTES = 16;
 // Where the recording head stays on screen while following, as a fraction of the width.
 const HEAD_POSITION = 0.9;
 const ZOOM_STEP = 1.5;
+// Zoom per pixel of wheel movement, as an exponent. A trackpad pinch arrives as a wheel event
+// with ctrlKey set and much smaller deltas than a scroll.
+const WHEEL_ZOOM_RATE = 0.001;
+const PINCH_ZOOM_RATE = 0.01;
 const DEFAULT_MS_PER_PIXEL = 20;
 const RULER_HEIGHT = 24;
 const TICK_SPACING = 90;
@@ -211,7 +215,8 @@ function createTimeline(canvas, onFollowing) {
             if (event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
                 pan(event.deltaX || event.deltaY);
             } else {
-                zoom(event.deltaY > 0 ? ZOOM_STEP ** 0.5 : ZOOM_STEP ** -0.5, following ? undefined : event.offsetX);
+                const rate = event.ctrlKey ? PINCH_ZOOM_RATE : WHEEL_ZOOM_RATE;
+                zoom(Math.exp(event.deltaY * rate), following ? undefined : event.offsetX);
             }
         },
     };
