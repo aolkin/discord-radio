@@ -6,7 +6,6 @@ import { signalPresetForms } from './signal-presets.js';
 import { trackForms } from './tracks.js';
 
 export const guildTabs = [
-    { id: 'status', label: 'Status' },
     { id: 'radio', label: 'Radio' },
     { id: 'messagers', label: 'Messagers' },
     { id: 'bot-profile', label: 'Bot profile' },
@@ -27,8 +26,6 @@ export const radioTabs = [
     { id: 'announcements', label: 'Announcements' },
 ];
 
-const subtabs = { status: statusTabs, radio: radioTabs };
-
 const editors = {
     'dj-configs': 'openDjConfigEditor',
     playlists: 'openPlaylistEditor',
@@ -42,16 +39,15 @@ function parseRoute(hash) {
     const name = rest.join('/');
     if (view !== 'edit') {
         const guild = /^\d+$/.test(kind ?? '');
-        const tab = guildTabs.some((candidate) => candidate.id === rest[0]) ? rest[0] : 'status';
-        const sections = subtabs[tab] ?? [];
-        const subtab = sections.some((candidate) => candidate.id === rest[1]) ? rest[1] : sections[0]?.id;
+        const tab = guildTabs.some((candidate) => candidate.id === rest[0]) ? rest[0] : 'radio';
+        const subtab = radioTabs.some((candidate) => candidate.id === rest[1]) ? rest[1] : 'play';
         const logType = logTypes.some((candidate) => candidate.id === rest[1]) ? rest[1] : 'dj';
         return {
             view: 'live',
             kind: null,
             name: guild ? kind : null,
             tab: guild ? tab : null,
-            subtab: guild ? (subtab ?? null) : null,
+            subtab: guild && tab === 'radio' ? subtab : null,
             logType: guild && tab === 'logs' ? logType : null,
         };
     }
@@ -80,7 +76,9 @@ export function router() {
         route: { view: null, kind: null, name: null, tab: null, subtab: null, logType: null },
         newItem,
         guildTabs,
-        subtabs,
+        radioTabs,
+        statusTabs,
+        statusView: statusTabs[0].id,
 
         initRouter() {
             window.addEventListener('hashchange', () => this.followHash());
@@ -143,7 +141,7 @@ export function router() {
             this.navigate(routeHash({ view: 'edit', kind, name }));
         },
 
-        openGuild(guildId, tab = 'status', subtab = null) {
+        openGuild(guildId, tab = 'radio', subtab = null) {
             this.navigate(routeHash({ view: 'live', kind: null, name: guildId, tab, subtab }));
         },
 

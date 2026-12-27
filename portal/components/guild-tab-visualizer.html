@@ -1,6 +1,5 @@
-<div class="guild-content" x-show="route.subtab === 'visualizer'">
+<div class="guild-content" x-show="statusView === 'visualizer'">
     <div class="section guild-content-wide">
-        <div class="section-title">Visualizer</div>
         <div class="visualizer-controls">
             <div class="form-group">
                 <label class="form-label" for="visualizer-style">Style</label>
@@ -89,13 +88,12 @@
                 </div>
             </div>
         </div>
-        <template x-if="route.subtab === 'visualizer'">
+        <template x-if="statusView === 'visualizer'">
             <canvas
                 class="visualizer-canvas"
-                @visualizer-status="visualizerStatus = $event.detail"
+                @visualizer-status="streamStatus = $event.detail"
                 x-visualizer="{ guildId: guild.guild_id, ...visualizerSettings }"
             ></canvas>
         </template>
-        <small class="hint" x-text="visualizerStatusText[visualizerStatus]"></small>
     </div>
 </div>

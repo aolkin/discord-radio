@@ -1,8 +1,7 @@
-<div class="guild-content" x-show="route.subtab === 'waveform'">
+<div class="guild-content" x-show="statusView === 'waveform'">
     <div class="section guild-content-wide">
-        <div class="section-title">Waveform</div>
-        <template x-if="route.subtab === 'waveform'">
-            <div x-data="{ following: true, status: 'connecting', zoom: {} }">
+        <template x-if="statusView === 'waveform'">
+            <div x-data="{ following: true, zoom: {} }">
                 <div class="waveform-controls">
                     <button
                         type="button"
@@ -58,11 +57,10 @@
                     class="waveform-canvas"
                     x-ref="waveform"
                     @waveform-following="following = $event.detail"
-                    @waveform-status="status = $event.detail"
+                    @waveform-status="streamStatus = $event.detail"
                     @waveform-zoom="zoom = $event.detail"
                     x-waveform="guild.guild_id"
                 ></canvas>
-                <small class="hint" x-text="visualizerStatusText[status]"></small>
             </div>
         </template>
     </div>
