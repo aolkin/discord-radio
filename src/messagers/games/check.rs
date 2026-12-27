@@ -1,7 +1,7 @@
 use super::command::command_fields;
 use super::definition::{
-    Condition, Declared, GameDefinition, MessageDetail, NamedValue, Rule, RuleAction, Slot,
-    TextPart, TriggerKind, text_parts,
+    Comparison, Condition, GameDefinition, MessageDetail, NamedValue, Rule, RuleAction, Setting,
+    Slot, TextPart, TimerName, TriggerKind, Var, text_parts,
 };
 use super::formula::{Formula, Operation, Reach};
 use super::value::{StoredValues, Type};
@@ -160,7 +160,13 @@ impl RuleCheck<'_> {
         let left_type = self.slot_type(left)?;
         ensure!(op.fits(&left_type), "'{op}' does not fit {left_type}");
         match (right, op.right_type(&left_type)) {
-            (Some(right), Some(ty)) => self.expect(right, &ty),
+            (Some(right), Some(ty)) => {
+                self.expect(right, &ty)?;
+                match op {
+                    Comparison::Equals => self.typed_left(left, right),
+                    _ => Ok(()),
+                }
+            }
             (None, Some(_)) => bail!("'{op}' needs a value to compare with"),
             (Some(_), None) => bail!("'{op}' takes no value to compare with"),
             (None, None) => Ok(()),
@@ -338,6 +344,18 @@ impl RuleCheck<'_> {
             .args
             .iter()
             .zip(&types)
-            .try_for_each(|(arg, ty)| self.expect(arg, ty))
+            .try_for_each(|(arg, ty)| self.expect(arg, ty))?;
+        match (formula.op, formula.args.as_slice()) {
+            (Operation::Equals, [left, right]) => self.typed_left(left, right),
+            _ => Ok(()),
+        }
+    }
+
+    /// Checks that a typed value on the left of "equals" also fits what is on its right.
+    fn typed_left(&self, left: &Slot, right: &Slot) -> anyhow::Result<()> {
+        match left {
+            Slot::Value(_) => self.expect(left, &self.game.slot_type(right)?),
+            _ => Ok(()),
+        }
     }
 }
