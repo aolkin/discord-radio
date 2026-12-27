@@ -91,7 +91,54 @@ function createHistory({ column_ms: columnMs, capacity }) {
                 }
             });
         },
+        // Calls draw(time, columns) for each run with audio between two times. `time` is the start
+        // of the first column. Two columns past each end are included, because the curve through a
+        // column depends on its neighbors.
+        eachRun(left, right, draw) {
+            runs.forEach((run, position) => {
+                const indexAt = (time) => run.index + (time - run.time) / columnMs;
+                const from = Math.max(run.index, firstIndex(), Math.floor(indexAt(left)) - 2);
+                const to = Math.min(runs[position + 1]?.index ?? end, Math.ceil(indexAt(right)) + 2);
+                if (from >= to) {
+                    return;
+                }
+                const columns = Array.from({ length: to - from }, (_, offset) => {
+                    const at = ((from + offset) % capacity) * 4;
+                    return peaks.subarray(at, at + 4);
+                });
+                draw(timeOf(run, from), columns);
+            });
+        },
     };
+}
+
+// Adds a smooth curve through evenly spaced points to the path. Each segment stays between its two
+// points, so the curve never shows a peak louder than the recorded one.
+function traceCurve(context, points) {
+    const slopes = points.map(([x, y], index) => {
+        if (index === 0 || index === points.length - 1) {
+            return 0;
+        }
+        const [previousX, previousY] = points[index - 1];
+        const [nextX, nextY] = points[index + 1];
+        const before = (y - previousY) / (x - previousX);
+        const after = (nextY - y) / (nextX - x);
+        return before * after > 0 ? (2 * before * after) / (before + after) : 0;
+    });
+    context.lineTo(...points[0]);
+    for (let index = 1; index < points.length; index++) {
+        const [fromX, fromY] = points[index - 1];
+        const [x, y] = points[index];
+        const third = (x - fromX) / 3;
+        context.bezierCurveTo(
+            fromX + third,
+            fromY + slopes[index - 1] * third,
+            x - third,
+            y - slopes[index] * third,
+            x,
+            y,
+        );
+    }
 }
 
 function listen(element, listeners) {
@@ -238,13 +285,44 @@ function createTimeline(canvas, overview, onFollowing, onZoom) {
 
         context.fillStyle = colors.wave;
         const half = (lane / 2) * 0.95;
-        history.eachPixel(firstSlice, msPerDevicePixel, canvas.width, (x, range) => {
-            middles.forEach((middle, channel) => {
-                const high = middle - (range[channel * 2 + 1] / 127) * half;
-                const low = middle - (range[channel * 2] / 127) * half;
-                context.fillRect(x, high, 1, Math.max(low - high, 1));
+        const edges = (range, middle, channel) => {
+            const high = middle - (range[channel * 2 + 1] / 127) * half;
+            const low = middle - (range[channel * 2] / 127) * half;
+            return [high, Math.max(low, high + 1)];
+        };
+        if (msPerDevicePixel < history.columnMs) {
+            const columnWidth = history.columnMs / msPerDevicePixel;
+            history.eachRun(left, left + canvas.width * msPerDevicePixel, (time, columns) => {
+                const runLeft = (time - left) / msPerDevicePixel;
+                const runRight = runLeft + columns.length * columnWidth;
+                middles.forEach((middle, channel) => {
+                    const points = columns.map((range, index) => {
+                        const [high, low] = edges(range, middle, channel);
+                        return { x: runLeft + (index + 0.5) * columnWidth, high, low };
+                    });
+                    const first = points[0];
+                    const last = points.at(-1);
+                    context.beginPath();
+                    context.moveTo(runLeft, first.high);
+                    traceCurve(
+                        context,
+                        points.map(({ x, high }) => [x, high]),
+                    );
+                    context.lineTo(runRight, last.high);
+                    context.lineTo(runRight, last.low);
+                    traceCurve(context, points.map(({ x, low }) => [x, low]).reverse());
+                    context.lineTo(runLeft, first.low);
+                    context.fill();
+                });
             });
-        });
+        } else {
+            history.eachPixel(firstSlice, msPerDevicePixel, canvas.width, (x, range) => {
+                middles.forEach((middle, channel) => {
+                    const [high, low] = edges(range, middle, channel);
+                    context.fillRect(x, high, 1, low - high);
+                });
+            });
+        }
 
         context.fillStyle = colors.head;
         context.fillRect(((bounds.newest - left) / msPerPixel) * scale, 0, 2 * scale, canvas.height);
