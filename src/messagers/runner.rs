@@ -5,7 +5,7 @@ use anyhow::Context as _;
 use poise::serenity_prelude as serenity;
 use std::collections::VecDeque;
 use std::time::{Instant, SystemTime};
-use tokio::sync::{broadcast, mpsc, watch};
+use tokio::sync::{broadcast, mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 
 pub enum MessagerCommand {
@@ -185,15 +185,18 @@ impl MessagerRunner {
     }
 }
 
-/// Waits until the game may have been saved: a receiver that lagged lost the names it missed.
-async fn saved(saved_games: &mut broadcast::Receiver<String>, game: &str) {
-    while saved_games.recv().await.is_ok_and(|name| name != game) {}
+async fn saved(saved_games: &mut broadcast::Receiver<String>, game: Option<&str>) {
+    while saved_games
+        .recv()
+        .await
+        .is_ok_and(|name| Some(name.as_str()) != game)
+    {}
 }
 
-/// Gives the running game the saved rules. It keeps its own when there is no saved game.
 fn update_game(data: Data, binding: &mut MessagerBinding) {
     let games = &data.games;
-    if let Some(game) = games.get(binding.handler.game_name())
+    let game = binding.handler.game_name().and_then(|name| games.get(name));
+    if let Some(game) = game
         && let Err(e) = binding.update_game(game)
     {
         tracing::error!("Failed to update the rules of a running game: {e:#}");

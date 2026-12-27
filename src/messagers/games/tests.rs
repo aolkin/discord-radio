@@ -15,7 +15,9 @@ use serde_json::{Value as Json, json};
 use serenity::model::id::{ChannelId, GuildId, MessageId, UserId};
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
+use strum::VariantNames as _;
+use tokio::sync::oneshot;
 
 fn message(content: &str) -> IncomingMessage {
     IncomingMessage {
@@ -350,8 +352,7 @@ async fn a_saved_game_reaches_its_running_games_without_losing_a_guess() {
         assert_eq!(state["vars"], json!({"guesses": 0.0, before: 0.0}));
     }
     let guess = || {
-        data.send_to_messagers(room, MessagerCommand::Message(message("go")))
-            .unwrap();
+        data.send_to_messagers(room, message("go")).unwrap();
     };
     let reaches = async |title: &str, guesses: f64, var: &str| {
         let mut status = data.messagers.lock().unwrap()[&room][title].status.clone();
@@ -376,6 +377,17 @@ async fn a_saved_game_reaches_its_running_games_without_losing_a_guess() {
     for (title, _, _, after) in games {
         assert!(reaches(title, 21.0, after).await > Some(0.0));
     }
+
+    let (reply, result) = oneshot::channel();
+    let command = MessagerCommand::Configure(json!({"gone": 1}), reply);
+    data.update_messager(room, "one", vec![command])
+        .unwrap()
+        .unwrap();
+    let result = tokio::time::timeout(Duration::from_secs(5), result).await;
+    assert_eq!(
+        problem(result.unwrap().unwrap()),
+        "there is no setting 'gone'"
+    );
 }
 
 #[test]
