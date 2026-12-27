@@ -91,6 +91,7 @@ impl RoutedEntry for Schedule {
 
 impl RoutedEntry for GameDefinition {
     const PATH: &'static str = "/api/games";
+    const FLAG_DEFAULTS: bool = true;
 
     fn registry(bot_state: Data) -> &'static JsonRegistry<Self> {
         &bot_state.games
@@ -183,5 +184,45 @@ fn registry_error(e: RegistryError) -> ApiError {
         RegistryError::Storage(e) => ApiError::object_store(e),
         RegistryError::Parse(e) => ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e),
         RegistryError::Default => ApiError::conflict(e.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bucket::FileResolver;
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn saving_a_broken_or_a_built_in_game_answers_with_the_problem_as_a_sentence() {
+        let resolver = FileResolver::new(env!("CARGO_MANIFEST_DIR").into(), None);
+        let games =
+            JsonRegistry::<GameDefinition>::from_storage("examples/games/".into(), resolver).await;
+        let action = json!({"type": "increase", "var": "guess", "by": {"value": 1}});
+        let body = json!({
+            "vars": [{"name": "guess", "type": "text"}],
+            "triggers": [{"on": "message", "rules": [{"actions": [action]}]}],
+        });
+        for (name, status, sentence) in [
+            (
+                "lock",
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "player's message, rule 1: 'guess' is text, not a number",
+            ),
+            (
+                "hidden-message",
+                StatusCode::CONFLICT,
+                "default entries cannot be overwritten; use Save as",
+            ),
+        ] {
+            let error = games
+                .save(name, body.as_object().unwrap().clone())
+                .await
+                .map_err(registry_error)
+                .err()
+                .unwrap();
+            assert_eq!(error.status, status);
+            assert_eq!(format!("{:#}", error.error), sentence);
+        }
     }
 }

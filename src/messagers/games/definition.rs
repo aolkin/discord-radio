@@ -24,7 +24,11 @@ pub struct GameDefinition {
     pub triggers: Vec<Trigger>,
 }
 
-registry_entry!(GameDefinition, "game");
+registry_entry!(
+    GameDefinition,
+    "game",
+    defaults = [include_str!("default_games/hidden-message.json")],
+);
 
 fn validate_game(game: &GameDefinition, _: &()) -> garde::Result {
     game.check()

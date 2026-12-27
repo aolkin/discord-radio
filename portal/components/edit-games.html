@@ -1,6 +1,8 @@
 <section class="card" x-show="route.kind === 'games' && !draftReviewing">
-    <!-- biome-ignore lint/a11y/useHeadingContent: the heading text comes from x-text -->
-    <h2 class="card-title" x-text="gameEditorIsNew ? 'New Game' : 'Edit Game'"></h2>
+    <h2 class="card-title">
+        <span x-text="gameEditorIsNew ? 'New Game' : 'Edit Game'"></span>
+        <span class="default-tag" x-show="isDefault('games', route.name)">Default</span>
+    </h2>
     <div class="loading" x-show="gameEditorLoading">Loading...</div>
     <form x-show="!gameEditorLoading" @submit.prevent="reviewDraft('games')">
         <button type="submit" hidden></button>
