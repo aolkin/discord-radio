@@ -323,6 +323,21 @@
         return ok();
     };
 
+    const updateRunningGames = (definition) => {
+        const kept = (declared, old, values) => {
+            const typeOf = (list, name) => JSON.stringify(list.find((item) => item.name === name)?.type);
+            return Object.fromEntries(
+                Object.entries(values).filter(([name]) => typeOf(declared, name) === typeOf(old, name)),
+            );
+        };
+        for (const { state } of store.games.filter(({ state }) => state.game?.name === definition.name)) {
+            const { settings, vars } = definition;
+            state.settings = startingValues(settings, 'default', kept(settings, state.game.settings, state.settings));
+            state.vars = startingValues(vars, 'initial', kept(vars, state.game.vars, state.vars));
+            state.game = structuredClone(definition);
+        }
+    };
+
     const registryRoutes = Object.keys(registries).flatMap((kind) => [
         [
             'GET',
@@ -351,6 +366,9 @@
                     return fail(409, 'default entries cannot be overwritten; use Save as');
                 }
                 store.registries[kind][key] = { ...body, name: key };
+                if (kind === 'games') {
+                    updateRunningGames(store.registries.games[key]);
+                }
                 return respond(store.registries[kind][key]);
             },
         ],

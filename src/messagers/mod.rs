@@ -2,7 +2,8 @@ mod executor;
 pub mod games;
 mod runner;
 
-use crate::bot_command::{ActivateMessagerRequest, BotCommand};
+use crate::bot_command::BotCommand;
+use games::GameDefinition;
 pub use runner::{MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
@@ -10,6 +11,7 @@ use serenity::model::guild::Guild;
 use serenity::model::id::{ChannelId, GuildId, MessageId, RoleId, UserId};
 use std::collections::VecDeque;
 use std::fmt::Debug;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 #[typetag::serde(tag = "type")]
@@ -21,6 +23,14 @@ pub trait Messager: Send + Sync + Debug {
         config: serde_json::Value,
         guild: &Guild,
     ) -> anyhow::Result<Vec<Response>>;
+
+    fn game_name(&self) -> Option<&str> {
+        None
+    }
+
+    fn update_game(&mut self, _game: Arc<GameDefinition>) -> anyhow::Result<()> {
+        Ok(())
+    }
 
     fn activated(&mut self, _active: bool) -> Vec<Response> {
         Vec::new()
@@ -164,6 +174,42 @@ impl MessagerBinding {
             });
         }
         responses
+    }
+
+    pub fn update_game(&mut self, game: Arc<GameDefinition>) -> anyhow::Result<()> {
+        self.handler.update_game(Arc::clone(&game))?;
+        self.pending.retain(|pending| match &pending.action {
+            Action::TimerFinished(timer) => game.triggers.iter().any(|t| t.is_for_timer(timer)),
+            _ => true,
+        });
+        Ok(())
+    }
+
+    pub fn start_timer(&mut self, timer: String, length: Duration) {
+        self.cancel_timer(&timer);
+        self.pending.push(PendingAction {
+            deadline: SystemTime::now() + length.max(MIN_PAUSE),
+            target: MessageId::new(1),
+            action: Action::TimerFinished(timer),
+        });
+    }
+
+    pub fn cancel_timer(&mut self, timer: &str) {
+        self.pending.retain(
+            |pending| !matches!(&pending.action, Action::TimerFinished(name) if name == timer),
+        );
+    }
+
+    pub fn finish_timer(
+        &mut self,
+        target: MessageId,
+        timer: &str,
+    ) -> VecDeque<(MessageId, Action)> {
+        if !self.active {
+            return VecDeque::new();
+        }
+        let responses = self.handler.timer_finished(timer);
+        self.extract_ready(target, responses)
     }
 
     pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {

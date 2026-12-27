@@ -1,4 +1,4 @@
-use super::definition::GameDefinition;
+use super::definition::{Declared, GameDefinition, find};
 use super::evaluate::{Event, NamedResult, evaluate, named_results};
 use super::value::StoredValues;
 use crate::messagers::{IncomingMessage, Messager, Response};
@@ -68,10 +68,42 @@ impl RunningGame {
     }
 }
 
+fn kept_values<T: Declared>(
+    declared: &[T],
+    old: &[T],
+    stored: &StoredValues,
+) -> anyhow::Result<StoredValues> {
+    declared
+        .iter()
+        .map(|item| {
+            let (name, ty) = (item.name(), item.ty());
+            let same_kind = find(old, name).is_some_and(|old| old.ty().same_kind(ty));
+            let value = match stored.get(name) {
+                Some(json) if same_kind && ty.parse(json).is_ok() => json.clone(),
+                _ => ty.to_json(&item.start()?)?,
+            };
+            Ok((name.to_string(), value))
+        })
+        .collect()
+}
+
 #[typetag::serde(name = "Game")]
 impl Messager for RunningGame {
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response> {
         self.run(Event::Message(Rc::new(message.clone())))
+    }
+
+    fn game_name(&self) -> Option<&str> {
+        Some(&self.game.name)
+    }
+
+    fn update_game(&mut self, game: Arc<GameDefinition>) -> anyhow::Result<()> {
+        let settings = kept_values(&game.settings, &self.game.settings, &self.settings)?;
+        self.vars = kept_values(&game.vars, &self.game.vars, &self.vars)?;
+        self.settings = Arc::new(settings);
+        self.game = game;
+        self.update_named_results();
+        Ok(())
     }
 
     fn configure(
