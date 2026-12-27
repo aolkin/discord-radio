@@ -2,17 +2,16 @@ use crate::audio::frame::Frame;
 use crate::audio::frames_to_duration;
 use crate::audio::processor::FRAME_SIZE;
 use std::collections::VecDeque;
+use std::collections::vec_deque::Iter;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::sync::watch;
 
 pub const COLUMN_MS: u64 = frames_to_duration(FRAME_SIZE as u64).as_millis() as u64;
 pub const CAPACITY: usize = 60 * 60 * 1000 / COLUMN_MS as usize;
-// Generation that falls this far behind the wall clock counts as a pause. Smaller delays are
-// caught up by the audio clock.
 const PAUSE_MS: u64 = 500;
 
 // Left min, left max, right min, right max of one audio chunk, with -1.0..1.0 as -127..127.
-type Column = [i8; 4];
+pub type Column = [i8; 4];
 
 fn column(chunk: &[Frame]) -> Column {
     let mut peaks = [[0.0_f32; 2]; 2];
@@ -31,6 +30,12 @@ fn column(chunk: &[Frame]) -> Column {
 
 // The wall clock time of one column. Each later column is COLUMN_MS after the one before,
 // until the next anchor.
+pub struct Run<'a> {
+    pub index: u64,
+    pub unix_ms: u64,
+    pub columns: Iter<'a, Column>,
+}
+
 struct Anchor {
     index: u64,
     unix_ms: u64,
@@ -82,10 +87,9 @@ impl WaveformHistory {
         }
     }
 
-    // The columns from `next` on, and moves `next` past them. One message per run of columns
-    // that is continuous in time: the first column's index and Unix time in milliseconds (both
-    // u64, little-endian), then the columns.
-    pub fn messages_since(&self, next: &mut u64) -> Vec<Vec<u8>> {
+    // The columns from `next` on, as runs that are each continuous in time. Moves `next` past
+    // them.
+    pub fn runs_since<'a>(&'a self, next: &mut u64) -> impl Iterator<Item = Run<'a>> + use<'a> {
         let first = self.first_index();
         let from = (*next).max(first);
         *next = self.end;
@@ -98,19 +102,17 @@ impl WaveformHistory {
         self.anchors
             .iter()
             .zip(run_ends)
-            .filter(|(_, run_end)| *run_end > from)
-            .map(|(anchor, run_end)| {
-                let start = from.max(anchor.index);
-                let columns = self
-                    .columns
-                    .range((start - first) as usize..(run_end - first) as usize);
-                let mut message = Vec::with_capacity(16 + columns.len() * size_of::<Column>());
-                message.extend_from_slice(&start.to_le_bytes());
-                message.extend_from_slice(&anchor.time_of(start).to_le_bytes());
-                message.extend(columns.flatten().map(|&peak| peak as u8));
-                message
+            .filter(move |(_, run_end)| *run_end > from)
+            .map(move |(anchor, run_end)| {
+                let index = from.max(anchor.index);
+                Run {
+                    index,
+                    unix_ms: anchor.time_of(index),
+                    columns: self
+                        .columns
+                        .range((index - first) as usize..(run_end - first) as usize),
+                }
             })
-            .collect()
     }
 }
 

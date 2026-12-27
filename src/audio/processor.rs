@@ -235,8 +235,8 @@ impl AudioProcessor {
         self.output.send(&buffer);
         let analysis_start = Instant::now();
         self.analysis.send(&buffer);
-        let analysis_time = analysis_start.elapsed();
         self.waveform.send(&buffer);
+        let analysis_time = analysis_start.elapsed();
         let opus_time = analysis_start - opus_start;
 
         // Check if generation is keeping up with real-time

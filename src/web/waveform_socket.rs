@@ -1,4 +1,4 @@
-use crate::audio::analysis::waveform::{CAPACITY, COLUMN_MS, WaveformHistory};
+use crate::audio::analysis::waveform::{CAPACITY, COLUMN_MS, Column, Run, WaveformHistory};
 use crate::state::Data;
 use crate::web::error::ApiError;
 use axum::body::Bytes;
@@ -16,6 +16,16 @@ fn hello() -> String {
         "capacity": CAPACITY,
     })
     .to_string()
+}
+
+// The first column's index and Unix time in milliseconds (both u64, little-endian), then the
+// columns.
+fn message(run: Run) -> Vec<u8> {
+    let mut message = Vec::with_capacity(16 + run.columns.len() * size_of::<Column>());
+    message.extend_from_slice(&run.index.to_le_bytes());
+    message.extend_from_slice(&run.unix_ms.to_le_bytes());
+    message.extend(run.columns.flatten().map(|&peak| peak as u8));
+    message
 }
 
 pub async fn waveform_socket(
@@ -37,7 +47,11 @@ async fn stream_waveform(mut socket: WebSocket, mut history: Receiver<WaveformHi
     let mut next = 0;
     loop {
         // The borrow blocks the audio generation, so it ends before any await.
-        let messages = history.borrow_and_update().messages_since(&mut next);
+        let messages: Vec<_> = history
+            .borrow_and_update()
+            .runs_since(&mut next)
+            .map(message)
+            .collect();
         for message in messages {
             if socket
                 .send(Message::Binary(Bytes::from(message)))
