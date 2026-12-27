@@ -70,7 +70,9 @@ impl Response {
 
 const MAX_DELAY_DAYS: u64 = 365;
 
-const MIN_TIMER: Duration = Duration::from_secs(1);
+/// The shortest a timer runs, and the shortest wait before a game that was turned on or off
+/// turns a game on or off. Without it, games that set themselves off again keep the bot busy.
+const MIN_PAUSE: Duration = Duration::from_secs(1);
 
 pub fn delay_from_secs(seconds: f64) -> anyhow::Result<Duration> {
     let max = Duration::from_secs(MAX_DELAY_DAYS * 24 * 60 * 60);
@@ -169,14 +171,19 @@ impl MessagerBinding {
             return VecDeque::new();
         }
         self.active = active;
-        let responses = self.handler.activated(active);
+        let mut responses = self.handler.activated(active);
+        for response in &mut responses {
+            if matches!(response.action, Action::Command(BotCommand::TurnGame(_))) {
+                response.delay = response.delay.max(MIN_PAUSE);
+            }
+        }
         self.extract_ready(MessageId::new(1), responses)
     }
 
     pub fn start_timer(&mut self, timer: String, length: Duration) {
         self.cancel_timer(&timer);
         self.pending.push(PendingAction {
-            deadline: SystemTime::now() + length.max(MIN_TIMER),
+            deadline: SystemTime::now() + length.max(MIN_PAUSE),
             target: MessageId::new(1),
             action: Action::TimerFinished(timer),
         });

@@ -110,6 +110,9 @@ impl serenity::EventHandler for Handler {
         if let Err(e) = crate::startup::restore_messagers(self.data).await {
             tracing::error!("Failed to restore messagers: {e:#}");
         }
+
+        // Discord sends another ready event when the bot has to start a new session.
+        let _ = self.data.restored.set(());
     }
 
     async fn message(&self, ctx: serenity::Context, msg: serenity::Message) {

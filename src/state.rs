@@ -30,7 +30,7 @@ use std::fmt::{Debug, Formatter};
 use std::sync::{Arc, Mutex as StdMutex, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::sync::broadcast::{self, Receiver};
-use tokio::sync::{Mutex, RwLock, watch};
+use tokio::sync::{Mutex, RwLock, SetOnce, watch};
 
 pub type Data = &'static BotState;
 
@@ -110,6 +110,8 @@ pub struct BotState {
     pub cache: OnceLock<Arc<serenity::cache::Cache>>,
     pub schedule_choices: ScheduleChoices,
     pub messagers: StdMutex<HashMap<ChannelId, BTreeMap<String, MessagerHandle>>>,
+    /// Set once playback, voice channels and messagers are restored after a start.
+    pub restored: SetOnce<()>,
 }
 
 impl BotState {
@@ -151,6 +153,7 @@ impl BotState {
             cache: OnceLock::new(),
             schedule_choices: ScheduleChoices::default(),
             messagers: StdMutex::new(HashMap::new()),
+            restored: SetOnce::new(),
         }
     }
 
