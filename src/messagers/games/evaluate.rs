@@ -1,7 +1,7 @@
 use super::command::{CommandField, bot_command, command_fields};
 use super::definition::{
-    Comparison, Condition, ConditionRow, Declared as _, GameDefinition, Join, MessageDetail, Rule,
-    RuleAction, Script, Slot, TextPart, Trigger, TriggerKind, text_parts,
+    Comparison, Condition, ConditionRow, GameDefinition, Join, MessageDetail, Rule, RuleAction,
+    Script, Slot, TextPart, Trigger, TriggerKind, text_parts,
 };
 use super::formula::{Formula, Operation};
 use super::script_engine::MAX_RUNNING_TIME;
@@ -39,9 +39,7 @@ impl Event {
             Self::Message(_) => trigger.on == TriggerKind::Message,
             Self::Activated => trigger.on == TriggerKind::Activated,
             Self::Deactivated => trigger.on == TriggerKind::Deactivated,
-            Self::Timer(name) => {
-                trigger.on == TriggerKind::Timer && trigger.timer.as_ref() == Some(name)
-            }
+            Self::Timer(name) => trigger.is_for_timer(name),
             Self::SettingChanged(_) => trigger.on == TriggerKind::SettingsChanged,
         }
     }
