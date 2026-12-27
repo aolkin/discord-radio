@@ -10,6 +10,11 @@ const WHEEL_ZOOM_RATE = 0.001;
 const PINCH_ZOOM_RATE = 0.01;
 const MAX_PINCH_DELTA = 10;
 const DEFAULT_MS_PER_PIXEL = 20;
+// The widest one column draws when zoomed in, in CSS pixels.
+const MAX_COLUMN_WIDTH = 10;
+// The time per overview pixel grows in steps of this factor, so its peaks hold still between steps.
+const OVERVIEW_SCALE_STEP = 1.25;
+const MIN_VIEW_BOX_WIDTH = 4;
 const RULER_HEIGHT = 24;
 const TICK_SPACING = 90;
 const TICK_SECONDS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900];
@@ -100,7 +105,7 @@ function listen(element, listeners) {
     };
 }
 
-function createTimeline(canvas, overview, onFollowing) {
+function createTimeline(canvas, overview, onFollowing, onZoom) {
     const context = canvas.getContext('2d');
     const overviewContext = overview.getContext('2d');
     let history = null;
@@ -108,6 +113,8 @@ function createTimeline(canvas, overview, onFollowing) {
     let start = 0;
     let following = true;
     let dirty = true;
+    let overviewLeft = 0;
+    let overviewMsPerPixel = 0;
 
     const width = () => canvas.clientWidth;
 
@@ -124,17 +131,29 @@ function createTimeline(canvas, overview, onFollowing) {
         return bounds ? Math.min(Math.max(value, bounds.oldest), liveStart(bounds)) : value;
     };
 
-    const zoom = (factor, x = width() / 2) => {
+    const clampZoom = (value) =>
+        Math.min(Math.max(value, history.columnMs / MAX_COLUMN_WIDTH), (history.capacity * history.columnMs) / width());
+
+    // Zooming in and back out can miss the original zoom by a rounding error.
+    const zoomChanges = (value) => Math.abs(clampZoom(value) - msPerPixel) > 1e-6;
+
+    const zoomTo = (value, x = width() / 2) => {
         if (!history) {
             return;
         }
-        const longest = (history.capacity * history.columnMs) / width();
-        const next = Math.min(Math.max(msPerPixel * factor, history.columnMs), longest);
+        const next = clampZoom(value);
         const anchored = start + x * (msPerPixel - next);
         msPerPixel = next;
         start = clampStart(anchored);
         dirty = true;
+        onZoom({
+            zoomIn: zoomChanges(msPerPixel / ZOOM_STEP),
+            zoomOut: zoomChanges(msPerPixel * ZOOM_STEP),
+            reset: zoomChanges(DEFAULT_MS_PER_PIXEL),
+        });
     };
+
+    const zoom = (factor, x) => zoomTo(msPerPixel * factor, x);
 
     const moveTo = (value) => {
         const next = clampStart(value);
@@ -165,18 +184,26 @@ function createTimeline(canvas, overview, onFollowing) {
 
     // The whole history, with both channels in one lane and a box over the slice in view.
     const drawOverview = (scale, { oldest, newest }) => {
-        const msPerDevicePixel = (newest - oldest) / overview.width;
+        const needed = (newest - oldest) / (overview.width - 1) / history.columnMs;
+        const steps = Math.ceil(Math.log(Math.max(needed, 1)) / Math.log(OVERVIEW_SCALE_STEP));
+        const msPerDevicePixel = history.columnMs * OVERVIEW_SCALE_STEP ** steps;
+        const firstSlice = Math.floor(oldest / msPerDevicePixel);
+        overviewLeft = firstSlice * msPerDevicePixel;
+        overviewMsPerPixel = msPerDevicePixel * scale;
         const middle = overview.height / 2;
         const half = middle * 0.95;
         overviewContext.fillStyle = colors.wave;
-        history.eachPixel(Math.floor(oldest / msPerDevicePixel), msPerDevicePixel, overview.width, (x, range) => {
+        history.eachPixel(firstSlice, msPerDevicePixel, overview.width, (x, range) => {
             const high = middle - (Math.max(range[1], range[3]) / 127) * half;
             const low = middle - (Math.min(range[0], range[2]) / 127) * half;
             overviewContext.fillRect(x, high, 1, Math.max(low - high, 1));
         });
 
-        const left = (start - oldest) / msPerDevicePixel;
-        const right = Math.min(left + (width() * msPerPixel) / msPerDevicePixel, overview.width);
+        const minWidth = MIN_VIEW_BOX_WIDTH * scale;
+        const viewLeft = (start - overviewLeft) / msPerDevicePixel;
+        const viewWidth = Math.max((width() * msPerPixel) / msPerDevicePixel, minWidth);
+        const right = Math.min(viewLeft + viewWidth, overview.width);
+        const left = Math.min(viewLeft, right - minWidth);
         overviewContext.fillStyle = colors.view;
         overviewContext.fillRect(left, 0, right - left, overview.height);
         overviewContext.strokeStyle = colors.text;
@@ -230,6 +257,7 @@ function createTimeline(canvas, overview, onFollowing) {
             element.width = Math.round(bounds.width * devicePixelRatio);
             element.height = Math.round(bounds.height * devicePixelRatio);
         }
+        zoomTo(msPerPixel);
         dirty = true;
     });
     resize.observe(canvas);
@@ -267,10 +295,7 @@ function createTimeline(canvas, overview, onFollowing) {
 
     // How far into the view the overview box was grabbed, in milliseconds.
     let grab = null;
-    const overviewTime = (event) => {
-        const { oldest, newest } = history.bounds();
-        return oldest + (event.offsetX / overview.clientWidth) * (newest - oldest);
-    };
+    const overviewTime = (event) => overviewLeft + event.offsetX * overviewMsPerPixel;
     const overviewListeners = {
         pointerdown(event) {
             if (!history?.bounds()) {
@@ -311,6 +336,7 @@ function createTimeline(canvas, overview, onFollowing) {
     return {
         setHistory(next) {
             history = next;
+            zoomTo(msPerPixel);
             dirty = true;
         },
         push(data) {
@@ -319,8 +345,8 @@ function createTimeline(canvas, overview, onFollowing) {
         },
         zoomIn: () => zoom(1 / ZOOM_STEP),
         zoomOut: () => zoom(ZOOM_STEP),
-        fit: () => zoom(Number.POSITIVE_INFINITY),
-        resetZoom: () => zoom(DEFAULT_MS_PER_PIXEL / msPerPixel),
+        fit: () => zoomTo(Number.POSITIVE_INFINITY),
+        resetZoom: () => zoomTo(DEFAULT_MS_PER_PIXEL),
         follow: () => setFollowing(true),
         destroy() {
             cancelAnimationFrame(frameId);
@@ -370,8 +396,11 @@ function connectWaveform(guildId, timeline, onStatus) {
 document.addEventListener('alpine:init', () => {
     Alpine.directive('waveform', (element, { expression }, { evaluate, cleanup }) => {
         const emit = (name, detail) => element.dispatchEvent(new CustomEvent(name, { detail }));
-        const timeline = createTimeline(element, evaluate('$refs.overview'), (following) =>
-            emit('waveform-following', following),
+        const timeline = createTimeline(
+            element,
+            evaluate('$refs.overview'),
+            (following) => emit('waveform-following', following),
+            (zoom) => emit('waveform-zoom', zoom),
         );
         const disconnect = connectWaveform(evaluate(expression), timeline, (status) => emit('waveform-status', status));
         element.timeline = timeline;
