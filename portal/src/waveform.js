@@ -20,6 +20,7 @@ const colors = {
     grid: '#2a2a3a',
     wave: '#667eea',
     head: '#ef4444',
+    view: 'rgba(255, 255, 255, 0.12)',
 };
 
 // The client's copy of the bot's history. Columns sit in a ring by index, and each run is
@@ -88,8 +89,20 @@ function createHistory({ column_ms: columnMs, capacity }) {
     };
 }
 
-function createTimeline(canvas, onFollowing) {
+function listen(element, listeners) {
+    for (const [type, listener] of Object.entries(listeners)) {
+        element.addEventListener(type, listener, { passive: false });
+    }
+    return () => {
+        for (const [type, listener] of Object.entries(listeners)) {
+            element.removeEventListener(type, listener);
+        }
+    };
+}
+
+function createTimeline(canvas, overview, onFollowing) {
     const context = canvas.getContext('2d');
+    const overviewContext = overview.getContext('2d');
     let history = null;
     let msPerPixel = DEFAULT_MS_PER_PIXEL;
     let start = 0;
@@ -123,13 +136,15 @@ function createTimeline(canvas, onFollowing) {
         dirty = true;
     };
 
-    const pan = (pixels) => {
-        const next = clampStart(start + pixels * msPerPixel);
+    const moveTo = (value) => {
+        const next = clampStart(value);
         if (next !== start) {
             start = next;
             setFollowing(false);
         }
     };
+
+    const pan = (pixels) => moveTo(start + pixels * msPerPixel);
 
     const drawRuler = (scale, left) => {
         context.fillStyle = colors.ruler;
@@ -148,10 +163,32 @@ function createTimeline(canvas, onFollowing) {
         }
     };
 
+    // The whole history, with both channels in one lane and a box over the slice in view.
+    const drawOverview = (scale, { oldest, newest }) => {
+        const msPerDevicePixel = (newest - oldest) / overview.width;
+        const middle = overview.height / 2;
+        const half = middle * 0.95;
+        overviewContext.fillStyle = colors.wave;
+        history.eachPixel(Math.floor(oldest / msPerDevicePixel), msPerDevicePixel, overview.width, (x, range) => {
+            const high = middle - (Math.max(range[1], range[3]) / 127) * half;
+            const low = middle - (Math.min(range[0], range[2]) / 127) * half;
+            overviewContext.fillRect(x, high, 1, Math.max(low - high, 1));
+        });
+
+        const left = (start - oldest) / msPerDevicePixel;
+        const right = Math.min(left + (width() * msPerPixel) / msPerDevicePixel, overview.width);
+        overviewContext.fillStyle = colors.view;
+        overviewContext.fillRect(left, 0, right - left, overview.height);
+        overviewContext.strokeStyle = colors.text;
+        overviewContext.lineWidth = scale;
+        overviewContext.strokeRect(left + scale / 2, scale / 2, right - left - scale, overview.height - scale);
+    };
+
     const draw = () => {
         const scale = devicePixelRatio;
         context.fillStyle = colors.background;
         context.fillRect(0, 0, canvas.width, canvas.height);
+        overviewContext.clearRect(0, 0, overview.width, overview.height);
         const bounds = history?.bounds();
         if (!bounds) {
             return;
@@ -184,12 +221,15 @@ function createTimeline(canvas, onFollowing) {
 
         context.fillStyle = colors.head;
         context.fillRect(((bounds.newest - left) / msPerPixel) * scale, 0, 2 * scale, canvas.height);
+        drawOverview(scale, bounds);
     };
 
     const resize = new ResizeObserver(() => {
-        const bounds = canvas.getBoundingClientRect();
-        canvas.width = Math.round(bounds.width * devicePixelRatio);
-        canvas.height = Math.round(bounds.height * devicePixelRatio);
+        for (const element of [canvas, overview]) {
+            const bounds = element.getBoundingClientRect();
+            element.width = Math.round(bounds.width * devicePixelRatio);
+            element.height = Math.round(bounds.height * devicePixelRatio);
+        }
         dirty = true;
     });
     resize.observe(canvas);
@@ -224,9 +264,41 @@ function createTimeline(canvas, onFollowing) {
             }
         },
     };
-    for (const [type, listener] of Object.entries(listeners)) {
-        canvas.addEventListener(type, listener, { passive: false });
-    }
+
+    // How far into the view the overview box was grabbed, in milliseconds.
+    let grab = null;
+    const overviewTime = (event) => {
+        const { oldest, newest } = history.bounds();
+        return oldest + (event.offsetX / overview.clientWidth) * (newest - oldest);
+    };
+    const overviewListeners = {
+        pointerdown(event) {
+            if (!history?.bounds()) {
+                return;
+            }
+            const view = width() * msPerPixel;
+            const time = overviewTime(event);
+            overview.setPointerCapture(event.pointerId);
+            if (time >= start && time <= start + view) {
+                grab = time - start;
+            } else {
+                grab = view / 2;
+                moveTo(time - grab);
+            }
+        },
+        pointermove(event) {
+            if (grab !== null) {
+                moveTo(overviewTime(event) - grab);
+            }
+        },
+        pointerup() {
+            grab = null;
+        },
+        pointercancel() {
+            grab = null;
+        },
+    };
+    const unlisten = [listen(canvas, listeners), listen(overview, overviewListeners)];
 
     let frameId = requestAnimationFrame(function tick() {
         if (dirty) {
@@ -253,8 +325,8 @@ function createTimeline(canvas, onFollowing) {
         destroy() {
             cancelAnimationFrame(frameId);
             resize.disconnect();
-            for (const [type, listener] of Object.entries(listeners)) {
-                canvas.removeEventListener(type, listener);
+            for (const remove of unlisten) {
+                remove();
             }
         },
     };
@@ -298,7 +370,9 @@ function connectWaveform(guildId, timeline, onStatus) {
 document.addEventListener('alpine:init', () => {
     Alpine.directive('waveform', (element, { expression }, { evaluate, cleanup }) => {
         const emit = (name, detail) => element.dispatchEvent(new CustomEvent(name, { detail }));
-        const timeline = createTimeline(element, (following) => emit('waveform-following', following));
+        const timeline = createTimeline(element, evaluate('$refs.overview'), (following) =>
+            emit('waveform-following', following),
+        );
         const disconnect = connectWaveform(evaluate(expression), timeline, (status) => emit('waveform-status', status));
         element.timeline = timeline;
         cleanup(() => {
