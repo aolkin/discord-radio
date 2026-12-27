@@ -1,4 +1,5 @@
 use crate::audio::analysis::AnalysisOutput;
+use crate::audio::analysis::waveform::WaveformOutput;
 use crate::audio::codec::opus_encoder::OpusOutput;
 use crate::audio::codec::timed_file::thread_read_time;
 use crate::audio::dsp::FrameProcessor;
@@ -62,6 +63,7 @@ pub struct AudioProcessor {
     samples_processed: u64, // Total stereo frames processed (not individual samples)
     pub output: OpusOutput,
     pub analysis: AnalysisOutput,
+    pub waveform: WaveformOutput,
     slow_warnings: LogThrottle,
 }
 
@@ -86,6 +88,7 @@ impl AudioProcessor {
             samples_processed: 0,
             output: OpusOutput::new(),
             analysis: AnalysisOutput::new(),
+            waveform: WaveformOutput::new(),
             slow_warnings: LogThrottle::new(WARN_INTERVAL),
         }
     }
@@ -232,8 +235,9 @@ impl AudioProcessor {
         self.output.send(&buffer);
         let analysis_start = Instant::now();
         self.analysis.send(&buffer);
-        let opus_time = analysis_start - opus_start;
         let analysis_time = analysis_start.elapsed();
+        self.waveform.send(&buffer);
+        let opus_time = analysis_start - opus_start;
 
         // Check if generation is keeping up with real-time
         let elapsed = start.elapsed();

@@ -1,5 +1,6 @@
 use crate::activity::ActivityManager;
 use crate::audio::analysis::AnalysisFrame;
+use crate::audio::analysis::waveform::WaveformHistory;
 use crate::audio::connection::{AudioClock, connect_voice_channel};
 use crate::audio::dj::config::registry::DJConfigRegistry;
 use crate::audio::dj::manager::{DJCommand, DJManager};
@@ -26,7 +27,7 @@ use std::fmt::{Debug, Formatter};
 use std::sync::{Arc, Mutex as StdMutex, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::sync::broadcast::{self, Receiver};
-use tokio::sync::{Mutex, RwLock};
+use tokio::sync::{Mutex, RwLock, watch};
 
 pub type Data = &'static BotState;
 
@@ -58,6 +59,7 @@ pub struct GuildRadio {
     pub audio_processor: ProcessorRef,
     opus_stream: broadcast::Sender<Vec<u8>>,
     analysis_stream: broadcast::Sender<AnalysisFrame>,
+    waveform_history: watch::Receiver<WaveformHistory>,
     pub track_manager: Arc<TrackManager>,
     pub dj_manager: Arc<DJManager>,
     audio_clock: Arc<StdMutex<Option<AudioClock>>>,
@@ -276,6 +278,10 @@ impl BotState {
         Some(self.radio(guild_id)?.analysis_stream.subscribe())
     }
 
+    pub fn waveform_history(&self, guild_id: GuildId) -> Option<watch::Receiver<WaveformHistory>> {
+        Some(self.radio(guild_id)?.waveform_history.clone())
+    }
+
     pub fn channel_name(&self, guild_id: GuildId, channel_id: ChannelId) -> Option<String> {
         let cache = self.cache.get()?;
         let guild = cache.guild(guild_id)?;
@@ -345,6 +351,7 @@ impl BotState {
         let processor = AudioProcessor::new();
         let opus_stream = processor.output.stream.clone();
         let analysis_stream = processor.analysis.stream.clone();
+        let waveform_history = processor.waveform.history.subscribe();
         let audio_processor = Arc::new(RwLock::new(processor));
         let dj_manager = Arc::new(DJManager::new(guild_id, self, audio_processor.clone()));
         dj_manager.start().await.context("starting the DJ")?;
@@ -353,6 +360,7 @@ impl BotState {
             audio_processor,
             opus_stream,
             analysis_stream,
+            waveform_history,
             dj_manager,
             audio_clock: Arc::default(),
         };

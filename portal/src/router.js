@@ -20,6 +20,7 @@ export const radioTabs = [
     { id: 'channel-status', label: 'Channel status' },
     { id: 'announcements', label: 'Announcements' },
     { id: 'visualizer', label: 'Visualizer' },
+    { id: 'waveform', label: 'Waveform' },
 ];
 
 const editors = {

@@ -1,0 +1,292 @@
+const RETRY_MS = 2000;
+const HEADER_BYTES = 16;
+// Where the recording head stays on screen while following, as a fraction of the width.
+const HEAD_POSITION = 0.9;
+const ZOOM_STEP = 1.5;
+const RULER_HEIGHT = 24;
+const TICK_SPACING = 90;
+const TICK_SECONDS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900];
+const colors = {
+    background: '#05050a',
+    ruler: '#14141f',
+    text: '#9a9ab0',
+    grid: '#2a2a3a',
+    wave: '#667eea',
+    head: '#ef4444',
+};
+
+// The client's copy of the bot's history. Columns sit in a ring by index, and each run is
+// a stretch of columns that is continuous in time.
+function createHistory({ column_ms: columnMs, capacity }) {
+    const peaks = new Int8Array(capacity * 4);
+    let runs = [];
+    let end = 0;
+    const firstIndex = () => Math.max(runs[0]?.index ?? end, end - capacity);
+    const timeOf = (run, index) => run.time + (index - run.index) * columnMs;
+
+    return {
+        columnMs,
+        capacity,
+        push(data) {
+            const view = new DataView(data);
+            const index = Number(view.getBigUint64(0, true));
+            const time = Number(view.getBigUint64(8, true));
+            const columns = new Int8Array(data, HEADER_BYTES);
+            const last = runs.at(-1);
+            if (!last || index !== end || time !== timeOf(last, index)) {
+                runs.push({ index, time });
+            }
+            for (let offset = 0; offset < columns.length; offset += 4) {
+                peaks.set(columns.subarray(offset, offset + 4), ((index + offset / 4) % capacity) * 4);
+            }
+            end = index + columns.length / 4;
+            while (runs.length > 1 && runs[1].index <= firstIndex()) {
+                runs.shift();
+            }
+        },
+        bounds() {
+            if (runs.length === 0) {
+                return null;
+            }
+            return { oldest: timeOf(runs[0], firstIndex()), newest: timeOf(runs.at(-1), end) };
+        },
+        // Calls draw(x, [left min, left max, right min, right max]) for each pixel with audio.
+        eachPixel(start, msPerPixel, width, draw) {
+            runs.forEach((run, position) => {
+                const from = Math.max(run.index, firstIndex());
+                const to = runs[position + 1]?.index ?? end;
+                const origin = (timeOf(run, from) - start) / msPerPixel;
+                const columnsPerPixel = msPerPixel / columnMs;
+                const lastPixel = Math.min(width, Math.ceil(origin + (to - from) / columnsPerPixel));
+                for (let x = Math.max(0, Math.floor(origin)); x < lastPixel; x++) {
+                    const low = from + Math.max(0, Math.floor((x - origin) * columnsPerPixel));
+                    const high = Math.min(to, from + Math.max(1, Math.ceil((x + 1 - origin) * columnsPerPixel)));
+                    if (low >= high) {
+                        continue;
+                    }
+                    const range = [127, -127, 127, -127];
+                    for (let index = low; index < high; index++) {
+                        const at = (index % capacity) * 4;
+                        range[0] = Math.min(range[0], peaks[at]);
+                        range[1] = Math.max(range[1], peaks[at + 1]);
+                        range[2] = Math.min(range[2], peaks[at + 2]);
+                        range[3] = Math.max(range[3], peaks[at + 3]);
+                    }
+                    draw(x, range);
+                }
+            });
+        },
+    };
+}
+
+function createTimeline(canvas, onFollowing) {
+    const context = canvas.getContext('2d');
+    let history = null;
+    let msPerPixel = 20;
+    let start = 0;
+    let following = true;
+    let dirty = true;
+
+    const width = () => canvas.clientWidth;
+
+    const setFollowing = (next) => {
+        following = next;
+        dirty = true;
+        onFollowing(next);
+    };
+
+    const liveStart = ({ oldest, newest }) => Math.max(oldest, newest - width() * msPerPixel * HEAD_POSITION);
+
+    const clampStart = (value) => {
+        const bounds = history?.bounds();
+        return bounds ? Math.min(Math.max(value, bounds.oldest), liveStart(bounds)) : value;
+    };
+
+    const zoom = (factor, x = width() / 2) => {
+        if (!history) {
+            return;
+        }
+        const longest = (history.capacity * history.columnMs) / width();
+        const next = Math.min(Math.max(msPerPixel * factor, history.columnMs), longest);
+        const anchored = start + x * (msPerPixel - next);
+        msPerPixel = next;
+        start = clampStart(anchored);
+        dirty = true;
+    };
+
+    const pan = (pixels) => {
+        const next = clampStart(start + pixels * msPerPixel);
+        if (next !== start) {
+            start = next;
+            setFollowing(false);
+        }
+    };
+
+    const drawRuler = (scale) => {
+        context.fillStyle = colors.ruler;
+        context.fillRect(0, 0, canvas.width, RULER_HEIGHT * scale);
+        const interval = 1000 * TICK_SECONDS.find((s) => (s * 1000) / msPerPixel >= TICK_SPACING);
+        const format = { hour: 'numeric', minute: '2-digit', ...(interval < 60000 && { second: '2-digit' }) };
+        context.font = `${11 * scale}px system-ui, sans-serif`;
+        context.textBaseline = 'middle';
+        const last = start + width() * msPerPixel;
+        for (let time = Math.ceil(start / interval) * interval; time < last; time += interval) {
+            const x = Math.round(((time - start) / msPerPixel) * scale);
+            context.fillStyle = colors.grid;
+            context.fillRect(x, 0, scale, canvas.height);
+            context.fillStyle = colors.text;
+            context.fillText(new Date(time).toLocaleTimeString([], format), x + 4 * scale, (RULER_HEIGHT / 2) * scale);
+        }
+    };
+
+    const draw = () => {
+        const scale = devicePixelRatio;
+        context.fillStyle = colors.background;
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        const bounds = history?.bounds();
+        if (!bounds) {
+            return;
+        }
+        start = following ? liveStart(bounds) : clampStart(start);
+        drawRuler(scale);
+
+        const top = RULER_HEIGHT * scale;
+        const lane = (canvas.height - top) / 2;
+        const middles = [top + lane / 2, top + lane * 1.5];
+        context.fillStyle = colors.grid;
+        context.fillRect(0, top + lane, canvas.width, scale);
+        for (const middle of middles) {
+            context.fillRect(0, middle, canvas.width, scale);
+        }
+
+        context.fillStyle = colors.wave;
+        const half = (lane / 2) * 0.95;
+        history.eachPixel(start, msPerPixel / scale, canvas.width, (x, range) => {
+            middles.forEach((middle, channel) => {
+                const high = middle - (range[channel * 2 + 1] / 127) * half;
+                const low = middle - (range[channel * 2] / 127) * half;
+                context.fillRect(x, high, 1, Math.max(low - high, 1));
+            });
+        });
+
+        context.fillStyle = colors.head;
+        context.fillRect(((bounds.newest - start) / msPerPixel) * scale, 0, 2 * scale, canvas.height);
+    };
+
+    const resize = new ResizeObserver(() => {
+        const bounds = canvas.getBoundingClientRect();
+        canvas.width = Math.round(bounds.width * devicePixelRatio);
+        canvas.height = Math.round(bounds.height * devicePixelRatio);
+        dirty = true;
+    });
+    resize.observe(canvas);
+
+    let dragX = null;
+    const listeners = {
+        pointerdown(event) {
+            dragX = event.clientX;
+            canvas.setPointerCapture(event.pointerId);
+        },
+        pointermove(event) {
+            if (dragX !== null) {
+                pan(dragX - event.clientX);
+                dragX = event.clientX;
+            }
+        },
+        pointerup() {
+            dragX = null;
+        },
+        pointercancel() {
+            dragX = null;
+        },
+        wheel(event) {
+            event.preventDefault();
+            if (event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+                pan(event.deltaX || event.deltaY);
+            } else {
+                zoom(event.deltaY > 0 ? ZOOM_STEP ** 0.5 : ZOOM_STEP ** -0.5, following ? undefined : event.offsetX);
+            }
+        },
+    };
+    for (const [type, listener] of Object.entries(listeners)) {
+        canvas.addEventListener(type, listener, { passive: false });
+    }
+
+    let frameId = requestAnimationFrame(function tick() {
+        if (dirty) {
+            dirty = false;
+            draw();
+        }
+        frameId = requestAnimationFrame(tick);
+    });
+
+    return {
+        setHistory(next) {
+            history = next;
+            dirty = true;
+        },
+        push(data) {
+            history.push(data);
+            dirty = true;
+        },
+        zoomIn: () => zoom(1 / ZOOM_STEP),
+        zoomOut: () => zoom(ZOOM_STEP),
+        fit: () => zoom(Number.POSITIVE_INFINITY),
+        follow: () => setFollowing(true),
+        destroy() {
+            cancelAnimationFrame(frameId);
+            resize.disconnect();
+            for (const [type, listener] of Object.entries(listeners)) {
+                canvas.removeEventListener(type, listener);
+            }
+        },
+    };
+}
+
+function connectWaveform(guildId, timeline, onStatus) {
+    const url = new URL(`guilds/${guildId}/waveform`, `${window.location.origin}/api/`);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    let socket;
+    let retry;
+    let closed = false;
+
+    const open = () => {
+        onStatus('connecting');
+        socket = new WebSocket(url.href);
+        socket.binaryType = 'arraybuffer';
+        socket.onmessage = ({ data }) => {
+            if (typeof data === 'string') {
+                timeline.setHistory(createHistory(JSON.parse(data)));
+                onStatus('live');
+            } else {
+                timeline.push(data);
+            }
+        };
+        socket.onclose = () => {
+            if (!closed) {
+                onStatus('offline');
+                retry = setTimeout(open, RETRY_MS);
+            }
+        };
+    };
+    open();
+
+    return () => {
+        closed = true;
+        clearTimeout(retry);
+        socket.close();
+    };
+}
+
+document.addEventListener('alpine:init', () => {
+    Alpine.directive('waveform', (element, { expression }, { evaluate, cleanup }) => {
+        const emit = (name, detail) => element.dispatchEvent(new CustomEvent(name, { detail }));
+        const timeline = createTimeline(element, (following) => emit('waveform-following', following));
+        const disconnect = connectWaveform(evaluate(expression), timeline, (status) => emit('waveform-status', status));
+        element.timeline = timeline;
+        cleanup(() => {
+            disconnect();
+            timeline.destroy();
+        });
+    });
+});

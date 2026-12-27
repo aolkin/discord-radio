@@ -25,6 +25,7 @@ import { tracks } from './tracks.js';
 import { ttsEncodings } from './tts-encodings.js';
 import { uploads } from './uploads.js';
 import { visualizer } from './visualizer.js';
+import './waveform.js';
 import { weightSliders } from './weights.js';
 
 Object.assign(modals, activityModals, botProfileModals, channelsModals, fileBrowserModals);

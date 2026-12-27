@@ -4,7 +4,7 @@ use crate::audio::presets::SignalParameters;
 use crate::schedule::Schedule;
 use crate::state::Data;
 use crate::web::routes::registries;
-use crate::web::{analysis_socket, audio_stream, routes, websocket};
+use crate::web::{analysis_socket, audio_stream, routes, waveform_socket, websocket};
 use anyhow::Context;
 use axum::{
     Router,
@@ -108,6 +108,7 @@ pub async fn run_portal_server(bot_state: Data, port: u16, bot_name: &str) -> an
         )
         .route("/audio-stream", get(audio_stream::audio_stream))
         .route("/analysis", get(analysis_socket::analysis_socket))
+        .route("/waveform", get(waveform_socket::waveform_socket))
         .route("/logs/{log_type}", get(routes::logs::get_logs))
         .route("/channels", get(routes::discord::get_sendable_channels))
         .route(
