@@ -165,6 +165,7 @@
                     @click="openItem('games', game)"
                 >
                     <span x-text="game"></span>
+                    <span class="default-tag" x-show="isDefault('games', game)">Default</span>
                     <span class="draft-dot" title="Unsaved changes" x-show="changeCount('games', game) > 0"></span>
                 </button>
             </template>

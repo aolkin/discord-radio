@@ -1,3 +1,6 @@
+mod hidden_message;
+mod scripts;
+
 use super::definition::GameDefinition;
 use super::running_game::RunningGame;
 use crate::messagers::{Action, IncomingMessage, Messager, RepliedTo, Response};
@@ -66,6 +69,42 @@ fn described(responses: Vec<Response>) -> Vec<String> {
             action => panic!("unexpected {action:?}"),
         })
         .collect()
+}
+
+fn described_action(action: &Action) -> String {
+    match action {
+        Action::Message(message) => format!("send {}", message.contents.content),
+        Action::Activate(active) => format!("active {active}"),
+        Action::StartTimer { timer, length } => {
+            format!("start {timer}, {}", length.as_secs_f64())
+        }
+        Action::CancelTimer(timer) => format!("cancel {timer}"),
+        Action::TimerFinished(timer) => format!("finish {timer}"),
+        Action::EditMessage(_) => panic!("unexpected {action:?}"),
+    }
+}
+
+#[test]
+fn example_games_pass_the_save_check() {
+    let files = [
+        "examples/games",
+        "portal/preview/fixtures/games",
+        "src/messagers/games/default_games",
+    ]
+    .into_iter()
+    .flat_map(|folder| {
+        std::fs::read_dir(format!("{}/{folder}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+    });
+    let mut checked = 0;
+    for file in files {
+        let path = file.unwrap().path();
+        let json = std::fs::read_to_string(&path).unwrap();
+        let game: GameDefinition =
+            serde_json::from_str(&json).unwrap_or_else(|e| panic!("{path:?}: {e}"));
+        game.check().unwrap_or_else(|e| panic!("{path:?}: {e:#}"));
+        assert_eq!(path.file_stem().unwrap(), game.name.as_str());
+        checked += 1;
+    }
 }
 
 #[test]

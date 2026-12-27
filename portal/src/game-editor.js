@@ -118,6 +118,7 @@ function slotText(slot) {
 const gameEditor = registryEditor({
     path: '/api/games',
     prefix: 'game',
+    flagsDefaults: true,
     nameInput: 'game-editor-name',
     list: 'gameNames',
     kind: 'games',

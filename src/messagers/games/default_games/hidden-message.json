@@ -1,0 +1,352 @@
+{
+  "name": "hidden-message",
+  "settings": [
+    {
+      "name": "message",
+      "type": "text",
+      "default": ""
+    },
+    {
+      "name": "hidden characters",
+      "type": {
+        "choice": [
+          "letters",
+          "letters and digits",
+          "everything but spaces"
+        ]
+      },
+      "default": "letters"
+    },
+    {
+      "name": "in it reaction",
+      "type": "emoji",
+      "default": "✅"
+    },
+    {
+      "name": "not in it reaction",
+      "type": "emoji",
+      "default": "❌"
+    },
+    {
+      "name": "already guessed reaction",
+      "type": "emoji",
+      "default": "🔁"
+    },
+    {
+      "name": "hidden symbol",
+      "type": "text",
+      "default": "⬛"
+    },
+    {
+      "name": "cooldown",
+      "type": "duration",
+      "default": 0
+    },
+    {
+      "name": "prize playlist",
+      "type": "playlist"
+    },
+    {
+      "name": "solver role",
+      "type": "role"
+    }
+  ],
+  "vars": [
+    {
+      "name": "guessed",
+      "type": {
+        "list": "text"
+      },
+      "initial": []
+    },
+    {
+      "name": "last guess time",
+      "type": "time"
+    },
+    {
+      "name": "guesses",
+      "type": "number",
+      "initial": 0
+    }
+  ],
+  "named": [
+    {
+      "name": "guess",
+      "formula": {
+        "formula": {
+          "op": "lower",
+          "args": [
+            {
+              "message": "text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "board",
+      "formula": {
+        "script": {
+          "code": "let mode = settings[\"hidden characters\"];\nlet out = \"\";\nfor c in settings[\"message\"].chars() {\n  let hidable = if mode == \"letters\" { c.is_alphabetic() } else if mode == \"letters and digits\" { c.is_alphanumeric() } else { !c.is_whitespace() };\n  out += if hidable && !vars[\"guessed\"].contains(c.to_lower()) { settings[\"hidden symbol\"] } else { c };\n}\nout",
+          "returns": "text"
+        }
+      }
+    },
+    {
+      "name": "solved",
+      "formula": {
+        "formula": {
+          "op": "equals",
+          "args": [
+            {
+              "named": "board"
+            },
+            {
+              "setting": "message"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "wait",
+      "formula": {
+        "formula": {
+          "op": "minus",
+          "args": [
+            {
+              "setting": "cooldown"
+            },
+            {
+              "formula": {
+                "op": "seconds_since",
+                "args": [
+                  {
+                    "var": "last guess time"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "on": "activated",
+      "rules": [
+        {
+          "actions": [
+            {
+              "type": "send",
+              "text": "{board}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "message",
+      "rules": [
+        {
+          "join": "any",
+          "conditions": [
+            {
+              "left": {
+                "named": "solved"
+              },
+              "op": "is_yes"
+            },
+            {
+              "left": {
+                "named": "guess"
+              },
+              "op": "is_one_letter",
+              "not": true
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "left": {
+                "named": "wait"
+              },
+              "op": "more_than",
+              "right": {
+                "value": 0
+              }
+            }
+          ],
+          "actions": [
+            {
+              "type": "countdown",
+              "remaining": {
+                "named": "wait"
+              },
+              "total": {
+                "setting": "cooldown"
+              }
+            }
+          ]
+        },
+        {
+          "actions": [
+            {
+              "type": "set",
+              "var": "last guess time",
+              "value": "now"
+            },
+            {
+              "type": "react",
+              "emoji": {
+                "formula": {
+                  "op": "if",
+                  "args": [
+                    {
+                      "formula": {
+                        "op": "contains",
+                        "args": [
+                          {
+                            "var": "guessed"
+                          },
+                          {
+                            "named": "guess"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "setting": "already guessed reaction"
+                    },
+                    {
+                      "formula": {
+                        "op": "if",
+                        "args": [
+                          {
+                            "formula": {
+                              "op": "contains",
+                              "args": [
+                                {
+                                  "setting": "message"
+                                },
+                                {
+                                  "named": "guess"
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "setting": "in it reaction"
+                          },
+                          {
+                            "setting": "not in it reaction"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "add",
+              "var": "guessed",
+              "value": {
+                "named": "guess"
+              }
+            },
+            {
+              "type": "increase",
+              "var": "guesses",
+              "by": {
+                "value": 1
+              }
+            },
+            {
+              "type": "send",
+              "text": "{board}"
+            },
+            {
+              "type": "if",
+              "condition": {
+                "left": {
+                  "named": "solved"
+                },
+                "op": "is_yes"
+              },
+              "actions": [
+                {
+                  "type": "if",
+                  "condition": {
+                    "left": {
+                      "setting": "prize playlist"
+                    },
+                    "op": "is_empty",
+                    "not": true
+                  },
+                  "actions": [
+                    {
+                      "type": "command",
+                      "command": "advance",
+                      "fields": {
+                        "playlist": {
+                          "setting": "prize playlist"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "give_role",
+                  "role": {
+                    "setting": "solver role"
+                  },
+                  "user": {
+                    "message": "author"
+                  }
+                },
+                {
+                  "type": "send",
+                  "text": "{message author} solved it after {guesses} guesses!"
+                },
+                {
+                  "type": "deactivate"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "settings_changed",
+      "rules": [
+        {
+          "conditions": [
+            {
+              "left": {
+                "message": "changed_setting"
+              },
+              "op": "equals",
+              "right": {
+                "value": "message"
+              }
+            }
+          ],
+          "actions": [
+            {
+              "type": "reset",
+              "var": "guessed"
+            },
+            {
+              "type": "send",
+              "text": "New puzzle! {board}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

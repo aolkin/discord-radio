@@ -15,11 +15,12 @@
         'dj-configs': ['default', 'quiet'],
         'tts-encodings': ['morse'],
         schedules: ['weekday', 'weekend'],
-        games: ['combination-lock', 'escape-room', 'letter-board', 'passphrase-lock', 'three-strikes', 'word-hunt'],
+        games: ['combination-lock', 'escape-room', 'hidden-message', 'letter-board', 'passphrase-lock', 'three-strikes', 'timed-hints', 'word-hunt'],
     };
     const defaultEntries = {
         'signal-presets': new Set(registries['signal-presets']),
         'tts-encodings': new Set(registries['tts-encodings']),
+        games: new Set(['hidden-message']),
     };
     const modes = ['track', 'tts', 'noise'];
     const scheduleNames = ['weekday', 'weekend'];
@@ -189,6 +190,8 @@
                 {
                     wait: { value: 10 - (Date.now() / 1000) % 10 },
                     'next step': { value: 'red' },
+                    solved: { value: false },
+                    'hints left': { value: 3 },
                     board: { value: '□□□□ □□ □□□ □□□ □□□□' },
                     length: { value: 20 },
                 }[name] ?? { problem: "'message text' needs a player's message" },
