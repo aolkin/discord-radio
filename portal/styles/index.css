@@ -115,6 +115,11 @@ h1 {
     }
 }
 
+.guild-tab .status-dot {
+    display: inline-block;
+    margin-left: var(--space-2);
+}
+
 .status-dot.disconnected {
     background: var(--color-error);
     animation: none;

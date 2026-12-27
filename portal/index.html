@@ -48,8 +48,17 @@
                                 :class="{ active: statusView === tab.id }"
                                 :aria-pressed="statusView === tab.id"
                                 @click="statusView = tab.id"
-                                x-text="tab.label"
-                            ></button>
+                            >
+                                <span x-text="tab.label"></span>
+                                <span
+                                    class="status-dot"
+                                    role="img"
+                                    x-show="statusView === tab.id && tab.id !== 'overview'"
+                                    :class="{ disconnected: streamStatus !== 'live' }"
+                                    :title="streamStatusText[streamStatus]"
+                                    :aria-label="streamStatusText[streamStatus]"
+                                ></span>
+                            </button>
                         </template>
                     </nav>
 
