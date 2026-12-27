@@ -276,6 +276,12 @@ fn an_edit_runs_the_rules_once_per_changed_setting() {
 fn the_changed_setting_is_read_only_when_settings_change() {
     let detail = json!({"message": "changed_setting"});
     let equals = |right: &str| json!({"conditions": [{"left": detail, "op": "equals", "right": {"value": right}}]});
+    let equalled = |left: &str| json!({"conditions": [{"left": {"value": left}, "op": "equals", "right": detail}]});
+    let equal = |left: &str| {
+        json!({"conditions": [
+            {"left": formula("equals", &[json!({"value": left}), detail.clone()]), "op": "is_yes"},
+        ]})
+    };
     let send = |text: &str| json!({"actions": [{"type": "send", "text": text}]});
     let react = json!({"actions": [{"type": "react", "emoji": {"value": "✅"}}]});
     let reply = json!({"actions": [{"type": "send", "text": "hi", "reply": true}]});
@@ -295,11 +301,18 @@ fn the_changed_setting_is_read_only_when_settings_change() {
         });
         place(game, json!({}))
     };
-    for rule in [equals("word"), send("{changed setting} {changed}")] {
+    for rule in [
+        equals("word"),
+        equalled("word"),
+        equal("word"),
+        send("{changed setting} {changed}"),
+    ] {
         place_rule("settings_changed", &rule).unwrap();
     }
     for (rule, expected) in [
         (equals("words"), "\"words\" is not one of the options"),
+        (equalled("words"), "\"words\" is not one of the options"),
+        (equal("words"), "\"words\" is not one of the options"),
         (react, "a reaction needs a player's message"),
         (reply, "a reply needs a player's message"),
         (
