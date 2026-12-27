@@ -3073,10 +3073,26 @@ fieldset.form-group {
     margin-bottom: var(--space-3);
 }
 
+.waveform-log-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+}
+
+.waveform-log-toggle.dj {
+    accent-color: #f59e0b;
+}
+
+.waveform-log-toggle.members {
+    accent-color: #34d399;
+}
+
 .waveform-overview {
     display: block;
     width: 100%;
-    height: 48px;
+    height: calc(48px + var(--badges-height, 0px));
     margin-bottom: var(--space-2);
     border-radius: var(--radius-md);
     background: #05050a;
@@ -3087,7 +3103,7 @@ fieldset.form-group {
 .waveform-canvas {
     display: block;
     width: 100%;
-    height: min(360px, 60vh);
+    height: calc(min(360px, 60vh) + var(--badges-height, 0px));
     border-radius: var(--radius-md);
     background: #05050a;
     cursor: grab;

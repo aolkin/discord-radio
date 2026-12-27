@@ -1,7 +1,7 @@
 <div class="guild-content" x-show="statusView === 'waveform'">
     <div class="section guild-content-wide">
         <template x-if="statusView === 'waveform'">
-            <div x-data="{ following: true, zoom: {} }">
+            <div x-data="{ following: true, zoom: {}, logErrors: {} }">
                 <div class="waveform-controls">
                     <button
                         type="button"
@@ -51,7 +51,21 @@
                     >
                         Follow live
                     </button>
+                    <label class="waveform-log-toggle dj">
+                        <input type="checkbox" x-model="waveformLogs.dj">
+                        DJ events
+                    </label>
+                    <label class="waveform-log-toggle members">
+                        <input type="checkbox" x-model="waveformLogs.members">
+                        Member events
+                    </label>
                 </div>
+                <div class="error-message" x-show="logErrors.dj" x-text="'DJ events: ' + logErrors.dj"></div>
+                <div
+                    class="error-message"
+                    x-show="logErrors.members"
+                    x-text="'Member events: ' + logErrors.members"
+                ></div>
                 <canvas class="waveform-overview" x-ref="overview" aria-label="Waveform overview"></canvas>
                 <canvas
                     class="waveform-canvas"
@@ -59,7 +73,8 @@
                     @waveform-following="following = $event.detail"
                     @waveform-status="streamStatus = $event.detail"
                     @waveform-zoom="zoom = $event.detail"
-                    x-waveform="guild.guild_id"
+                    @waveform-log-error="logErrors[$event.detail.logType] = $event.detail.message"
+                    x-waveform="{ guildId: guild.guild_id, logs: waveformLogs }"
                 ></canvas>
             </div>
         </template>

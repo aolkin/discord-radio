@@ -48,13 +48,13 @@
                     <div class="log-content">
                         <span
                             class="icon"
-                            :class="{ 'glyph-note': logIcon(entry.content) === '🎵' }"
+                            :class="{ 'glyph-note': describeLog(route.logType, entry.content).icon === '🎵' }"
                             aria-hidden="true"
-                            x-text="logIcon(entry.content)"
+                            x-text="describeLog(route.logType, entry.content).icon"
                         ></span>
-                        <span x-text="logTitle(entry.content)"></span>
+                        <span x-text="describeLog(route.logType, entry.content).title"></span>
                     </div>
-                    <div class="log-detail" x-text="logDetail(entry.content)"></div>
+                    <div class="log-detail" x-text="describeLog(route.logType, entry.content).detail"></div>
                 </div>
             </template>
         </div>
