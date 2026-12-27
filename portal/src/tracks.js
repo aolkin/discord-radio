@@ -13,6 +13,12 @@ export const trackForms = () => ({
     trackFadeTime: null,
 });
 
+export function formatTime(seconds) {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
 export function tracks() {
     return {
         ...trackForms(),
@@ -56,11 +62,7 @@ export function tracks() {
             return Math.max(0, remaining - (this.currentTime - this.snapshotReceivedAt) / 1000);
         },
 
-        formatTime(seconds) {
-            const mins = Math.floor(seconds / 60);
-            const secs = Math.floor(seconds % 60);
-            return `${mins}:${secs.toString().padStart(2, '0')}`;
-        },
+        formatTime,
 
         pickTrackFile(field) {
             this.openFileBrowser({

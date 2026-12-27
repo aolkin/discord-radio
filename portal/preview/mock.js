@@ -58,7 +58,18 @@
         store.guilds = guilds;
         store.channels = channels;
         store.voiceChannels = voiceChannels;
-        store.logs = { members: memberLogs, dj: djLogs };
+        const recent = (lines, spacing) =>
+            lines.slice(-12).map((line, index) => ({
+                ...line,
+                timestamp: new Date(Date.now() - (11 - index) * spacing - 4000).toISOString(),
+            }));
+        store.logs = {
+            members: [...memberLogs, ...recent(memberLogs, 17000)],
+            dj: [...djLogs, ...recent(djLogs, 45000)],
+        };
+        setInterval(() => {
+            store.logs.dj.push({ ...djLogs[store.logs.dj.length % djLogs.length], timestamp: new Date().toISOString() });
+        }, 10000);
         for (const guild of guilds.guilds) {
             store.botProfiles[guild.guild_id] = { ...botProfile };
         }

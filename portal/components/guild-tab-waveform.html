@@ -1,7 +1,7 @@
 <div class="guild-content" x-show="statusView === 'waveform'">
     <div class="section guild-content-wide">
         <template x-if="statusView === 'waveform'">
-            <div x-data="{ following: true, zoom: {} }">
+            <div x-data="{ following: true, zoom: {}, logErrors: {}, popover: null }">
                 <div class="waveform-controls">
                     <button
                         type="button"
@@ -51,16 +51,72 @@
                     >
                         Follow live
                     </button>
+                    <label class="waveform-log-toggle dj">
+                        <input type="checkbox" x-model="waveformLogs.dj">
+                        DJ events
+                    </label>
+                    <label class="waveform-log-toggle members">
+                        <input type="checkbox" x-model="waveformLogs.members">
+                        Member events
+                    </label>
                 </div>
-                <canvas class="waveform-overview" x-ref="overview" aria-label="Waveform overview"></canvas>
-                <canvas
-                    class="waveform-canvas"
-                    x-ref="waveform"
-                    @waveform-following="following = $event.detail"
-                    @waveform-status="streamStatus = $event.detail"
-                    @waveform-zoom="zoom = $event.detail"
-                    x-waveform="guild.guild_id"
-                ></canvas>
+                <div class="error-message" x-show="logErrors.dj" x-text="'DJ events: ' + logErrors.dj"></div>
+                <div
+                    class="error-message"
+                    x-show="logErrors.members"
+                    x-text="'Member events: ' + logErrors.members"
+                ></div>
+                <div class="waveform-canvases">
+                    <canvas class="waveform-overview" x-ref="overview" aria-label="Waveform overview"></canvas>
+                    <canvas
+                        class="waveform-canvas"
+                        x-ref="waveform"
+                        @waveform-following="following = $event.detail"
+                        @waveform-status="streamStatus = $event.detail"
+                        @waveform-zoom="zoom = $event.detail"
+                        @waveform-popover="popover = $event.detail"
+                        @waveform-log-error="logErrors[$event.detail.logType] = $event.detail.message"
+                        x-waveform="{ guildId: guild.guild_id, logs: waveformLogs }"
+                    ></canvas>
+                    <template x-if="popover">
+                        <div
+                            class="waveform-popover"
+                            :class="{ pinned: popover.pinned }"
+                            :style="{
+                            '--left': popover.left + 'px',
+                            top: popover.top === null ? 'auto' : popover.top + 'px',
+                            bottom: popover.bottom === null ? 'auto' : popover.bottom + 'px',
+                        }"
+                        >
+                            <button
+                                type="button"
+                                class="btn btn-icon waveform-popover-close"
+                                aria-label="Close"
+                                x-show="popover.pinned"
+                                @click="$refs.waveform.timeline.closePopover()"
+                            >
+                                ✕
+                            </button>
+                            <template x-for="(event, index) in popover.events" :key="index">
+                                <div class="waveform-popover-event">
+                                    <div class="waveform-popover-title">
+                                        <span aria-hidden="true" x-text="event.icon"></span>
+                                        <span x-text="event.title"></span>
+                                    </div>
+                                    <div class="hint" x-text="new Date(event.time).toLocaleTimeString()"></div>
+                                    <dl>
+                                        <template x-for="field in event.fields" :key="field.label">
+                                            <div>
+                                                <dt x-text="field.label"></dt>
+                                                <dd x-text="markerFieldValue(field)"></dd>
+                                            </div>
+                                        </template>
+                                    </dl>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                </div>
             </div>
         </template>
     </div>
