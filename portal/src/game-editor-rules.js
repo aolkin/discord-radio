@@ -158,11 +158,6 @@ export const actionTypes = {
     },
     give_role: { label: 'Give role', fields: roleFields('to') },
     remove_role: { label: 'Remove role', fields: roleFields('from') },
-    start_timer: {
-        label: 'Start timer',
-        fields: [timerField, { ...seconds('seconds', 'Seconds', 'for'), after: 's' }],
-    },
-    cancel_timer: { label: 'Cancel timer', fields: [timerField] },
     deactivate: { label: 'Deactivate game', fields: [] },
     if: {
         label: 'If',
@@ -252,7 +247,6 @@ const blankFields = {
     slot: (form, on, action, field) =>
         field.start?.(on) ??
         (field.blank === undefined ? blankSlot(form, on, field.type(form, action)) : { value: field.blank }),
-    timer: (form) => timerNames(form)[0] ?? 'timer',
 };
 
 export function blankAction(form, on, type, start) {
