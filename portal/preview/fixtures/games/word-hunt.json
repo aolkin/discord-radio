@@ -43,7 +43,7 @@
             { "type": "set", "var": "last find", "value": "now" },
             { "type": "react", "emoji": { "setting": "found reaction" } },
             { "type": "give_role", "role": { "setting": "solver role" }, "user": { "message": "author" } },
-            { "type": "send", "text": "Found so far: {found}. News is in {news channel}." }
+            { "type": "send", "text": "Found so far: {found}. News is in {news channel}.", "reply": false }
           ]
         }
       ]

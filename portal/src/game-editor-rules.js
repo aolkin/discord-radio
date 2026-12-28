@@ -91,6 +91,19 @@ export const commandOptions = Object.entries(commandTypes).map(([value, { label 
 
 const emoji = { key: 'emoji', kind: 'slot', label: 'Emoji', type: () => 'emoji', blank: '👀' };
 
+const roleFields = (before) => [
+    { key: 'role', kind: 'slot', label: 'Role', type: () => 'role' },
+    {
+        key: 'user',
+        kind: 'slot',
+        label: 'User',
+        before,
+        type: () => 'user',
+        start: (on) => (on === 'message' ? { message: 'author' } : undefined),
+    },
+    delay,
+];
+
 export const actionTypes = {
     send: {
         label: 'Send message',
@@ -143,6 +156,13 @@ export const actionTypes = {
         moreFields: (action) => [...commandFields(action), delay],
         start: () => ({ command: 'advance', fields: {} }),
     },
+    give_role: { label: 'Give role', fields: roleFields('to') },
+    remove_role: { label: 'Remove role', fields: roleFields('from') },
+    start_timer: {
+        label: 'Start timer',
+        fields: [timerField, { ...seconds('seconds', 'Seconds', 'for'), after: 's' }],
+    },
+    cancel_timer: { label: 'Cancel timer', fields: [timerField] },
     deactivate: { label: 'Deactivate game', fields: [] },
     if: {
         label: 'If',
@@ -230,7 +250,9 @@ const blankFields = {
     flag: () => false,
     var: (form, _on, _action, field) => varOptions(form, field)[0]?.value ?? '',
     slot: (form, on, action, field) =>
-        field.blank === undefined ? blankSlot(form, on, field.type(form, action)) : { value: field.blank },
+        field.start?.(on) ??
+        (field.blank === undefined ? blankSlot(form, on, field.type(form, action)) : { value: field.blank }),
+    timer: (form) => timerNames(form)[0] ?? 'timer',
 };
 
 export function blankAction(form, on, type, start) {
