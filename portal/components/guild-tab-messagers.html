@@ -4,59 +4,84 @@
         <div class="loading" x-show="gamesLoading">Loading...</div>
         <div x-show="!gamesLoading">
             <template x-for="binding in gameBindings()" :key="binding.channel_id + '/' + binding.name">
-                <div class="info-item">
+                <div class="info-item running-game">
                     <div class="grow">
-                        <div
-                            class="track-name"
-                            x-text="binding.name + ' (' + binding.state.type + ') in ' + channelLabel(binding.channel_id, binding.channel_name)"
-                        ></div>
+                        <div class="track-name" x-text="runningGameLabel(binding)"></div>
+                        <template x-if="binding.state.type === 'Game'"> {{> game-details}} </template>
                         <template x-if="binding.state.type === 'HiddenMessage'">
                             {{> game-details-hidden-message}}
                         </template>
                     </div>
-                    <label class="form-label">
-                        <input
-                            type="checkbox"
-                            :checked="binding.active"
+                    <div class="section-actions">
+                        <label class="form-label">
+                            <input
+                                type="checkbox"
+                                :aria-label="`Turn on ${binding.name}`"
+                                :checked="binding.active"
+                                :disabled="gamesSaving"
+                                @change="setGameActive(binding, $event.target.checked)"
+                            >
+                            On
+                        </label>
+                        <button
+                            type="button"
+                            class="btn btn-secondary btn-sm"
+                            :aria-label="`Edit ${binding.name}`"
+                            x-show="binding.state.type === 'HiddenMessage' || binding.state.game?.settings.length > 0"
                             :disabled="gamesSaving"
-                            @change="setGameActive(binding, $event.target.checked)"
+                            @click="binding.state.type === 'HiddenMessage' ? editHiddenMessage(binding) : editSettings(binding)"
                         >
-                        Active
-                    </label>
-                    <button
-                        type="button"
-                        class="btn btn-secondary btn-sm"
-                        x-show="binding.state.type === 'HiddenMessage'"
-                        :disabled="gamesSaving"
-                        @click="editHiddenMessage(binding)"
-                    >
-                        Edit
-                    </button>
-                    <button
-                        type="button"
-                        class="btn btn-icon"
-                        :aria-label="'Remove ' + binding.name"
-                        title="Remove"
-                        :disabled="gamesSaving"
-                        @click="removeGame(binding)"
-                    >
-                        ×
-                    </button>
+                            Edit
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-icon"
+                            :aria-label="'Remove ' + binding.name"
+                            title="Remove"
+                            :disabled="gamesSaving"
+                            @click="removeGame(binding)"
+                        >
+                            ×
+                        </button>
+                    </div>
+                    <template x-if="isEditingSettings(binding)">
+                        <form :aria-label="`Settings of ${binding.name}`" @submit.prevent="saveSettings()">
+                            {{> game-settings form="settingsEdit"}}
+                            <button
+                                type="submit"
+                                class="btn btn-secondary btn-sm"
+                                :disabled="gamesSaving || !settingsFilledIn(settingsEdit)"
+                            >
+                                Save
+                            </button>
+                            <button
+                                type="button"
+                                class="btn btn-secondary btn-sm"
+                                :disabled="gamesSaving"
+                                @click="settingsEdit = null"
+                            >
+                                Cancel
+                            </button>
+                        </form>
+                    </template>
                 </div>
             </template>
             <div class="hint" x-show="!gameBindings().length">No games. Add one to a channel.</div>
             <div class="mt-12">
                 <div x-show="!editingGame">
                     <div class="form-group">
-                        <label class="form-label" for="game-type-select">Game type</label>
-                        <select id="game-type-select" class="form-input" x-model="gameType">
-                            <option value="">Choose a game type</option>
-                            <option value="HiddenMessage">Hidden message</option>
+                        <label class="form-label" for="game-pick">Game</label>
+                        <select id="game-pick" class="form-input" x-model="gamePick" @change="loadPickedGame()">
+                            <option value="">Choose a game</option>
+                            <option :value="hiddenMessagePick">Hidden message</option>
+                            <template x-for="name in gameNames" :key="name">
+                                <option :value="name" x-text="name"></option>
+                            </template>
                         </select>
                     </div>
                     <div class="form-group">
-                        <label class="form-label" for="game-name">Name</label>
-                        <input id="game-name" type="text" class="form-input" x-model="gameName">
+                        <label class="form-label" for="game-title">Title</label>
+                        <input id="game-title" type="text" class="form-input" x-model="gameTitle">
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="game-channel-select">Channel</label>
@@ -73,11 +98,23 @@
                     <div class="form-group">
                         <label class="form-label" for="game-active">
                             <input id="game-active" type="checkbox" x-model="gameActive">
-                            Active
+                            On
                         </label>
                     </div>
                 </div>
-                <template x-if="gameType === 'HiddenMessage'"> {{> game-hidden-message}} </template>
+                <template x-if="gamePick === hiddenMessagePick"> {{> game-hidden-message}} </template>
+                <template x-if="placementForm">
+                    <form :aria-label="`Settings of ${gamePick}`" @submit.prevent="addPickedGame()">
+                        {{> game-settings form="placementForm"}}
+                        <button
+                            type="submit"
+                            class="btn btn-secondary btn-sm"
+                            :disabled="gamesSaving || !gameHasPlace() || !settingsFilledIn(placementForm)"
+                        >
+                            Add
+                        </button>
+                    </form>
+                </template>
             </div>
         </div>
     </div>

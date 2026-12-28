@@ -1,8 +1,8 @@
 <template id="game-value">
-    <template x-if="typedKind() === 'text' && !valueAt().multiline">
+    <template x-if="typedInput() === 'text' && !valueAt().multiline">
         <input type="text" class="form-input" :aria-label="valueAt().label" x-model="valueAt().owner[valueAt().key]">
     </template>
-    <template x-if="typedKind() === 'text' && valueAt().multiline">
+    <template x-if="typedInput() === 'text' && valueAt().multiline">
         <textarea
             rows="1"
             class="form-input growing"
@@ -10,7 +10,7 @@
             x-model="valueAt().owner[valueAt().key]"
         ></textarea>
     </template>
-    <template x-if="typedKind() === 'number'">
+    <template x-if="typedInput() === 'number'">
         <input
             type="number"
             step="any"
@@ -19,7 +19,7 @@
             x-model.number="valueAt().owner[valueAt().key]"
         >
     </template>
-    <template x-if="typedKind() === 'yes_no'">
+    <template x-if="typedInput() === 'yes_no'">
         <select class="form-input" :aria-label="valueAt().label" x-model.boolean="valueAt().owner[valueAt().key]">
             <template x-if="!typedFits()">
                 <option value="">pick yes or no</option>

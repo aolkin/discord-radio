@@ -1,29 +1,49 @@
 import { apiRequest, bodyOrStatus } from './api.js';
+import { currentValues, settingsFilledIn, startingSettings, valueLabel } from './game-settings.js';
+
+const hiddenMessagePick = '+hidden-message';
 
 export function channelLabel(channelId, name) {
     return `#${name || channelId}`;
 }
 
+const isSameGame = (one, other) => one.channel_id === other.channel_id && one.name === other.name;
+
+const gameUrl = ({ guild_id, channel_id, name }) =>
+    `/api/guilds/${guild_id}/messagers/${channel_id}/${encodeURIComponent(name)}`;
+
 export function games() {
     return {
         gameChannels: [],
         gameChannelSelection: '',
-        gameType: '',
-        gameName: '',
+        gamePick: '',
+        gameTitle: '',
         gameActive: true,
         gamesLoading: false,
         gamesSaving: false,
         editingGame: null,
+        placementForm: null,
+        settingsEdit: null,
+        hiddenMessagePick,
         channelLabel,
+        currentValues,
+        settingsFilledIn,
+        valueLabel,
 
         gameBindings() {
             return this.messagers.filter((binding) => binding.guild_id === this.route.name);
+        },
+
+        runningGameLabel({ name, state, channel_id, channel_name }) {
+            const game = state.type === 'Game' ? state.game.name : state.type;
+            return `${name} (${game}) in ${channelLabel(channel_id, channel_name)}`;
         },
 
         async loadGames() {
             const guildId = this.route.name;
             this.gameChannels = [];
             this.resetGameForm();
+            this.settingsEdit = null;
             this.gamesLoading = true;
             try {
                 const response = await apiRequest(`/api/guilds/${guildId}/channels`, {
@@ -42,36 +62,51 @@ export function games() {
         },
 
         resetGameForm() {
-            this.gameType = '';
-            this.gameName = '';
+            this.gamePick = '';
+            this.placementForm = null;
+            this.gameTitle = '';
             this.gameChannelSelection = '';
             this.gameActive = true;
             this.editingGame = null;
         },
 
-        gameConfig(fields) {
-            const config = {};
-            for (const [key, value] of Object.entries(fields)) {
-                if (value !== '') {
-                    config[key] = value;
+        async loadPickedGame() {
+            const name = this.gamePick;
+            this.placementForm = null;
+            if (!this.gameNames.includes(name)) {
+                return;
+            }
+            try {
+                const response = await apiRequest(`/api/games/${name}`, { errorMessage: bodyOrStatus });
+                const game = await response.json();
+                if (name === this.gamePick) {
+                    this.placementForm = { game, settings: startingSettings(game) };
+                }
+            } catch (error) {
+                console.error('Error loading game:', error);
+                this.showToast(`Failed to load ${name}: ${error.message}`, 'error');
+                if (name === this.gamePick) {
+                    this.gamePick = '';
                 }
             }
-            return config;
         },
 
-        async addGame(type, fields, onAdded) {
-            const config = this.gameConfig(fields);
+        gameHasPlace() {
+            return this.gameChannelSelection !== '' && this.gameTitle.trim() !== '';
+        },
+
+        async addGame(route, game, onAdded) {
             await this.runAction({
                 saving: 'gamesSaving',
                 label: 'adding game',
                 request: () =>
-                    apiRequest(`/api/guilds/${this.route.name}/messagers`, {
+                    apiRequest(`/api/guilds/${this.route.name}/${route}`, {
                         method: 'POST',
                         body: {
                             channel_id: this.gameChannelSelection,
-                            name: this.gameName,
-                            handler: { type, config },
+                            name: this.gameTitle.trim(),
                             active: this.gameActive,
+                            ...game,
                         },
                         errorMessage: bodyOrStatus,
                     }),
@@ -79,49 +114,53 @@ export function games() {
                 failure: 'Failed to add game',
                 onSuccess: () => {
                     this.resetGameForm();
-                    onAdded();
+                    onAdded?.();
                 },
             });
         },
 
-        async updateGameConfig(fields, onSaved) {
-            const binding = this.editingGame;
+        addPickedGame() {
+            const { game, settings } = this.placementForm;
+            return this.addGame('messagers/rules-game', { game: game.name, settings });
+        },
+
+        async updateGameConfig(binding, config, onSaved) {
             await this.runAction({
                 saving: 'gamesSaving',
                 label: 'saving game',
                 request: () =>
-                    apiRequest(
-                        `/api/guilds/${this.route.name}/messagers/${binding.channel_id}/${encodeURIComponent(binding.name)}`,
-                        {
-                            method: 'PATCH',
-                            body: { config: this.gameConfig(fields) },
-                            errorMessage: bodyOrStatus,
-                        },
-                    ),
+                    apiRequest(gameUrl(binding), { method: 'PATCH', body: { config }, errorMessage: bodyOrStatus }),
                 success: 'Game saved.',
                 failure: 'Failed to save game',
-                onSuccess: () => {
-                    this.resetGameForm();
-                    onSaved();
-                },
+                onSuccess: onSaved,
+            });
+        },
+
+        isEditingSettings(binding) {
+            return this.settingsEdit !== null && isSameGame(this.settingsEdit.binding, binding);
+        },
+
+        editSettings(binding) {
+            const { game, settings } = binding.state;
+            this.settingsEdit = { binding, game, settings: { ...settings } };
+        },
+
+        saveSettings() {
+            const { binding, settings } = this.settingsEdit;
+            return this.updateGameConfig(binding, settings, () => {
+                this.messagers.find((messager) => isSameGame(messager, binding)).state.settings = settings;
+                this.settingsEdit = null;
             });
         },
 
         async setGameActive(binding, active) {
             await this.runAction({
                 saving: 'gamesSaving',
-                label: active ? 'activating game' : 'deactivating game',
+                label: active ? 'turning game on' : 'turning game off',
                 request: () =>
-                    apiRequest(
-                        `/api/guilds/${this.route.name}/messagers/${binding.channel_id}/${encodeURIComponent(binding.name)}`,
-                        {
-                            method: 'PATCH',
-                            body: { active },
-                            errorMessage: bodyOrStatus,
-                        },
-                    ),
-                success: active ? 'Game activated.' : 'Game deactivated.',
-                failure: active ? 'Failed to activate game' : 'Failed to deactivate game',
+                    apiRequest(gameUrl(binding), { method: 'PATCH', body: { active }, errorMessage: bodyOrStatus }),
+                success: active ? 'Game turned on.' : 'Game turned off.',
+                failure: active ? 'Failed to turn game on' : 'Failed to turn game off',
             });
         },
 
@@ -129,16 +168,14 @@ export function games() {
             await this.runAction({
                 saving: 'gamesSaving',
                 label: 'removing game',
-                request: () =>
-                    apiRequest(
-                        `/api/guilds/${this.route.name}/messagers/${binding.channel_id}/${encodeURIComponent(binding.name)}`,
-                        {
-                            method: 'DELETE',
-                            errorMessage: bodyOrStatus,
-                        },
-                    ),
+                request: () => apiRequest(gameUrl(binding), { method: 'DELETE', errorMessage: bodyOrStatus }),
                 success: 'Game removed.',
                 failure: 'Failed to remove game',
+                onSuccess: () => {
+                    if (this.isEditingSettings(binding)) {
+                        this.settingsEdit = null;
+                    }
+                },
             });
         },
     };
