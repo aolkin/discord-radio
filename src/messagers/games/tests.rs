@@ -1,10 +1,7 @@
 use super::definition::GameDefinition;
 use super::running_game::RunningGame;
-use crate::audio::dj::config::registry::DJConfigRegistry;
-use crate::audio::dj::tts::TtsEncodings;
 use crate::bot_command::{BotCommand, GameState, TurnGameRequest};
 use crate::bucket::FileResolver;
-use crate::bucket::registry::JsonRegistry;
 use crate::messagers::{Action, IncomingMessage, Messager, MessagerBinding, RepliedTo, Response};
 use crate::persistence::{FileStore, StateStore as _};
 use crate::state::{BotState, Data};
@@ -220,25 +217,13 @@ fn timers_restart_cancel_and_are_dropped_while_the_game_is_off() {
 }
 
 async fn bot_state(dir: &tempfile::TempDir) -> Data {
-    let files = FileResolver::new(dir.path().to_string_lossy().to_string(), None);
-    let path = |kind: &str| format!("{kind}/");
-    let configs = DJConfigRegistry::from_storage(
-        path("configs"),
-        path("playlists"),
-        path("schedules"),
-        files.clone(),
-    );
-    let encodings = JsonRegistry::from_storage(path("encodings"), files.clone()).await;
-    Box::leak(Box::new(BotState::new(
-        files.clone(),
-        TtsEncodings::new(encodings, String::new()),
-        Arc::new(FileStore::new(dir.path().to_path_buf())),
-        JsonRegistry::from_storage(path("presets"), files.clone()).await,
-        JsonRegistry::from_storage(path("games"), files).await,
-        configs.await,
-        UserId::new(1),
-        songbird::Songbird::serenity(),
-    )))
+    let folder = dir.path().to_path_buf();
+    let files = FileResolver::new(folder.to_string_lossy().to_string(), None);
+    let store = Arc::new(FileStore::new(folder));
+    let songbird = songbird::Songbird::serenity();
+    Box::leak(Box::new(
+        BotState::new(files, store, UserId::new(1), songbird).await,
+    ))
 }
 
 #[tokio::test]
