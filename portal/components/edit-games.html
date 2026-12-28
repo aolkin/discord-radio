@@ -114,7 +114,7 @@
             </div>
             <div class="game-unused" x-show="unusedGameNamed().length > 0">
                 <span class="hint">Named values that no rule reads:</span>
-                <template x-for="{ item, text } in unusedGameNamed()" :key="item.id">
+                <template x-for="{ item, text } in unusedGameNamed()" :key="gameRowKey(item)">
                     <div>
                         <span x-text="text"></span>
                         <button
