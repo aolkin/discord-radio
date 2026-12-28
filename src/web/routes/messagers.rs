@@ -130,7 +130,7 @@ pub async fn update_messager(
             .status(StatusCode::UNPROCESSABLE_ENTITY)?;
     }
     if let Some(active) = request.active {
-        send(MessagerCommand::Activate(active))??;
+        send(MessagerCommand::Activate(active))?;
     }
     Ok(StatusCode::OK)
 }

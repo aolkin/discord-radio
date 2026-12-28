@@ -2,7 +2,7 @@ mod executor;
 pub mod games;
 mod runner;
 
-use crate::bot_command::BotCommand;
+use crate::bot_command::{ActivateMessagerRequest, BotCommand};
 use games::GameDefinition;
 pub use runner::{MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus};
 use serde::{Deserialize, Serialize};
