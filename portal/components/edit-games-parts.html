@@ -1,6 +1,12 @@
 <template id="game-value">
-    <template x-if="typedInput() === 'text' && !valueAt().multiline">
-        <input type="text" class="form-input" :aria-label="valueAt().label" x-model="valueAt().owner[valueAt().key]">
+    <template x-if="typedInput() === 'text'">
+        <input
+            type="text"
+            class="form-input"
+            :aria-label="valueAt().label"
+            :list="valueAt().control?.preset ? 'game-editor-preset-options' : null"
+            x-model="valueAt().owner[valueAt().key]"
+        >
     </template>
     <template x-if="typedInput() === 'text' && valueAt().multiline">
         <textarea
@@ -127,7 +133,7 @@
         <template x-if="slotKey() === 'value' && slotTyped()">
             <span
                 class="game-typed"
-                x-data="gameValue(() => ({ owner: slot(), key: 'value', type: typedType(), label: `${slotAt().label}, typed` }))"
+                x-data="gameValue(() => ({ owner: slot(), key: 'value', type: typedType(), label: `${slotAt().label}, typed`, control: slotAt().control }))"
                 x-include="#game-value"
             ></span>
         </template>

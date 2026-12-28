@@ -216,13 +216,15 @@ const seconds = (key, label, before) => ({ key, kind: 'slot', label, before, typ
 
 function commandFields({ command }) {
     return gameCommands[command].map((spec) => {
-        const { label, blankLabel = '(none)' } = commandTypes[command].fields.find(({ key }) => key === spec.name);
+        const control = commandTypes[command].fields.find(({ key }) => key === spec.name);
+        const { label, blankLabel = '(none)' } = control;
         return {
             key: spec.name,
             kind: 'slot',
             inFields: true,
             label,
             before: label,
+            ...(spec.type === 'text' && { control }),
             type: () => spec.type,
             ...(spec.required ? {} : { blankLabel }),
         };

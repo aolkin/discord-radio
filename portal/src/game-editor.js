@@ -131,8 +131,8 @@ const parts = {
         valueAt,
 
         typedInput() {
-            const { owner, key, type } = this.valueAt();
-            return typedInput(owner[key], type);
+            const { owner, key, type, control } = this.valueAt();
+            return control?.options ? 'pick' : typedInput(owner[key], type);
         },
 
         typedFits() {
@@ -151,9 +151,13 @@ const parts = {
         },
 
         pickOptions() {
-            const { type } = this.valueAt();
+            const { type, control } = this.valueAt();
             const kind = typeKey(type);
             const value = this.typedValue();
+            if (control?.options) {
+                const listed = control.options(this).map((name) => ({ value: name, label: name }));
+                return value === '' ? [{ value: '', label: 'Choose…' }, ...listed] : withPicked(listed, value, value);
+            }
             const names = { choice: choiceOptions(type), playlist: this.playlists }[kind];
             const options = names?.map((name) => ({ value: name, label: name })) ?? this.guildChoices[kind];
             if (kind === 'playlist') {
@@ -413,6 +417,7 @@ const parts = {
                 typed: true,
                 label: field.label,
                 blankLabel: field.blankLabel,
+                control: field.control,
             };
         },
 

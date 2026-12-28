@@ -4,7 +4,8 @@
     <div class="loading" x-show="gameEditorLoading">Loading...</div>
     <form x-show="!gameEditorLoading" @submit.prevent="reviewDraft('games')">
         <button type="submit" hidden></button>
-        {{#> name-field id="game-editor-name" form="gameForm" isNew="gameEditorIsNew" kind="games"}}{{/name-field}}
+        {{> preset-datalist id="game-editor-preset-options"}} {{#> name-field id="game-editor-name" form="gameForm"
+        isNew="gameEditorIsNew" kind="games"}}{{/name-field}}
 
         <section class="modal-section" aria-labelledby="game-values-title">
             <h3 id="game-values-title" class="section-title">Game values</h3>
