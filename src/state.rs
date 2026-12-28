@@ -110,7 +110,6 @@ pub struct BotState {
     pub cache: OnceLock<Arc<serenity::cache::Cache>>,
     pub schedule_choices: ScheduleChoices,
     pub messagers: StdMutex<HashMap<ChannelId, BTreeMap<String, MessagerHandle>>>,
-    pub restored: SetOnce<()>,
 }
 
 impl BotState {
@@ -209,20 +208,15 @@ impl BotState {
 
     pub fn send_messager_command(
         &self,
-        selection: MessagerSelection<'_>,
+        selection: MessagerSelection,
         command: MessagerCommand,
     ) -> anyhow::Result<usize> {
-        let MessagerSelection {
-            guild_id,
-            channel_id,
-            name,
-        } = selection;
         let mut sent = 0;
         for (channel, runners) in &*self.messagers.lock().unwrap() {
             for (title, runner) in runners {
-                if guild_id.is_none_or(|id| id == runner.guild_id)
-                    && channel_id.is_none_or(|id| id == *channel)
-                    && name.is_none_or(|name| name == title)
+                if selection.guild_id.is_none_or(|id| id == runner.guild_id)
+                    && selection.channel_id.is_none_or(|id| id == *channel)
+                    && selection.name.as_ref().is_none_or(|name| name == title)
                 {
                     runner.commands.send(command.clone()).with_context(|| {
                         format!("the messager {title:?} in channel {channel} has stopped")

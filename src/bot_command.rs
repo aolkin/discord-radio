@@ -33,8 +33,8 @@ pub struct VoiceChannelRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TriggerMessagerRequest {
-    pub channel_id: Option<ChannelId>,
-    pub name: Option<String>,
+    #[serde(flatten)]
+    pub selection: MessagerSelection,
     pub trigger: String,
 }
 
@@ -75,10 +75,10 @@ impl std::fmt::Display for BotCommand {
             },
             Self::TriggerMessager(request) => {
                 write!(f, "send trigger {:?} to every game", request.trigger)?;
-                if let Some(name) = &request.name {
+                if let Some(name) = &request.selection.name {
                     write!(f, " named {name:?}")?;
                 }
-                if let Some(channel_id) = request.channel_id {
+                if let Some(channel_id) = request.selection.channel_id {
                     write!(f, " in channel {channel_id}")?;
                 }
                 Ok(())
@@ -136,8 +136,7 @@ impl BotCommand {
                 bot_state.send_messager_command(
                     MessagerSelection {
                         guild_id: Some(guild_id),
-                        channel_id: request.channel_id,
-                        name: request.name.as_deref(),
+                        ..request.selection.clone()
                     },
                     MessagerCommand::Trigger(request.trigger.clone()),
                 )?;
@@ -148,7 +147,7 @@ impl BotCommand {
                     MessagerSelection {
                         guild_id: Some(guild_id),
                         channel_id: Some(request.channel_id),
-                        name: Some(&request.name),
+                        name: Some(request.name.clone()),
                     },
                     MessagerCommand::Activate(request.active),
                 )?;

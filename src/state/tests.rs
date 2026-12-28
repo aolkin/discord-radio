@@ -85,7 +85,7 @@ async fn commands_activate_and_deactivate_only_the_games_of_their_server() {
         MessagerSelection {
             guild_id: Some(GUILD),
             channel_id: Some(ROOM),
-            name: Some("switcher"),
+            name: Some("switcher".to_string()),
         },
         command,
     )
