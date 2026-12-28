@@ -63,14 +63,10 @@ pub struct DJConfigRegistry {
 }
 
 impl DJConfigRegistry {
-    pub async fn from_storage(
-        configs_path: &'static str,
-        playlists_path: &'static str,
-        file_resolver: FileResolver,
-    ) -> &'static Self {
+    pub async fn from_storage(file_resolver: FileResolver) -> &'static Self {
         let registry: &'static Self = Box::leak(Box::new(Self {
-            configs: JsonRegistry::from_storage(configs_path, file_resolver.clone()).await,
-            playlists: JsonRegistry::from_storage(playlists_path, file_resolver).await,
+            configs: JsonRegistry::from_storage("dj_configs/", file_resolver.clone()).await,
+            playlists: JsonRegistry::from_storage("playlists/", file_resolver).await,
             loaded: WatchedMap::default(),
         }));
         for name in registry.configs.list() {

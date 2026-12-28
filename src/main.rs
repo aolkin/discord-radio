@@ -243,8 +243,7 @@ async fn main() -> anyhow::Result<()> {
 
     let schedules = JsonRegistry::from_storage("schedules/", file_resolver.clone()).await;
 
-    let dj_config_manager =
-        DJConfigRegistry::from_storage("dj_configs/", "playlists/", file_resolver.clone()).await;
+    let dj_config_manager = DJConfigRegistry::from_storage(file_resolver.clone()).await;
 
     let default_scheme = if file_resolver.bucket().is_ok() {
         "s3://"
