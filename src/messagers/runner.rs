@@ -147,13 +147,17 @@ impl MessagerRunner {
         match command {
             MessagerCommand::Activate(active) => self.binding.activate(active),
             MessagerCommand::Configure(config, reply) => {
-                let (responses, result) = match self.binding.handler.configure(config) {
-                    Ok(responses) => (responses, Ok(())),
-                    Err(e) => (Vec::new(), Err(e)),
-                };
-                let _ = reply.send(result);
-                self.binding
-                    .extract_ready(serenity::MessageId::new(1), responses)
+                match self.binding.handler.configure(config) {
+                    Ok(responses) => {
+                        let _ = reply.send(Ok(()));
+                        self.binding
+                            .extract_ready(serenity::MessageId::new(1), responses)
+                    }
+                    Err(e) => {
+                        let _ = reply.send(Err(e));
+                        VecDeque::new()
+                    }
+                }
             }
             MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),
             MessagerCommand::Message(incoming) => {
