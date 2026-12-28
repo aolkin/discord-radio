@@ -1,3 +1,4 @@
+use super::definition::GameDefinition;
 use super::running_game::RunningGame;
 use crate::messagers::{Action, IncomingMessage, Messager, RepliedTo, Response};
 use serde_json::{Value as Json, json};
@@ -46,7 +47,8 @@ fn load(handler: &Json) -> Box<dyn Messager> {
 }
 
 fn place(game: Json, settings: Json) -> anyhow::Result<Box<dyn Messager>> {
-    let game = serde_json::from_value(game)?;
+    let game: GameDefinition = serde_json::from_value(game)?;
+    game.check()?;
     let settings = serde_json::from_value(settings)?;
     Ok(Box::new(RunningGame::new(game, &settings)?))
 }

@@ -69,6 +69,10 @@ fn bind(bot_state: Data, guild_id: GuildId, request: BindRequest) -> Result<Stat
             ),
         ));
     }
+    request
+        .handler
+        .check()
+        .status(StatusCode::UNPROCESSABLE_ENTITY)?;
     bot_state
         .add_messager(
             guild_id,

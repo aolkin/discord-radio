@@ -17,6 +17,10 @@ pub trait Messager: Send + Sync + Debug {
 
     fn configure(&mut self, config: serde_json::Value) -> anyhow::Result<Vec<Response>>;
 
+    fn check(&self) -> anyhow::Result<()> {
+        Ok(())
+    }
+
     fn activated(&mut self, _active: bool) -> Vec<Response> {
         Vec::new()
     }

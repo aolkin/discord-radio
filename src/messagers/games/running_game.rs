@@ -15,7 +15,6 @@ pub struct RunningGame {
 
 impl RunningGame {
     pub fn new(game: GameDefinition, settings: &StoredValues) -> anyhow::Result<Self> {
-        game.check()?;
         Ok(Self {
             settings: game.fill_settings(settings)?,
             vars: game.initial_vars()?,
@@ -43,6 +42,10 @@ impl Messager for RunningGame {
         let given = serde_json::from_value(config).context("reading the settings")?;
         self.settings = self.game.fill_settings(&given)?;
         Ok(Vec::new())
+    }
+
+    fn check(&self) -> anyhow::Result<()> {
+        self.game.check()
     }
 
     fn activated(&mut self, active: bool) -> Vec<Response> {
