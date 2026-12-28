@@ -37,6 +37,12 @@ const comparisons = {
         left: (type) => !['yes_no', 'time', 'list'].includes(typeKey(type)),
         right: (type) => type,
     },
+    matches: { label: 'matches', left: (type) => type === 'text', right: () => 'text' },
+    is_one_of: {
+        label: 'is one of',
+        left: (type) => comparisons.equals.left(type) && !isNumeric(type),
+        right: (type) => (type ? { list: type } : { list_of: null }),
+    },
     more_than: { label: 'is more than', left: isNumeric, right: () => 'number' },
     less_than: { label: 'is less than', left: isNumeric, right: () => 'number' },
     contains: {
@@ -44,6 +50,7 @@ const comparisons = {
         left: (type) => type === 'text' || isList(type),
         right: (type) => type && singleType(type),
     },
+    contains_all_of: { label: 'contains all of', left: isList, right: (type) => type ?? { list_of: null } },
     is_one_letter: { label: 'is one letter', left: (type) => type === 'text' },
     is_empty: {
         label: 'is empty',
@@ -222,9 +229,11 @@ export function settleCondition(form, on, condition) {
         return;
     }
     const expected = rightType(form, condition);
-    if (!condition.right || !slotFits(form, on, condition.right, expected)) {
-        condition.right = blankSlot(form, on, expected);
-    }
+    const value = condition.right?.value;
+    const carried = { value: Array.isArray(value) ? value[0] : [value] };
+    condition.right =
+        [condition.right, carried].find((slot) => slot && slotFits(form, on, slot, expected)) ??
+        blankSlot(form, on, expected);
 }
 
 export function blankCondition(form, on) {

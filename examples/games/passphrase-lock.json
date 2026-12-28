@@ -32,7 +32,7 @@
         {
           "join": "all",
           "conditions": [
-            { "left": { "message": "text" }, "op": "equals", "right": { "setting": "answer" }, "not": false }
+            { "left": { "message": "text" }, "op": "matches", "right": { "setting": "answer" }, "not": false }
           ],
           "actions": [
             { "type": "react", "emoji": { "value": "✅" } },

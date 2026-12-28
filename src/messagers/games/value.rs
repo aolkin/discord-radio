@@ -300,6 +300,16 @@ impl Value {
         }
     }
 
+    pub fn matches(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Text(left), Self::Text(right)) => {
+                let letters = letters_and_digits(left);
+                self.equals(other) || (!letters.is_empty() && letters == letters_and_digits(right))
+            }
+            _ => self.equals(other),
+        }
+    }
+
     pub fn contains(&self, other: &Self) -> anyhow::Result<bool> {
         Ok(match self {
             Self::List(items) => items.iter().any(|item| item.equals(other)),
@@ -366,6 +376,12 @@ fn rounded(number: f64) -> f64 {
 
 pub fn comparable(text: &str) -> String {
     text.trim().to_lowercase()
+}
+
+fn letters_and_digits(text: &str) -> String {
+    let mut text = text.to_lowercase();
+    text.retain(char::is_alphanumeric);
+    text
 }
 
 fn standard_emoji(text: &str) -> anyhow::Result<ReactionType> {
