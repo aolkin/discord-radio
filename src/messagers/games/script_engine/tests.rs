@@ -1,20 +1,24 @@
 use super::*;
-use crate::messagers::games::script_engine::{MAX_RUNNING_TIME, catch_crash, is_running};
+use crate::messagers::games::{GameDefinition, RunningGame, StoredValues};
+use serde_json::{Value as Json, json};
 use std::time::Instant;
 
 fn script(code: &str) -> Json {
     json!({"script": {"code": code, "returns": "number"}})
 }
 
-fn named_game(code: &str) -> Json {
-    json!({
+fn named_results(code: &str) -> anyhow::Result<Json> {
+    let game: GameDefinition = serde_json::from_value(json!({
         "name": "test",
         "vars": [{"name": "said", "type": {"list": "text"}}],
         "named": [
             {"name": "result", "formula": script(code)},
             {"name": "other", "formula": script("random(1, 9); loop {}")},
         ],
-    })
+    }))?;
+    game.check()?;
+    let game = RunningGame::new(game, &StoredValues::default())?;
+    Ok(serde_json::to_value(game)?["named_results"].take())
 }
 
 #[test]
@@ -45,15 +49,14 @@ fn hostile_scripts_end_soon() {
         (&format!("parse_json(\"{}\")", deep(4000)), "complex"),
     ] {
         let start = Instant::now();
-        let game = place(named_game(code), json!({})).unwrap();
-        let state = state(&*game);
-        let Some(problem) = state["named_results"]["result"]["problem"].as_str() else {
+        let results = named_results(code).unwrap();
+        let Some(problem) = results["result"]["problem"].as_str() else {
             panic!("{code} has a value");
         };
         assert!(problem.contains(expected), "{code}: {problem}");
         assert!(start.elapsed() < MAX_RUNNING_TIME * 10, "{code}");
     }
-    let refused = place(named_game(&deep(900)), json!({})).unwrap_err();
+    let refused = named_results(&deep(900)).unwrap_err();
     assert!(format!("{refused:#}").contains("exceeds"));
 }
 

@@ -299,3 +299,6 @@ pub fn shown(value: &Dynamic) -> anyhow::Result<String> {
     }
     Ok(value.to_string())
 }
+
+#[cfg(test)]
+mod tests;
