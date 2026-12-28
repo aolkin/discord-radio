@@ -11,7 +11,7 @@ A Discord bot that broadcasts an automated radio station into a voice channel. I
 - Add static and signal processing to simulate an intermittent or weak connection.
 - Dynamically update the voice channel status based on the currently playing segment.
 - Post "announcements" to text channels at the start of selected segments.
-- Run message games in text channels: a hidden message game, and rules games, which are made of settings, vars and rules. The portal's API places a rules game in a channel.
+- Run message games in text channels, such as guessing a hidden message.
 - Set an auto mode channel per server in the portal. The bot joins that channel when a person joins it, and leaves when the last person leaves the channel the bot is in.
 
 ## Requirements
