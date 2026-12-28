@@ -239,25 +239,12 @@ async fn main() -> anyhow::Result<()> {
     )?
     .id;
 
-    let signal_presets_path =
-        std::env::var("SIGNAL_PRESETS_PATH").unwrap_or_else(|_| "signal_presets/".to_string());
-    tracing::info!("Using signal presets path: {}", signal_presets_path);
-    let preset_manager =
-        JsonRegistry::from_storage(signal_presets_path, file_resolver.clone()).await;
+    let preset_manager = JsonRegistry::from_storage("signal_presets/", file_resolver.clone()).await;
 
-    let dj_configs_path =
-        std::env::var("DJ_CONFIGS_PATH").unwrap_or_else(|_| "dj_configs/".to_string());
-    tracing::info!("Using DJ configs path: {}", dj_configs_path);
-    let playlists_path =
-        std::env::var("PLAYLISTS_PATH").unwrap_or_else(|_| "playlists/".to_string());
-    tracing::info!("Using playlists path: {}", playlists_path);
-    let schedules_path =
-        std::env::var("SCHEDULES_PATH").unwrap_or_else(|_| "schedules/".to_string());
-    tracing::info!("Using schedules path: {}", schedules_path);
-    let schedules = JsonRegistry::from_storage(schedules_path, file_resolver.clone()).await;
+    let schedules = JsonRegistry::from_storage("schedules/", file_resolver.clone()).await;
+
     let dj_config_manager =
-        DJConfigRegistry::from_storage(dj_configs_path, playlists_path, file_resolver.clone())
-            .await;
+        DJConfigRegistry::from_storage("dj_configs/", "playlists/", file_resolver.clone()).await;
 
     let default_scheme = if file_resolver.bucket().is_ok() {
         "s3://"
@@ -266,11 +253,8 @@ async fn main() -> anyhow::Result<()> {
     };
     let tts_audio_folder = format!("{default_scheme}{TTS_ROOT}");
     tracing::info!("Using TTS audio folder: {}", tts_audio_folder);
-    let tts_encodings_path =
-        std::env::var("TTS_ENCODINGS_PATH").unwrap_or_else(|_| "tts_encodings/".to_string());
-    tracing::info!("Using TTS encodings path: {}", tts_encodings_path);
     let tts_encodings = TtsEncodings::new(
-        JsonRegistry::from_storage(tts_encodings_path, file_resolver.clone()).await,
+        JsonRegistry::from_storage("tts_encodings/", file_resolver.clone()).await,
         tts_audio_folder,
     );
 

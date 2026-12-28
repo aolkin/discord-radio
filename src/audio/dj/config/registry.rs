@@ -64,8 +64,8 @@ pub struct DJConfigRegistry {
 
 impl DJConfigRegistry {
     pub async fn from_storage(
-        configs_path: String,
-        playlists_path: String,
+        configs_path: &'static str,
+        playlists_path: &'static str,
         file_resolver: FileResolver,
     ) -> &'static Self {
         let registry: &'static Self = Box::leak(Box::new(Self {
