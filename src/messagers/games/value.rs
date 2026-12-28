@@ -22,13 +22,21 @@ pub enum Type {
     Duration,
     #[strum(to_string = "a yes/no value")]
     YesNo,
+    #[strum(to_string = "a choice")]
     Choice(Vec<String>),
+    #[strum(to_string = "a time")]
     Time,
+    #[strum(to_string = "a user")]
     User,
+    #[strum(to_string = "a role")]
     Role,
+    #[strum(to_string = "a channel")]
     Channel,
+    #[strum(to_string = "an emoji")]
     Emoji,
+    #[strum(to_string = "a playlist")]
     Playlist,
+    #[strum(to_string = "a list")]
     List(Box<Type>),
 }
 
@@ -47,7 +55,6 @@ impl Type {
             || (self.is_text() && other.is_text())
     }
 
-    /// The type of a list's items, or the type itself when it is not a list.
     pub fn single(&self) -> &Self {
         match self {
             Self::List(item) => item,
@@ -117,7 +124,6 @@ impl Type {
         }
     }
 
-    /// The type of a typed value that is not compared with or stored in anything.
     pub fn of_typed(json: &Json) -> anyhow::Result<Self> {
         match json {
             Json::String(_) => Ok(Self::Text),
@@ -129,7 +135,6 @@ impl Type {
         }
     }
 
-    /// Reads a value written into a game, which may not hold anything that belongs to one guild.
     pub fn parse_typed(&self, json: &Json) -> anyhow::Result<Value> {
         ensure!(self.takes_typed(), "{} cannot be typed in", self.single());
         match (self, json) {
@@ -183,7 +188,6 @@ impl Type {
             .with_context(|| format!("{json} is not {self}"))
     }
 
-    /// The JSON form in which a setting or var of this type stores the value.
     pub fn to_json(&self, value: &Value) -> anyhow::Result<Json> {
         Ok(match (self, value) {
             (Self::Text | Self::Choice(_), Value::Text(text)) => Json::from(text.as_str()),
@@ -212,7 +216,6 @@ impl Type {
         })
     }
 
-    /// Checks that the channels, roles and custom emoji in the value are the guild's.
     pub fn check_guild(&self, value: &Value, guild: &Guild) -> anyhow::Result<()> {
         let known = match (self, value) {
             (Self::Role, Value::Role(Some(id))) => guild.roles.contains_key(id),
@@ -233,25 +236,6 @@ impl Type {
     }
 }
 
-impl Display for Type {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::Text => "text",
-            Self::Number => "a number",
-            Self::Duration => "a duration",
-            Self::YesNo => "a yes/no value",
-            Self::Choice(_) => "a choice",
-            Self::Time => "a time",
-            Self::User => "a user",
-            Self::Role => "a role",
-            Self::Channel => "a channel",
-            Self::Emoji => "an emoji",
-            Self::Playlist => "a playlist",
-            Self::List(_) => "a list",
-        })
-    }
-}
-
 fn kind(json: &Json) -> &'static str {
     match json {
         Json::Null => "empty",
@@ -265,7 +249,6 @@ fn kind(json: &Json) -> &'static str {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
-    /// Text, a choice, or an emoji, which is empty text when there is none.
     Text(String),
     Number(f64),
     YesNo(bool),
@@ -327,7 +310,6 @@ impl Value {
     }
 }
 
-/// Writes the value as message text.
 impl Display for Value {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {

@@ -1,6 +1,6 @@
 use super::definition::{
-    Comparison, Condition, GameDefinition, Join, MessageDetail, Rule, RuleAction, Slot, TextPart,
-    TriggerKind, text_parts,
+    Comparison, Condition, Declared as _, GameDefinition, Join, MessageDetail, Rule, RuleAction,
+    Slot, TextPart, TriggerKind, text_parts,
 };
 use super::value::{StoredValues, Type, Value, comparable, emoji};
 use crate::messagers::{Action, IncomingMessage, MessageContents, OutgoingMessage, Response};
@@ -174,7 +174,7 @@ impl RuleRun<'_> {
                 let declared = self.game.var(var);
                 let initial = declared
                     .with_context(|| format!("there is no var '{var}'"))?
-                    .initial()?;
+                    .start()?;
                 self.write(var, &initial)?;
             }
             RuleAction::Deactivate {} => self.respond(Action::Activate(false)),
@@ -201,7 +201,6 @@ impl RuleRun<'_> {
         self.game.var_type(name)?.parse(json)
     }
 
-    /// Reads the slot. The `typed` type is that of a typed value, which does not say its own.
     fn read(&self, slot: &Slot, typed: &Type) -> anyhow::Result<Value> {
         match slot {
             Slot::Value(json) => typed.parse(json),

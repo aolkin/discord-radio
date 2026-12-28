@@ -1,5 +1,5 @@
 import { apiRequest, bodyOrStatus } from './api.js';
-import { currentValues, settingLabel, settingsFilledIn, settingsForm } from './game-settings.js';
+import { currentValues, settingLabel, settingsFilledIn, startingSettings } from './game-settings.js';
 
 const hiddenMessagePick = '+hidden-message';
 
@@ -12,7 +12,6 @@ const isSameGame = (one, other) => one.channel_id === other.channel_id && one.na
 const gameUrl = ({ guild_id, channel_id, name }) =>
     `/api/guilds/${guild_id}/messagers/${channel_id}/${encodeURIComponent(name)}`;
 
-/** What a setting can take from the guild, by type, as the options of a picker. */
 const noGuildChoices = () => ({ role: [], channel: [], emoji: [] });
 
 async function loadGuildList(guildId, path, list = path) {
@@ -168,7 +167,7 @@ export function games() {
 
         editSettings(binding) {
             const { game, settings } = binding.state;
-            this.settingsEdit = { binding, game, settings: { ...settings } };
+            this.settingsEdit = { binding, game, settings: JSON.parse(JSON.stringify(settings)) };
         },
 
         saveSettings() {

@@ -1,9 +1,10 @@
 use super::definition::{
-    Condition, GameDefinition, MessageDetail, Rule, RuleAction, Setting, Slot, TextPart,
-    TriggerKind, Var, text_parts,
+    Condition, Declared, GameDefinition, MessageDetail, Rule, RuleAction, Slot, TextPart,
+    TriggerKind, text_parts,
 };
 use super::value::{StoredValues, Type};
 use anyhow::{Context as _, bail, ensure};
+use serenity::model::guild::Guild;
 use std::collections::HashSet;
 use strum::IntoEnumIterator as _;
 
@@ -11,13 +12,16 @@ impl GameDefinition {
     pub fn check(&self) -> anyhow::Result<()> {
         let mut names = HashSet::new();
         for setting in &self.settings {
-            check_name(&setting.name, &mut names)
-                .and_then(|()| setting.check())
+            setting
+                .ty
+                .check_setting()
+                .and_then(|()| check_declared(setting, &mut names))
                 .with_context(|| format!("setting '{}'", setting.name))?;
         }
         for var in &self.vars {
-            check_name(&var.name, &mut names)
-                .and_then(|()| var.check())
+            var.ty
+                .check_var()
+                .and_then(|()| check_declared(var, &mut names))
                 .with_context(|| format!("var '{}'", var.name))?;
         }
         for (index, trigger) in self.triggers.iter().enumerate() {
@@ -35,7 +39,6 @@ impl GameDefinition {
         Ok(())
     }
 
-    /// Fills in the default of each missing setting, and refuses to leave out a guild value.
     pub fn fill_settings(&self, given: &StoredValues) -> anyhow::Result<StoredValues> {
         if let Some(name) = given.keys().find(|name| self.setting(name).is_none()) {
             bail!("there is no setting '{name}'");
@@ -45,7 +48,7 @@ impl GameDefinition {
             .map(|setting| {
                 let value = match given.get(&setting.name) {
                     Some(json) => setting.ty.parse(json),
-                    None => setting.default(),
+                    None => setting.start(),
                 }
                 .and_then(|value| {
                     ensure!(
@@ -60,30 +63,25 @@ impl GameDefinition {
             })
             .collect()
     }
-}
 
-impl Setting {
-    fn check(&self) -> anyhow::Result<()> {
-        self.ty.check_setting()?;
-        ensure!(
-            self.default.is_none() || self.ty.takes_typed(),
-            "{} is filled in on placement, so it has no default",
-            self.ty.single()
-        );
-        self.ty.to_json(&self.default()?).map(drop)
+    pub fn check_guild(&self, settings: &StoredValues, guild: &Guild) -> anyhow::Result<()> {
+        for setting in &self.settings {
+            setting
+                .ty
+                .parse(&settings[&setting.name])
+                .and_then(|value| setting.ty.check_guild(&value, guild))
+                .with_context(|| format!("setting '{}'", setting.name))?;
+        }
+        Ok(())
     }
 }
 
-impl Var {
-    fn check(&self) -> anyhow::Result<()> {
-        self.ty.check_var()?;
-        ensure!(
-            self.initial.is_none() || self.ty.takes_typed(),
-            "{} var starts empty, so it has no initial value",
-            self.ty.single()
-        );
-        self.ty.to_json(&self.initial()?).map(drop)
-    }
+fn check_declared<'a>(
+    declared: &'a impl Declared,
+    names: &mut HashSet<&'a str>,
+) -> anyhow::Result<()> {
+    check_name(declared.name(), names)?;
+    declared.ty().to_json(&declared.start()?).map(drop)
 }
 
 fn check_name<'a>(name: &'a str, names: &mut HashSet<&'a str>) -> anyhow::Result<()> {

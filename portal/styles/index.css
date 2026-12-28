@@ -3314,7 +3314,6 @@ fieldset.form-group {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
     gap: 0 var(--space-2);
-    align-items: start;
     padding: var(--space-2) 0;
     border-bottom: 1px solid var(--color-divider);
 }
@@ -3326,7 +3325,8 @@ fieldset.form-group {
 }
 
 .game-value > .btn-icon {
-    margin-top: 1.75rem;
+    grid-area: 2 / -2;
+    align-self: start;
 }
 
 .game-no-start {
@@ -3342,8 +3342,10 @@ fieldset:is(.game-list, .game-options) {
     border: none;
 }
 
-.game-options {
+.game-value > .game-options {
+    display: block;
     grid-column: 1 / -1;
+    grid-row: auto;
 }
 
 .game-list-item,

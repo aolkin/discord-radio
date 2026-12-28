@@ -44,9 +44,15 @@ impl Messager for RunningGame {
         self.run(Event::Message(message))
     }
 
-    fn configure(&mut self, config: serde_json::Value) -> anyhow::Result<Vec<Response>> {
+    fn configure(
+        &mut self,
+        config: serde_json::Value,
+        guild: &Guild,
+    ) -> anyhow::Result<Vec<Response>> {
         let given = serde_json::from_value(config).context("reading the settings")?;
-        self.settings = self.game.fill_settings(&given)?;
+        let settings = self.game.fill_settings(&given)?;
+        self.game.check_guild(&settings, guild)?;
+        self.settings = settings;
         Ok(Vec::new())
     }
 

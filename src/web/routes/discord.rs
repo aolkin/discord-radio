@@ -220,7 +220,6 @@ pub async fn get_roles(
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct EmojiResponse {
-    /// The emoji as message text.
     pub emoji: String,
     pub name: String,
 }

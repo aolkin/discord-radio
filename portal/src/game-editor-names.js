@@ -1,4 +1,4 @@
-import { messageDetails, valueKinds, valueTypes } from './game-editor-types.js';
+import { blankValue, messageDetails, valueKinds } from './game-editor-types.js';
 
 const braces = /\{([^}]*)\}/g;
 
@@ -59,5 +59,5 @@ export function addValue(form, kind) {
     }
     const type = kind === 'var' ? 'number' : 'text';
     const { list, start } = valueKinds[kind];
-    form[list].push({ name, type, [start]: valueTypes[type].blank });
+    form[list].push({ name, type, [start]: blankValue(type) });
 }

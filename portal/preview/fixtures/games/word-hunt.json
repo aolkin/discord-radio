@@ -17,21 +17,31 @@
   "triggers": [
     {
       "on": "activated",
-      "rules": [{ "actions": [{ "type": "reset", "var": "found" }, { "type": "send", "text": "Find the hidden words!" }] }]
+      "rules": [
+        {
+          "join": "all",
+          "conditions": [],
+          "actions": [
+            { "type": "reset", "var": "found" },
+            { "type": "send", "text": "Find the hidden words!", "reply": false }
+          ]
+        }
+      ]
     },
     {
       "on": "message",
       "rules": [
         {
+          "join": "all",
           "conditions": [
-            { "left": { "setting": "words" }, "op": "contains", "right": { "message": "text" } },
+            { "left": { "setting": "words" }, "op": "contains", "right": { "message": "text" }, "not": false },
             { "left": { "var": "found" }, "op": "contains", "right": { "message": "text" }, "not": true }
           ],
           "actions": [
             { "type": "add", "var": "found", "value": { "message": "text" } },
             { "type": "set", "var": "last find", "value": "now" },
             { "type": "react", "emoji": { "setting": "found reaction" } },
-            { "type": "send", "text": "Found so far: {found}. News is in {news channel}." }
+            { "type": "send", "text": "Found so far: {found}. News is in {news channel}.", "reply": false }
           ]
         }
       ]

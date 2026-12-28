@@ -7,6 +7,7 @@ use anyhow::Context as _;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
+use serenity::model::guild::Guild;
 use std::collections::BTreeSet;
 use std::time::Duration;
 
@@ -160,7 +161,11 @@ impl Messager for HiddenMessage {
         responses
     }
 
-    fn configure(&mut self, config: serde_json::Value) -> anyhow::Result<Vec<Response>> {
+    fn configure(
+        &mut self,
+        config: serde_json::Value,
+        _guild: &Guild,
+    ) -> anyhow::Result<Vec<Response>> {
         self.config =
             serde_json::from_value(config).context("parsing the hidden message config")?;
         Ok(Vec::new())

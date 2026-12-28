@@ -1,14 +1,16 @@
 import {
     blankSlot,
+    isList,
     isNumeric,
     optionLabel,
+    singleType,
     slotFits,
     slotFromKey,
     slotGroups,
     slotType,
-    typeFits,
+    startOf,
+    typeKey,
     valueKinds,
-    valueTypes,
 } from './game-editor-types.js';
 
 export const triggerLabels = {
@@ -20,13 +22,32 @@ export const triggerLabels = {
 const comparisons = {
     is_yes: { label: 'is yes', left: (type) => type === 'yes_no' },
     is_no: { label: 'is no', left: (type) => type === 'yes_no' },
-    equals: { label: 'equals', left: () => true, right: 'left' },
-    more_than: { label: 'is more than', left: isNumeric, right: 'number' },
-    less_than: { label: 'is less than', left: isNumeric, right: 'number' },
-    contains: { label: 'contains', left: (type) => type === 'text', right: 'text' },
+    equals: {
+        label: 'equals',
+        left: (type) => !['yes_no', 'time', 'list'].includes(typeKey(type)),
+        right: (type) => type,
+    },
+    more_than: { label: 'is more than', left: isNumeric, right: () => 'number' },
+    less_than: { label: 'is less than', left: isNumeric, right: () => 'number' },
+    contains: {
+        label: 'contains',
+        left: (type) => type === 'text' || isList(type),
+        right: (type) => type && singleType(type),
+    },
     is_one_letter: { label: 'is one letter', left: (type) => type === 'text' },
-    is_empty: { label: 'is empty', left: (type) => type === 'text' },
+    is_empty: {
+        label: 'is empty',
+        left: (type) => !['number', 'duration', 'yes_no', 'choice'].includes(typeKey(type)),
+    },
 };
+
+const varType = (form, action) => slotType(form, { var: action.var });
+
+const varItemType = (form, action) => varType(form, action)?.list ?? null;
+
+const listVar = (before) => ({ key: 'var', kind: 'var', label: 'Var', before, fits: isList });
+
+const listItem = { key: 'value', kind: 'slot', label: 'Value', type: varItemType };
 
 export const actionTypes = {
     send: {
@@ -39,28 +60,34 @@ export const actionTypes = {
     react: {
         label: 'React',
         needsMessage: true,
-        fields: [{ key: 'emoji', kind: 'slot', label: 'Emoji', type: () => 'text', blank: '👀' }],
+        fields: [{ key: 'emoji', kind: 'slot', label: 'Emoji', type: () => 'emoji', blank: '👀' }],
     },
     set: {
         label: 'Set var',
         fields: [
-            { key: 'var', kind: 'var', label: 'Var', type: () => null },
+            { key: 'var', kind: 'var', label: 'Var', fits: (type) => !isList(type) },
             {
                 key: 'value',
                 kind: 'slot',
                 label: 'Value',
                 before: 'to',
-                type: (form, action) => slotType(form, { var: action.var }),
+                type: (form, action) => {
+                    const type = varType(form, action);
+                    return type && isList(type) ? null : type;
+                },
             },
         ],
     },
     increase: {
         label: 'Increase var',
         fields: [
-            { key: 'var', kind: 'var', label: 'Var', type: () => 'number' },
+            { key: 'var', kind: 'var', label: 'Var', fits: isNumeric },
             { key: 'by', kind: 'slot', label: 'Amount', before: 'by', type: () => 'number', blank: 1 },
         ],
     },
+    add: { label: 'Add to list', fields: [listItem, listVar('to')] },
+    remove: { label: 'Remove from list', fields: [listItem, listVar('from')] },
+    reset: { label: 'Reset var', fields: [{ key: 'var', kind: 'var', label: 'Var', fits: () => true }] },
     deactivate: { label: 'Turn game off', fields: [] },
 };
 
@@ -71,16 +98,20 @@ export const blankRule = () => ({ join: 'all', conditions: [], actions: [] });
 export function gameFromServer(name, game) {
     const values = (kind) => {
         const { list, start } = valueKinds[kind];
-        return game[list].map((item) => ({ ...item, [start]: item[start] ?? valueTypes[item.type].blank }));
+        return game[list].map((item) => ({ ...item, [start]: item[start] ?? startOf(item.type) }));
     };
     return { name, settings: values('setting'), vars: values('var'), triggers: game.triggers };
 }
 
-export const gameToServer = ({ settings, vars, triggers }) => ({ settings, vars, triggers });
+export function gameToServer({ settings, vars, triggers }) {
+    const withoutEmpty = (item) =>
+        Object.fromEntries(Object.entries(item).filter(([, value]) => value !== null || startOf(item.type) !== null));
+    return { settings: settings.map(withoutEmpty), vars: vars.map(withoutEmpty), triggers };
+}
 
-export const varOptions = (form, expected) =>
+export const varOptions = (form, { fits }) =>
     form.vars
-        .filter((item) => typeFits(expected, item.type))
+        .filter((item) => fits(item.type))
         .map((item) => ({ value: item.name, label: optionLabel(item.name, item.type) }));
 
 const comparisonFits = (op, type) => type === null || comparisons[op].left(type);
@@ -97,10 +128,7 @@ function firstComparison(form, left) {
     return Object.keys(comparisons).find((op) => comparisonFits(op, type));
 }
 
-export function rightType(form, condition) {
-    const { right } = comparisons[condition.op];
-    return right === 'left' ? slotType(form, condition.left) : right;
-}
+export const rightType = (form, condition) => comparisons[condition.op].right(slotType(form, condition.left));
 
 export function settleCondition(form, on, condition) {
     if (!comparisonFits(condition.op, slotType(form, condition.left))) {
@@ -112,7 +140,7 @@ export function settleCondition(form, on, condition) {
     }
     const expected = rightType(form, condition);
     if (!condition.right || !slotFits(form, on, condition.right, expected)) {
-        condition.right = slotFromKey('value', expected);
+        condition.right = blankSlot(form, on, expected);
     }
 }
 
@@ -133,14 +161,19 @@ export const actionFields = (on, type) =>
 const blankFields = {
     message: () => '',
     flag: () => false,
-    var: (form, action, field) => varOptions(form, field.type(form, action))[0]?.value ?? '',
-    slot: blankSlot,
+    var: (form, _on, _action, field) => varOptions(form, field)[0]?.value ?? '',
+    slot: (form, on, action, field) =>
+        field.blank === undefined ? blankSlot(form, on, field.type(form, action)) : { value: field.blank },
 };
 
 export function blankAction(form, on, type) {
     const action = { type };
-    for (const field of actionFields(on, type)) {
-        action[field.key] = blankFields[field.kind](form, action, field);
+    const fields = actionFields(on, type);
+    for (const field of [
+        ...fields.filter(({ kind }) => kind === 'var'),
+        ...fields.filter(({ kind }) => kind !== 'var'),
+    ]) {
+        action[field.key] = blankFields[field.kind](form, on, action, field);
     }
     return action;
 }
@@ -151,7 +184,7 @@ export function actionOptions(form, on, current) {
             ([type, { needsMessage, fields }]) =>
                 type === current ||
                 ((!needsMessage || on === 'message') &&
-                    fields.every((field) => field.kind !== 'var' || blankFields.var(form, {}, field) !== '')),
+                    fields.every((field) => field.kind !== 'var' || blankFields.var(form, on, {}, field) !== '')),
         )
         .map(([value, { label }]) => ({ value, label }));
 }
@@ -159,7 +192,7 @@ export function actionOptions(form, on, current) {
 export function settleAction(form, on, action) {
     for (const field of actionFields(on, action.type)) {
         if (field.kind === 'slot' && !slotFits(form, on, action[field.key], field.type(form, action))) {
-            action[field.key] = blankSlot(form, action, field);
+            action[field.key] = blankFields.slot(form, on, action, field);
         }
     }
 }

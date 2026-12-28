@@ -16,9 +16,12 @@ use std::time::{Duration, SystemTime};
 pub trait Messager: Send + Sync + Debug {
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response>;
 
-    fn configure(&mut self, config: serde_json::Value) -> anyhow::Result<Vec<Response>>;
+    fn configure(
+        &mut self,
+        config: serde_json::Value,
+        guild: &Guild,
+    ) -> anyhow::Result<Vec<Response>>;
 
-    /// Checks that every guild value in the settings belongs to the guild.
     fn activated(&mut self, _active: bool) -> Vec<Response> {
         Vec::new()
     }

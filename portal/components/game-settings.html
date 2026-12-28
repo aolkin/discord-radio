@@ -1,7 +1,7 @@
 <template x-for="setting in {{form}}.game.settings" :key="setting.name">
     <div
         class="form-group"
-        x-data="gameValue(() => ({ owner: {{form}}.settings, key: setting.name, type: setting.type, label: settingLabel(setting), placed: true }))"
+        x-data="gameValue(() => ({ owner: {{form}}.settings, key: setting.name, type: setting.type, label: settingLabel(setting), placed: true, multiline: true }))"
     >
         <div class="form-label">
             <span x-text="settingLabel(setting)"></span>

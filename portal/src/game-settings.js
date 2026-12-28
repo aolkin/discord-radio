@@ -1,23 +1,12 @@
-import { blankValue, isGuildType, isList, typedFits, typeKey, valueKinds, valueTypes } from './game-editor-model.js';
+import { blankValue, isGuildType, isList, typedFits, typeKey, valueKinds, valueTypes } from './game-editor-types.js';
 
-const clone = (value) => JSON.parse(JSON.stringify(value));
-
-/** A settings form: the game and a value for each of its settings, from `current` or else the default. */
-export function settingsForm(game, current = {}) {
-    const given = new Map(Object.entries(current));
-    const values = (game.settings ?? []).map(({ name, type, default: start }) => [
-        name,
-        clone(given.has(name) ? given.get(name) : (start ?? blankValue(type))),
-    ]);
-    return { game, settings: Object.fromEntries(values) };
-}
+export const startingSettings = ({ settings }) =>
+    Object.fromEntries(settings.map(({ name, type, default: start }) => [name, start ?? blankValue(type)]));
 
 const isMissing = (value, type) => isGuildType(type) && (value === null || value.length === 0);
 
 export const settingsFilledIn = ({ game, settings }) =>
-    (game.settings ?? []).every(
-        ({ name, type }) => !isMissing(settings[name], type) && typedFits(settings[name], type),
-    );
+    game.settings.every(({ name, type }) => !isMissing(settings[name], type) && typedFits(settings[name], type));
 
 function valueLabel({ name, type }) {
     const { unit } = valueTypes[typeKey(type)];
@@ -33,7 +22,6 @@ function typedText(value) {
     return typeof value === 'string' ? `"${value}"` : String(value);
 }
 
-/** A stored value in words. `guildChoices` has the names of the guild's channels, roles and emoji. */
 export function valueText(value, type, guildChoices = {}) {
     if (isList(type)) {
         return value.length === 0
@@ -60,7 +48,6 @@ export function valueText(value, type, guildChoices = {}) {
     return ['user', 'choice', 'playlist'].includes(key) ? value : typedText(value);
 }
 
-/** A running game's current values, grouped into settings and vars. */
 export const currentValues = (state, guildChoices) =>
     Object.values(valueKinds)
         .map(({ label, list }) => ({

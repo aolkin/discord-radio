@@ -3,23 +3,13 @@ import {
     actionFields,
     actionOptions,
     actionTypes,
-    addOption,
-    addValue,
     blankAction,
     blankCondition,
     blankGame,
     blankRule,
-    blankValue,
-    choiceOptions,
     comparisonOptions,
     gameFromServer,
     gameToServer,
-    isCustomEmoji,
-    rejectedNames,
-    removeOption,
-    removeValue,
-    renameOption,
-    retypeValue,
     rightType,
     settleAction,
     settleCondition,
@@ -27,22 +17,25 @@ import {
     varOptions,
 } from './game-editor-rules.js';
 import {
+    addOption,
+    blankValue,
+    choiceOptions,
+    isCustomEmoji,
+    removeOption,
+    renameOption,
     retypeValue,
     slotFits,
     slotFromKey,
     slotGroups,
     slotKey,
     takesTyped,
-    triggerLabels,
     typedFits,
     typedInput,
     typeKey,
-    typeName,
     typeOption,
     typeOptions,
     valueKinds,
-    varOptions,
-} from './game-editor-model.js';
+} from './game-editor-types.js';
 import { valueText } from './game-settings.js';
 import { registryEditor } from './registry-editor.js';
 
@@ -93,15 +86,10 @@ const gameEditor = registryEditor({
     copyErrors: formErrors,
 });
 
-// Keeps a picked value that is no longer there visible in its picker.
 const withPicked = (options, value, name) =>
     options.some((option) => option.value === value) ? options : [{ value, label: `${name} (not found)` }, ...options];
 
-// The parts below back the templates in edit-games-parts.html. Each takes a function
-// that returns its place in the form, so that it follows rows that move or change.
 const parts = {
-    // valueAt() returns { owner, key, type, label, placed }. A null type takes the value as it is.
-    // `placed` is true in the settings form of a guild, which can also take the guild's own values.
     gameValue: (valueAt) => ({
         valueAt,
 
@@ -187,7 +175,6 @@ const parts = {
             return (typed || this.slotKey() === 'value') && (expected === null || takesTyped(expected));
         },
 
-        // True while the picker has no option for what the slot holds.
         slotUnpicked() {
             const { on, expected } = this.slotAt();
             return (

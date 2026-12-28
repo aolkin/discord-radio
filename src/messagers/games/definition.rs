@@ -1,7 +1,7 @@
 use super::value::{StoredValues, Type, Value};
 use crate::bucket::registry::registry_entry;
 use anyhow::{Context as _, bail};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use std::fmt::{Display, Formatter};
 use strum::IntoEnumIterator as _;
@@ -36,7 +36,6 @@ impl GameDefinition {
         find(&self.vars, name)
     }
 
-    /// The slot's type, or an error when it reads a game value that does not exist.
     pub fn slot_type(&self, slot: &Slot) -> anyhow::Result<Type> {
         match slot {
             Slot::Value(json) => Type::of_typed(json),
@@ -56,7 +55,6 @@ impl GameDefinition {
             .with_context(|| format!("there is no var '{name}'"))
     }
 
-    /// The type of the items of a list var.
     pub fn item_type(&self, var: &str) -> anyhow::Result<&Type> {
         match self.var_type(var)? {
             Type::List(item) => Ok(item),
@@ -64,7 +62,6 @@ impl GameDefinition {
         }
     }
 
-    /// Finds the game value or message detail that braces in message text name.
     pub fn slot_named(&self, name: &str) -> Option<Slot> {
         if self.setting(name).is_some() {
             Some(Slot::Setting(name.to_string()))
@@ -80,7 +77,7 @@ impl GameDefinition {
     pub fn initial_vars(&self) -> anyhow::Result<StoredValues> {
         self.vars
             .iter()
-            .map(|var| Ok((var.name.clone(), var.ty.to_json(&var.initial()?)?)))
+            .map(|var| Ok((var.name.clone(), var.ty.to_json(&var.start()?)?)))
             .collect()
     }
 }
@@ -95,9 +92,17 @@ pub struct Setting {
     pub default: Option<Json>,
 }
 
-impl Setting {
-    pub fn default(&self) -> anyhow::Result<Value> {
-        starting_value(&self.ty, self.default.as_ref())
+impl Declared for Setting {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn ty(&self) -> &Type {
+        &self.ty
+    }
+
+    fn typed_start(&self) -> Option<&Json> {
+        self.default.as_ref()
     }
 }
 
@@ -111,9 +116,17 @@ pub struct Var {
     pub initial: Option<Json>,
 }
 
-impl Var {
-    pub fn initial(&self) -> anyhow::Result<Value> {
-        starting_value(&self.ty, self.initial.as_ref())
+impl Declared for Var {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn ty(&self) -> &Type {
+        &self.ty
+    }
+
+    fn typed_start(&self) -> Option<&Json> {
+        self.initial.as_ref()
     }
 }
 
@@ -124,15 +137,14 @@ pub trait Declared {
 
     fn typed_start(&self) -> Option<&Json>;
 
-    fn start(&self) -> anyhow::Result<Json> {
+    fn start(&self) -> anyhow::Result<Value> {
         self.typed_start()
-            .map_or_else(|| Ok(self.ty().blank()), |json| self.ty().parse(json))?
-            .to_json()
+            .map_or_else(|| Ok(self.ty().blank()), |json| self.ty().parse_typed(json))
     }
 }
 
-fn starting_value(ty: &Type, declared: Option<&Json>) -> anyhow::Result<Value> {
-    declared.map_or_else(|| Ok(ty.blank()), |json| ty.parse_typed(json))
+fn find<'a, T: Declared>(declared: &'a [T], name: &str) -> Option<&'a T> {
+    declared.iter().find(|item| item.name() == name)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -227,28 +239,12 @@ impl Comparison {
         }
     }
 
-    /// The type of the value to compare with, for a comparison that takes one.
     pub fn right_type(self, left: &Type) -> Option<Type> {
         match self {
             Self::Equals | Self::Contains => Some(left.single().clone()),
             Self::MoreThan | Self::LessThan => Some(Type::Number),
             Self::IsOneLetter | Self::IsYes | Self::IsNo | Self::IsEmpty => None,
         }
-    }
-}
-
-impl Display for Comparison {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::Equals => "equals",
-            Self::MoreThan => "is more than",
-            Self::LessThan => "is less than",
-            Self::Contains => "contains",
-            Self::IsOneLetter => "is one letter",
-            Self::IsYes => "is yes",
-            Self::IsNo => "is no",
-            Self::IsEmpty => "is empty",
-        })
     }
 }
 
@@ -318,7 +314,6 @@ pub enum RuleAction {
     Reset {
         var: String,
     },
-    // serde skips unknown fields on a variant without braces, even with deny_unknown_fields.
     Deactivate {},
 }
 

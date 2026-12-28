@@ -48,7 +48,7 @@
                                     <span x-text="group.startLabel"></span>
                                     <template x-if="gameTakesTyped(item.type)">
                                         <div
-                                            x-data="gameValue(() => ({ owner: item, key: group.start, type: item.type, label: `${group.startLabel} of ${item.name}` }))"
+                                            x-data="gameValue(() => ({ owner: item, key: group.start, type: item.type, label: `${group.startLabel} of ${item.name}`, multiline: group.kind === 'setting' }))"
                                             x-include="#game-value"
                                         ></div>
                                     </template>
@@ -97,7 +97,7 @@
                                             :aria-label="`Add an option to ${item.name}`"
                                             @click="addGameOption(item)"
                                         >
-                                            + option
+                                            + Add option
                                         </button>
                                     </fieldset>
                                 </template>

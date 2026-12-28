@@ -261,56 +261,10 @@
         return { text: '', number: 0, duration: 0, yes_no: false }[type] ?? null;
     };
 
-    const startingValues = (declared = [], field, given = {}) => {
-        const values = new Map(Object.entries(given));
-        return Object.fromEntries(
-            declared.map((item) => [
-                item.name,
-                values.has(item.name) ? values.get(item.name) : (item[field] ?? blankValue(item.type)),
-            ]),
+    const startingValues = (declared, field, given = {}) =>
+        Object.fromEntries(
+            declared.map((item) => [item.name, given[item.name] ?? item[field] ?? blankValue(item.type)]),
         );
-    };
-
-    const guildIds = {
-        role: () => store.roles.roles.map(({ role_id }) => role_id),
-        channel: () =>
-            [...store.channels.channels, ...store.voiceChannels.channels].map(({ channel_id }) => channel_id),
-    };
-
-    const valueFits = (type, value) => {
-        if (type.list) {
-            return Array.isArray(value) && value.every((item) => item !== null && valueFits(type.list, item));
-        }
-        if (type.choice) {
-            return type.choice.includes(value);
-        }
-        if (guildIds[type]) {
-            return guildIds[type]().includes(value);
-        }
-        if (type === 'emoji' && value?.startsWith('<')) {
-            return store.emojis.emojis.some(({ emoji }) => emoji === value);
-        }
-        return ['emoji', 'playlist'].includes(type)
-            ? value === null || typeof value === 'string'
-            : typeof value === typeof blankValue(type);
-    };
-
-    // Refuses settings that do not fit the game, as the bot does.
-    const settingsProblem = (declared = [], given = {}) => {
-        const unknown = Object.keys(given).find((name) => !declared.some((setting) => setting.name === name));
-        if (unknown !== undefined) {
-            return `there is no setting '${unknown}'`;
-        }
-        const values = new Map(Object.entries(startingValues(declared, 'default', given)));
-        for (const { name, type } of declared) {
-            const value = values.get(name);
-            const guildType = guildIds[type.list ?? type];
-            if (!valueFits(type, value) || (guildType && value.length === 0)) {
-                return `setting '${name}': ${JSON.stringify(value)} does not fit its type`;
-            }
-        }
-        return null;
-    };
 
     const folderOf = (key) => key.slice(0, key.lastIndexOf('/') + 1);
 
