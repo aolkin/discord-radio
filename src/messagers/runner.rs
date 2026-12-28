@@ -5,7 +5,7 @@ use anyhow::Context as _;
 use poise::serenity_prelude as serenity;
 use std::collections::VecDeque;
 use std::time::{Instant, SystemTime};
-use tokio::sync::{broadcast, mpsc, oneshot, watch};
+use tokio::sync::{broadcast, mpsc, watch};
 use tokio::task::JoinHandle;
 
 #[derive(Clone)]
