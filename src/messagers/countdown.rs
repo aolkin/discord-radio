@@ -1,5 +1,6 @@
-use super::{Action, Response, delay_from_secs};
+use super::{Action, Response};
 use serenity::model::channel::ReactionType;
+use std::time::Duration;
 
 const CLOCKS: [&str; 12] = [
     "🕛", "🕐", "🕑", "🕒", "🕓", "🕔", "🕕", "🕖", "🕗", "🕘", "🕙", "🕚",
@@ -10,7 +11,8 @@ pub fn countdown(remaining: f64, total: f64) -> Vec<Response> {
     let step = total.max(remaining) / 12.0;
     let parts = ((remaining / step).ceil() as usize).clamp(1, 12);
     let changes = (1..parts).rev().filter_map(|part| {
-        let delay = delay_from_secs(remaining - part as f64 * step).ok()?;
+        let seconds = remaining - part as f64 * step;
+        let delay = Duration::try_from_secs_f64(seconds.max(0.0)).ok()?;
         let actions = [
             Action::AddReaction(clock(part)),
             Action::RemoveReaction(clock(part + 1)),

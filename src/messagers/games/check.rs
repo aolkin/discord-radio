@@ -5,7 +5,6 @@ use super::definition::{
 };
 use super::formula::{Formula, Operation, Reach};
 use super::value::{StoredValues, Type};
-use crate::messagers::delay_from_secs;
 use anyhow::{Context as _, bail, ensure};
 use serde_json::{Map, Value as Json};
 use serenity::model::guild::Guild;
@@ -268,12 +267,7 @@ impl RuleCheck<'_> {
     }
 
     fn delay(&self, delay: Option<&Slot>) -> anyhow::Result<()> {
-        let Some(slot) = delay else { return Ok(()) };
-        self.expect(slot, &Type::Number)?;
-        if let Slot::Value(json) = slot {
-            delay_from_secs(Type::Number.parse(json)?.number()?)?;
-        }
-        Ok(())
+        delay.map_or(Ok(()), |slot| self.expect(slot, &Type::Number))
     }
 
     fn needs_message(&self, what: &str) -> anyhow::Result<()> {

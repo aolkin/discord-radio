@@ -4,7 +4,6 @@ pub mod games;
 mod runner;
 
 use crate::bot_command::BotCommand;
-use anyhow::ensure;
 pub use countdown::countdown;
 pub use runner::{MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus};
 use serde::{Deserialize, Serialize};
@@ -61,17 +60,6 @@ impl Response {
             delay: Duration::ZERO,
         }
     }
-}
-
-const MAX_DELAY_DAYS: u64 = 365;
-
-pub fn delay_from_secs(seconds: f64) -> anyhow::Result<Duration> {
-    let max = Duration::from_secs(MAX_DELAY_DAYS * 24 * 60 * 60);
-    ensure!(
-        seconds <= max.as_secs_f64(),
-        "the wait is more than {MAX_DELAY_DAYS} days"
-    );
-    Ok(Duration::from_secs_f64(seconds.max(0.0)))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

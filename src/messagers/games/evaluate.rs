@@ -8,7 +8,7 @@ use super::value::{StoredValues, Type, Value, comparable, emoji, finite};
 use crate::bot_command::BotCommand;
 use crate::messagers::{
     Action, IncomingMessage, Mention, MessageContents, OutgoingMessage, RepliedTo, Response,
-    countdown, delay_from_secs,
+    countdown,
 };
 use anyhow::{Context as _, ensure};
 use chrono::{DateTime, Utc};
@@ -288,7 +288,10 @@ impl<'a> RuleRun<'a> {
 
     fn read_delay(&self, delay: Option<&Slot>) -> anyhow::Result<Duration> {
         match delay {
-            Some(slot) => delay_from_secs(self.read_finite(slot)?),
+            Some(slot) => {
+                let seconds = self.read_finite(slot)?;
+                Ok(Duration::try_from_secs_f64(seconds.max(0.0))?)
+            }
             None => Ok(Duration::ZERO),
         }
     }
