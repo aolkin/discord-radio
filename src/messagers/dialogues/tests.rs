@@ -78,6 +78,15 @@ impl Channel {
         self.run_all(responses)
     }
 
+    fn update(&mut self, definition: Json) -> Vec<String> {
+        let definition: DialogueDefinition = serde_json::from_value(definition).unwrap();
+        definition.check().unwrap();
+        self.binding.update_dialogue(&definition).unwrap();
+        self.restart();
+        let ready = self.binding.get_ready_actions();
+        self.run(ready)
+    }
+
     fn restart(&mut self) {
         let saved = serde_json::to_string(&self.binding).unwrap();
         self.binding = serde_json::from_str(&saved).unwrap();
@@ -426,4 +435,138 @@ fn definitions_that_cannot_work_are_refused() {
         let refused = format!("{:#}", checked.unwrap_err());
         assert!(refused.contains(problem), "{place}: {refused}");
     }
+}
+
+/// The gatekeeper with some of its values replaced.
+fn edited<const N: usize>(edits: [(&str, Json); N]) -> Json {
+    let mut definition = gatekeeper();
+    for (place, value) in edits {
+        *definition.pointer_mut(place).unwrap() = value;
+    }
+    definition
+}
+
+fn without_the_riddle() -> Json {
+    let mut definition = edited([("/steps/0/choices/1/goto", json!("open"))]);
+    definition["steps"].as_array_mut().unwrap().remove(2);
+    definition
+}
+
+#[test]
+fn a_visible_button_does_what_the_edited_dialogue_says() {
+    let mut channel = Channel::new(gatekeeper(), ConversationMode::Shared);
+    channel.turn(true);
+    let mut reordered = edited([
+        ("/steps/0/text", json!("Well?")),
+        ("/steps/0/choices/0/goto", json!("riddle")),
+    ]);
+    reordered["steps"][0]["name"] = json!("The gate");
+    let choices = reordered["steps"][0]["choices"].as_array_mut().unwrap();
+    choices.reverse();
+    assert_eq!(channel.update(reordered), [""; 0]);
+    assert_eq!(
+        channel.choose(1, "What is behind the gate?"),
+        ["remove buttons", RIDDLE]
+    );
+
+    let back = json!([{"id": "away", "label": "Walk away", "goto": "farewell"}]);
+    let mut without_answer = edited([("/steps/2/choices", back)]);
+    let riddle = without_answer["steps"][2].as_object_mut().unwrap();
+    riddle.remove("typed");
+    channel.update(without_answer);
+    let answer = channel.button("Answer");
+    let riddle = "\"What fish is also a blade?\" [Walk away]";
+    assert_eq!(
+        channel.press(1, &answer, Some("swordfish")),
+        [DEAD_BUTTON, "remove buttons", riddle]
+    );
+    channel.update(gatekeeper());
+    assert_eq!(
+        channel.choose(1, "Walk away"),
+        [DEAD_BUTTON, "remove buttons", RIDDLE]
+    );
+}
+
+#[test]
+fn a_conversation_whose_step_is_gone_ends() {
+    let to_the_riddle = ["What is behind the gate?", "Go on", "Let me in"];
+    let mut channel = Channel::new(gatekeeper(), ConversationMode::DirectMessages);
+    channel.turn(true);
+    channel.choose(1, "Start");
+    channel.choose(1, "Start");
+    for label in to_the_riddle {
+        channel.choose(1, label);
+    }
+    assert_eq!(channel.update(without_the_riddle()), [""; 0]);
+    assert_eq!(channel.choose(1, "Step back"), [DEAD_BUTTON]);
+    assert_eq!(channel.choose(1, "Start"), [format!("to 1: {GATE}")]);
+
+    let mut channel = Channel::new(gatekeeper(), ConversationMode::Shared);
+    channel.turn(true);
+    for active in [true, false] {
+        for label in to_the_riddle {
+            channel.choose(1, label);
+        }
+        channel.turn(active);
+        let sent = channel.update(without_the_riddle());
+        if active {
+            assert_eq!(sent, [GATE]);
+        } else {
+            assert_eq!(sent, [""; 0]);
+            assert_eq!(channel.turn(true), [GATE]);
+        }
+        channel.update(gatekeeper());
+        channel.turn(false);
+        channel.turn(true);
+    }
+}
+
+#[test]
+fn an_edited_dialogue_keeps_the_values_that_still_fit() {
+    let set = |var: &str| json!({"type": "set", "var": var, "value": {"value": "played"}});
+    let names = ["own", "shared", "now shared", "now own", "gone var"];
+    let var = |name: &str, shared: bool| json!({"name": name, "type": "text", "initial": "new", "shared": shared});
+    let definition = |vars: Json, settings: Json| {
+        json!({
+            "name": "test", "settings": settings, "vars": vars, "intro": "Hi",
+            "steps": [{"id": "ask", "text": "Well?", "choices": [{"id": "stay", "label": "Stay", "goto": "ask"}]}],
+        })
+    };
+    let mut old = definition(
+        json!(names.map(|name| var(name, ["shared", "now own"].contains(&name)))),
+        json!([{"name": "kept", "type": "text"}, {"name": "gone", "type": "text"}]),
+    );
+    old["steps"][0]["actions"] = json!(names.map(set));
+    let mut channel = Channel::new(old, ConversationMode::Shared);
+    channel.configure(json!({"kept": "chosen"}), "shared");
+    channel.turn(true);
+
+    let vars = json!([
+        var("own", false),
+        var("shared", true),
+        var("now shared", true),
+        var("now own", false),
+        var("added var", false),
+    ]);
+    let broken = json!([{"name": "added", "type": "number", "default": "x"}]);
+    let broken = serde_json::from_value(definition(vars.clone(), broken)).unwrap();
+    let before = channel.state();
+    assert!(channel.binding.update_dialogue(&broken).is_err());
+    assert_eq!(channel.state(), before);
+
+    let settings = json!([
+        {"name": "kept", "type": "text"},
+        {"name": "added", "type": "number", "default": 4},
+    ]);
+    channel.update(definition(vars, settings));
+    let state = channel.state();
+    assert_eq!(state["settings"], json!({"kept": "chosen", "added": 4.0}));
+    assert_eq!(
+        state["shared_vars"],
+        json!({"shared": "played", "now shared": "new"})
+    );
+    assert_eq!(
+        state["conversations"][0]["vars"],
+        json!({"own": "played", "now own": "new", "added var": "new"})
+    );
 }

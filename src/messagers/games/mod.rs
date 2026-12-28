@@ -17,6 +17,6 @@ pub use check::{Place, RuleCheck};
 pub use declarations::Declarations;
 pub use definition::{Condition, GameDefinition, RuleAction};
 pub use evaluate::{Event, RuleRun};
-pub use running_game::{RuleError, RunningGame};
+pub use running_game::{RuleError, RunningGame, kept_values};
 pub use script_engine::is_running as script_is_running;
 pub use value::StoredValues;

@@ -47,6 +47,7 @@ pub struct MessagerRunner {
     binding: MessagerBinding,
     commands: mpsc::UnboundedReceiver<MessagerCommand>,
     saved_games: broadcast::Receiver<String>,
+    saved_dialogues: broadcast::Receiver<String>,
     status: watch::Sender<MessagerStatus>,
 }
 
@@ -54,7 +55,9 @@ impl MessagerRunner {
     pub fn spawn(data: Data, mut binding: MessagerBinding) -> MessagerHandle {
         let guild_id = binding.guild_id;
         let saved_games = data.games.subscribe();
+        let saved_dialogues = data.dialogues.subscribe();
         update_game(data, &mut binding);
+        update_dialogue(data, &mut binding);
         let (sender, commands) = mpsc::unbounded_channel();
         let (status, receiver) = watch::channel(MessagerStatus::default());
         let task = tokio::spawn(
@@ -63,6 +66,7 @@ impl MessagerRunner {
                 binding,
                 commands,
                 saved_games,
+                saved_dialogues,
                 status,
             }
             .run(),
@@ -117,6 +121,10 @@ impl MessagerRunner {
                 },
                 () = saved(&mut self.saved_games, self.binding.handler.game_name()) => {
                     update_game(self.data, &mut self.binding);
+                    continue;
+                }
+                () = saved(&mut self.saved_dialogues, self.binding.handler.dialogue_name()) => {
+                    update_dialogue(self.data, &mut self.binding);
                     continue;
                 }
                 () = deadline => (self.binding.get_ready_actions(), "delayed"),
@@ -200,11 +208,11 @@ impl MessagerRunner {
     }
 }
 
-async fn saved(saved_games: &mut broadcast::Receiver<String>, game: Option<&str>) {
-    while saved_games
+async fn saved(saves: &mut broadcast::Receiver<String>, followed: Option<&str>) {
+    while saves
         .recv()
         .await
-        .is_ok_and(|name| Some(name.as_str()) != game)
+        .is_ok_and(|name| Some(name.as_str()) != followed)
     {}
 }
 
@@ -215,5 +223,18 @@ fn update_game(data: Data, binding: &mut MessagerBinding) {
         && let Err(e) = binding.handler.update_game(game)
     {
         tracing::error!("Failed to update the rules of a running game: {e:#}");
+    }
+}
+
+fn update_dialogue(data: Data, binding: &mut MessagerBinding) {
+    let dialogues = &data.dialogues;
+    let dialogue = binding
+        .handler
+        .dialogue_name()
+        .and_then(|name| dialogues.get(name));
+    if let Some(dialogue) = dialogue
+        && let Err(e) = binding.update_dialogue(&dialogue)
+    {
+        tracing::error!("Failed to update a running dialogue: {e:#}");
     }
 }

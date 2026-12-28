@@ -69,7 +69,7 @@ impl RunningGame {
     }
 }
 
-fn kept_values<T: Declared>(
+pub fn kept_values<T: Declared>(
     declared: &[T],
     old: &[T],
     stored: &StoredValues,

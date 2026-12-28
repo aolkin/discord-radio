@@ -1,4 +1,5 @@
 use super::*;
+use crate::messagers::dialogues::RunningDialogue;
 use crate::messagers::games::RunningGame;
 use crate::persistence::FileStore;
 use serde_json::{Value as Json, json};
@@ -123,4 +124,39 @@ async fn a_stopped_messager_keeps_no_command_from_the_others() {
         let counted = tokio::time::timeout(Duration::from_secs(5), counted).await;
         counted.unwrap().unwrap();
     }
+}
+
+#[tokio::test]
+async fn a_saved_dialogue_reaches_its_running_ones_beside_a_game_of_the_same_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let save = |folder: &str, saved: Json| {
+        std::fs::create_dir_all(dir.path().join(folder)).unwrap();
+        let file = dir.path().join(folder).join("saved.json");
+        std::fs::write(file, saved.to_string()).unwrap();
+    };
+    let dialogue = |intro: &str| json!({"name": "saved", "intro": intro, "steps": [{"id": "only", "text": "Hi"}]});
+    save("games", json!({"name": "saved", "triggers": []}));
+    save("dialogues", dialogue("before"));
+    let data = bot_state(&dir).await;
+    let placed = RunningDialogue::new(
+        serde_json::from_value(dialogue("placed")).unwrap(),
+        &serde_json::from_value(json!({"mode": "shared"})).unwrap(),
+    );
+    let placed = Box::new(placed.unwrap());
+    data.add_messager(GUILD, ROOM, "talk".to_string(), placed, false)
+        .unwrap()
+        .unwrap();
+    let mut status = data.messagers.lock().unwrap()[&ROOM]["talk"].status.clone();
+    let mut has_intro = async |intro: &str| {
+        let reached = status.wait_for(|status| status.state["definition"]["intro"] == intro);
+        let reached = tokio::time::timeout(Duration::from_secs(5), reached).await;
+        reached.unwrap().unwrap();
+    };
+    has_intro("before").await;
+    save("dialogues", dialogue("after"));
+    data.games.reload().await;
+    assert!(data.games.get("saved").is_some());
+    has_intro("before").await;
+    data.dialogues.reload().await;
+    has_intro("after").await;
 }

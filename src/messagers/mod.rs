@@ -6,6 +6,7 @@ mod runner;
 
 use crate::bot_command::{ActivateMessagerRequest, BotCommand};
 pub use buttons::{Button, ButtonPress, submitted_text, text_box};
+use dialogues::DialogueDefinition;
 use games::GameDefinition;
 pub use runner::{MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus};
 use serde::{Deserialize, Serialize};
@@ -34,6 +35,18 @@ pub trait Messager: Send + Sync + Debug {
 
     fn update_game(&mut self, _game: Arc<GameDefinition>) -> anyhow::Result<()> {
         Ok(())
+    }
+
+    fn dialogue_name(&self) -> Option<&str> {
+        None
+    }
+
+    fn update_dialogue(
+        &mut self,
+        _definition: &DialogueDefinition,
+        _active: bool,
+    ) -> anyhow::Result<Vec<Response>> {
+        Ok(Vec::new())
     }
 
     fn activated(&mut self, _active: bool) -> Vec<Response> {
@@ -241,6 +254,18 @@ impl MessagerBinding {
             }
         }
         ready
+    }
+
+    pub fn update_dialogue(&mut self, definition: &DialogueDefinition) -> anyhow::Result<()> {
+        let responses = self.handler.update_dialogue(definition, self.active)?;
+        let now = SystemTime::now();
+        self.pending
+            .extend(responses.into_iter().map(|response| PendingAction {
+                deadline: now + response.delay,
+                target: MessageId::new(1),
+                action: response.action,
+            }));
+        Ok(())
     }
 }
 

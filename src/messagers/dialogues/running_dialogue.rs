@@ -1,5 +1,7 @@
 use super::definition::{Answer, DialogueDefinition, Step};
-use crate::messagers::games::{Declarations, Event, RuleAction, RuleError, RuleRun, StoredValues};
+use crate::messagers::games::{
+    Declarations, Event, RuleAction, RuleError, RuleRun, StoredValues, kept_values,
+};
 use crate::messagers::{
     Action, Button, ButtonPress, Destination, IncomingMessage, Messager, OutgoingMessage, Response,
 };
@@ -393,6 +395,41 @@ impl Messager for RunningDialogue {
         declarations.check_guild(&settings, guild)?;
         self.settings = Arc::new(settings);
         Ok(self.change_mode(config.mode, active))
+    }
+
+    fn dialogue_name(&self) -> Option<&str> {
+        Some(&self.definition.name)
+    }
+
+    fn update_dialogue(
+        &mut self,
+        definition: &DialogueDefinition,
+        active: bool,
+    ) -> anyhow::Result<Vec<Response>> {
+        let (new, old) = (&definition.declarations, &self.definition.declarations);
+        let settings = kept_values(&new.settings, &old.settings, &self.settings)?;
+        let kept_vars = |stored: &StoredValues| -> anyhow::Result<Vars> {
+            Ok(Vars::split(kept_values(&new.vars, &old.vars, stored)?, new))
+        };
+        let shared_vars = kept_vars(&self.shared_vars)?.shared;
+        let mut conversations = self.conversations.clone();
+        let mut shared_ended = false;
+        for conversation in &mut conversations {
+            conversation.vars = kept_vars(&conversation.vars)?.own;
+            if conversation.turn.is_some() && definition.step(&conversation.step).is_err() {
+                conversation.turn = None;
+                shared_ended |= conversation.player.is_none();
+            }
+        }
+        self.settings = Arc::new(settings);
+        self.shared_vars = shared_vars;
+        self.conversations = conversations;
+        self.definition = definition.clone();
+        Ok(if shared_ended {
+            self.open(active)
+        } else {
+            Vec::new()
+        })
     }
 
     fn activated(&mut self, active: bool) -> Vec<Response> {
