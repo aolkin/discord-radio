@@ -206,7 +206,7 @@ impl RuleCheck<'_> {
                     .with_context(|| format!("bot command '{command}'"))?;
                 self.delay(delay.as_ref())
             }
-            RuleAction::GiveRole { role, user, delay }
+            RuleAction::AddRole { role, user, delay }
             | RuleAction::RemoveRole { role, user, delay } => {
                 self.expect(role, &Type::Role)?;
                 self.expect(user, &Type::User)?;

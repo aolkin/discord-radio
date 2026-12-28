@@ -227,9 +227,9 @@ impl<'a> RuleRun<'a> {
                     .with_context(|| format!("bot command '{command}'"))?;
                 self.respond(Action::Command(command), delay.as_ref())?;
             }
-            RuleAction::GiveRole { role, user, delay } => {
+            RuleAction::AddRole { role, user, delay } => {
                 let (role, user) = self.read_role_and_user(role, user)?;
-                self.respond(Action::GiveRole { role, user }, delay.as_ref())?;
+                self.respond(Action::AddRole { role, user }, delay.as_ref())?;
             }
             RuleAction::RemoveRole { role, user, delay } => {
                 let (role, user) = self.read_role_and_user(role, user)?;

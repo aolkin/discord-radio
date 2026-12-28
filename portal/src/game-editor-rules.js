@@ -156,7 +156,7 @@ export const actionTypes = {
         moreFields: (action) => [...commandFields(action), delay],
         start: () => ({ command: 'advance', fields: {} }),
     },
-    give_role: { label: 'Give role', fields: roleFields('to') },
+    add_role: { label: 'Add role', fields: roleFields('to') },
     remove_role: { label: 'Remove role', fields: roleFields('from') },
     deactivate: { label: 'Deactivate game', fields: [] },
     if: {
