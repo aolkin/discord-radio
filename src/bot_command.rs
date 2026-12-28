@@ -5,7 +5,7 @@ use crate::audio::dj::manager::{
 use crate::audio::dj::state_machine::ChannelStatus;
 use crate::messagers::{MessagerCommand, MessagerSelection};
 use crate::state::Data;
-use anyhow::Context;
+use anyhow::{Context, ensure};
 use serde::{Deserialize, Serialize};
 use serenity::model::id::{ChannelId, GuildId};
 
@@ -17,6 +17,7 @@ pub enum BotCommand {
     SendMessage(SendMessageRequest),
     VoiceChannel(VoiceChannelRequest),
     TriggerMessager(TriggerMessagerRequest),
+    ActivateMessager(ActivateMessagerRequest),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -35,6 +36,13 @@ pub struct TriggerMessagerRequest {
     #[serde(flatten)]
     pub selection: MessagerSelection,
     pub trigger: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ActivateMessagerRequest {
+    pub channel_id: ChannelId,
+    pub name: String,
+    pub active: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, strum::IntoStaticStr)]
@@ -75,6 +83,17 @@ impl std::fmt::Display for BotCommand {
                 }
                 Ok(())
             }
+            Self::ActivateMessager(request) => write!(
+                f,
+                "{} game {:?} in channel {}",
+                if request.active {
+                    "activate"
+                } else {
+                    "deactivate"
+                },
+                request.name,
+                request.channel_id
+            ),
         }
     }
 }
@@ -121,6 +140,23 @@ impl BotCommand {
                     },
                     MessagerCommand::Trigger(request.trigger.clone()),
                 )?;
+                Ok(())
+            }
+            Self::ActivateMessager(request) => {
+                let sent = bot_state.send_messager_command(
+                    MessagerSelection {
+                        guild_id: Some(guild_id),
+                        channel_id: Some(request.channel_id),
+                        name: Some(request.name.clone()),
+                    },
+                    MessagerCommand::Activate(request.active),
+                )?;
+                ensure!(
+                    sent > 0,
+                    "this server has no game named {:?} in channel {}",
+                    request.name,
+                    request.channel_id
+                );
                 Ok(())
             }
         }

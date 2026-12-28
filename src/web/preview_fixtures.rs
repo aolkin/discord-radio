@@ -1,5 +1,6 @@
 use crate::audio::dj::config::{DJConfig, Playlist};
 use crate::messagers::games::GameDefinition;
+use crate::schedule::Schedule;
 use crate::web::routes::discord::{
     ChannelsResponse, EmojisResponse, GuildsResponse, RolesResponse,
 };
@@ -68,5 +69,6 @@ fn preview_fixtures_round_trip() {
     fixture!(GameDefinition, "games/escape-room.json");
     fixture!(GameDefinition, "games/three-strikes.json");
     fixture!(GameDefinition, "games/word-hunt.json");
+    fixture!(Schedule, "schedules/weekend.json");
     fixture!(Value, "bot-profile.json");
 }

@@ -83,6 +83,11 @@ pub fn command_fields(command: &str) -> Option<Vec<CommandField>> {
             optional("name", Type::Text),
             required("trigger", Type::Text),
         ],
+        "activate_messager" => vec![
+            required("channel_id", Type::Channel),
+            required("name", Type::Text),
+            required("active", Type::YesNo),
+        ],
         _ => return None,
     })
 }
@@ -126,7 +131,7 @@ pub fn bot_command(command: &str, mut values: Map<String, Json>) -> anyhow::Resu
     }
     let json = if matches!(
         command,
-        "send_message" | "voice_channel" | "trigger_messager"
+        "send_message" | "voice_channel" | "trigger_messager" | "activate_messager"
     ) {
         json!({command: values})
     } else {

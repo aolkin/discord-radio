@@ -16,8 +16,8 @@ import {
 
 export const triggerLabels = {
     message: "player's message",
-    activated: 'turned on',
-    deactivated: 'turned off',
+    activated: 'activated',
+    deactivated: 'deactivated',
     triggered: 'trigger received',
 };
 
@@ -141,7 +141,7 @@ export const actionTypes = {
         moreFields: (action) => [...commandFields(action), delay],
         start: () => ({ command: 'advance', fields: {} }),
     },
-    deactivate: { label: 'Turn game off', fields: [] },
+    deactivate: { label: 'Deactivate game', fields: [] },
     if: {
         label: 'If',
         fields: [],

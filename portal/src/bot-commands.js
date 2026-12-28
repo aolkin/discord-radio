@@ -125,6 +125,16 @@ export const commandTypes = {
         summary: ({ trigger, name, channel_id }) =>
             `Send trigger ${quoted(trigger)} to every game${name ? ` named ${quoted(name)}` : ''}${channel_id ? ` in channel ${channel_id}` : ''}`,
     },
+    activate_messager: {
+        label: 'Activate or deactivate a game',
+        fields: [
+            channelField('Channel', (app) => app.scheduleTextChannels),
+            { key: 'name', label: 'Title', type: 'text' },
+            { key: 'active', label: 'Active', type: 'bool', default: 'true', gameType: 'yes_no' },
+        ],
+        summary: (command) =>
+            `${command.active === 'true' ? 'Activate' : 'Deactivate'} game ${quoted(command.name)} in channel ${command.channel_id}`,
+    },
     voice_channel: {
         label: 'Voice channel',
         fields: [
