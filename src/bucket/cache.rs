@@ -80,14 +80,27 @@ impl dyn ObjectBackend + '_ {
     }
 }
 
+pub struct PrefixedBucket {
+    pub bucket: Box<s3::Bucket>,
+    pub prefix: String,
+}
+
+impl PrefixedBucket {
+    fn full_key(&self, key: &str) -> String {
+        format!("{}{key}", self.prefix)
+    }
+}
+
 #[async_trait]
-impl ObjectBackend for s3::Bucket {
+impl ObjectBackend for PrefixedBucket {
     async fn download(
         &self,
         key: &str,
         writer: &mut (dyn AsyncWrite + Send + Unpin),
     ) -> anyhow::Result<()> {
+        let key = &self.full_key(key);
         let status = self
+            .bucket
             .get_object_to_writer(key, writer)
             .await
             .with_context(|| format!("fetching {key}"))?;
@@ -101,11 +114,13 @@ impl ObjectBackend for s3::Bucket {
     }
 
     async fn list_dir(&self, prefix: &str) -> anyhow::Result<DirListing> {
+        let prefix = &self.full_key(prefix);
         let mut listing = DirListing::default();
         let mut continuation_token = None;
 
         loop {
             let (page, _) = self
+                .bucket
                 .list_page(
                     prefix.to_string(),
                     Some("/".to_string()),
@@ -120,14 +135,14 @@ impl ObjectBackend for s3::Bucket {
                 page.common_prefixes
                     .into_iter()
                     .flatten()
-                    .map(|common| common.prefix),
+                    .map(|common| common.prefix[self.prefix.len()..].to_string()),
             );
             listing.files.extend(
                 page.contents
                     .into_iter()
-                    .filter(|object| object.key != prefix)
+                    .filter(|object| object.key != *prefix)
                     .map(|object| ObjectInfo {
-                        key: object.key,
+                        key: object.key[self.prefix.len()..].to_string(),
                         size: object.size,
                         last_modified: object.last_modified,
                     }),
@@ -148,7 +163,9 @@ impl ObjectBackend for s3::Bucket {
         mut reader: &mut (dyn AsyncRead + Send + Unpin),
         content_type: &str,
     ) -> anyhow::Result<()> {
+        let key = &self.full_key(key);
         let response = self
+            .bucket
             .put_object_stream_with_content_type(&mut reader, key, content_type)
             .await
             .with_context(|| format!("uploading {key}"))?;
@@ -161,7 +178,9 @@ impl ObjectBackend for s3::Bucket {
     }
 
     async fn delete(&self, key: &str) -> anyhow::Result<()> {
+        let key = &self.full_key(key);
         let (_, status) = self
+            .bucket
             .head_object(key)
             .await
             .with_context(|| format!("checking {key}"))?;
@@ -173,6 +192,7 @@ impl ObjectBackend for s3::Bucket {
         }
 
         let response = self
+            .bucket
             .delete_object(key)
             .await
             .with_context(|| format!("deleting {key}"))?;
@@ -184,7 +204,9 @@ impl ObjectBackend for s3::Bucket {
     }
 
     async fn delete_dir(&self, prefix: &str) -> anyhow::Result<()> {
+        let prefix = &self.full_key(prefix);
         let (page, _) = self
+            .bucket
             .list_page(
                 prefix.to_string(),
                 Some("/".to_string()),
@@ -196,12 +218,13 @@ impl ObjectBackend for s3::Bucket {
             .with_context(|| format!("listing {prefix}"))?;
 
         let has_subfolder = page.common_prefixes.iter().flatten().next().is_some();
-        let has_object = page.contents.iter().any(|object| object.key != prefix);
+        let has_object = page.contents.iter().any(|object| object.key != *prefix);
         if has_subfolder || has_object {
             return Err(NotEmpty.into());
         }
 
         let response = self
+            .bucket
             .delete_object(prefix)
             .await
             .with_context(|| format!("deleting {prefix}"))?;
@@ -213,7 +236,9 @@ impl ObjectBackend for s3::Bucket {
     }
 
     async fn presign_get(&self, key: &str, expiry_secs: u32) -> anyhow::Result<String> {
-        self.presign_get(key, expiry_secs, None)
+        let key = &self.full_key(key);
+        self.bucket
+            .presign_get(key, expiry_secs, None)
             .await
             .with_context(|| format!("presigning {key}"))
     }
@@ -254,7 +279,7 @@ impl Bucket {
     /// eviction repeats every `policy.sweep_interval` while the cache lives.
     pub async fn new(
         cache_dir: PathBuf,
-        bucket: Arc<s3::Bucket>,
+        bucket: Arc<PrefixedBucket>,
         policy: EvictionPolicy,
     ) -> anyhow::Result<Self> {
         Self::build(cache_dir, bucket, policy).await

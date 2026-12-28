@@ -69,6 +69,10 @@ spec:
             - name: BOT_NAME
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.bucket.prefix }}
+            - name: BUCKET_PREFIX
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.logging.rustLog }}
             - name: RUST_LOG
               value: {{ . | quote }}
