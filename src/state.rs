@@ -202,10 +202,7 @@ impl BotState {
             return None;
         }
         let binding = MessagerBinding::new(guild_id, channel_id, name.clone(), handler);
-        let runner = match MessagerRunner::spawn(self, binding) {
-            Ok(runner) => runner,
-            Err(e) => return Some(Err(e).context("starting the messager")),
-        };
+        let runner = MessagerRunner::spawn(self, binding);
         let activated = if active {
             send_command(&runner, channel_id, &name, MessagerCommand::Activate(true))
         } else {
