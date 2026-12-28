@@ -3449,12 +3449,56 @@ fieldset:is(.game-list, .game-options) {
     max-width: 100%;
 }
 
+.game-named {
+    display: contents;
+}
+
+.game-field:has(> .game-mention) {
+    flex-wrap: wrap;
+}
+
+.game-mention {
+    flex-basis: 100%;
+}
+
 .game-typed {
     max-width: 100%;
 }
 
 .game-typed input {
     max-width: 9rem;
+}
+
+.game-formula,
+.game-formula-parts,
+.game-formula-part,
+.game-naming {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-1) var(--space-2);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.game-formula {
+    padding: var(--space-1) var(--space-2);
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.game-naming input {
+    max-width: 9rem;
+}
+
+.game-unused {
+    margin-top: var(--space-3);
+}
+
+.game-unused > div {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
 }
 
 .game-field {

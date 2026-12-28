@@ -6,6 +6,7 @@
     { "name": "reveal", "type": "text", "default": "The door swings open." }
   ],
   "vars": [{ "name": "misses", "type": "number", "initial": 0 }],
+  "named": [],
   "triggers": [
     {
       "on": "activated",

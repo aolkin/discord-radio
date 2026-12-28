@@ -15,7 +15,7 @@
         'dj-configs': ['default', 'quiet'],
         'tts-encodings': ['morse'],
         schedules: ['weekday', 'weekend'],
-        games: ['passphrase-lock', 'three-strikes', 'word-hunt'],
+        games: ['combination-lock', 'passphrase-lock', 'three-strikes', 'word-hunt'],
     };
     const defaultEntries = {
         'signal-presets': new Set(registries['signal-presets']),
@@ -182,6 +182,17 @@
         return new Response(null, { status: 200 });
     };
 
+    const namedResults = ({ game }) =>
+        Object.fromEntries(
+            (game?.named ?? []).map(({ name }) => [
+                name,
+                {
+                    wait: { value: 10 - (Date.now() / 1000) % 10 },
+                    'next step': { value: 'red' },
+                }[name] ?? { problem: "'message text' needs a player's message" },
+            ]),
+        );
+
     const buildSnapshot = () => {
         const { radio } = store;
         const modeTotal = durationOf(store.snapshots[radio.mode].guilds[0]);
@@ -197,7 +208,7 @@
             channel_name: store.channels.channels.find((channel) => channel.channel_id === game.channel_id)?.name,
             name: game.name,
             active: game.active,
-            state: game.state,
+            state: { ...game.state, named_results: namedResults(game.state) },
         }));
         const template = snapshot.guilds[0];
         snapshot.guilds = store.guilds.guilds

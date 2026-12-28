@@ -1,11 +1,12 @@
 use super::definition::GameDefinition;
-use super::evaluate::{Event, evaluate};
+use super::evaluate::{Event, NamedResult, evaluate, named_results};
 use super::value::StoredValues;
 use crate::messagers::{IncomingMessage, Messager, Response};
 use anyhow::Context as _;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serenity::model::guild::Guild;
+use std::collections::BTreeMap;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -13,15 +14,23 @@ pub struct RunningGame {
     game: GameDefinition,
     settings: StoredValues,
     vars: StoredValues,
+    named_results: BTreeMap<String, NamedResult>,
 }
 
 impl RunningGame {
     pub fn new(game: GameDefinition, settings: &StoredValues) -> anyhow::Result<Self> {
-        Ok(Self {
+        let mut running = Self {
             settings: game.fill_settings(settings)?,
             vars: game.initial_vars()?,
             game,
-        })
+            named_results: BTreeMap::new(),
+        };
+        running.update_named_results();
+        Ok(running)
+    }
+
+    fn update_named_results(&mut self) {
+        self.named_results = named_results(&self.game, &self.settings, &self.vars, Utc::now());
     }
 
     pub fn check_guild(&self, guild: &Guild) -> anyhow::Result<()> {
@@ -34,6 +43,7 @@ impl RunningGame {
             tracing::error!("Game {:?} failed: {error:#}", self.game.name);
         }
         self.vars = outcome.vars;
+        self.update_named_results();
         outcome.responses
     }
 }
@@ -53,6 +63,7 @@ impl Messager for RunningGame {
         let settings = self.game.fill_settings(&given)?;
         self.game.check_guild(&settings, guild)?;
         self.settings = settings;
+        self.update_named_results();
         Ok(Vec::new())
     }
 

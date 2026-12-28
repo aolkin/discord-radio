@@ -112,6 +112,23 @@
                     </div>
                 </template>
             </div>
+            <div class="game-unused" x-show="unusedGameNamed().length > 0">
+                <span class="hint">Named values that no rule reads:</span>
+                <template x-for="{ item, text } in unusedGameNamed()" :key="gameRowKey(item)">
+                    <div>
+                        <span x-text="text"></span>
+                        <button
+                            type="button"
+                            class="btn btn-icon"
+                            :aria-label="`Remove named value ${item.name}`"
+                            title="Remove"
+                            @click="removeGameValue('named', item)"
+                        >
+                            ×
+                        </button>
+                    </div>
+                </template>
+            </div>
         </section>
 
         <section class="modal-section" aria-labelledby="game-rules-title">

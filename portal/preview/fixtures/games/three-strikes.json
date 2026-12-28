@@ -9,6 +9,7 @@
     { "name": "strikes", "type": "number", "initial": 0 },
     { "name": "found", "type": "yes_no", "initial": false }
   ],
+  "named": [],
   "triggers": [
     {
       "on": "message",

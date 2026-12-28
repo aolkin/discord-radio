@@ -1,4 +1,14 @@
-import { blankValue, isGuildType, isList, typedFits, typeKey, valueKinds, valueTypes } from './game-editor-types.js';
+import {
+    blankValue,
+    isGuildType,
+    isList,
+    namedKinds,
+    slotType,
+    typedFits,
+    typeKey,
+    valueKinds,
+    valueTypes,
+} from './game-editor-types.js';
 
 export const startingSettings = ({ settings }) =>
     Object.fromEntries(settings.map(({ name, type, default: start }) => [name, start ?? blankValue(type)]));
@@ -48,14 +58,30 @@ export function valueText(value, type, guildChoices = {}) {
     return ['user', 'choice', 'playlist'].includes(key) ? value : typedText(value);
 }
 
+function rounded(value) {
+    if (Array.isArray(value)) {
+        return value.map(rounded);
+    }
+    return typeof value === 'number' ? Number(value.toFixed(3)) || 0 : value;
+}
+
+function namedValues({ game, named_results }, guildChoices) {
+    return game.named.map(({ name }) => {
+        const { value, problem } = named_results[name];
+        const text = problem ?? valueText(rounded(value), slotType(game, { named: name }), guildChoices);
+        return { name, label: name, text };
+    });
+}
+
 export const currentValues = (state, guildChoices) =>
-    Object.values(valueKinds)
-        .map(({ label, list }) => ({
+    [
+        ...Object.values(valueKinds).map(({ label, list }) => ({
             label,
             values: state.game[list].map((item) => ({
                 name: item.name,
                 label: valueLabel(item),
-                text: valueText(state[list][item.name], item.type, guildChoices),
+                text: valueText(rounded(state[list][item.name]), item.type, guildChoices),
             })),
-        }))
-        .filter(({ values }) => values.length > 0);
+        })),
+        { label: namedKinds.named.label, values: namedValues(state, guildChoices) },
+    ].filter(({ values }) => values.length > 0);
