@@ -3,11 +3,13 @@ use crate::audio::analysis::{AnalysisFrame, BANDS, DB_FLOOR, band_edges_hz};
 use crate::audio::frames_to_duration;
 use crate::audio::processor::FRAME_SIZE;
 use crate::state::Data;
+use crate::web::activity_auth;
 use crate::web::error::ApiError;
 use axum::body::Bytes;
 use axum::extract::ws::{Message, WebSocket};
-use axum::extract::{Path, State, WebSocketUpgrade};
+use axum::extract::{Path, Query, State, WebSocketUpgrade};
 use axum::response::Response;
+use serde::Deserialize;
 use serenity::model::id::GuildId;
 use tokio::sync::broadcast::{Receiver, error::RecvError};
 use tracing::Instrument;
@@ -77,4 +79,19 @@ async fn stream_analysis(
             break;
         }
     }
+}
+
+#[derive(Deserialize)]
+pub struct ActivityQuery {
+    access_token: String,
+}
+
+pub async fn activity_analysis_socket(
+    ws: WebSocketUpgrade,
+    State(bot_state): State<Data>,
+    Path(guild_id): Path<GuildId>,
+    Query(ActivityQuery { access_token }): Query<ActivityQuery>,
+) -> Result<Response, ApiError> {
+    activity_auth::require_member(bot_state, guild_id, &access_token).await?;
+    analysis_socket(ws, State(bot_state), Path(guild_id)).await
 }

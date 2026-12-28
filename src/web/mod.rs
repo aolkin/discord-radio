@@ -1,6 +1,7 @@
 use serenity::all::Http;
 use std::sync::LazyLock;
 
+pub mod activity_auth;
 pub mod analysis_socket;
 pub mod audio_stream;
 pub mod error;
