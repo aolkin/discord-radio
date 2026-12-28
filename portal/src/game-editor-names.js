@@ -139,7 +139,7 @@ function freeName(base, taken) {
 }
 
 function comparedSlots(node) {
-    if (node.op !== 'equals') {
+    if (node.op !== 'equals' && node.op !== 'is_one_of') {
         return [];
     }
     return node.args ?? [node.left, node.right];
@@ -148,8 +148,9 @@ function comparedSlots(node) {
 function renameReads(node, kind, from, to) {
     const compared = comparedSlots(node);
     if (kind === 'setting' && compared.some((slot) => slotKey(slot) === slotKey(changedSetting))) {
-        for (const slot of compared.filter((other) => other?.value === from)) {
-            slot.value = to;
+        const renamed = (value) => (value === from ? to : value);
+        for (const slot of compared.filter((other) => other?.value !== undefined)) {
+            slot.value = Array.isArray(slot.value) ? slot.value.map(renamed) : renamed(slot.value);
         }
     }
     for (const [owner, key] of textsWithBraces(node)) {

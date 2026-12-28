@@ -300,8 +300,6 @@ impl Value {
         }
     }
 
-    /// Like `equals`, but text can differ in everything that is not a letter or digit. Text
-    /// without any still has to be equal.
     pub fn matches(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Text(left), Self::Text(right)) => {
@@ -312,7 +310,6 @@ impl Value {
         }
     }
 
-    /// Whether a list holds the other value, or text has the other text in it.
     pub fn contains(&self, other: &Self) -> anyhow::Result<bool> {
         Ok(match self {
             Self::List(items) => items.iter().any(|item| item.equals(other)),

@@ -25,7 +25,15 @@
       "on": "message",
       "rules": [
         {
-          "conditions": [{ "left": { "message": "text" }, "op": "matches", "right": { "setting": "answer" } }],
+          "join": "all",
+          "conditions": [{ "left": { "message": "text" }, "op": "is_empty", "not": false }],
+          "actions": []
+        },
+        {
+          "join": "all",
+          "conditions": [
+            { "left": { "message": "text" }, "op": "matches", "right": { "setting": "answer" }, "not": false }
+          ],
           "actions": [
             { "type": "react", "emoji": { "value": "✅" } },
             { "type": "send", "text": "{reveal} Wrong tries: {misses}.", "reply": true },

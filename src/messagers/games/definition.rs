@@ -272,14 +272,19 @@ pub struct ConditionRow {
 pub enum Comparison {
     #[strum(to_string = "equals")]
     Equals,
+    #[strum(to_string = "matches")]
     Matches,
+    #[strum(to_string = "is one of")]
     IsOneOf,
+    #[strum(to_string = "is more than")]
     MoreThan,
     #[strum(to_string = "is less than")]
     LessThan,
     #[strum(to_string = "contains")]
     Contains,
+    #[strum(to_string = "contains all of")]
     ContainsAllOf,
+    #[strum(to_string = "is one letter")]
     IsOneLetter,
     #[strum(to_string = "is yes")]
     IsYes,
@@ -314,24 +319,6 @@ impl Comparison {
             Self::MoreThan | Self::LessThan => Some(Type::Number),
             Self::IsOneLetter | Self::IsYes | Self::IsNo | Self::IsEmpty => None,
         }
-    }
-}
-
-impl Display for Comparison {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::Equals => "equals",
-            Self::Matches => "matches",
-            Self::IsOneOf => "is one of",
-            Self::MoreThan => "is more than",
-            Self::LessThan => "is less than",
-            Self::Contains => "contains",
-            Self::ContainsAllOf => "contains all of",
-            Self::IsOneLetter => "is one letter",
-            Self::IsYes => "is yes",
-            Self::IsNo => "is no",
-            Self::IsEmpty => "is empty",
-        })
     }
 }
 
