@@ -7,7 +7,9 @@
                 <div class="info-item running-game">
                     <div class="grow">
                         <div class="track-name" x-text="runningGameLabel(binding)"></div>
-                        <template x-if="binding.state.type === 'Game'"> {{> game-details}} </template>
+                        <template x-if="['Game', 'Dialogue'].includes(binding.state.type)">
+                            {{> game-details}}
+                        </template>
                         <template x-if="binding.state.type === 'HiddenMessage'">
                             {{> game-details-hidden-message}}
                         </template>
@@ -27,7 +29,7 @@
                             type="button"
                             class="btn btn-secondary btn-sm"
                             :aria-label="`Edit ${binding.name}`"
-                            x-show="binding.state.type === 'HiddenMessage' || binding.state.game?.settings.length > 0"
+                            x-show="binding.state.type !== 'Game' || binding.state.game.settings.length > 0"
                             :disabled="gamesSaving"
                             @click="binding.state.type === 'HiddenMessage' ? editHiddenMessage(binding) : editSettings(binding)"
                         >
@@ -46,7 +48,8 @@
                     </div>
                     <template x-if="isEditingSettings(binding)">
                         <form :aria-label="`Settings of ${binding.name}`" @submit.prevent="saveSettings()">
-                            {{> game-settings form="settingsEdit"}}
+                            {{> game-settings form="settingsEdit"}} {{> dialogue-conversations id="edit-conversations"
+                            form="settingsEdit" model="settingsEdit.mode"}}
                             <button
                                 type="submit"
                                 class="btn btn-secondary btn-sm"
@@ -66,17 +69,24 @@
                     </template>
                 </div>
             </template>
-            <div class="hint" x-show="!gameBindings().length">No games. Add one to a channel.</div>
+            <div class="hint" x-show="!gameBindings().length">No games or dialogues. Add one to a channel.</div>
             <div class="mt-12">
                 <div x-show="!editingGame">
                     <div class="form-group">
-                        <label class="form-label" for="game-pick">Game</label>
+                        <label class="form-label" for="game-pick">Game or dialogue</label>
                         <select id="game-pick" class="form-input" x-model="gamePick" @change="loadPickedGame()">
-                            <option value="">Choose a game</option>
+                            <option value="">Choose a game or dialogue</option>
                             <option :value="hiddenMessagePick">Hidden message</option>
-                            <template x-for="name in gameNames" :key="name">
-                                <option :value="name" x-text="name"></option>
-                            </template>
+                            <optgroup label="Games">
+                                <template x-for="name in gameNames" :key="name">
+                                    <option :value="`games/${name}`" x-text="name"></option>
+                                </template>
+                            </optgroup>
+                            <optgroup label="Dialogues" x-show="dialogueNames.length > 0">
+                                <template x-for="name in dialogueNames" :key="name">
+                                    <option :value="`dialogues/${name}`" x-text="name"></option>
+                                </template>
+                            </optgroup>
                         </select>
                     </div>
                     <div class="form-group">
@@ -104,8 +114,12 @@
                 </div>
                 <template x-if="gamePick === hiddenMessagePick"> {{> game-hidden-message}} </template>
                 <template x-if="placementForm">
-                    <form :aria-label="`Settings of ${gamePick}`" @submit.prevent="addPickedGame()">
-                        {{> game-settings form="placementForm"}}
+                    <form
+                        :aria-label="`Settings of ${placementForm.definition.name}`"
+                        @submit.prevent="addPickedGame()"
+                    >
+                        {{> game-settings form="placementForm"}} {{> dialogue-conversations id="place-conversations"
+                        form="placementForm" model="placementForm.mode"}}
                         <button
                             type="submit"
                             class="btn btn-secondary btn-sm"

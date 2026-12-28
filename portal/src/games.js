@@ -1,4 +1,5 @@
 import { apiRequest, bodyOrStatus } from './api.js';
+import { conversationModes, dialogueValues, withStepLabels } from './dialogues.js';
 import { currentValues, settingLabel, settingsFilledIn, startingSettings } from './game-settings.js';
 
 const hiddenMessagePick = '+hidden-message';
@@ -11,6 +12,8 @@ const isSameGame = (one, other) => one.channel_id === other.channel_id && one.na
 
 const gameUrl = ({ guild_id, channel_id, name }) =>
     `/api/guilds/${guild_id}/messagers/${channel_id}/${encodeURIComponent(name)}`;
+
+const definitionOf = (state) => state.game ?? state.definition;
 
 const noGuildChoices = () => ({ role: [], channel: [], emoji: [] });
 
@@ -36,9 +39,16 @@ export function games() {
         channelLabel,
         settingLabel,
         settingsFilledIn,
+        conversationModes,
 
         gameValues({ state }) {
-            return currentValues(state, this.guildChoices);
+            const values = state.type === 'Dialogue' ? dialogueValues : currentValues;
+            return values(state, this.guildChoices);
+        },
+
+        gameProblem({ state: { type, definition, latest_error } }) {
+            const { problem } = latest_error;
+            return type === 'Dialogue' ? withStepLabels(definition.steps, problem) : problem;
         },
 
         gameBindings() {
@@ -46,8 +56,8 @@ export function games() {
         },
 
         runningGameLabel({ name, state, channel_id, channel_name }) {
-            const game = state.type === 'Game' ? state.game.name : state.type;
-            return `${name} (${game}) in ${channelLabel(channel_id, channel_name)}`;
+            const kind = definitionOf(state)?.name ?? state.type;
+            return `${name} (${kind}) in ${channelLabel(channel_id, channel_name)}`;
         },
 
         async loadGames() {
@@ -96,21 +106,25 @@ export function games() {
         },
 
         async loadPickedGame() {
-            const name = this.gamePick;
+            const pick = this.gamePick;
             this.placementForm = null;
-            if (!this.gameNames.includes(name)) {
+            if (pick === '' || pick === hiddenMessagePick) {
                 return;
             }
             try {
-                const response = await apiRequest(`/api/games/${name}`, { errorMessage: bodyOrStatus });
-                const game = await response.json();
-                if (name === this.gamePick) {
-                    this.placementForm = { game, settings: startingSettings(game) };
+                const response = await apiRequest(`/api/${pick}`, { errorMessage: bodyOrStatus });
+                const definition = await response.json();
+                if (pick === this.gamePick) {
+                    this.placementForm = {
+                        definition,
+                        settings: startingSettings(definition),
+                        ...(pick.startsWith('dialogues/') && { mode: 'shared' }),
+                    };
                 }
             } catch (error) {
-                console.error('Error loading game:', error);
-                this.showToast(`Failed to load ${name}: ${error.message}`, 'error');
-                if (name === this.gamePick) {
+                console.error(`Error loading ${pick}:`, error);
+                this.showToast(`Failed to load ${pick.split('/')[1]}: ${error.message}`, 'error');
+                if (pick === this.gamePick) {
                     this.gamePick = '';
                 }
             }
@@ -121,6 +135,7 @@ export function games() {
         },
 
         async addGame(route, game, onAdded) {
+            const name = this.gameTitle.trim();
             await this.runAction({
                 saving: 'gamesSaving',
                 label: 'adding game',
@@ -129,14 +144,14 @@ export function games() {
                         method: 'POST',
                         body: {
                             channel_id: this.gameChannelSelection,
-                            name: this.gameTitle.trim(),
+                            name,
                             active: this.gameActive,
                             ...game,
                         },
                         errorMessage: bodyOrStatus,
                     }),
-                success: 'Game added.',
-                failure: 'Failed to add game',
+                success: `${name} added.`,
+                failure: `Failed to add ${name}`,
                 onSuccess: () => {
                     this.resetGameForm();
                     onAdded?.();
@@ -145,8 +160,10 @@ export function games() {
         },
 
         addPickedGame() {
-            const { game, settings } = this.placementForm;
-            return this.addGame('messagers/rules-game', { game: game.name, settings });
+            const { definition, settings, mode } = this.placementForm;
+            return mode
+                ? this.addGame('messagers/dialogue', { dialogue: definition.name, settings, mode })
+                : this.addGame('messagers/rules-game', { game: definition.name, settings });
         },
 
         async updateGameConfig(binding, config, onSaved) {
@@ -155,8 +172,8 @@ export function games() {
                 label: 'saving game',
                 request: () =>
                     apiRequest(gameUrl(binding), { method: 'PATCH', body: { config }, errorMessage: bodyOrStatus }),
-                success: 'Game saved.',
-                failure: 'Failed to save game',
+                success: `${binding.name} saved.`,
+                failure: `Failed to save ${binding.name}`,
                 onSuccess: onSaved,
             });
         },
@@ -166,15 +183,21 @@ export function games() {
         },
 
         editSettings(binding) {
-            const { game, settings } = binding.state;
-            this.settingsEdit = { binding, game, settings: JSON.parse(JSON.stringify(settings)) };
+            const { settings, mode } = binding.state;
+            this.settingsEdit = {
+                binding,
+                definition: definitionOf(binding.state),
+                settings: JSON.parse(JSON.stringify(settings)),
+                mode,
+            };
         },
 
         saveSettings() {
-            const { binding, settings } = this.settingsEdit;
-            return this.updateGameConfig(binding, settings, () => {
+            const { binding, settings, mode } = this.settingsEdit;
+            return this.updateGameConfig(binding, mode ? { settings, mode } : settings, () => {
                 const saved = this.messagers.find((messager) => isSameGame(messager, binding));
                 Object.assign(saved.state.settings, settings);
+                saved.state.mode = mode;
                 this.settingsEdit = null;
             });
         },
@@ -185,8 +208,8 @@ export function games() {
                 label: active ? 'activating game' : 'deactivating game',
                 request: () =>
                     apiRequest(gameUrl(binding), { method: 'PATCH', body: { active }, errorMessage: bodyOrStatus }),
-                success: active ? 'Game activated.' : 'Game deactivated.',
-                failure: active ? 'Failed to activate game' : 'Failed to deactivate game',
+                success: active ? `${binding.name} activated.` : `${binding.name} deactivated.`,
+                failure: active ? `Failed to activate ${binding.name}` : `Failed to deactivate ${binding.name}`,
             });
         },
 
@@ -195,8 +218,8 @@ export function games() {
                 saving: 'gamesSaving',
                 label: 'removing game',
                 request: () => apiRequest(gameUrl(binding), { method: 'DELETE', errorMessage: bodyOrStatus }),
-                success: 'Game removed.',
-                failure: 'Failed to remove game',
+                success: `${binding.name} removed.`,
+                failure: `Failed to remove ${binding.name}`,
                 onSuccess: () => {
                     if (this.isEditingSettings(binding)) {
                         this.settingsEdit = null;

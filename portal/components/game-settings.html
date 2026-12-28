@@ -1,4 +1,4 @@
-<template x-for="setting in {{form}}.game.settings" :key="setting.name">
+<template x-for="setting in {{form}}.definition.settings" :key="setting.name">
     <div
         class="form-group"
         x-data="gameValue(() => ({ owner: {{form}}.settings, key: setting.name, type: setting.type, label: settingLabel(setting), placed: true, multiline: true }))"

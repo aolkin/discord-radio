@@ -1,0 +1,10 @@
+<template x-if="{{form}}.mode">
+    <div class="form-group">
+        {{#> select-field id=id label="Conversations" model=model}}
+        <template x-for="(label, mode) in conversationModes" :key="mode">
+            <option :value="mode" x-text="label"></option>
+        </template>
+        {{/select-field}}
+        <div class="hint" x-show="{{form}}.binding">Changing this ends all conversations and starts over.</div>
+    </div>
+</template>

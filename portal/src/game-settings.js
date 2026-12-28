@@ -15,8 +15,8 @@ export const startingSettings = ({ settings }) =>
 
 const isMissing = (value, type) => isGuildType(type) && (value === null || value.length === 0);
 
-export const settingsFilledIn = ({ game, settings }) =>
-    game.settings.every(({ name, type }) => !isMissing(settings[name], type) && typedFits(settings[name], type));
+export const settingsFilledIn = ({ definition, settings }) =>
+    definition.settings.every(({ name, type }) => !isMissing(settings[name], type) && typedFits(settings[name], type));
 
 function valueLabel({ name, type }) {
     const { unit } = valueTypes[typeKey(type)];
@@ -73,15 +73,20 @@ function namedValues({ game, named_results }, guildChoices) {
     });
 }
 
+export const declaredValues = (items, values, guildChoices) =>
+    items.map((item) => ({
+        name: item.name,
+        label: valueLabel(item),
+        text: valueText(rounded(values[item.name]), item.type, guildChoices),
+    }));
+
+export const valueGroups = (groups) => groups.filter(({ values }) => values.length > 0);
+
 export const currentValues = (state, guildChoices) =>
-    [
+    valueGroups([
         ...Object.values(valueKinds).map(({ label, list }) => ({
             label,
-            values: state.game[list].map((item) => ({
-                name: item.name,
-                label: valueLabel(item),
-                text: valueText(rounded(state[list][item.name]), item.type, guildChoices),
-            })),
+            values: declaredValues(state.game[list], state[list], guildChoices),
         })),
         { label: namedKinds.named.label, values: namedValues(state, guildChoices) },
-    ].filter(({ values }) => values.length > 0);
+    ]);

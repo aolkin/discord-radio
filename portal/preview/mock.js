@@ -319,11 +319,19 @@
 
     const bindMessager = (guildId, { channel_id, name, active }, state) => {
         if (store.games.some((entry) => entry.channel_id === channel_id && entry.name === name)) {
-            return fail(409, `A game named "${name}" already exists in channel ${channel_id}`);
+            return fail(409, `"${name}" already exists in channel ${channel_id}`);
         }
         store.games.push({ guild_id: guildId, channel_id, name, active, state });
         return ok();
     };
+
+    const conversationsIn = (mode, { steps }) =>
+        mode === 'shared'
+            ? [{ player: null, step: steps[0].id, turn: 1 }]
+            : [
+                  { player: '214906642741854210', step: steps[0].id, turn: 2 },
+                  { player: '80351110224678912', step: steps.at(-1).id, turn: null },
+              ];
 
     const updateRunningGames = (definition) => {
         const kept = (declared, old, values) => {
@@ -546,6 +554,24 @@
                 }),
             });
         }),
+        guildRoute('POST', 'messagers/dialogue', ({ body }, guildId) => {
+            const definition = store.registries.dialogues[body.dialogue];
+            if (!definition) {
+                return fail(422, `dialogue "${body.dialogue}" (dialogues/${body.dialogue}.json) is missing or invalid`);
+            }
+            const shared = definition.vars.filter((item) => item.shared);
+            return bindMessager(guildId, body, {
+                type: 'Dialogue',
+                definition: structuredClone(definition),
+                mode: body.mode,
+                settings: startingValues(definition.settings, 'default', body.settings),
+                shared_vars: startingValues(shared, 'initial'),
+                conversations: conversationsIn(body.mode, definition),
+                ...(body.dialogue === 'gatekeeper' && {
+                    latest_error: { problem: "step 'riddle': the text is empty", message: 'swordfish' },
+                }),
+            });
+        }),
         guildRoute('PATCH', 'messagers/([^/]+)/([^/]+)', ({ body }, _guildId, [channelId, name]) => {
             const game = store.games.find(
                 (entry) => entry.channel_id === channelId && entry.name === decodeURIComponent(name),
@@ -553,6 +579,13 @@
             game.active = body.active ?? game.active;
             if (body.config && game.state.type === 'Game') {
                 game.state.settings = startingValues(game.state.game.settings, 'default', body.config);
+            } else if (body.config && game.state.type === 'Dialogue') {
+                const { definition, mode } = game.state;
+                game.state.settings = startingValues(definition.settings, 'default', body.config.settings);
+                if (body.config.mode !== mode) {
+                    game.state.mode = body.config.mode;
+                    game.state.conversations = body.config.mode === 'shared' ? conversationsIn('shared', definition) : [];
+                }
             } else if (body.config) {
                 game.state.config = body.config;
             }
