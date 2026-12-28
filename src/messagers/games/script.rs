@@ -377,7 +377,10 @@ fn from_dynamic(value: &Dynamic) -> anyhow::Result<Value> {
     } else if let Ok(items) = value.as_array_ref() {
         items
             .iter()
-            .map(from_dynamic)
+            .map(|item| {
+                ensure!(!item.is_array(), "a list cannot hold a list");
+                from_dynamic(item)
+            })
             .collect::<anyhow::Result<_>>()
             .map(Value::List)
     } else if let Some(value) = value.read_lock::<Value>() {
