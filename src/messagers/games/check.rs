@@ -231,11 +231,6 @@ impl RuleCheck<'_> {
                 self.expect(&Slot::Var(var.clone()), &Type::Number)?;
                 self.expect(by, &Type::Number)
             }
-            RuleAction::StartTimer { timer, seconds } => {
-                check_timer(timer)?;
-                self.expect(seconds, &Type::Number)
-            }
-            RuleAction::CancelTimer { timer } => check_timer(timer),
             RuleAction::Script { code } => check_code(code),
             RuleAction::Deactivate {} => Ok(()),
         }

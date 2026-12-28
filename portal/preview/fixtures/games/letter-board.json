@@ -57,20 +57,9 @@
             },
             {
               "type": "script",
-              "code": "if named[\"board\"] == settings[\"message\"] {\n  send(\"Solved: \" + named[\"board\"], true);\n  deactivate();\n} else if vars[\"guessed\"].len() % settings[\"guesses per hint\"] == 0 {\n  start_timer(\"hint\", 30);\n}"
+              "code": "if named[\"board\"] == settings[\"message\"] {\n  send(\"Solved: \" + named[\"board\"], true);\n  deactivate();\n} else if vars[\"guessed\"].len() % settings[\"guesses per hint\"] == 0 {\n  send(\"The message has \" + named[\"length\"] + \" characters.\", false, 30);\n}"
             }
           ]
-        }
-      ]
-    },
-    {
-      "on": "timer",
-      "timer": "hint",
-      "rules": [
-        {
-          "join": "all",
-          "conditions": [],
-          "actions": [{ "type": "send", "text": "The message has {length} characters.", "reply": false }]
         }
       ]
     }

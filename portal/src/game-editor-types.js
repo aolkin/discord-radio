@@ -250,7 +250,7 @@ export const argTypes = (form, { op, args }, expected) =>
     operations[op].wants(args, (slot) => slotType(form, slot), expected);
 
 // A quoted name in a script. A match has what comes before the name and the name as it is written.
-export const quotedAfter = (before) => new RegExp(`(${before}\\s*")((?:[^"\\\\]|\\\\.)*)(?=")`, 'g');
+const quotedAfter = (before) => new RegExp(`(${before}\\s*")((?:[^"\\\\]|\\\\.)*)(?=")`, 'g');
 
 export const readsInScript = {
     setting: [quotedAfter('\\bsettings\\[')],

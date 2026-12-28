@@ -29,7 +29,7 @@ pub enum Event {
     Message(Rc<IncomingMessage>),
     Activated,
     Deactivated,
-    Timer(String),
+    Triggered(String),
     SettingChanged(String),
 }
 
@@ -39,8 +39,8 @@ impl Event {
             Self::Message(_) => trigger.on == TriggerKind::Message,
             Self::Activated => trigger.on == TriggerKind::Activated,
             Self::Deactivated => trigger.on == TriggerKind::Deactivated,
-            Self::Timer(name) => {
-                trigger.on == TriggerKind::Timer && trigger.timer.as_ref() == Some(name)
+            Self::Triggered(name) => {
+                trigger.on == TriggerKind::Triggered && trigger.trigger.as_ref() == Some(name)
             }
             Self::SettingChanged(_) => trigger.on == TriggerKind::SettingsChanged,
         }
@@ -291,16 +291,6 @@ impl RuleRun {
                     .with_context(|| format!("there is no var '{var}'"))?
                     .start()?;
                 self.write(var, &initial)?;
-            }
-            RuleAction::StartTimer { timer, seconds } => {
-                let start = Action::StartTimer {
-                    timer: timer.clone(),
-                    length: self.read_delay(Some(seconds))?,
-                };
-                self.respond(start, None)?;
-            }
-            RuleAction::CancelTimer { timer } => {
-                self.respond(Action::CancelTimer(timer.clone()), None)?;
             }
             RuleAction::Script { code } => self.act_script(code)?,
             RuleAction::Deactivate {} => self.respond(Action::Activate(false), None)?,

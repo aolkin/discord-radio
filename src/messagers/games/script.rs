@@ -19,7 +19,7 @@ const MAX_NESTED: usize = 3;
 /// How many actions one script can ask for.
 const MAX_ACTIONS: usize = 100;
 
-const ACTIONS: [(&str, RangeInclusive<usize>); 15] = [
+const ACTIONS: [(&str, RangeInclusive<usize>); 13] = [
     ("send", 1..=3),
     ("command", 1..=3),
     ("react", 1..=2),
@@ -32,8 +32,6 @@ const ACTIONS: [(&str, RangeInclusive<usize>); 15] = [
     ("add", 2..=2),
     ("remove", 2..=2),
     ("reset", 1..=1),
-    ("start_timer", 2..=2),
-    ("cancel_timer", 1..=1),
     ("deactivate", 0..=0),
 ];
 
@@ -314,11 +312,6 @@ fn row_action(
             RuleAction::Remove { var, value }
         }
         "reset" => RuleAction::Reset { var: text(0)? },
-        "start_timer" => RuleAction::StartTimer {
-            timer: text(0)?,
-            seconds: value(1, &Type::Number)?,
-        },
-        "cancel_timer" => RuleAction::CancelTimer { timer: text(0)? },
         "deactivate" => RuleAction::Deactivate {},
         _ => bail!("there is no such action"),
     })

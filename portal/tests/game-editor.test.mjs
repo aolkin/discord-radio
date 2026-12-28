@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { rejectedNames, typeName, typeTimer } from '../src/game-editor-names.js';
+import { rejectedNames, typeName } from '../src/game-editor-names.js';
 import { gameFromServer, gameToServer } from '../src/game-editor-rules.js';
 
 const lock = JSON.parse(readFileSync(new URL('../../examples/games/passphrase-lock.json', import.meta.url), 'utf8'));
@@ -49,11 +49,9 @@ test('a game keeps its scripts, and renames reach them', () => {
     typeName(form, named(form.settings, 'message'), 'the "secret"');
     typeName(form, named(form.vars, 'guessed'), 'tried');
     typeName(form, named(form.named, 'board'), 'shown');
-    typeTimer(form, form.triggers[2], 'clue');
     const { code } = named(form.named, 'shown').formula.script;
     assert.ok(code.includes('settings["the \\"secret\\""].chars()') && code.includes('vars["tried"].contains'));
     assert.equal(rule.conditions[1].script, '!vars["tried"].contains(message.text.to_lower())');
     assert.ok(rule.actions[2].code.includes('named["shown"] == settings["the \\"secret\\""]'));
-    assert.ok(rule.actions[2].code.includes('start_timer("clue", 30)'));
     assert.equal(rule.actions[3].code, 'add("tried", "guessed"); "guessed".remove("guessed");');
 });

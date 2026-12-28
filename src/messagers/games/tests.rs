@@ -62,7 +62,11 @@ fn game_with(vars: Json, on: &str, rule: Json) -> Json {
 fn described(responses: Vec<Response>) -> Vec<String> {
     responses
         .into_iter()
-        .map(|response| described_action(&response.action))
+        .map(|response| match response.action {
+            Action::Message(message) => format!("send {}", message.contents.content),
+            Action::Activate(active) => format!("active {active}"),
+            action => panic!("unexpected {action:?}"),
+        })
         .collect()
 }
 
@@ -96,101 +100,6 @@ fn a_failed_action_undoes_its_rule() {
 
 fn state(game: &dyn Messager) -> Json {
     serde_json::to_value(game).unwrap()
-}
-
-fn run(binding: &mut MessagerBinding, mut ready: VecDeque<(MessageId, Action)>) -> Vec<String> {
-    let mut seen = Vec::new();
-    while let Some((target, action)) = ready.pop_front() {
-        match action {
-            Action::Activate(active) => ready.extend(binding.activate(active)),
-            Action::StartTimer { timer, length } => binding.start_timer(timer, length),
-            Action::CancelTimer(timer) => binding.cancel_timer(&timer),
-            Action::TimerFinished(timer) => ready.extend(binding.finish_timer(target, &timer)),
-            action => seen.push(described_action(&action)),
-        }
-    }
-    seen
-}
-
-fn activate(binding: &mut MessagerBinding, active: bool) -> Vec<String> {
-    let ready = binding.activate(active);
-    run(binding, ready)
-}
-
-fn say(binding: &mut MessagerBinding, text: &str) -> Vec<String> {
-    let responses = binding.handler.handle(&message(text));
-    let ready = binding.extract_ready(MessageId::new(9), responses);
-    run(binding, ready)
-}
-
-fn pass(binding: &mut MessagerBinding, seconds: u64) -> Vec<String> {
-    for pending in &mut binding.pending {
-        pending.deadline -= Duration::from_secs(seconds);
-    }
-    let mut seen = Vec::new();
-    loop {
-        let ready = binding.get_ready_actions();
-        if ready.is_empty() {
-            return seen;
-        }
-        seen.extend(run(binding, ready));
-    }
-}
-
-#[test]
-fn timers_restart_cancel_and_are_dropped_while_the_game_is_inactive() {
-    let start = |timer: &str, seconds: f64| json!({"type": "start_timer", "timer": timer, "seconds": {"value": seconds}});
-    let on = |text: &str, actions: Json| {
-        json!({
-            "conditions": [{"left": {"message": "text"}, "op": "equals", "right": {"value": text}}],
-            "actions": actions,
-        })
-    };
-    let game = json!({
-        "name": "test",
-        "triggers": [
-            {"on": "message", "rules": [
-                on("start", json!([start("a", 10.0), start("b", 10.0)])),
-                on("cancel", json!([{"type": "cancel_timer", "timer": "a"}])),
-                on("loop", json!([start("loop", 0.0)])),
-            ]},
-            {"on": "deactivated", "rules": [{"actions": [start("b", 0.0), {"type": "send", "text": "bye"}]}]},
-            {"on": "timer", "timer": "a", "rules": [{"actions": [
-                {"type": "send", "text": "a"},
-                {"type": "cancel_timer", "timer": "b"},
-            ]}]},
-            {"on": "timer", "timer": "b", "rules": [{"actions": [{"type": "send", "text": "b"}]}]},
-            {"on": "timer", "timer": "loop", "rules": [{"actions": [
-                {"type": "send", "text": "again"},
-                start("loop", -5.0),
-            ]}]},
-        ],
-    });
-    let mut game = bound(game, json!({}));
-    activate(&mut game, true);
-
-    say(&mut game, "start");
-    pass(&mut game, 6);
-    say(&mut game, "start");
-    assert_eq!(pass(&mut game, 6), [""; 0]);
-    assert_eq!(pass(&mut game, 4), ["send a"]);
-    assert!(game.pending.is_empty());
-
-    say(&mut game, "start");
-    say(&mut game, "cancel");
-    assert_eq!(pass(&mut game, 10), ["send b"]);
-
-    say(&mut game, "loop");
-    assert_eq!(pass(&mut game, 0), [""; 0]);
-    assert_eq!(pass(&mut game, 1), ["send again"]);
-    assert_eq!(pass(&mut game, 1000), ["send again"]);
-
-    say(&mut game, "start");
-    assert_eq!(activate(&mut game, false), ["send bye"]);
-    assert_eq!(pass(&mut game, 1), [""; 0]);
-    activate(&mut game, true);
-    assert_eq!(pass(&mut game, 9), ["send a"]);
-    assert!(game.pending.is_empty());
 }
 
 async fn bot_state(dir: &tempfile::TempDir) -> Data {

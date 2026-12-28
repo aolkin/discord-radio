@@ -102,7 +102,7 @@ impl Messager for RunningGame {
         })
     }
 
-    fn timer_finished(&mut self, timer: &str) -> Vec<Response> {
-        self.run(Event::Timer(timer.to_string()))
+    fn triggered(&mut self, trigger: &str) -> Vec<Response> {
+        self.run(Event::Triggered(trigger.to_string()))
     }
 }
