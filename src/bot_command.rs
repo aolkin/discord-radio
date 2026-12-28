@@ -5,7 +5,7 @@ use crate::audio::dj::manager::{
 use crate::audio::dj::state_machine::ChannelStatus;
 use crate::messagers::{MessagerCommand, MessagerSelection};
 use crate::state::Data;
-use anyhow::Context;
+use anyhow::{Context, ensure};
 use serde::{Deserialize, Serialize};
 use serenity::model::id::{ChannelId, GuildId};
 
@@ -33,8 +33,8 @@ pub struct VoiceChannelRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TriggerMessagerRequest {
-    pub channel_id: ChannelId,
-    pub name: String,
+    pub channel_id: Option<ChannelId>,
+    pub name: Option<String>,
     pub trigger: String,
 }
 
@@ -73,11 +73,16 @@ impl std::fmt::Display for BotCommand {
                 Some(channel_id) => write!(f, "join voice channel {channel_id}"),
                 None => write!(f, "leave voice"),
             },
-            Self::TriggerMessager(request) => write!(
-                f,
-                "send trigger {:?} to game {:?} in channel {}",
-                request.trigger, request.name, request.channel_id
-            ),
+            Self::TriggerMessager(request) => {
+                write!(f, "send trigger {:?} to every game", request.trigger)?;
+                if let Some(name) = &request.name {
+                    write!(f, " named {name:?}")?;
+                }
+                if let Some(channel_id) = request.channel_id {
+                    write!(f, " in channel {channel_id}")?;
+                }
+                Ok(())
+            }
             Self::ActivateMessager(request) => write!(
                 f,
                 "{} game {:?} in channel {}",
@@ -127,18 +132,30 @@ impl BotCommand {
                     Ok(())
                 }
             },
-            Self::TriggerMessager(request) => bot_state.send_messager_command(
-                guild_id,
-                request.channel_id,
-                &request.name,
-                MessagerCommand::Trigger(request.trigger.clone()),
-            ),
-            Self::ActivateMessager(request) => bot_state.send_messager_command(
-                guild_id,
-                request.channel_id,
-                &request.name,
-                MessagerCommand::Activate(request.active),
-            ),
+            Self::TriggerMessager(request) => {
+                bot_state.send_messager_command(
+                    guild_id,
+                    request.channel_id,
+                    request.name.as_deref(),
+                    MessagerCommand::Trigger(request.trigger.clone()),
+                )?;
+                Ok(())
+            }
+            Self::ActivateMessager(request) => {
+                let sent = bot_state.send_messager_command(
+                    guild_id,
+                    Some(request.channel_id),
+                    Some(&request.name),
+                    MessagerCommand::Activate(request.active),
+                )?;
+                ensure!(
+                    sent > 0,
+                    "this server has no game named {:?} in channel {}",
+                    request.name,
+                    request.channel_id
+                );
+                Ok(())
+            }
         }
     }
 }

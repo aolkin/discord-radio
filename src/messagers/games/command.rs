@@ -79,8 +79,8 @@ pub fn command_fields(command: &str) -> Option<Vec<CommandField>> {
         ],
         "voice_channel" => vec![optional("channel_id", Type::Channel)],
         "trigger_messager" => vec![
-            required("channel_id", Type::Channel),
-            required("name", Type::Text),
+            optional("channel_id", Type::Channel),
+            optional("name", Type::Text),
             required("trigger", Type::Text),
         ],
         "activate_messager" => vec![

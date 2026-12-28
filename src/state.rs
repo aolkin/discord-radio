@@ -210,19 +210,25 @@ impl BotState {
     pub fn send_messager_command(
         &self,
         guild_id: GuildId,
-        channel_id: ChannelId,
-        name: &str,
+        channel_id: Option<ChannelId>,
+        name: Option<&str>,
         command: MessagerCommand,
-    ) -> anyhow::Result<()> {
-        let messagers = self.messagers.lock().unwrap();
-        let runner = messagers
-            .get(&channel_id)
-            .and_then(|runners| runners.get(name))
-            .filter(|runner| runner.guild_id == guild_id)
-            .with_context(|| {
-                format!("this server has no game named {name:?} in channel {channel_id}")
-            })?;
-        send_to_runner(runner, channel_id, name, command)
+    ) -> anyhow::Result<usize> {
+        let mut sent = 0;
+        for (channel, runners) in &*self.messagers.lock().unwrap() {
+            for (title, runner) in runners {
+                if runner.guild_id == guild_id
+                    && channel_id.is_none_or(|id| id == *channel)
+                    && name.is_none_or(|name| name == title)
+                {
+                    runner.commands.send(command.clone()).with_context(|| {
+                        format!("the messager {title:?} in channel {channel} has stopped")
+                    })?;
+                    sent += 1;
+                }
+            }
+        }
+        Ok(sent)
     }
 
     pub async fn remove_messager(&self, channel_id: ChannelId, name: String) -> anyhow::Result<()> {
@@ -608,18 +614,6 @@ impl Debug for BotState {
 
 impl axum::extract::FromRef<Data> for () {
     fn from_ref(_: &Data) -> Self {}
-}
-
-fn send_to_runner(
-    runner: &MessagerHandle,
-    channel_id: ChannelId,
-    name: &str,
-    command: MessagerCommand,
-) -> anyhow::Result<()> {
-    runner
-        .commands
-        .send(command)
-        .map_err(|_| anyhow!("The messager {name:?} in channel {channel_id} has stopped"))
 }
 
 #[cfg(test)]
