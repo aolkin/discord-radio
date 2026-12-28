@@ -110,17 +110,25 @@ pub struct BotState {
 }
 
 impl BotState {
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
+    pub async fn new(
         file_resolver: FileResolver,
-        tts_encodings: TtsEncodings,
         state_store: Arc<dyn StateStore>,
-        preset_manager: JsonRegistry<SignalParameters>,
-        schedules: JsonRegistry<Schedule>,
-        dj_config_manager: &'static DJConfigRegistry,
         bot_user_id: UserId,
         songbird: Arc<Songbird>,
     ) -> Self {
+        let preset_manager =
+            JsonRegistry::from_storage("signal_presets/", file_resolver.clone()).await;
+        let schedules = JsonRegistry::from_storage("schedules/", file_resolver.clone()).await;
+        let dj_config_manager = DJConfigRegistry::from_storage(file_resolver.clone()).await;
+        let default_scheme = if file_resolver.bucket().is_ok() {
+            "s3://"
+        } else {
+            ""
+        };
+        let tts_encodings = TtsEncodings::new(
+            JsonRegistry::from_storage("tts_encodings/", file_resolver.clone()).await,
+            default_scheme,
+        );
         Self {
             songbird,
             duration_cache: DurationCache::new(file_resolver.clone()),

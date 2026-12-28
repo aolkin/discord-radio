@@ -81,7 +81,7 @@ Noise levels use perceptual (dB-based) scaling for natural-sounding volume contr
 JSON-based effect presets with smooth transitions.
 
 - **SignalParameters**: Complete effect parameter set
-- **PresetManager**: Loads presets from the `SIGNAL_PRESETS_PATH` directory (default `signal_presets/`; the value must end with a slash), under both the content root and the object storage bucket root
+- **PresetManager**: Loads presets from the `signal_presets/` directory, under both the content root and the object storage bucket root
 
 ### 6. Audio Processing Thread (`audio/processing_thread.rs`)
 
@@ -101,7 +101,7 @@ Bridges the DSP output to Songbird's voice system.
 
 The bot ships seven default presets, embedded from `src/audio/default_presets/`: `clear_signal`, `strong_signal`, `fading_signal`, `weak_signal`, `noise_pink`, `noise_brown` and `noise_white`. Defaults are read-only: saving over one returns 409 (use Save as), and a stored file with a default's name is skipped with a warning.
 
-More sample presets are in `examples/signal_presets/`. The bot loads presets from the `SIGNAL_PRESETS_PATH` directory (default `signal_presets/`, under the content root); it does not load them from `examples/`.
+More sample presets are in `examples/signal_presets/`. The bot loads presets from the `signal_presets/` directory under the content root; it does not load them from `examples/`.
 
 ### `clear_signal`
 

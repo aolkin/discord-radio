@@ -57,7 +57,7 @@ pub struct JsonRegistry<T> {
     entries: RwLock<HashMap<String, Arc<T>>>,
     defaults: HashSet<String>,
     changes: broadcast::Sender<String>,
-    path: String,
+    path: &'static str,
     file_resolver: FileResolver,
 }
 
@@ -65,7 +65,7 @@ impl<T: RegistryEntry> JsonRegistry<T> {
     /// Loads the built-in defaults, then every entry under `path` locally and
     /// in object storage. An entry in object storage replaces a local entry of
     /// the same name. A stored entry named like a default is skipped.
-    pub async fn from_storage(path: String, file_resolver: FileResolver) -> Self {
+    pub async fn from_storage(path: &'static str, file_resolver: FileResolver) -> Self {
         let mut entries = HashMap::new();
         let mut defaults: HashSet<String> = T::RESERVED.iter().map(ToString::to_string).collect();
         for json in T::DEFAULTS {
@@ -75,7 +75,7 @@ impl<T: RegistryEntry> JsonRegistry<T> {
             entries.insert(entry.name().to_string(), Arc::new(entry));
         }
 
-        entries.extend(Self::load_stored(&path, &file_resolver, &defaults).await);
+        entries.extend(Self::load_stored(path, &file_resolver, &defaults).await);
 
         if entries.is_empty() {
             tracing::warn!("No {}s loaded", T::KIND);
@@ -121,7 +121,7 @@ impl<T: RegistryEntry> JsonRegistry<T> {
     }
 
     pub async fn reload(&self) {
-        let loaded = Self::load_stored(&self.path, &self.file_resolver, &self.defaults).await;
+        let loaded = Self::load_stored(self.path, &self.file_resolver, &self.defaults).await;
         for (name, entry) in loaded {
             self.publish(&name, entry);
         }
