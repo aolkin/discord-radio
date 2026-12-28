@@ -110,6 +110,7 @@ pub struct BotState {
 }
 
 impl BotState {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         file_resolver: FileResolver,
         tts_encodings: TtsEncodings,
