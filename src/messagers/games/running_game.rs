@@ -9,13 +9,20 @@ use serde::{Deserialize, Serialize};
 #[serde(deny_unknown_fields)]
 pub struct RunningGame {
     game: GameDefinition,
-    #[serde(default)]
     settings: StoredValues,
-    #[serde(default)]
     vars: StoredValues,
 }
 
 impl RunningGame {
+    pub fn new(game: GameDefinition, settings: &StoredValues) -> anyhow::Result<Self> {
+        game.check()?;
+        Ok(Self {
+            settings: game.fill_settings(settings)?,
+            vars: game.initial_vars()?,
+            game,
+        })
+    }
+
     fn run(&mut self, event: Event<'_>) -> Vec<Response> {
         let outcome = evaluate(&self.game, &self.settings, &self.vars, event);
         for error in outcome.errors {
@@ -28,13 +35,6 @@ impl RunningGame {
 
 #[typetag::serde(name = "Game")]
 impl Messager for RunningGame {
-    fn place(&mut self) -> anyhow::Result<()> {
-        self.game.check()?;
-        self.settings = self.game.fill_settings(&self.settings)?;
-        self.vars = self.game.initial_vars()?;
-        Ok(())
-    }
-
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response> {
         self.run(Event::Message(message))
     }

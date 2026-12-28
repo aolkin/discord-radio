@@ -1,3 +1,5 @@
+use crate::messagers::games::hidden_message::HiddenMessage;
+use crate::messagers::games::{GameDefinition, RunningGame, StoredValues};
 use crate::messagers::{Messager, MessagerCommand};
 use crate::state::Data;
 use crate::web::error::{ApiError, WithStatus as _};
@@ -14,14 +16,42 @@ use tokio::sync::oneshot;
 pub struct BindRequest {
     pub channel_id: ChannelId,
     pub name: String,
-    pub handler: Box<dyn Messager>,
     pub active: bool,
+    pub game: Option<GameDefinition>,
+    #[serde(default)]
+    pub settings: StoredValues,
+    pub handler: Option<HandWrittenGame>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type")]
+pub enum HandWrittenGame {
+    HiddenMessage(HiddenMessage),
+}
+
+fn new_messager(
+    game: Option<GameDefinition>,
+    settings: &StoredValues,
+    handler: Option<HandWrittenGame>,
+) -> Result<Box<dyn Messager>, ApiError> {
+    match (game, handler) {
+        (Some(game), None) => {
+            let running =
+                RunningGame::new(game, settings).status(StatusCode::UNPROCESSABLE_ENTITY)?;
+            Ok(Box::new(running))
+        }
+        (None, Some(HandWrittenGame::HiddenMessage(game))) => Ok(Box::new(game)),
+        _ => Err(ApiError::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            anyhow::anyhow!("Give either a game or a handler"),
+        )),
+    }
 }
 
 pub async fn bind_messager(
     State(bot_state): State<Data>,
     Path(guild_id): Path<GuildId>,
-    AxumJson(mut request): AxumJson<BindRequest>,
+    AxumJson(request): AxumJson<BindRequest>,
 ) -> Result<StatusCode, ApiError> {
     let sendable = sendable_channels(bot_state, guild_id)?
         .iter()
@@ -35,16 +65,13 @@ pub async fn bind_messager(
             ),
         ));
     }
-    request
-        .handler
-        .place()
-        .status(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let handler = new_messager(request.game, &request.settings, request.handler)?;
     bot_state
         .add_messager(
             guild_id,
             request.channel_id,
             request.name.clone(),
-            request.handler,
+            handler,
             request.active,
         )
         .ok_or_else(|| {

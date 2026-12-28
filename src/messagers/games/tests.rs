@@ -1,3 +1,4 @@
+use super::running_game::RunningGame;
 use crate::messagers::{Action, IncomingMessage, Messager, RepliedTo, Response};
 use serde_json::{Value as Json, json};
 use serenity::model::id::{MessageId, UserId};
@@ -45,9 +46,9 @@ fn load(handler: &Json) -> Box<dyn Messager> {
 }
 
 fn place(game: Json, settings: Json) -> anyhow::Result<Box<dyn Messager>> {
-    let mut handler = load(&json!({"type": "Game", "game": game, "settings": settings}));
-    handler.place()?;
-    Ok(handler)
+    let game = serde_json::from_value(game)?;
+    let settings = serde_json::from_value(settings)?;
+    Ok(Box::new(RunningGame::new(game, &settings)?))
 }
 
 fn game_with(vars: Json, on: &str, rule: Json) -> Json {

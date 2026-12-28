@@ -1,5 +1,5 @@
 mod executor;
-mod games;
+pub mod games;
 mod runner;
 
 use crate::bot_command::BotCommand;
@@ -13,10 +13,6 @@ use std::time::{Duration, SystemTime};
 
 #[typetag::serde(tag = "type")]
 pub trait Messager: Send + Sync + Debug {
-    fn place(&mut self) -> anyhow::Result<()> {
-        Ok(())
-    }
-
     fn handle(&mut self, message: &IncomingMessage) -> Vec<Response>;
 
     fn configure(&mut self, config: serde_json::Value) -> anyhow::Result<Vec<Response>>;
