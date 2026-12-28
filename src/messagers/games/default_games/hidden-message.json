@@ -123,7 +123,7 @@
                     }
                   ]
                 },
-                { "type": "give_role", "role": { "setting": "solver role" }, "user": { "message": "author" } },
+                { "type": "add_role", "role": { "setting": "solver role" }, "user": { "message": "author" } },
                 { "type": "send", "text": "{message author} solved it!", "reply": false },
                 { "type": "deactivate" }
               ]
