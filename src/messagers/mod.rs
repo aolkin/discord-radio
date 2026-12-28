@@ -159,7 +159,7 @@ impl MessagerBinding {
                 )
             });
         }
-        self.extract_ready(MessageId::new(1), responses)
+        responses
     }
 
     pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {

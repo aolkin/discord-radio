@@ -81,7 +81,8 @@ async fn commands_activate_and_deactivate_only_the_games_of_their_server() {
         0.0
     );
     let command = MessagerCommand::Trigger("switch".to_string());
-    data.send_command(GUILD, ROOM, "switcher", command).unwrap();
+    data.send_messager_command(GUILD, ROOM, "switcher", command)
+        .unwrap();
     let deactivated = tokio::time::timeout(wait, status.wait_for(|status| !status.active));
     assert_eq!(
         deactivated.await.unwrap().unwrap().state["vars"],

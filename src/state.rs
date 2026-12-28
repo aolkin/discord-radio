@@ -207,7 +207,7 @@ impl BotState {
         Some(activated)
     }
 
-    pub fn send_command(
+    pub fn send_messager_command(
         &self,
         guild_id: GuildId,
         channel_id: ChannelId,

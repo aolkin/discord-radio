@@ -127,13 +127,13 @@ impl BotCommand {
                     Ok(())
                 }
             },
-            Self::TriggerMessager(request) => bot_state.send_command(
+            Self::TriggerMessager(request) => bot_state.send_messager_command(
                 guild_id,
                 request.channel_id,
                 &request.name,
                 MessagerCommand::Trigger(request.trigger.clone()),
             ),
-            Self::ActivateMessager(request) => bot_state.send_command(
+            Self::ActivateMessager(request) => bot_state.send_messager_command(
                 guild_id,
                 request.channel_id,
                 &request.name,
