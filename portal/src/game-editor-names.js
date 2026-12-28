@@ -1,3 +1,4 @@
+import { commandTypes } from './bot-commands.js';
 import { blankValue, messageDetails, namedKinds, slotKey, slotReads, valueKinds } from './game-editor-types.js';
 
 export function saveAsNamed(form, owner, key, name) {
@@ -6,20 +7,35 @@ export function saveAsNamed(form, owner, key, name) {
 }
 
 export function mentionedNamed(form, text) {
-    const names = [...text.matchAll(braces)].map(([, inner]) => inner.trim());
+    const names = [...text.matchAll(inBraces)].map(([, inner]) => inner.trim());
     return form.named.filter(({ name }) => names.includes(name));
+}
+
+const inBraces = /\{([^}]*)\}/g;
+
+function textsWithBraces(node) {
+    if (node.type === 'send') {
+        return [[node, 'text']];
+    }
+    if (node.type !== 'command') {
+        return [];
+    }
+    return commandTypes[node.command].fields
+        .filter(({ key, braces }) => braces && typeof node.fields[key]?.value === 'string')
+        .map(({ key }) => [node.fields[key], 'value']);
 }
 
 export function unusedNamed(form) {
     const found = new Map();
     const visit = (node) => {
+        for (const [owner, key] of textsWithBraces(node)) {
+            for (const [, inner] of owner[key].matchAll(inBraces)) {
+                slotReads(form, { named: inner.trim() }, found);
+            }
+        }
         for (const [key, child] of Object.entries(node)) {
             if (key === 'named') {
                 slotReads(form, { named: child }, found);
-            } else if (key === 'text' && typeof child === 'string') {
-                for (const [, inner] of child.matchAll(braces)) {
-                    slotReads(form, { named: inner.trim() }, found);
-                }
             } else if (child !== null && typeof child === 'object') {
                 visit(child);
             }
@@ -29,8 +45,6 @@ export function unusedNamed(form) {
     return form.named.filter(({ name }) => !found.has(slotKey({ named: name })));
 }
 
-const braces = /\{([^}]*)\}/g;
-
 const allValues = (form) => [...form.settings, ...form.vars, ...form.named];
 
 export function nameAllowed(form, name, item) {
@@ -39,11 +53,12 @@ export function nameAllowed(form, name, item) {
 }
 
 function renameReads(node, kind, from, to) {
+    for (const [owner, key] of textsWithBraces(node)) {
+        owner[key] = owner[key].replace(inBraces, (whole, inner) => (inner.trim() === from ? `{${to}}` : whole));
+    }
     for (const [key, child] of Object.entries(node)) {
         if (key === kind && child === from) {
             node[key] = to;
-        } else if (key === 'text' && typeof child === 'string') {
-            node[key] = child.replace(braces, (whole, inner) => (inner.trim() === from ? `{${to}}` : whole));
         } else if (child !== null && typeof child === 'object') {
             renameReads(child, kind, from, to);
         }
