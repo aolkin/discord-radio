@@ -238,6 +238,7 @@ impl BotState {
             .and_then(|channel| channel.remove(&name));
         if let Some(runner) = removed {
             runner.task.abort();
+            let _ = runner.task.await;
         }
         self.state_store.remove_messager(channel_id, &name).await
     }
