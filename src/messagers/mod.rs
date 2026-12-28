@@ -1,4 +1,5 @@
 mod buttons;
+pub mod dialogues;
 mod executor;
 pub mod games;
 mod runner;
@@ -24,6 +25,7 @@ pub trait Messager: Send + Sync + Debug {
         &mut self,
         config: serde_json::Value,
         guild: &Guild,
+        active: bool,
     ) -> anyhow::Result<Vec<Response>>;
 
     fn game_name(&self) -> Option<&str> {
@@ -139,6 +141,18 @@ pub enum Destination {
         interaction_token: String,
     },
     DirectMessages(UserId),
+}
+
+impl OutgoingMessage {
+    pub fn text(content: String) -> Self {
+        Self {
+            contents: MessageContents {
+                content,
+                ..MessageContents::default()
+            },
+            ..Self::default()
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

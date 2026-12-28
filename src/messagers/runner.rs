@@ -159,7 +159,9 @@ impl MessagerRunner {
             .get()
             .and_then(|cache| cache.guild(self.binding.guild_id))
             .context("the bot has not loaded this server yet")?;
-        self.binding.handler.configure(config, &guild)
+        self.binding
+            .handler
+            .configure(config, &guild, self.binding.active)
     }
 
     fn command(&mut self, command: MessagerCommand) -> VecDeque<(serenity::MessageId, Action)> {

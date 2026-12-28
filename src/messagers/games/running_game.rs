@@ -23,10 +23,10 @@ pub struct RunningGame {
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct RuleError {
-    problem: String,
+pub struct RuleError {
+    pub problem: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    message: Option<String>,
+    pub message: Option<String>,
 }
 
 impl RunningGame {
@@ -112,6 +112,7 @@ impl Messager for RunningGame {
         &mut self,
         config: serde_json::Value,
         guild: &Guild,
+        _active: bool,
     ) -> anyhow::Result<Vec<Response>> {
         let given = serde_json::from_value(config).context("reading the settings")?;
         let declarations = &self.game.declarations;

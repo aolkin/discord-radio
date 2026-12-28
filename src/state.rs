@@ -12,6 +12,7 @@ use crate::audio::processor::{AudioProcessor, ProcessorRef};
 use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
+use crate::messagers::dialogues::DialogueDefinition;
 use crate::messagers::games::GameDefinition;
 use crate::messagers::{
     Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner, MessagerSelection,
@@ -102,6 +103,7 @@ pub struct BotState {
     pub preset_manager: JsonRegistry<SignalParameters>,
     pub schedules: JsonRegistry<Schedule>,
     pub games: JsonRegistry<GameDefinition>,
+    pub dialogues: JsonRegistry<DialogueDefinition>,
     pub dj_config_manager: &'static DJConfigRegistry,
     pub activity_manager: ActivityManager,
     pub file_resolver: FileResolver,
@@ -124,6 +126,7 @@ impl BotState {
             JsonRegistry::from_storage("signal_presets/", file_resolver.clone()).await;
         let schedules = JsonRegistry::from_storage("schedules/", file_resolver.clone()).await;
         let games = JsonRegistry::from_storage("games/", file_resolver.clone()).await;
+        let dialogues = JsonRegistry::from_storage("dialogues/", file_resolver.clone()).await;
         let dj_config_manager = DJConfigRegistry::from_storage(file_resolver.clone()).await;
         let default_scheme = if file_resolver.bucket().is_ok() {
             "s3://"
@@ -144,6 +147,7 @@ impl BotState {
             preset_manager,
             schedules,
             games,
+            dialogues,
             dj_config_manager,
             activity_manager: ActivityManager::new(state_store),
             file_resolver,

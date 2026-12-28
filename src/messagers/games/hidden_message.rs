@@ -144,6 +144,7 @@ impl Messager for HiddenMessage {
         &mut self,
         config: serde_json::Value,
         _guild: &Guild,
+        _active: bool,
     ) -> anyhow::Result<Vec<Response>> {
         self.config =
             serde_json::from_value(config).context("parsing the hidden message config")?;

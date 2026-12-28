@@ -63,6 +63,9 @@ pub struct Var {
     pub ty: Type,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub initial: Option<Json>,
+    /// All conversations of a dialogue have one value, instead of one each.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shared: bool,
 }
 
 impl Declared for Var {
