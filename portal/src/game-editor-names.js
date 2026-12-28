@@ -1,5 +1,5 @@
 import { commandTypes } from './bot-commands.js';
-import { putAside, timerActions, timerTriggers } from './game-editor-rules.js';
+import { putAside } from './game-editor-rules.js';
 import {
     blankValue,
     changedSetting,
@@ -75,59 +75,6 @@ const allValues = (form) => [...form.settings, ...form.vars, ...form.named];
 export function nameAllowed(form, name, item) {
     const others = [...Object.values(messageDetails), ...allValues(form).filter((other) => other !== item)];
     return name !== '' && !/[{}]/.test(name) && !others.some((other) => other.name === name);
-}
-
-const startedTimers = (form) => {
-    const names = timerActions(form)
-        .filter(({ type }) => type === 'start_timer')
-        .map((action) => action.timer);
-    const written = scriptsIn(form.triggers).flatMap(([owner, key]) => [...owner[key].matchAll(startsInScript)]);
-    return [...names, ...written.map(([, , name]) => name)];
-};
-
-function settleTimers(form) {
-    for (const trigger of timerTriggers(form)) {
-        const { timer: from, rejectedName: to } = trigger;
-        if (to && !timerTriggers(form).some((other) => other !== trigger && other.timer === to)) {
-            for (const node of nodesIn(form.triggers)) {
-                if (node.timer === from) {
-                    node.timer = to;
-                }
-                for (const [owner, key] of scriptsOf(node)) {
-                    owner[key] = renameInScript(owner[key], timersInScript, from, to);
-                }
-            }
-            delete trigger.rejectedName;
-        }
-    }
-}
-
-export function typeTimer(form, trigger, text) {
-    trigger.rejectedName = text.trim();
-    settleTimers(form);
-}
-
-export function addTrigger(form, on) {
-    if (on !== 'timer') {
-        form.triggers.push({ on, rules: [] });
-        return;
-    }
-    const taken = timerTriggers(form).flatMap(({ timer, rejectedName }) => [timer, rejectedName]);
-    const waiting = startedTimers(form).find((name) => name !== '' && !taken.includes(name));
-    form.triggers.push({ on, timer: waiting ?? freeName('timer', taken), rules: [] });
-}
-
-export function removeTrigger(form, trigger) {
-    form.triggers.splice(form.triggers.indexOf(trigger), 1);
-    settleTimers(form);
-}
-
-function freeName(base, taken) {
-    let name = base;
-    for (let count = 2; taken.includes(name); count++) {
-        name = `${base} ${count}`;
-    }
-    return name;
 }
 
 function comparedSlots(node) {

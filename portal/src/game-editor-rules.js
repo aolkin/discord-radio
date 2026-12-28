@@ -320,16 +320,3 @@ export const switchFormula = (form, on, owner, key, expected) =>
         const returns = types.includes('number') ? 'number' : typeFromOption(types[0] ?? 'text');
         return { script: { code: '', returns } };
     });
-
-const allActions = (actions) => actions.flatMap((action) => [action, ...allActions(action.actions ?? [])]);
-
-export const timerActions = (form) =>
-    form.triggers
-        .flatMap(({ rules }) => rules.flatMap(({ actions }) => allActions(actions)))
-        .filter(({ type }) => type === 'start_timer' || type === 'cancel_timer');
-
-export const timerTriggers = (form) => form.triggers.filter(({ on }) => on === 'timer');
-
-export const timerNames = (form) => [
-    ...new Set([...timerTriggers(form), ...timerActions(form)].map((node) => node.timer).filter((name) => name !== '')),
-];

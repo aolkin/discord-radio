@@ -49,9 +49,8 @@ fn hostile_scripts_end_soon() {
         (&format!("parse_json(\"{}\")", deep(4000)), "complex"),
     ] {
         let start = Instant::now();
-        let game = place(named_game(code), json!({})).unwrap();
-        let state = state(&*game);
-        let Some(problem) = state["named_results"]["result"]["problem"].as_str() else {
+        let results = named_results(code).unwrap();
+        let Some(problem) = results["result"]["problem"].as_str() else {
             panic!("{code} has a value");
         };
         assert!(problem.contains(expected), "{code}: {problem}");

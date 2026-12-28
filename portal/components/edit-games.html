@@ -134,11 +134,6 @@
 
         <section class="modal-section" aria-labelledby="game-rules-title">
             <h3 id="game-rules-title" class="section-title">Rules</h3>
-            <datalist id="game-timer-names">
-                <template x-for="name in gameTimerNames()" :key="name">
-                    <option :value="name"></option>
-                </template>
-            </datalist>
             <template x-for="trigger in gameForm.triggers" :key="gameRowKey(trigger)">
                 <section class="game-trigger" :aria-label="`When ${gameTriggerLabel(trigger)}`">
                     <div class="game-row">

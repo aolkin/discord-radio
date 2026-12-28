@@ -130,11 +130,6 @@ fn check_name<'a>(name: &'a str, names: &mut HashSet<&'a str>) -> anyhow::Result
     Ok(())
 }
 
-fn check_timer(timer: &str) -> anyhow::Result<()> {
-    ensure!(!timer.is_empty(), "the timer's name is empty");
-    Ok(())
-}
-
 const MAX_IFS: usize = 2;
 
 struct RuleCheck<'a> {
@@ -243,11 +238,6 @@ impl RuleCheck<'_> {
                 self.expect(&Slot::Var(var.clone()), &Type::Number)?;
                 self.expect(by, &Type::Number)
             }
-            RuleAction::StartTimer { timer, seconds } => {
-                check_timer(timer)?;
-                self.expect(seconds, &Type::Number)
-            }
-            RuleAction::CancelTimer { timer } => check_timer(timer),
             RuleAction::Script { code } => check_code(code),
             RuleAction::Deactivate {} => Ok(()),
         }

@@ -251,7 +251,7 @@ export const argTypes = (form, { op, args }, expected) =>
 
 // A quoted name in a script. The name is all there is between the brackets or before the comma.
 // A match has what comes before the name and the name as it is written.
-export const quotedAfter = (before) => new RegExp(`(${before}\\s*")((?:[^"\\\\]|\\\\.)*)(?="\\s*[\\],)])`, 'g');
+const quotedAfter = (before) => new RegExp(`(${before}\\s*")((?:[^"\\\\]|\\\\.)*)(?="\\s*[\\],)])`, 'g');
 
 export const readsInScript = {
     setting: [quotedAfter('\\bsettings\\[')],

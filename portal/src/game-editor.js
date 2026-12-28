@@ -29,7 +29,6 @@ import {
     switchAction,
     switchCondition,
     switchFormula,
-    timerNames,
     triggerLabel,
     triggerLabels,
     varOptions,
