@@ -16,6 +16,7 @@ use crate::messagers::{
     Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus,
 };
 use crate::persistence::StateStore;
+use crate::schedule::Schedule;
 use crate::schedule::choices::ScheduleChoices;
 use anyhow::{Context as _, anyhow, bail};
 use serde::Serialize;
@@ -97,6 +98,7 @@ pub struct BotState {
     lifecycles: StdMutex<HashMap<GuildId, Arc<Mutex<()>>>>,
     last_activity: StdMutex<HashMap<GuildId, Instant>>,
     pub preset_manager: JsonRegistry<SignalParameters>,
+    pub schedules: JsonRegistry<Schedule>,
     pub dj_config_manager: &'static DJConfigRegistry,
     pub activity_manager: ActivityManager,
     pub file_resolver: FileResolver,
@@ -108,11 +110,13 @@ pub struct BotState {
 }
 
 impl BotState {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         file_resolver: FileResolver,
         tts_encodings: TtsEncodings,
         state_store: Arc<dyn StateStore>,
         preset_manager: JsonRegistry<SignalParameters>,
+        schedules: JsonRegistry<Schedule>,
         dj_config_manager: &'static DJConfigRegistry,
         bot_user_id: UserId,
         songbird: Arc<Songbird>,
@@ -125,6 +129,7 @@ impl BotState {
             lifecycles: StdMutex::new(HashMap::new()),
             last_activity: StdMutex::new(HashMap::new()),
             preset_manager,
+            schedules,
             dj_config_manager,
             activity_manager: ActivityManager::new(state_store),
             file_resolver,

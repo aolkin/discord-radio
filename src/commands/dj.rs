@@ -656,7 +656,7 @@ pub async fn status(ctx: Context<'_>) -> anyhow::Result<()> {
     let schedule_info = match schedule_name.as_deref() {
         Some(name) => {
             let mut info = format!("\nSchedule: **{name}**");
-            if let Some(schedule) = ctx.data().dj_config_manager.schedules.get(name) {
+            if let Some(schedule) = ctx.data().schedules.get(name) {
                 for event in schedule.upcoming(chrono::Utc::now(), SCHEDULE_EVENT_COUNT) {
                     info.push_str(&format!(
                         "\n- <t:{}:R> {}: {}",

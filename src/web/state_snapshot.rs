@@ -118,7 +118,6 @@ impl BotSnapshot {
                 .map(|channel_id| channel_id.to_string())
                 .unwrap_or_default();
             let schedule_events = bot_state
-                .dj_config_manager
                 .schedules
                 .get(&schedule)
                 .map(|schedule| {
