@@ -93,3 +93,34 @@ async fn a_saved_game_reaches_its_running_games_without_losing_a_guess() {
         assert!(reaches(title, 21.0, after).await > Some(0.0));
     }
 }
+
+#[tokio::test]
+async fn a_stopped_messager_keeps_no_command_from_the_others() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = bot_state(&dir).await;
+    let counter = json!({
+        "name": "counter",
+        "vars": [{"name": "count", "type": "number"}],
+        "triggers": [{"on": "triggered", "trigger": "count", "rules": [
+            {"actions": [{"type": "increase", "var": "count", "by": {"value": 1}}]},
+        ]}],
+    });
+    let titles = ["one", "two", "three", "stopped"];
+    let [one, two, three, _] =
+        titles.map(|title| add(data, title, counter.clone(), json!({}), true));
+    let stopped = {
+        let runner = &data.messagers.lock().unwrap()[&ROOM]["stopped"];
+        runner.task.abort();
+        runner.commands.clone()
+    };
+    stopped.closed().await;
+
+    let command = MessagerCommand::Trigger("count".to_string());
+    data.send_messager_command(MessagerSelection::default(), command)
+        .unwrap_err();
+    for mut status in [one, two, three] {
+        let counted = status.wait_for(|status| status.state["vars"]["count"] == 1.0);
+        let counted = tokio::time::timeout(Duration::from_secs(5), counted).await;
+        counted.unwrap().unwrap();
+    }
+}

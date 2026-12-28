@@ -20,7 +20,7 @@ use crate::messagers::{
 use crate::persistence::StateStore;
 use crate::schedule::Schedule;
 use crate::schedule::choices::ScheduleChoices;
-use anyhow::{Context as _, bail};
+use anyhow::{Context as _, anyhow, bail};
 use serde::Serialize;
 use serenity::all::{ChannelId, UserId};
 use serenity::model::id::GuildId;
@@ -213,20 +213,25 @@ impl BotState {
         command: MessagerCommand,
     ) -> anyhow::Result<usize> {
         let mut sent = 0;
+        let mut stopped = Ok(());
         for (channel, runners) in &*self.messagers.lock().unwrap() {
             for (title, runner) in runners {
                 if selection.guild_id.is_none_or(|id| id == runner.guild_id)
                     && selection.channel_id.is_none_or(|id| id == *channel)
                     && selection.name.as_ref().is_none_or(|name| name == title)
                 {
-                    runner.commands.send(command.clone()).with_context(|| {
-                        format!("the messager {title:?} in channel {channel} has stopped")
-                    })?;
-                    sent += 1;
+                    match runner.commands.send(command.clone()) {
+                        Ok(()) => sent += 1,
+                        Err(_) => {
+                            stopped = Err(anyhow!(
+                                "the messager {title:?} in channel {channel} has stopped"
+                            ));
+                        }
+                    }
                 }
             }
         }
-        Ok(sent)
+        stopped.map(|()| sent)
     }
 
     pub async fn remove_messager(&self, channel_id: ChannelId, name: String) -> anyhow::Result<()> {

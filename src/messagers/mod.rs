@@ -1,8 +1,10 @@
+mod buttons;
 mod executor;
 pub mod games;
 mod runner;
 
 use crate::bot_command::{ActivateMessagerRequest, BotCommand};
+pub use buttons::{Button, ButtonPress, submitted_text, text_box};
 use games::GameDefinition;
 pub use runner::{MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus};
 use serde::{Deserialize, Serialize};
@@ -37,6 +39,10 @@ pub trait Messager: Send + Sync + Debug {
     }
 
     fn triggered(&mut self, _trigger: &str) -> Vec<Response> {
+        Vec::new()
+    }
+
+    fn button_pressed(&mut self, _press: &ButtonPress) -> Vec<Response> {
         Vec::new()
     }
 }
@@ -78,6 +84,7 @@ impl Response {
 pub enum Action {
     Message(OutgoingMessage),
     EditMessage(MessageContents),
+    RemoveButtons { interaction_token: String },
     AddReaction(ReactionType),
     RemoveReaction(ReactionType),
     AddRole { role: RoleId, user: UserId },
@@ -91,6 +98,7 @@ impl Action {
         match self {
             Self::Message(_) => "message",
             Self::EditMessage(_) => "edit_message",
+            Self::RemoveButtons { .. } => "remove_buttons",
             Self::AddReaction(_) => "add_reaction",
             Self::RemoveReaction(_) => "remove_reaction",
             Self::AddRole { .. } => "add_role",
@@ -115,7 +123,22 @@ pub struct OutgoingMessage {
     pub contents: MessageContents,
     pub reply: bool,
     pub ephemeral: bool,
+    pub to: Destination,
+    pub buttons: Vec<Button>,
     pub chained: Vec<Response>,
+    /// Run instead of `chained` when the message cannot be sent.
+    pub on_failure: Vec<Response>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub enum Destination {
+    #[default]
+    Channel,
+    /// Only the user who caused the interaction sees the message.
+    Private {
+        interaction_token: String,
+    },
+    DirectMessages(UserId),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

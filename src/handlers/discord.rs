@@ -1,5 +1,9 @@
-use crate::messagers::{IncomingMessage, Mention, MessagerCommand, MessagerSelection, RepliedTo};
+use crate::messagers::{
+    ButtonPress, IncomingMessage, Mention, MessagerCommand, MessagerSelection, RepliedTo,
+    submitted_text, text_box,
+};
 use crate::state::{Data, MessageActivity, MessageRole};
+use anyhow::Context as _;
 use poise::serenity_prelude as serenity;
 
 pub struct Handler {
@@ -84,12 +88,79 @@ impl Handler {
             _ => {}
         }
     }
+
+    /// A button of a direct message can belong to a messager of any channel.
+    fn send_press(
+        &self,
+        guild_id: Option<serenity::GuildId>,
+        channel_id: serenity::ChannelId,
+        press: ButtonPress,
+    ) -> anyhow::Result<()> {
+        let selection = match guild_id {
+            Some(_) => MessagerSelection::channel(channel_id),
+            None => MessagerSelection::default(),
+        };
+        self.data
+            .send_messager_command(selection, MessagerCommand::Press(press))
+            .map(drop)
+    }
+
+    async fn button_pressed(
+        &self,
+        ctx: &serenity::Context,
+        interaction: serenity::ComponentInteraction,
+    ) -> anyhow::Result<()> {
+        if let Some(text_box) =
+            text_box(&interaction.data.custom_id, &interaction.message.components)
+        {
+            return interaction
+                .create_response(ctx, serenity::CreateInteractionResponse::Modal(text_box))
+                .await
+                .context("opening a text box");
+        }
+        interaction
+            .create_response(ctx, serenity::CreateInteractionResponse::Acknowledge)
+            .await
+            .context("acknowledging a button press")?;
+        self.send_press(
+            interaction.guild_id,
+            interaction.channel_id,
+            ButtonPress {
+                button: interaction.data.custom_id,
+                token: interaction.token,
+                user_id: interaction.user.id,
+                text: None,
+            },
+        )
+    }
+
+    async fn text_submitted(
+        &self,
+        ctx: &serenity::Context,
+        interaction: serenity::ModalInteraction,
+    ) -> anyhow::Result<()> {
+        interaction
+            .create_response(ctx, serenity::CreateInteractionResponse::Acknowledge)
+            .await
+            .context("acknowledging a submitted text")?;
+        self.send_press(
+            interaction.guild_id,
+            interaction.channel_id,
+            ButtonPress {
+                button: interaction.data.custom_id,
+                token: interaction.token,
+                user_id: interaction.user.id,
+                text: submitted_text(interaction.data.components),
+            },
+        )
+    }
 }
 
 #[serenity::async_trait]
 impl serenity::EventHandler for Handler {
     async fn ready(&self, ctx: serenity::Context, ready: serenity::Ready) {
         tracing::info!("{} is connected!", ready.user.name);
+        crate::http().set_application_id(ready.application.id);
 
         // Set the context for the activity manager
         self.data.activity_manager.set_context(ctx.clone()).await;
@@ -216,6 +287,21 @@ impl serenity::EventHandler for Handler {
             }),
         ) {
             tracing::error!("Failed to dispatch a message to messagers: {e:#}");
+        }
+    }
+
+    async fn interaction_create(&self, ctx: serenity::Context, interaction: serenity::Interaction) {
+        let result = match interaction {
+            serenity::Interaction::Component(interaction) => {
+                self.button_pressed(&ctx, interaction).await
+            }
+            serenity::Interaction::Modal(interaction) => {
+                self.text_submitted(&ctx, interaction).await
+            }
+            _ => return,
+        };
+        if let Err(e) = result {
+            tracing::error!("Failed to handle a button press: {e:#}");
         }
     }
 
