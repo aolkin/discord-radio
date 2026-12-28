@@ -253,26 +253,10 @@
 
     const blankValues = { text: '', number: 0, duration: 0, yes_no: false };
 
-    const startingValues = (declared = [], field, given = {}) => {
-        const values = new Map(Object.entries(given));
-        return Object.fromEntries(
-            declared.map((item) => [item.name, values.get(item.name) ?? item[field] ?? blankValues[item.type]]),
+    const startingValues = (declared, field, given = {}) =>
+        Object.fromEntries(
+            declared.map((item) => [item.name, given[item.name] ?? item[field] ?? blankValues[item.type]]),
         );
-    };
-
-    // Refuses settings that do not fit the game, as the bot does.
-    const settingsProblem = (declared = [], given = {}) => {
-        for (const [name, value] of Object.entries(given)) {
-            const setting = declared.find((item) => item.name === name);
-            if (!setting) {
-                return `there is no setting '${name}'`;
-            }
-            if (typeof value !== typeof blankValues[setting.type]) {
-                return `setting '${name}': ${JSON.stringify(value)} does not fit its type`;
-            }
-        }
-        return null;
-    };
 
     const folderOf = (key) => key.slice(0, key.lastIndexOf('/') + 1);
 
@@ -514,16 +498,6 @@
             const game = store.games.find(
                 (entry) => entry.channel_id === channelId && entry.name === decodeURIComponent(name),
             );
-            if (!game) {
-                return fail(404, `No game named "${decodeURIComponent(name)}" in channel ${channelId}`);
-            }
-            const problem =
-                body.config &&
-                game.state.type === 'Game' &&
-                settingsProblem(game.state.game.settings, body.config);
-            if (problem) {
-                return fail(422, problem);
-            }
             game.active = body.active ?? game.active;
             if (body.config && game.state.type === 'Game') {
                 game.state.settings = startingValues(game.state.game.settings, 'default', body.config);

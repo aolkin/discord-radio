@@ -1,6 +1,14 @@
 <template id="game-value">
-    <template x-if="typedInput() === 'text'">
+    <template x-if="typedInput() === 'text' && !valueAt().multiline">
         <input type="text" class="form-input" :aria-label="valueAt().label" x-model="valueAt().owner[valueAt().key]">
+    </template>
+    <template x-if="typedInput() === 'text' && valueAt().multiline">
+        <textarea
+            rows="1"
+            class="form-input growing"
+            :aria-label="valueAt().label"
+            x-model="valueAt().owner[valueAt().key]"
+        ></textarea>
     </template>
     <template x-if="typedInput() === 'number'">
         <input

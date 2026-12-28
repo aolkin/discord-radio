@@ -27,7 +27,7 @@
                             type="button"
                             class="btn btn-secondary btn-sm"
                             :aria-label="`Edit ${binding.name}`"
-                            x-show="binding.state.type === 'HiddenMessage' || binding.state.game.settings?.length > 0"
+                            x-show="binding.state.type === 'HiddenMessage' || binding.state.game.settings.length > 0"
                             :disabled="gamesSaving"
                             @click="binding.state.type === 'HiddenMessage' ? editHiddenMessage(binding) : editSettings(binding)"
                         >

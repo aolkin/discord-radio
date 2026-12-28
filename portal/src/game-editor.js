@@ -24,7 +24,6 @@ import {
     slotKey,
     typedFits,
     typedInput,
-    typeName,
     valueKinds,
     valueTypes,
 } from './game-editor-types.js';

@@ -1,7 +1,6 @@
 import { apiRequest, bodyOrStatus } from './api.js';
-import { currentValues, settingsFilledIn, settingsForm, valueLabel } from './game-settings.js';
+import { currentValues, settingsFilledIn, startingSettings, valueLabel } from './game-settings.js';
 
-// Holds a character that a saved game's name cannot.
 const hiddenMessagePick = '+hidden-message';
 
 export function channelLabel(channelId, name) {
@@ -81,7 +80,7 @@ export function games() {
                 const response = await apiRequest(`/api/games/${name}`, { errorMessage: bodyOrStatus });
                 const game = await response.json();
                 if (name === this.gamePick) {
-                    this.placementForm = settingsForm(game);
+                    this.placementForm = { game, settings: startingSettings(game) };
                 }
             } catch (error) {
                 console.error('Error loading game:', error);
@@ -96,7 +95,6 @@ export function games() {
             return this.gameChannelSelection !== '' && this.gameTitle.trim() !== '';
         },
 
-        // `game` is the part of the request that says what to place.
         async addGame(game, onAdded) {
             await this.runAction({
                 saving: 'gamesSaving',
@@ -144,17 +142,13 @@ export function games() {
 
         editSettings(binding) {
             const { game, settings } = binding.state;
-            this.settingsEdit = { binding, ...settingsForm(game, settings) };
+            this.settingsEdit = { binding, game, settings: { ...settings } };
         },
 
         saveSettings() {
             const { binding, settings } = this.settingsEdit;
             return this.updateGameConfig(binding, settings, () => {
-                // The next snapshot can be a second away, and the edit form can open before it.
-                const saved = this.messagers.find((messager) => isSameGame(messager, binding));
-                if (saved) {
-                    saved.state.settings = settings;
-                }
+                this.messagers.find((messager) => isSameGame(messager, binding)).state.settings = settings;
                 this.settingsEdit = null;
             });
         },

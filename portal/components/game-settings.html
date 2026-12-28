@@ -1,7 +1,7 @@
-<template x-for="setting in {{form}}.game.settings ?? []" :key="setting.name">
+<template x-for="setting in {{form}}.game.settings" :key="setting.name">
     <div
         class="form-group"
-        x-data="gameValue(() => ({ owner: {{form}}.settings, key: setting.name, type: setting.type, label: valueLabel(setting) }))"
+        x-data="gameValue(() => ({ owner: {{form}}.settings, key: setting.name, type: setting.type, label: valueLabel(setting), multiline: true }))"
     >
         <!-- biome-ignore lint/a11y/noLabelWithoutControl: the label text comes from x-text and the input from x-include -->
         <label class="form-label">

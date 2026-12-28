@@ -1,10 +1,10 @@
 export const isNumeric = (type) => type === 'number' || type === 'duration';
 
 export const valueTypes = {
-    text: { label: 'text', blank: '' },
-    number: { label: 'number', blank: 0 },
-    duration: { label: 'duration (s)', blank: 0 },
-    yes_no: { label: 'yes/no', blank: false },
+    text: { label: 'text', blank: '', input: 'text' },
+    number: { label: 'number', blank: 0, input: 'number' },
+    duration: { label: 'duration (s)', blank: 0, input: 'number', unit: 'seconds' },
+    yes_no: { label: 'yes/no', blank: false, input: 'yes_no' },
 };
 
 export const messageDetails = {
@@ -31,6 +31,8 @@ export function slotFromKey(key, expected) {
 }
 
 const typeOfTyped = (value) => ({ number: 'number', boolean: 'yes_no' })[typeof value] ?? 'text';
+
+export const typedInput = (value, type) => valueTypes[type ?? typeOfTyped(value)].input;
 
 export function slotType(form, slot) {
     const [kind, name] = slotSource(slot);

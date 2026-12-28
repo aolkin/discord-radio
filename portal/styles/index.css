@@ -3443,12 +3443,6 @@ fieldset.form-group {
     flex: 1;
 }
 
-.form-input.game-add-trigger {
-    width: auto;
-    color: var(--color-primary);
-    border-style: dashed;
-}
-
 .running-game {
     flex-wrap: wrap;
 }
