@@ -1,5 +1,14 @@
 import { commandTypes } from './bot-commands.js';
-import { blankValue, messageDetails, namedKinds, slotKey, slotReads, valueKinds } from './game-editor-types.js';
+import { timerActions, timerTriggers } from './game-editor-rules.js';
+import {
+    blankValue,
+    changedSetting,
+    messageDetails,
+    namedKinds,
+    slotKey,
+    slotReads,
+    valueKinds,
+} from './game-editor-types.js';
 
 export function saveAsNamed(form, owner, key, name) {
     form.named.push({ name, formula: owner[key] });
@@ -52,7 +61,65 @@ export function nameAllowed(form, name, item) {
     return name !== '' && !/[{}]/.test(name) && !others.some((other) => other.name === name);
 }
 
+const startedTimers = (form) =>
+    timerActions(form)
+        .filter(({ type }) => type === 'start_timer')
+        .map((action) => action.timer);
+
+function settleTimers(form) {
+    for (const trigger of timerTriggers(form)) {
+        const { timer: from, rejectedName: to } = trigger;
+        if (to && !timerTriggers(form).some((other) => other !== trigger && other.timer === to)) {
+            for (const node of [trigger, ...timerActions(form)].filter(({ timer }) => timer === from)) {
+                node.timer = to;
+            }
+            delete trigger.rejectedName;
+        }
+    }
+}
+
+export function typeTimer(form, trigger, text) {
+    trigger.rejectedName = text.trim();
+    settleTimers(form);
+}
+
+export function addTrigger(form, on) {
+    if (on !== 'timer') {
+        form.triggers.push({ on, rules: [] });
+        return;
+    }
+    const taken = timerTriggers(form).flatMap(({ timer, rejectedName }) => [timer, rejectedName]);
+    const waiting = startedTimers(form).find((name) => name !== '' && !taken.includes(name));
+    form.triggers.push({ on, timer: waiting ?? freeName('timer', taken), rules: [] });
+}
+
+export function removeTrigger(form, trigger) {
+    form.triggers.splice(form.triggers.indexOf(trigger), 1);
+    settleTimers(form);
+}
+
+function freeName(base, taken) {
+    let name = base;
+    for (let count = 2; taken.includes(name); count++) {
+        name = `${base} ${count}`;
+    }
+    return name;
+}
+
+function comparedSlots(node) {
+    if (node.op !== 'equals') {
+        return [];
+    }
+    return node.args ?? [node.left, node.right];
+}
+
 function renameReads(node, kind, from, to) {
+    const compared = comparedSlots(node);
+    if (kind === 'setting' && compared.some((slot) => slotKey(slot) === slotKey(changedSetting))) {
+        for (const slot of compared.filter((other) => other?.value === from)) {
+            slot.value = to;
+        }
+    }
     for (const [owner, key] of textsWithBraces(node)) {
         owner[key] = owner[key].replace(inBraces, (whole, inner) => (inner.trim() === from ? `{${to}}` : whole));
     }

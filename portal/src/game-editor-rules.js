@@ -1,6 +1,7 @@
 import { commandTypes } from './bot-commands.js';
 import {
     blankSlot,
+    changedSetting,
     isList,
     isNumeric,
     optionLabel,
@@ -18,7 +19,8 @@ export const triggerLabels = {
     message: "player's message",
     activated: 'activated',
     deactivated: 'deactivated',
-    triggered: 'trigger received',
+    timer: 'timer finishes',
+    settings_changed: 'settings change',
 };
 
 export const triggerLabel = ({ on, trigger }) =>
@@ -204,7 +206,8 @@ export function settleCondition(form, on, condition) {
 
 export function blankCondition(form, on) {
     const first = slotGroups(form, on, null)[0]?.options[0];
-    const left = on === 'message' ? { message: 'text' } : first && slotFromKey(first.value);
+    const usual = { message: { message: 'text' }, settings_changed: changedSetting }[on];
+    const left = usual ?? (first && slotFromKey(first.value));
     if (!left) {
         return null;
     }
