@@ -134,14 +134,6 @@
 
         <section class="modal-section" aria-labelledby="game-rules-title">
             <h3 id="game-rules-title" class="section-title">Rules</h3>
-            <span class="hint">
-                Rules sit under the trigger they run for. Under a trigger, the first rule whose condition holds runs.
-                Use the arrows to reorder rules within a trigger. Each condition's "not" switch flips it. An "if" action
-                can hold one more "if". Actions that players can see or hear can wait first. A timer that starts again
-                while it runs starts over. Pick "formula…" in a value slot to build one there. The "advanced" switch
-                replaces the pickers of a condition, an action or a formula with a Rhai script. Text to send or say can
-                include game values in braces, such as {message text}.
-            </span>
             <datalist id="game-timer-names">
                 <template x-for="name in gameTimerNames()" :key="name">
                     <option :value="name"></option>

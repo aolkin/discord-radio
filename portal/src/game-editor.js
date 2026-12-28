@@ -22,11 +22,14 @@ import {
     gameFromServer,
     gameToServer,
     hasPickers,
-    isCustomEmoji,
     isScripted,
     rightType,
     settleAction,
     settleCondition,
+    switchAction,
+    switchCondition,
+    switchFormula,
+    timerNames,
     triggerLabel,
     triggerLabels,
     varOptions,
@@ -48,20 +51,12 @@ import {
     renameOption,
     resultOptions,
     retypeValue,
-    rightType,
-    saveAsNamed,
     setResultType,
-    settleAction,
-    settleCondition,
     settleFormula,
     slotFromKey,
     slotGroups,
     slotKey,
     slotName,
-    startHint,
-    switchAction,
-    switchCondition,
-    switchFormula,
     takesTyped,
     typedAs,
     typedFits,
@@ -243,7 +238,6 @@ const parts = {
             return typedAs(this.slotAt().expected);
         },
 
-        /** A formula is made of an operation or is a script. */
         slotIsFormula() {
             return ['formula', 'script'].includes(this.slotKey());
         },
@@ -318,11 +312,9 @@ const parts = {
         },
     }),
 
-    // place() returns { owner, key, on, expected, label, changed, depth, inside }.
     gameFormula: (place) => ({
         place,
 
-        /** The operation and its slots, or null when the formula is a script. */
         formula() {
             const { owner, key } = this.place();
             return owner[key].formula ?? null;
@@ -393,7 +385,6 @@ const parts = {
         },
     }),
 
-    // conditionAt() returns { condition, owner, key, on, remove }. The condition is owner[key].
     gameCondition: (conditionAt) => ({
         conditionAt,
 
@@ -449,10 +440,6 @@ const parts = {
 
         actionFields(action) {
             return actionFields(this.actionsAt().on, action);
-        },
-
-        actionLabel(action) {
-            return actionTypes[action.type].label;
         },
 
         actionScripted: isScripted,

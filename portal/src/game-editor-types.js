@@ -249,8 +249,9 @@ export function slotType(form, slot, inside = []) {
 export const argTypes = (form, { op, args }, expected) =>
     operations[op].wants(args, (slot) => slotType(form, slot), expected);
 
-// A quoted name in a script. A match has what comes before the name and the name as it is written.
-const quotedAfter = (before) => new RegExp(`(${before}\\s*")((?:[^"\\\\]|\\\\.)*)(?=")`, 'g');
+// A quoted name in a script. The name is all there is between the brackets or before the comma.
+// A match has what comes before the name and the name as it is written.
+export const quotedAfter = (before) => new RegExp(`(${before}\\s*")((?:[^"\\\\]|\\\\.)*)(?="\\s*[\\],)])`, 'g');
 
 export const readsInScript = {
     setting: [quotedAfter('\\bsettings\\[')],
@@ -260,10 +261,15 @@ export const readsInScript = {
 
 export const quoted = (name) => JSON.stringify(name).slice(1, -1);
 
+const mentionsNamed = (code, name) =>
+    /\bnamed\b/.test(code) &&
+    (code.includes(`"${quoted(name)}"`) ||
+        code.includes(`\`${name}\``) ||
+        [...code.matchAll(/\bnamed\s*\??\.\s*(\w+)/g)].some(([, property]) => property === name));
+
 export function scriptReads(form, code, found) {
-    const names = readsInScript.named.flatMap((pattern) => [...code.matchAll(pattern)].map(([, , name]) => name));
     for (const item of form.named) {
-        if (names.includes(quoted(item.name))) {
+        if (mentionsNamed(code, item.name)) {
             slotReads(form, { named: item.name }, found);
         }
     }
@@ -408,6 +414,20 @@ export function firstFormula(form, on, expected) {
     return { formula: formulas.find(isFilledIn) ?? formulas[0] };
 }
 
+export const resultOptions = (expected, current) =>
+    typeOptions('var')
+        .map(({ label, options }) => ({
+            label,
+            options: options.filter(
+                ({ value }) => typeFits(expected, typeFromOption(value)) || (current && value === typeOption(current)),
+            ),
+        }))
+        .filter(({ options }) => options.length > 0);
+
+export function setResultType({ script }, option) {
+    script.returns = typeFromOption(option);
+}
+
 export function canBeNamed(form, slot, expected) {
     const type = slotType(form, slot);
     return type !== null && typeFits(expected, type);
@@ -426,7 +446,7 @@ export function typeOptions(kind) {
 
 export const typeOption = (type) => (isList(type) ? `list:${typeKey(type.list)}` : typeKey(type));
 
-function typeFromOption(option) {
+export function typeFromOption(option) {
     const [first, item] = option.split(':');
     if (first === 'list') {
         return { list: typeFromOption(item) };
