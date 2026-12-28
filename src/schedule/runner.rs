@@ -27,6 +27,7 @@ pub async fn run(bot_state: Data) -> anyhow::Result<()> {
         .await
         .context("loading the schedule position")?
         .unwrap_or_else(Utc::now);
+    bot_state.restored.wait().await;
     loop {
         let deadline = next_deadline(&schedules, handled_through);
         let at_deadline = deadline.map(Completed::on).unwrap_or_default();
