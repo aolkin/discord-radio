@@ -123,16 +123,16 @@ pub struct Trigger {
 #[serde(rename_all = "snake_case")]
 pub enum TriggerKind {
     Message,
-    TurnedOn,
-    TurnedOff,
+    Activated,
+    Deactivated,
 }
 
 impl Display for TriggerKind {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             Self::Message => "player's message",
-            Self::TurnedOn => "turned on",
-            Self::TurnedOff => "turned off",
+            Self::Activated => "turned on",
+            Self::Deactivated => "turned off",
         })
     }
 }
@@ -239,7 +239,7 @@ pub enum RuleAction {
         var: String,
         by: Slot,
     },
-    TurnOff {},
+    Deactivate {},
 }
 
 #[derive(Debug, PartialEq)]

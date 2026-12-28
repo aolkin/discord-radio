@@ -10,16 +10,16 @@ use std::borrow::Cow;
 #[derive(Debug, Clone, Copy)]
 pub enum Event<'a> {
     Message(&'a IncomingMessage),
-    TurnedOn,
-    TurnedOff,
+    Activated,
+    Deactivated,
 }
 
 impl Event<'_> {
     fn trigger(self) -> TriggerKind {
         match self {
             Self::Message(_) => TriggerKind::Message,
-            Self::TurnedOn => TriggerKind::TurnedOn,
-            Self::TurnedOff => TriggerKind::TurnedOff,
+            Self::Activated => TriggerKind::Activated,
+            Self::Deactivated => TriggerKind::Deactivated,
         }
     }
 }
@@ -145,7 +145,7 @@ impl RuleRun<'_> {
                 let by = self.read(by)?.number()?;
                 self.write(var, &Value::Number(current + by))?;
             }
-            RuleAction::TurnOff {} => self.respond(Action::Activate(false)),
+            RuleAction::Deactivate {} => self.respond(Action::Activate(false)),
         }
         Ok(())
     }

@@ -47,9 +47,9 @@ impl Messager for RunningGame {
 
     fn activated(&mut self, active: bool) -> Vec<Response> {
         self.run(if active {
-            Event::TurnedOn
+            Event::Activated
         } else {
-            Event::TurnedOff
+            Event::Deactivated
         })
     }
 }

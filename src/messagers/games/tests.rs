@@ -24,13 +24,13 @@ fn lock() -> Json {
         ],
         "vars": [{"name": "misses", "type": "number"}],
         "triggers": [
-            {"on": "turned_on", "rules": [{"actions": [{"type": "send", "text": "Say the word"}]}]},
+            {"on": "activated", "rules": [{"actions": [{"type": "send", "text": "Say the word"}]}]},
             {"on": "message", "rules": [
                 {
                     "conditions": [
                         {"left": {"message": "text"}, "op": "equals", "right": {"setting": "answer"}},
                     ],
-                    "actions": [{"type": "turn_off"}, {"type": "send", "text": "Right after {misses}"}],
+                    "actions": [{"type": "deactivate"}, {"type": "send", "text": "Right after {misses}"}],
                 },
                 {"actions": [
                     {"type": "increase", "var": "misses", "by": {"value": 1}},
