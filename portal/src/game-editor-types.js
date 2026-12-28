@@ -77,6 +77,9 @@ export function blankValue(type) {
 
 export const messageDetails = {
     text: { name: 'message text', type: 'text' },
+    author: { name: 'message author', type: 'user' },
+    mentions: { name: 'message mentions', type: { list: 'user' } },
+    replies_to_bot: { name: 'replies to the bot', type: 'yes_no' },
 };
 
 export const valueKinds = {
@@ -164,7 +167,7 @@ export const startOf = (type) => (takesTyped(type) ? blankValue(type) : null);
 
 const findValue = (form, kind, name) => form[namedKinds[kind].list].find((item) => item.name === name);
 
-const slotSource = (slot) => (typeof slot === 'string' ? [slot] : Object.entries(slot)[0]);
+const slotSource = (slot = 'none') => (typeof slot === 'string' ? [slot] : Object.entries(slot)[0]);
 
 export const slotKey = (slot) => {
     const [kind, name] = slotSource(slot);

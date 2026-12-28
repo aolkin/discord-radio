@@ -148,6 +148,7 @@ impl MessagerBinding {
 
     pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {
         let now = SystemTime::now();
+        self.pending.sort_by_key(|pending| pending.deadline);
         self.pending
             .extract_if(.., |pending| pending.deadline <= now)
             .map(|pending| (pending.target, pending.action))

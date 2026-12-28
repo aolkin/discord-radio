@@ -1,3 +1,4 @@
+use super::command::command_fields;
 use super::definition::{
     Condition, Declared, GameDefinition, MessageDetail, NamedValue, Rule, RuleAction, Slot,
     TextPart, TriggerKind, text_parts,
@@ -5,8 +6,9 @@ use super::definition::{
 use super::formula::{Formula, Operation, Reach};
 use super::value::{StoredValues, Type};
 use anyhow::{Context as _, bail, ensure};
+use serde_json::{Map, Value as Json};
 use serenity::model::guild::Guild;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use strum::IntoEnumIterator as _;
 
 impl GameDefinition {
@@ -117,6 +119,8 @@ fn check_name<'a>(name: &'a str, names: &mut HashSet<&'a str>) -> anyhow::Result
     Ok(())
 }
 
+const MAX_IFS: usize = 2;
+
 struct RuleCheck<'a> {
     game: &'a GameDefinition,
     named_reaches: &'a HashMap<&'a str, Reach>,
@@ -135,7 +139,7 @@ impl RuleCheck<'_> {
 
     fn rule(&self, rule: &Rule) -> anyhow::Result<()> {
         rule.conditions.iter().try_for_each(|c| self.condition(c))?;
-        rule.actions.iter().try_for_each(|a| self.action(a))
+        self.actions(&rule.actions, 0)
     }
 
     fn condition(&self, condition: &Condition) -> anyhow::Result<()> {
@@ -152,35 +156,46 @@ impl RuleCheck<'_> {
         }
     }
 
-    fn action(&self, action: &RuleAction) -> anyhow::Result<()> {
+    fn actions(&self, actions: &[RuleAction], ifs: usize) -> anyhow::Result<()> {
+        actions.iter().try_for_each(|a| self.action(a, ifs))
+    }
+
+    fn action(&self, action: &RuleAction, ifs: usize) -> anyhow::Result<()> {
         match action {
-            RuleAction::Send { text, reply } => {
-                if *reply {
-                    self.needs_message("a reply")?;
-                }
-                for part in text_parts(text) {
-                    if let TextPart::Name(name) = part {
-                        let slot = self
-                            .game
-                            .slot_named(name)
-                            .with_context(|| format!("there is no game value '{name}'"))?;
-                        self.slot_type(&slot)?;
-                    }
-                }
-                Ok(())
+            RuleAction::Send { text, reply, delay } => {
+                self.message(text, *reply)?;
+                self.delay(delay.as_ref())
             }
-            RuleAction::React { emoji } => {
+            RuleAction::React { emoji, delay } | RuleAction::Unreact { emoji, delay } => {
                 self.needs_message("a reaction")?;
-                self.expect(emoji, &Type::Emoji)
+                self.expect(emoji, &Type::Emoji)?;
+                self.delay(delay.as_ref())
             }
-            RuleAction::Set { var, value } => {
-                let ty = self.game.var_type(var)?;
-                ensure!(
-                    !matches!(ty, Type::List(_)),
-                    "'{var}' is {ty}, not a single value"
-                );
-                self.expect(value, ty)
+            RuleAction::Countdown {
+                remaining,
+                total,
+                delay,
+            } => {
+                self.needs_message("a countdown")?;
+                self.expect(remaining, &Type::Number)?;
+                self.expect(total, &Type::Number)?;
+                self.delay(delay.as_ref())
             }
+            RuleAction::Command {
+                command,
+                fields,
+                delay,
+            } => {
+                self.command(command, fields)
+                    .with_context(|| format!("bot command '{command}'"))?;
+                self.delay(delay.as_ref())
+            }
+            RuleAction::If { condition, actions } => {
+                ensure!(ifs < MAX_IFS, "an 'if' can hold one more 'if', no deeper");
+                self.condition(condition)?;
+                self.actions(actions, ifs + 1)
+            }
+            RuleAction::Set { var, value } => self.set(var, value),
             RuleAction::Add { var, value } | RuleAction::Remove { var, value } => {
                 self.expect(value, self.game.item_type(var)?)
             }
@@ -191,6 +206,68 @@ impl RuleCheck<'_> {
             }
             RuleAction::Deactivate {} => Ok(()),
         }
+    }
+
+    fn message(&self, text: &str, reply: bool) -> anyhow::Result<()> {
+        if reply {
+            self.needs_message("a reply")?;
+        }
+        ensure!(!text.trim().is_empty(), "the message text is empty");
+        self.braces(text)
+    }
+
+    fn set(&self, var: &str, value: &Slot) -> anyhow::Result<()> {
+        let ty = self.game.var_type(var)?;
+        ensure!(
+            !matches!(ty, Type::List(_)),
+            "'{var}' is {ty}, not a single value"
+        );
+        self.expect(value, ty)
+    }
+
+    fn command(&self, command: &str, given: &BTreeMap<String, Slot>) -> anyhow::Result<()> {
+        let fields = command_fields(command).context("there is no such command")?;
+        if let Some(name) = given
+            .keys()
+            .find(|name| fields.iter().all(|field| field.name != name.as_str()))
+        {
+            bail!("there is no field '{name}'");
+        }
+        let mut typed = Map::new();
+        for field in &fields {
+            let slot = given.get(field.name);
+            let value = match slot {
+                None => None,
+                Some(slot) => {
+                    let place = || format!("field '{}'", field.name);
+                    self.expect(slot, &field.ty).with_context(place)?;
+                    let Slot::Value(json) = slot else { continue };
+                    if let (true, Json::String(text)) = (field.braces, json) {
+                        self.braces(text).with_context(place)?;
+                    }
+                    Some(field.ty.parse(json)?)
+                }
+            };
+            field.fill(value, &mut typed)?;
+        }
+        Ok(())
+    }
+
+    fn braces(&self, text: &str) -> anyhow::Result<()> {
+        for part in text_parts(text) {
+            if let TextPart::Name(name) = part {
+                let slot = self
+                    .game
+                    .slot_named(name)
+                    .with_context(|| format!("there is no game value '{name}'"))?;
+                self.slot_type(&slot)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn delay(&self, delay: Option<&Slot>) -> anyhow::Result<()> {
+        delay.map_or(Ok(()), |slot| self.expect(slot, &Type::Number))
     }
 
     fn needs_message(&self, what: &str) -> anyhow::Result<()> {

@@ -1,3 +1,4 @@
+use super::countdown::countdown;
 use crate::audio::dj::manager::AdvanceDjStateRequest;
 use crate::bot_command::{BotCommand, DjBotCommand};
 use crate::messagers::{
@@ -9,11 +10,6 @@ use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
 use serenity::model::guild::Guild;
 use std::collections::BTreeSet;
-use std::time::Duration;
-
-const CLOCKS: [&str; 12] = [
-    "🕛", "🕐", "🕑", "🕒", "🕓", "🕔", "🕕", "🕖", "🕗", "🕘", "🕙", "🕚",
-];
 
 #[derive(Debug, Default, Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -113,24 +109,7 @@ impl Messager for HiddenMessage {
         if let Some(last) = self.last_guess {
             let elapsed = (now - last).as_seconds_f64();
             if elapsed < self.config.cooldown {
-                let remaining = self.config.cooldown - elapsed;
-                let step = self.config.cooldown / 12.0;
-                let parts = ((remaining / step).ceil() as usize).clamp(1, 12);
-                let clock = |part: usize| ReactionType::Unicode(CLOCKS[part - 1].to_string());
-                let at = |seconds: f64| Duration::from_secs_f64(seconds.max(0.0));
-                let mut responses = vec![Response::immediate(Action::AddReaction(clock(parts)))];
-                for part in (2..=parts).rev() {
-                    let leave = at(remaining - (part - 1) as f64 * step);
-                    responses.push(Response {
-                        action: Action::AddReaction(clock(part - 1)),
-                        delay: leave,
-                    });
-                    responses.push(Response {
-                        action: Action::RemoveReaction(clock(part)),
-                        delay: leave,
-                    });
-                }
-                return responses;
+                return countdown(self.config.cooldown - elapsed, self.config.cooldown);
             }
         }
         self.last_guess = Some(now);

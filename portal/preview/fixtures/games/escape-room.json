@@ -1,0 +1,102 @@
+{
+  "name": "escape-room",
+  "settings": [
+    { "name": "answer", "type": "text", "default": "lantern" },
+    { "name": "cooldown", "type": "duration", "default": 30 },
+    { "name": "prize", "type": "playlist" },
+    { "name": "hint channel", "type": "channel" }
+  ],
+  "vars": [
+    { "name": "tries", "type": "number", "initial": 0 },
+    { "name": "last try", "type": "time" },
+    { "name": "first solver", "type": "user" }
+  ],
+  "named": [
+    {
+      "name": "wait",
+      "formula": {
+        "formula": {
+          "op": "minus",
+          "args": [
+            { "setting": "cooldown" },
+            { "formula": { "op": "seconds_since", "args": [{ "var": "last try" }] } }
+          ]
+        }
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "on": "message",
+      "rules": [
+        {
+          "join": "all",
+          "conditions": [{ "left": { "named": "wait" }, "op": "more_than", "right": { "value": 0 }, "not": false }],
+          "actions": [{ "type": "countdown", "remaining": { "named": "wait" }, "total": { "setting": "cooldown" } }]
+        },
+        {
+          "join": "all",
+          "conditions": [{ "left": { "message": "replies_to_bot" }, "op": "is_no", "not": false }],
+          "actions": [
+            { "type": "send", "text": "{message author}, answer me directly.", "reply": true, "delay": { "value": 2 } }
+          ]
+        },
+        {
+          "join": "all",
+          "conditions": [
+            { "left": { "message": "text" }, "op": "equals", "right": { "setting": "answer" }, "not": false }
+          ],
+          "actions": [
+            { "type": "unreact", "emoji": { "value": "👀" } },
+            { "type": "react", "emoji": { "value": "🔓" } },
+            { "type": "set", "var": "first solver", "value": { "message": "author" } },
+            {
+              "type": "if",
+              "condition": { "left": { "setting": "prize" }, "op": "is_empty", "not": true },
+              "actions": [
+                { "type": "command", "command": "advance", "fields": { "playlist": { "setting": "prize" } } },
+                {
+                  "type": "if",
+                  "condition": { "left": { "var": "tries" }, "op": "less_than", "right": { "value": 3 }, "not": false },
+                  "actions": [
+                    { "type": "send", "text": "Quick work!", "delay": { "setting": "cooldown" }, "reply": false }
+                  ]
+                }
+              ]
+            },
+            { "type": "deactivate" }
+          ]
+        },
+        {
+          "join": "all",
+          "conditions": [],
+          "actions": [
+            { "type": "set", "var": "last try", "value": "now" },
+            { "type": "increase", "var": "tries", "by": { "value": 1 } },
+            {
+              "type": "command",
+              "command": "tts_message",
+              "fields": { "message": { "value": "Wrong! That was try {tries}." }, "loops": { "value": 1 } }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "activated",
+      "rules": [
+        {
+          "join": "all",
+          "conditions": [],
+          "actions": [
+            {
+              "type": "command",
+              "command": "send_message",
+              "fields": { "channel_id": { "setting": "hint channel" }, "content": { "value": "The room is open." } }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

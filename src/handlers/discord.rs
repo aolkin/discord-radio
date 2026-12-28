@@ -103,12 +103,12 @@ impl serenity::EventHandler for Handler {
             tracing::error!("Failed to restore multitrack playback: {e:#}");
         }
 
-        if let Err(e) = crate::startup::restore_messagers(self.data).await {
-            tracing::error!("Failed to restore messagers: {e:#}");
-        }
-
         if let Err(e) = crate::startup::restore_voice_channels(self.data).await {
             tracing::error!("Failed to restore voice channels: {e:#}");
+        }
+
+        if let Err(e) = crate::startup::restore_messagers(self.data).await {
+            tracing::error!("Failed to restore messagers: {e:#}");
         }
     }
 
@@ -188,6 +188,7 @@ impl serenity::EventHandler for Handler {
         let mentions = msg
             .mentions
             .iter()
+            .filter(|user| user.id != bot_id)
             .map(|user| Mention::User(user.id))
             .chain(msg.mention_roles.iter().map(|id| Mention::Role(*id)))
             .chain(

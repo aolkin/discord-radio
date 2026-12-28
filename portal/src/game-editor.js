@@ -16,7 +16,9 @@ import {
     blankCondition,
     blankGame,
     blankRule,
+    commandOptions,
     comparisonOptions,
+    fieldOwner,
     gameFromServer,
     gameToServer,
     rightType,
@@ -128,8 +130,8 @@ const parts = {
         valueAt,
 
         typedInput() {
-            const { owner, key, type } = this.valueAt();
-            return typedInput(owner[key], type);
+            const { owner, key, type, control } = this.valueAt();
+            return control?.options ? 'pick' : typedInput(owner[key], type);
         },
 
         typedFits() {
@@ -148,9 +150,13 @@ const parts = {
         },
 
         pickOptions() {
-            const { type } = this.valueAt();
+            const { type, control } = this.valueAt();
             const kind = typeKey(type);
             const value = this.typedValue();
+            if (control?.options) {
+                const listed = control.options(this).map((name) => ({ value: name, label: name }));
+                return value === '' ? [{ value: '', label: 'Choose…' }, ...listed] : withPicked(listed, value, value);
+            }
             const names = { choice: choiceOptions(type), playlist: this.playlists }[kind];
             const options = names?.map((name) => ({ value: name, label: name })) ?? this.guildChoices[kind];
             if (kind === 'playlist') {
@@ -233,7 +239,7 @@ const parts = {
         },
 
         slotNamed() {
-            const { named } = this.slot();
+            const named = this.slot()?.named;
             return this.gameForm.named.find((item) => item.name === named) ?? null;
         },
 
@@ -270,6 +276,7 @@ const parts = {
             const key = this.slotKey();
             return (
                 key !== 'formula' &&
+                !(key === 'none' && this.slotAt().blankLabel !== undefined) &&
                 !(key === 'value' && this.slotTyped()) &&
                 !this.slotGroups().some(({ options }) => options.some(({ value }) => value === key))
             );
@@ -282,8 +289,12 @@ const parts = {
 
         pickSlot(picked) {
             const { owner, key, on, expected, changed } = this.slotAt();
-            owner[key] =
-                picked === 'formula' ? firstFormula(this.gameForm, on, expected) : slotFromKey(picked, expected);
+            if (picked === 'none') {
+                delete owner[key];
+            } else {
+                owner[key] =
+                    picked === 'formula' ? firstFormula(this.gameForm, on, expected) : slotFromKey(picked, expected);
+            }
             changed?.();
         },
     }),
@@ -365,11 +376,12 @@ const parts = {
         actionsAt,
 
         actionOptions(action) {
-            return actionOptions(this.gameForm, this.actionsAt().on, action.type);
+            const { on, ifs } = this.actionsAt();
+            return actionOptions(this.gameForm, on, action.type, ifs);
         },
 
         actionFields(action) {
-            return actionFields(this.actionsAt().on, action.type);
+            return actionFields(this.actionsAt().on, action);
         },
 
         setActionType(index, type) {
@@ -377,8 +389,41 @@ const parts = {
             actions[index] = blankAction(this.gameForm, on, type);
         },
 
-        mentionedIn(text) {
-            return mentionedNamed(this.gameForm, text);
+        mentions(action, field) {
+            const text = field.kind === 'message' ? action[field.key] : field.braces && action.fields[field.key]?.value;
+            return mentionedNamed(this.gameForm, text || '');
+        },
+
+        setActionCommand(index, command) {
+            const { actions, on } = this.actionsAt();
+            const { delay } = actions[index];
+            actions[index] = blankAction(this.gameForm, on, 'command', {
+                command,
+                fields: {},
+                ...(delay && { delay }),
+            });
+        },
+
+        fieldSlotAt(action, field) {
+            return {
+                owner: fieldOwner(action, field),
+                key: field.key,
+                on: this.actionsAt().on,
+                expected: field.type(this.gameForm, action),
+                typed: true,
+                label: field.label,
+                blankLabel: field.blankLabel,
+                control: field.control,
+            };
+        },
+
+        ifConditionAt(action) {
+            return { condition: action.condition, on: this.actionsAt().on };
+        },
+
+        ifActionsAt(action) {
+            const { on, ifs } = this.actionsAt();
+            return { actions: action.actions, on, ifs: ifs + 1 };
         },
 
         addAction() {
@@ -388,10 +433,6 @@ const parts = {
 
         removeAction(index) {
             this.actionsAt().actions.splice(index, 1);
-        },
-
-        fieldType(action, field) {
-            return field.type(this.gameForm, action);
         },
 
         varOptions(field) {
@@ -411,6 +452,7 @@ export function gameEditorState() {
         ...gameEditor.methods,
         ...parts,
         gameValueKinds: Object.entries(valueKinds).map(([kind, spec]) => ({ kind, types: typeOptions(kind), ...spec })),
+        gameCommandOptions: commandOptions,
         gameTypeOption: typeOption,
         gameTakesTyped: takesTyped,
         gameChoiceOptions: choiceOptions,
