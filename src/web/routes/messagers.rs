@@ -1,12 +1,15 @@
+use crate::messagers::games::{GameDefinition, RunningGame, StoredValues};
 use crate::messagers::{Messager, MessagerCommand};
 use crate::state::Data;
-use crate::web::error::ApiError;
+use crate::web::error::{ApiError, WithStatus as _};
 use crate::web::routes::discord::sendable_channels;
+use anyhow::Context as _;
 use axum::Json as AxumJson;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use serde::Deserialize;
 use serenity::model::id::{ChannelId, GuildId};
+use tokio::sync::oneshot;
 
 #[derive(Debug, Deserialize)]
 pub struct BindRequest {
@@ -16,11 +19,48 @@ pub struct BindRequest {
     pub active: bool,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct BindRulesGameRequest {
+    pub channel_id: ChannelId,
+    pub name: String,
+    pub game: GameDefinition,
+    #[serde(default)]
+    pub settings: StoredValues,
+    pub active: bool,
+}
+
 pub async fn bind_messager(
     State(bot_state): State<Data>,
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<BindRequest>,
 ) -> Result<StatusCode, ApiError> {
+    bind(bot_state, guild_id, request)
+}
+
+pub async fn bind_rules_game(
+    State(bot_state): State<Data>,
+    Path(guild_id): Path<GuildId>,
+    AxumJson(request): AxumJson<BindRulesGameRequest>,
+) -> Result<StatusCode, ApiError> {
+    request
+        .game
+        .check()
+        .status(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let running = RunningGame::new(request.game, &request.settings)
+        .status(StatusCode::UNPROCESSABLE_ENTITY)?;
+    bind(
+        bot_state,
+        guild_id,
+        BindRequest {
+            channel_id: request.channel_id,
+            name: request.name,
+            handler: Box::new(running),
+            active: request.active,
+        },
+    )
+}
+
+fn bind(bot_state: Data, guild_id: GuildId, request: BindRequest) -> Result<StatusCode, ApiError> {
     let sendable = sendable_channels(bot_state, guild_id)?
         .iter()
         .any(|(id, _)| *id == request.channel_id);
@@ -61,17 +101,24 @@ pub async fn update_messager(
     Path((_guild_id, channel_id, name)): Path<(GuildId, ChannelId, String)>,
     AxumJson(request): AxumJson<UpdateRequest>,
 ) -> Result<StatusCode, ApiError> {
-    let commands = request
-        .config
-        .map(MessagerCommand::Configure)
-        .into_iter()
-        .chain(request.active.map(MessagerCommand::Activate))
-        .collect();
-    bot_state
-        .update_messager(channel_id, &name, commands)
-        .ok_or_else(|| {
-            ApiError::not_found(format!("No game named {name:?} in channel {channel_id}"))
-        })??;
+    let send = |command| {
+        bot_state
+            .update_messager(channel_id, &name, command)
+            .ok_or_else(|| {
+                ApiError::not_found(format!("No game named {name:?} in channel {channel_id}"))
+            })
+    };
+    if let Some(config) = request.config {
+        let (reply, result) = oneshot::channel();
+        send(MessagerCommand::Configure(config, reply))??;
+        result
+            .await
+            .context("the messager stopped before it took the config")?
+            .status(StatusCode::UNPROCESSABLE_ENTITY)?;
+    }
+    if let Some(active) = request.active {
+        send(MessagerCommand::Activate(active))??;
+    }
     Ok(StatusCode::OK)
 }
 

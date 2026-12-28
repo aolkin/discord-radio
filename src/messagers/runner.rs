@@ -4,14 +4,13 @@ use crate::state::Data;
 use poise::serenity_prelude as serenity;
 use std::collections::VecDeque;
 use std::time::{Instant, SystemTime};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 
-#[derive(Clone)]
 pub enum MessagerCommand {
     Message(IncomingMessage),
     Activate(bool),
-    Configure(serde_json::Value),
+    Configure(serde_json::Value, oneshot::Sender<anyhow::Result<()>>),
 }
 
 impl MessagerCommand {
@@ -19,7 +18,7 @@ impl MessagerCommand {
         match self {
             Self::Message(_) => "message",
             Self::Activate(_) => "activate",
-            Self::Configure(_) => "configure",
+            Self::Configure(..) => "configure",
         }
     }
 }
@@ -147,15 +146,19 @@ impl MessagerRunner {
         );
         match command {
             MessagerCommand::Activate(active) => self.binding.activate(active),
-            MessagerCommand::Configure(config) => match self.binding.handler.configure(config) {
-                Ok(responses) => self
-                    .binding
-                    .extract_ready(serenity::MessageId::new(1), responses),
-                Err(e) => {
-                    tracing::error!("Failed to configure messager: {e:#}");
-                    VecDeque::new()
+            MessagerCommand::Configure(config, reply) => {
+                match self.binding.handler.configure(config) {
+                    Ok(responses) => {
+                        let _ = reply.send(Ok(()));
+                        self.binding
+                            .extract_ready(serenity::MessageId::new(1), responses)
+                    }
+                    Err(e) => {
+                        let _ = reply.send(Err(e));
+                        VecDeque::new()
+                    }
                 }
-            },
+            }
             MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),
             MessagerCommand::Message(incoming) => {
                 let responses = self.binding.handler.handle(&incoming);

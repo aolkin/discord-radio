@@ -1,0 +1,263 @@
+use super::value::{StoredValues, Type};
+use serde::{Deserialize, Serialize};
+use serde_json::Value as Json;
+use std::fmt::{Display, Formatter};
+use strum::IntoEnumIterator as _;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GameDefinition {
+    pub name: String,
+    #[serde(default)]
+    pub settings: Vec<Setting>,
+    #[serde(default)]
+    pub vars: Vec<Var>,
+    #[serde(default)]
+    pub triggers: Vec<Trigger>,
+}
+
+impl GameDefinition {
+    pub fn setting(&self, name: &str) -> Option<&Setting> {
+        find(&self.settings, name)
+    }
+
+    pub fn var(&self, name: &str) -> Option<&Var> {
+        find(&self.vars, name)
+    }
+
+    pub fn slot_named(&self, name: &str) -> Option<Slot> {
+        if self.setting(name).is_some() {
+            Some(Slot::Setting(name.to_string()))
+        } else if self.var(name).is_some() {
+            Some(Slot::Var(name.to_string()))
+        } else {
+            MessageDetail::iter()
+                .find(|detail| detail.to_string() == name)
+                .map(Slot::Message)
+        }
+    }
+
+    pub fn initial_vars(&self) -> anyhow::Result<StoredValues> {
+        self.vars
+            .iter()
+            .map(|var| Ok((var.name.clone(), var.start()?)))
+            .collect()
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Setting {
+    pub name: String,
+    #[serde(rename = "type")]
+    pub ty: Type,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<Json>,
+}
+
+impl Declared for Setting {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn ty(&self) -> &Type {
+        &self.ty
+    }
+
+    fn typed_start(&self) -> Option<&Json> {
+        self.default.as_ref()
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Var {
+    pub name: String,
+    #[serde(rename = "type")]
+    pub ty: Type,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub initial: Option<Json>,
+}
+
+impl Declared for Var {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn ty(&self) -> &Type {
+        &self.ty
+    }
+
+    fn typed_start(&self) -> Option<&Json> {
+        self.initial.as_ref()
+    }
+}
+
+pub trait Declared {
+    fn name(&self) -> &str;
+
+    fn ty(&self) -> &Type;
+
+    fn typed_start(&self) -> Option<&Json>;
+
+    fn start(&self) -> anyhow::Result<Json> {
+        self.typed_start()
+            .map_or_else(|| Ok(self.ty().blank()), |json| self.ty().parse(json))?
+            .to_json()
+    }
+}
+
+fn find<'a, T: Declared>(declared: &'a [T], name: &str) -> Option<&'a T> {
+    declared.iter().find(|item| item.name() == name)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Trigger {
+    pub on: TriggerKind,
+    #[serde(default)]
+    pub rules: Vec<Rule>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TriggerKind {
+    Message,
+    Activated,
+    Deactivated,
+}
+
+impl Display for TriggerKind {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Message => "player's message",
+            Self::Activated => "turned on",
+            Self::Deactivated => "turned off",
+        })
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rule {
+    #[serde(default)]
+    pub join: Join,
+    #[serde(default)]
+    pub conditions: Vec<Condition>,
+    #[serde(default)]
+    pub actions: Vec<RuleAction>,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Join {
+    #[default]
+    All,
+    Any,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Condition {
+    pub left: Slot,
+    pub op: Comparison,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub right: Option<Slot>,
+    #[serde(default)]
+    pub not: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, strum::Display)]
+#[serde(rename_all = "snake_case")]
+pub enum Comparison {
+    #[strum(to_string = "equals")]
+    Equals,
+    #[strum(to_string = "is more than")]
+    MoreThan,
+    #[strum(to_string = "is less than")]
+    LessThan,
+    #[strum(to_string = "contains")]
+    Contains,
+    #[strum(to_string = "is one letter")]
+    IsOneLetter,
+    #[strum(to_string = "is yes")]
+    IsYes,
+    #[strum(to_string = "is empty")]
+    IsEmpty,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Slot {
+    Value(Json),
+    Setting(String),
+    Var(String),
+    Message(MessageDetail),
+}
+
+impl Display for Slot {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Value(json) => write!(f, "{json}"),
+            Self::Setting(name) | Self::Var(name) => write!(f, "'{name}'"),
+            Self::Message(detail) => write!(f, "'{detail}'"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, strum::Display, strum::EnumIter)]
+#[serde(rename_all = "snake_case")]
+pub enum MessageDetail {
+    #[strum(to_string = "message text")]
+    Text,
+}
+
+impl MessageDetail {
+    pub fn ty(self) -> Type {
+        match self {
+            Self::Text => Type::Text,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum RuleAction {
+    Send {
+        text: String,
+        #[serde(default)]
+        reply: bool,
+    },
+    React {
+        emoji: Slot,
+    },
+    Set {
+        var: String,
+        value: Slot,
+    },
+    Increase {
+        var: String,
+        by: Slot,
+    },
+    Deactivate {},
+}
+
+#[derive(Debug, PartialEq)]
+pub enum TextPart<'a> {
+    Literal(&'a str),
+    Name(&'a str),
+}
+
+pub fn text_parts(mut text: &str) -> Vec<TextPart<'_>> {
+    let mut parts = Vec::new();
+    while let Some((before, (name, after))) = text
+        .split_once('{')
+        .and_then(|(before, rest)| Some((before, rest.split_once('}')?)))
+    {
+        parts.push(TextPart::Literal(before));
+        parts.push(TextPart::Name(name.trim()));
+        text = after;
+    }
+    parts.push(TextPart::Literal(text));
+    parts
+}
