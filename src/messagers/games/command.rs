@@ -1,6 +1,5 @@
 use super::value::{Type, Value, finite};
 use crate::bot_command::BotCommand;
-use crate::messagers::{MAX_DELAY_DAYS, delay_from_secs};
 use anyhow::{Context as _, bail, ensure};
 use serde_json::{Map, Value as Json, json};
 
@@ -93,7 +92,6 @@ pub fn command_fields(command: &str) -> Option<Vec<CommandField>> {
     })
 }
 
-/// The fields of the bot command. Fails when one of the given names is not a field.
 pub fn known_fields<'a>(
     command: &str,
     mut given: impl Iterator<Item = &'a str>,
@@ -117,25 +115,22 @@ impl CommandField {
             return Ok(());
         };
         let json = match value {
-            Value::Number(number) => self.number(number),
+            Value::Number(number) => number_json(number),
             _ => self.ty.to_json(&value),
         }
         .with_context(|| format!("field '{name}'"))?;
         values.insert(name.to_string(), json);
         Ok(())
     }
+}
 
-    fn number(&self, number: f64) -> anyhow::Result<Json> {
-        if self.ty == Type::Duration {
-            delay_from_secs(number)?;
-        }
-        let number = finite(number)?;
-        Ok(if number.fract() == 0.0 {
-            Json::from(number as i64)
-        } else {
-            Json::from(number)
-        })
-    }
+fn number_json(number: f64) -> anyhow::Result<Json> {
+    let number = finite(number)?;
+    Ok(if number.fract() == 0.0 {
+        Json::from(number as i64)
+    } else {
+        Json::from(number)
+    })
 }
 
 pub fn bot_command(command: &str, mut values: Map<String, Json>) -> anyhow::Result<BotCommand> {

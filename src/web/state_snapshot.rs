@@ -4,10 +4,8 @@ use crate::audio::dj::tiered::TieredValue;
 use crate::audio::multitrack::TrackSnapshot;
 use crate::audio::presets::SignalParameters;
 use crate::commands::dj::SCHEDULE_EVENT_COUNT;
-use crate::messagers::games::NamedResult;
 use crate::state::Data;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DJStateInfo {
@@ -87,33 +85,6 @@ pub struct MessagerInfo {
     pub name: String,
     pub active: bool,
     pub state: serde_json::Value,
-    pub named: BTreeMap<String, NamedResult>,
-}
-
-/// Reads the messager back from its state, because the messager itself belongs to its runner.
-fn named_results(state: &serde_json::Value) -> BTreeMap<String, NamedResult> {
-    Box::<dyn Messager>::deserialize(state)
-        .map(|messager| messager.named_results())
-        .unwrap_or_else(|e| {
-            tracing::error!("Failed to read the state of a messager: {e:#}");
-            BTreeMap::new()
-        })
-}
-
-fn list_messagers(bot_state: Data) -> Vec<MessagerInfo> {
-    bot_state
-        .list_messagers()
-        .into_iter()
-        .map(|listed| MessagerInfo {
-            guild_id: listed.guild_id.to_string(),
-            channel_id: listed.channel_id.to_string(),
-            channel_name: bot_state.channel_name(listed.guild_id, listed.channel_id),
-            name: listed.name,
-            active: listed.status.active,
-            named: named_results(&listed.status.state),
-            state: listed.status.state,
-        })
-        .collect()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -236,14 +207,18 @@ impl BotSnapshot {
             });
         }
 
-        let data = *bot_state;
-        // Working out the named values can run scripts, which would hold up the async runtime.
-        let messagers = tokio::task::spawn_blocking(move || list_messagers(data))
-            .await
-            .unwrap_or_else(|e| {
-                tracing::error!("Failed to list the messagers: {e:#}");
-                Vec::new()
-            });
+        let messagers = bot_state
+            .list_messagers()
+            .into_iter()
+            .map(|listed| MessagerInfo {
+                guild_id: listed.guild_id.to_string(),
+                channel_id: listed.channel_id.to_string(),
+                channel_name: bot_state.channel_name(listed.guild_id, listed.channel_id),
+                name: listed.name,
+                active: listed.status.active,
+                state: listed.status.state,
+            })
+            .collect();
 
         // Get current bot activity
         let current_activity = bot_state.activity_manager.current().await;

@@ -21,6 +21,7 @@ import {
     fieldOwner,
     gameFromServer,
     gameToServer,
+    isScripted,
     rightType,
     settleAction,
     settleCondition,
@@ -38,9 +39,6 @@ import {
     firstFormula,
     formulaDepth,
     isCustomEmoji,
-    isScripted,
-    mentionedNamed,
-    nameAllowed,
     namedKinds,
     operationOptions,
     operations,
@@ -110,8 +108,6 @@ function slotText(slot) {
     }
     return key === 'value' ? valueText(slot.value, 'text') : slotName(slot);
 }
-
-const namedText = (slot) => (slotKey(slot) === 'formula' ? formulaText(slot) : slotText(slot));
 
 const gameEditor = registryEditor({
     path: '/api/games',
@@ -498,7 +494,7 @@ export function gameEditorState() {
         unusedGameNamed() {
             return unusedNamed(this.gameForm).map((item) => ({
                 item,
-                text: `${item.name} = ${namedText(item.formula)}`,
+                text: `${item.name} = ${isScripted(item.formula) ? 'script' : formulaText(item.formula)}`,
             }));
         },
 

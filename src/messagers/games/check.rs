@@ -1,10 +1,10 @@
 use super::command::known_fields;
 use super::definition::{
-    Comparison, Condition, ConditionRow, GameDefinition, MessageDetail, NamedValue, Rule,
-    RuleAction, Setting, Slot, TextPart, TimerName, TriggerKind, Var, text_parts,
+    Comparison, Condition, ConditionRow, Declared, GameDefinition, MessageDetail, NamedValue, Rule,
+    RuleAction, Slot, TextPart, TriggerKind, text_parts,
 };
 use super::formula::{Formula, Operation, Reach};
-use super::script::check_code;
+use super::script_engine::check_code;
 use super::value::{StoredValues, Type};
 use anyhow::{Context as _, bail, ensure};
 use serde_json::{Map, Value as Json};
@@ -186,8 +186,7 @@ impl RuleCheck<'_> {
         }
         match action {
             RuleAction::Send { text, delay, .. } => {
-                ensure!(!text.trim().is_empty(), "the message text is empty");
-                self.braces(text)?;
+                self.message(text)?;
                 self.delay(delay.as_ref())
             }
             RuleAction::React { emoji, delay } | RuleAction::Unreact { emoji, delay } => {
@@ -242,10 +241,7 @@ impl RuleCheck<'_> {
         }
     }
 
-    fn message(&self, text: &str, reply: bool) -> anyhow::Result<()> {
-        if reply {
-            self.needs_message("a reply")?;
-        }
+    fn message(&self, text: &str) -> anyhow::Result<()> {
         ensure!(!text.trim().is_empty(), "the message text is empty");
         self.braces(text)
     }

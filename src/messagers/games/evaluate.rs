@@ -1,11 +1,11 @@
 use super::command::{CommandField, bot_command, command_fields};
 use super::countdown::countdown;
 use super::definition::{
-    Comparison, Condition, ConditionRow, GameDefinition, Join, MessageDetail, Rule, RuleAction,
-    Script, Slot, TextPart, TimerName, Trigger, TriggerKind, text_parts,
+    Comparison, Condition, ConditionRow, Declared as _, GameDefinition, Join, MessageDetail, Rule,
+    RuleAction, Script, Slot, TextPart, Trigger, TriggerKind, text_parts,
 };
 use super::formula::{Formula, Operation};
-use super::script::MAX_RUNNING_TIME;
+use super::script_engine::MAX_RUNNING_TIME;
 use super::value::{StoredValues, Type, Value, comparable, emoji, finite};
 use crate::bot_command::BotCommand;
 use crate::messagers::{
@@ -40,8 +40,7 @@ impl Event {
             Self::Activated => trigger.on == TriggerKind::Activated,
             Self::Deactivated => trigger.on == TriggerKind::Deactivated,
             Self::Timer(name) => {
-                trigger.on == TriggerKind::Timer
-                    && trigger.timer.as_ref().map(TimerName::as_str) == Some(name.as_str())
+                trigger.on == TriggerKind::Timer && trigger.timer.as_ref() == Some(name)
             }
             Self::SettingChanged(_) => trigger.on == TriggerKind::SettingsChanged,
         }
@@ -122,20 +121,10 @@ pub fn named_results(
         .collect()
 }
 
-fn check_length(message: &str) -> anyhow::Result<()> {
-    let length = message.chars().count();
-    ensure!(
-        length <= MESSAGE_CODE_LIMIT,
-        "the message has {length} characters, more than Discord's limit of {MESSAGE_CODE_LIMIT}"
-    );
-    Ok(())
-}
-
 pub fn seconds_since(now: DateTime<Utc>, time: Option<DateTime<Utc>>) -> f64 {
     time.map_or(f64::INFINITY, |time| (now - time).as_seconds_f64())
 }
 
-/// Owns what it reads, because a script engine cannot borrow.
 #[derive(Clone)]
 pub struct RuleRun {
     pub game: Arc<GameDefinition>,
@@ -143,15 +132,10 @@ pub struct RuleRun {
     pub event: Event,
     pub now: DateTime<Utc>,
     pub vars: StoredValues,
-    /// The named values that were read since the last change of a var.
     pub named: Rc<RefCell<BTreeMap<String, Value>>>,
-    pub var_changes: usize,
     pub responses: Vec<Response>,
-    /// Why conditions that count as false because of an error failed.
     errors: Vec<String>,
-    /// When scripts have to stop.
     pub deadline: Instant,
-    /// How many scripts wait for this one, counting itself.
     pub nested_scripts: usize,
     pub script_acts: bool,
 }
@@ -171,7 +155,6 @@ impl RuleRun {
             now,
             vars: vars.clone(),
             named: Rc::default(),
-            var_changes: 0,
             responses: Vec::new(),
             errors: Vec::new(),
             deadline: Instant::now() + MAX_RUNNING_TIME,
@@ -264,7 +247,7 @@ impl RuleRun {
                 fields,
                 delay,
             } => {
-                let command = self.bot_command(command, |field| {
+                let read = |field: &CommandField| {
                     let read = |slot: &Slot| match slot {
                         Slot::Value(Json::String(text)) if field.braces => {
                             self.render(text).map(Value::Text)
@@ -272,7 +255,10 @@ impl RuleRun {
                         _ => self.read(slot, &field.ty),
                     };
                     fields.get(field.name).map(read).transpose()
-                })?;
+                };
+                let command = self
+                    .bot_command(command, read)
+                    .with_context(|| format!("bot command '{command}'"))?;
                 self.respond(Action::Command(command), delay.as_ref())?;
             }
             RuleAction::AddRole { role, user, delay } => {
@@ -322,6 +308,40 @@ impl RuleRun {
         Ok(())
     }
 
+    pub fn send(
+        &mut self,
+        content: String,
+        reply: bool,
+        delay: Option<&Slot>,
+    ) -> anyhow::Result<()> {
+        let message = OutgoingMessage {
+            contents: MessageContents {
+                content,
+                ..MessageContents::default()
+            },
+            reply,
+            ..OutgoingMessage::default()
+        };
+        self.respond(Action::Message(message), delay)
+    }
+
+    fn add(&mut self, var: &str, value: &Slot) -> anyhow::Result<()> {
+        let value = self.read(value, self.game.item_type(var)?)?;
+        let mut items = self.read_var(var)?.list()?;
+        if !items.iter().any(|item| item.equals(&value)) {
+            items.push(value);
+            self.write(var, &Value::List(items))?;
+        }
+        Ok(())
+    }
+
+    fn remove(&mut self, var: &str, value: &Slot) -> anyhow::Result<()> {
+        let value = self.read(value, self.game.item_type(var)?)?;
+        let mut items = self.read_var(var)?.list()?;
+        items.retain(|item| !item.equals(&value));
+        self.write(var, &Value::List(items))
+    }
+
     pub fn respond(&mut self, action: Action, delay: Option<&Slot>) -> anyhow::Result<()> {
         let delay = self.read_delay(delay)?;
         self.responses.push(Response { action, delay });
@@ -338,46 +358,17 @@ impl RuleRun {
         }
     }
 
-    pub fn send(
-        &mut self,
-        content: String,
-        reply: bool,
-        delay: Option<&Slot>,
-    ) -> anyhow::Result<()> {
-        check_length(&content)?;
-        if content.trim().is_empty() {
-            return Ok(());
-        }
-        let message = OutgoingMessage {
-            contents: MessageContents {
-                content,
-                ..MessageContents::default()
-            },
-            reply,
-            ..OutgoingMessage::default()
-        };
-        self.respond(Action::Message(message), delay)
-    }
-
-    /// Builds the bot command from the value that `read` gives for each field.
     pub fn bot_command(
         &self,
         command: &str,
         read: impl Fn(&CommandField) -> anyhow::Result<Option<Value>>,
     ) -> anyhow::Result<BotCommand> {
-        let build = || -> anyhow::Result<BotCommand> {
-            let mut values = Map::new();
-            for field in command_fields(command).context("there is no such command")? {
-                let value = read(&field).with_context(|| format!("field '{}'", field.name))?;
-                field.fill(value, &mut values)?;
-            }
-            let command = bot_command(command, values)?;
-            if let BotCommand::SendMessage(request) = &command {
-                check_length(&request.content)?;
-            }
-            Ok(command)
-        };
-        build().with_context(|| format!("bot command '{command}'"))
+        let mut values = Map::new();
+        for field in command_fields(command).context("there is no such command")? {
+            let value = read(&field).with_context(|| format!("field '{}'", field.name))?;
+            field.fill(value, &mut values)?;
+        }
+        bot_command(command, values)
     }
 
     fn read_finite(&self, slot: &Slot) -> anyhow::Result<f64> {
@@ -403,7 +394,6 @@ impl RuleRun {
         let json = ty.to_json(value).with_context(|| format!("var '{var}'"))?;
         self.vars.insert(var.to_string(), json);
         self.named = Rc::default();
-        self.var_changes += 1;
         Ok(())
     }
 
@@ -415,7 +405,6 @@ impl RuleRun {
         self.game.var_type(name)?.parse(json)
     }
 
-    /// Reads the slot. The `expected` type is that of a typed value, which does not say its own.
     pub fn read(&self, slot: &Slot, expected: &Type) -> anyhow::Result<Value> {
         match slot {
             Slot::Value(json) => expected.parse(json),
