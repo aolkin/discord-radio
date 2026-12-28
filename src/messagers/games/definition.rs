@@ -2,6 +2,7 @@ use super::declarations::Declarations;
 use super::formula::Formula;
 use super::value::{Type, Value};
 use crate::bucket::registry::registry_entry;
+use anyhow::ensure;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use std::collections::BTreeMap;
@@ -63,6 +64,9 @@ pub struct Var {
     pub ty: Type,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub initial: Option<Json>,
+    /// All conversations of a dialogue have one value, instead of one each.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shared: bool,
 }
 
 impl Declared for Var {
@@ -378,6 +382,14 @@ impl RuleAction {
             Self::Countdown { .. } => Some("a countdown"),
             _ => None,
         }
+    }
+
+    pub fn check_for_dialogue(&self) -> anyhow::Result<()> {
+        ensure!(
+            !matches!(self, Self::StartTimer { .. } | Self::CancelTimer { .. }),
+            "a dialogue has no timers besides the timeout of a step"
+        );
+        Ok(())
     }
 }
 

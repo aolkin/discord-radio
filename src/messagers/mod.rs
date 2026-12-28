@@ -1,5 +1,6 @@
 mod buttons;
 mod countdown;
+pub mod dialogues;
 mod executor;
 pub mod games;
 mod runner;
@@ -150,6 +151,18 @@ pub struct OutgoingMessage {
     pub private_token: Option<String>,
     pub buttons: Vec<Button>,
     pub chained: Vec<Response>,
+}
+
+impl OutgoingMessage {
+    pub fn text(content: String) -> Self {
+        Self {
+            contents: MessageContents {
+                content,
+                ..MessageContents::default()
+            },
+            ..Self::default()
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

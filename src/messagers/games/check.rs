@@ -1,7 +1,7 @@
 use super::command::known_fields;
 use super::declarations::Declarations;
 use super::definition::{
-    Comparison, Condition, ConditionRow, Declared, GameDefinition, MessageDetail, NamedValue, Rule,
+    Comparison, Condition, ConditionRow, Declared, GameDefinition, MessageDetail, NamedValue,
     RuleAction, Slot, TextPart, TriggerKind, text_parts,
 };
 use super::formula::{Formula, Operation, Reach};
@@ -38,7 +38,7 @@ impl Declarations {
             let check = RuleCheck {
                 declarations: self,
                 named_reaches: &named_reaches,
-                on: None,
+                place: Place::NamedValue,
             };
             check
                 .named_value(named)
@@ -51,6 +51,13 @@ impl Declarations {
 impl GameDefinition {
     pub fn check(&self) -> anyhow::Result<()> {
         let named_reaches = &self.declarations.check()?;
+        for var in &self.declarations.vars {
+            ensure!(
+                !var.shared,
+                "var '{}': only a dialogue can share a var",
+                var.name
+            );
+        }
         for (index, trigger) in self.triggers.iter().enumerate() {
             let on = trigger.on;
             match &trigger.timer {
@@ -70,10 +77,10 @@ impl GameDefinition {
                 let check = RuleCheck {
                     declarations: &self.declarations,
                     named_reaches,
-                    on: Some(on),
+                    place: Place::Trigger(on),
                 };
                 check
-                    .rule(rule)
+                    .rule(&rule.conditions, &rule.actions)
                     .with_context(|| format!("{trigger}, rule {}", index + 1))?;
             }
         }
@@ -90,13 +97,17 @@ fn check_declared<'a>(
 }
 
 fn check_name<'a>(name: &'a str, names: &mut HashSet<&'a str>) -> anyhow::Result<()> {
-    ensure!(!name.trim().is_empty(), "the name is empty");
-    ensure!(name.trim() == name, "the name starts or ends with a space");
     ensure!(!name.contains(['{', '}']), "the name contains a brace");
     ensure!(
         MessageDetail::iter().all(|detail| detail.to_string() != name),
         "the name is taken by a message detail"
     );
+    check_unique_name(name, names)
+}
+
+pub fn check_unique_name<'a>(name: &'a str, names: &mut HashSet<&'a str>) -> anyhow::Result<()> {
+    ensure!(!name.trim().is_empty(), "the name is empty");
+    ensure!(name.trim() == name, "the name starts or ends with a space");
     ensure!(names.insert(name), "the name is used twice");
     Ok(())
 }
@@ -108,10 +119,17 @@ fn check_timer(timer: &str) -> anyhow::Result<()> {
 
 const MAX_IFS: usize = 2;
 
-struct RuleCheck<'a> {
-    declarations: &'a Declarations,
-    named_reaches: &'a HashMap<&'a str, Reach>,
-    on: Option<TriggerKind>,
+#[derive(Clone, Copy, PartialEq)]
+pub enum Place {
+    NamedValue,
+    Trigger(TriggerKind),
+    Dialogue,
+}
+
+pub struct RuleCheck<'a> {
+    pub declarations: &'a Declarations,
+    pub named_reaches: &'a HashMap<&'a str, Reach>,
+    pub place: Place,
 }
 
 impl RuleCheck<'_> {
@@ -124,12 +142,12 @@ impl RuleCheck<'_> {
         self.slot_type(&named.formula).map(drop)
     }
 
-    fn rule(&self, rule: &Rule) -> anyhow::Result<()> {
-        for (index, condition) in rule.conditions.iter().enumerate() {
+    pub fn rule(&self, conditions: &[Condition], actions: &[RuleAction]) -> anyhow::Result<()> {
+        for (index, condition) in conditions.iter().enumerate() {
             self.condition(condition)
                 .with_context(|| format!("condition {}", index + 1))?;
         }
-        self.actions(&rule.actions, 0)
+        self.actions(actions, 0)
     }
 
     fn condition(&self, condition: &Condition) -> anyhow::Result<()> {
@@ -166,6 +184,9 @@ impl RuleCheck<'_> {
     fn action(&self, action: &RuleAction, ifs: usize) -> anyhow::Result<()> {
         if let Some(what) = action.needs_message() {
             self.needs_message(what)?;
+        }
+        if self.place == Place::Dialogue {
+            action.check_for_dialogue()?;
         }
         match action {
             RuleAction::Send { text, delay, .. } => {
@@ -224,8 +245,8 @@ impl RuleCheck<'_> {
         }
     }
 
-    fn message(&self, text: &str) -> anyhow::Result<()> {
-        ensure!(!text.trim().is_empty(), "the message text is empty");
+    pub fn message(&self, text: &str) -> anyhow::Result<()> {
+        ensure!(!text.trim().is_empty(), "the text is empty");
         self.braces(text)
     }
 
@@ -266,14 +287,14 @@ impl RuleCheck<'_> {
                 let slot = self
                     .declarations
                     .slot_named(name)
-                    .with_context(|| format!("there is no game value '{name}'"))?;
+                    .with_context(|| format!("there is no value '{name}'"))?;
                 self.slot_type(&slot)?;
             }
         }
         Ok(())
     }
 
-    fn delay(&self, delay: Option<&Slot>) -> anyhow::Result<()> {
+    pub fn delay(&self, delay: Option<&Slot>) -> anyhow::Result<()> {
         let Some(slot) = delay else { return Ok(()) };
         self.expect(slot, &Type::Number)?;
         if let Slot::Value(json) = slot {
@@ -284,7 +305,10 @@ impl RuleCheck<'_> {
 
     fn needs_message(&self, what: &str) -> anyhow::Result<()> {
         ensure!(
-            self.on.is_none_or(|on| on == TriggerKind::Message),
+            matches!(
+                self.place,
+                Place::NamedValue | Place::Trigger(TriggerKind::Message)
+            ),
             "{what} needs a player's message"
         );
         Ok(())
@@ -318,12 +342,19 @@ impl RuleCheck<'_> {
             }
             _ => {
                 let reach = slot.reach(self.named_reaches)?;
-                if reach.needs_message {
+                let needs_message = match self.place {
+                    Place::Dialogue => reach.needs_chat_message,
+                    Place::NamedValue | Place::Trigger(_) => reach.needs_message,
+                };
+                if needs_message {
                     self.needs_message(&slot.to_string())?;
                 }
                 ensure!(
                     !reach.needs_settings_change
-                        || self.on.is_none_or(|on| on == TriggerKind::SettingsChanged),
+                        || matches!(
+                            self.place,
+                            Place::NamedValue | Place::Trigger(TriggerKind::SettingsChanged)
+                        ),
                     "{slot} needs a settings change"
                 );
             }

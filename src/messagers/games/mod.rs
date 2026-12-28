@@ -12,7 +12,10 @@ mod script_engine;
 mod tests;
 mod value;
 
-pub use definition::GameDefinition;
-pub use running_game::RunningGame;
+pub use check::{Place, RuleCheck, check_unique_name};
+pub use declarations::Declarations;
+pub use definition::{Condition, GameDefinition, RuleAction, Slot};
+pub use evaluate::{Event, RuleRun};
+pub use running_game::{RuleError, RunningGame};
 pub use script_engine::is_running as script_is_running;
 pub use value::StoredValues;

@@ -9,8 +9,8 @@ use super::script_engine::MAX_RUNNING_TIME;
 use super::value::{StoredValues, Type, Value, comparable, emoji, finite};
 use crate::bot_command::BotCommand;
 use crate::messagers::{
-    Action, IncomingMessage, Mention, MessageContents, OutgoingMessage, RepliedTo, Response,
-    countdown, delay_from_secs,
+    Action, IncomingMessage, Mention, OutgoingMessage, RepliedTo, Response, countdown,
+    delay_from_secs,
 };
 use anyhow::{Context as _, bail, ensure};
 use chrono::{DateTime, Utc};
@@ -32,6 +32,10 @@ pub enum Event {
     Deactivated,
     Timer(String),
     SettingChanged(String),
+    DialogueTurn {
+        player: Option<UserId>,
+        typed: String,
+    },
 }
 
 impl Event {
@@ -42,6 +46,7 @@ impl Event {
             Self::Deactivated => trigger.on == TriggerKind::Deactivated,
             Self::Timer(name) => trigger.is_for_timer(name),
             Self::SettingChanged(_) => trigger.on == TriggerKind::SettingsChanged,
+            Self::DialogueTurn { .. } => false,
         }
     }
 }
@@ -134,14 +139,14 @@ pub struct RuleRun {
     pub vars: StoredValues,
     pub named: Rc<RefCell<BTreeMap<String, Value>>>,
     pub responses: Vec<Response>,
-    errors: Vec<String>,
+    pub errors: Vec<String>,
     pub deadline: Instant,
     pub nested_scripts: usize,
     pub script_acts: bool,
 }
 
 impl RuleRun {
-    fn new(
+    pub fn new(
         declarations: &Arc<Declarations>,
         settings: &Arc<StoredValues>,
         vars: &StoredValues,
@@ -178,7 +183,7 @@ impl RuleRun {
         })
     }
 
-    fn condition_holds(&self, condition: &Condition) -> anyhow::Result<bool> {
+    pub fn condition_holds(&self, condition: &Condition) -> anyhow::Result<bool> {
         match condition {
             Condition::Script { script } => self.script_value(script, &Type::YesNo)?.yes_no(),
             Condition::Row(row) => self.row_holds(row),
@@ -226,7 +231,7 @@ impl RuleRun {
         Ok(holds != condition.not)
     }
 
-    fn act_all(&mut self, actions: &[RuleAction]) -> anyhow::Result<()> {
+    pub fn act_all(&mut self, actions: &[RuleAction]) -> anyhow::Result<()> {
         actions.iter().try_for_each(|action| self.act(action))
     }
 
@@ -329,12 +334,8 @@ impl RuleRun {
         delay: Option<&Slot>,
     ) -> anyhow::Result<()> {
         let message = OutgoingMessage {
-            contents: MessageContents {
-                content,
-                ..MessageContents::default()
-            },
             reply,
-            ..OutgoingMessage::default()
+            ..OutgoingMessage::text(content)
         };
         self.respond(Action::Message(message), delay)
     }
@@ -454,6 +455,10 @@ impl RuleRun {
             (MessageDetail::Author, Event::Message(message)) => {
                 Value::User(Some(message.author_id))
             }
+            (MessageDetail::Text, Event::DialogueTurn { typed, .. }) => {
+                Value::Text(typed.trim().to_string())
+            }
+            (MessageDetail::Author, Event::DialogueTurn { player, .. }) => Value::User(*player),
             (MessageDetail::Mentions, Event::Message(message)) => Value::List(
                 message
                     .mentions
@@ -515,7 +520,7 @@ impl RuleRun {
         Ok(result)
     }
 
-    fn render(&self, text: &str) -> anyhow::Result<String> {
+    pub fn render(&self, text: &str) -> anyhow::Result<String> {
         text_parts(text)
             .into_iter()
             .map(|part| match part {
@@ -524,7 +529,7 @@ impl RuleRun {
                     let slot = self
                         .declarations
                         .slot_named(name)
-                        .with_context(|| format!("there is no game value '{name}'"))?;
+                        .with_context(|| format!("there is no value '{name}'"))?;
                     let value = self.read(&slot, &Type::Text)?;
                     if let Value::Number(number) = value {
                         finite(number).with_context(|| slot.to_string())?;

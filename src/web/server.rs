@@ -1,6 +1,7 @@
 use crate::audio::dj::config::{DJConfig, Playlist};
 use crate::audio::dj::tts::TtsEncodingDef;
 use crate::audio::presets::SignalParameters;
+use crate::messagers::dialogues::DialogueDefinition;
 use crate::messagers::games::GameDefinition;
 use crate::schedule::Schedule;
 use crate::state::Data;
@@ -122,6 +123,10 @@ pub async fn run_portal_server(bot_state: Data, port: u16, bot_name: &str) -> an
             post(routes::messagers::bind_rules_game),
         )
         .route(
+            "/messagers/dialogue",
+            post(routes::messagers::bind_dialogue),
+        )
+        .route(
             "/messagers/{channel_id}/{name}",
             delete(routes::messagers::unbind_messager).patch(routes::messagers::update_messager),
         )
@@ -155,6 +160,7 @@ pub async fn run_portal_server(bot_state: Data, port: u16, bot_name: &str) -> an
         .route("/api/schedule-runs", post(routes::schedules::next_runs))
         .merge(registries::routes::<Schedule>())
         .merge(registries::routes::<GameDefinition>())
+        .merge(registries::routes::<DialogueDefinition>())
         .route(
             "/api/files",
             get(routes::files::browse_files).delete(routes::files::delete_file),

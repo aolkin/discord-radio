@@ -23,10 +23,10 @@ pub struct RunningGame {
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct RuleError {
-    problem: String,
+pub struct RuleError {
+    pub problem: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    message: Option<String>,
+    pub message: Option<String>,
 }
 
 impl RunningGame {

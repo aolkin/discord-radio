@@ -1,0 +1,80 @@
+{
+  "name": "gatekeeper",
+  "settings": [
+    { "name": "riddle", "type": "text", "default": "What fish is also a blade?" },
+    { "name": "answer", "type": "text", "default": "swordfish" },
+    { "name": "patience", "type": "duration", "default": 120 }
+  ],
+  "vars": [
+    { "name": "asked about the gate", "type": "yes_no" },
+    { "name": "let in", "type": { "list": "user" }, "shared": true }
+  ],
+  "named": [],
+  "intro": "A gatekeeper blocks the road.",
+  "steps": [
+    {
+      "name": "gate",
+      "text": "\"What do you want?\"",
+      "actions": [],
+      "choices": [
+        {
+          "label": "What is behind the gate?",
+          "conditions": [{ "left": { "var": "asked about the gate" }, "op": "is_no", "not": false }],
+          "actions": [{ "type": "set", "var": "asked about the gate", "value": { "value": true } }],
+          "goto": "story"
+        },
+        {
+          "label": "Let me in",
+          "conditions": [{ "left": { "var": "asked about the gate" }, "op": "is_yes", "not": false }],
+          "actions": [],
+          "goto": "riddle"
+        },
+        { "label": "Nothing", "conditions": [], "actions": [], "goto": "farewell" }
+      ]
+    },
+    {
+      "name": "story",
+      "text": "\"A city, for those who can answer me.\"",
+      "actions": [],
+      "choices": [{ "label": "Go on", "conditions": [], "actions": [], "goto": "gate" }]
+    },
+    {
+      "name": "riddle",
+      "text": "\"{riddle}\"",
+      "actions": [],
+      "choices": [{ "label": "Step back", "conditions": [], "actions": [], "goto": "gate" }],
+      "typed": {
+        "label": "Answer",
+        "answers": [
+          {
+            "conditions": [
+              { "left": { "message": "text" }, "op": "matches", "right": { "setting": "answer" }, "not": false }
+            ],
+            "actions": [{ "type": "add", "var": "let in", "value": { "message": "author" } }],
+            "goto": "open"
+          }
+        ],
+        "no_match": "\"{message text}? No.\""
+      },
+      "timeout": { "seconds": { "setting": "patience" }, "goto": "asleep" }
+    },
+    {
+      "name": "asleep",
+      "text": "The gatekeeper has fallen asleep.",
+      "actions": [],
+      "choices": [{ "label": "Wake the gatekeeper", "conditions": [], "actions": [], "goto": "gate" }]
+    },
+    {
+      "name": "open",
+      "text": "Let in so far: {let in}.",
+      "actions": [{ "type": "send", "text": "The gate swings open.", "reply": false }],
+      "choices": []
+    },
+    {
+      "name": "farewell",
+      "text": "\"Then move along.\"",
+      "actions": [],
+      "choices": []
+    }
+  ]
+}

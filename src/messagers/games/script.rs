@@ -249,6 +249,9 @@ impl RuleRun {
                 if let Some(what) = action.needs_message() {
                     self.needs_message(what)?;
                 }
+                if matches!(self.event, Event::DialogueTurn { .. }) {
+                    action.check_for_dialogue()?;
+                }
                 self.act(&action)
             }
         }

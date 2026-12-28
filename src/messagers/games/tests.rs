@@ -118,6 +118,9 @@ fn a_game_is_saved_as_it_was_read_and_refuses_unknown_fields() {
     let misspelled = saved.replace("vars", "varz");
     let refused = serde_json::from_str::<GameDefinition>(&misspelled).unwrap_err();
     assert!(refused.to_string().contains("unknown field `varz`"));
+    let shared = json!([{"name": "misses", "type": "number", "shared": true}]);
+    let refused = place(game_with(shared, "message", json!({})), json!({})).unwrap_err();
+    assert!(refused.to_string().contains("only a dialogue"));
 }
 
 #[test]
