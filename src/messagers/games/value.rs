@@ -55,7 +55,6 @@ impl Type {
             || (self.is_text() && other.is_text())
     }
 
-    /// Whether both are the same type. Choices are, whatever their options.
     pub fn same_kind(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Choice(_), Self::Choice(_)) => true,
@@ -64,7 +63,6 @@ impl Type {
         }
     }
 
-    /// The type of a list's items, or the type itself when it is not a list.
     pub fn single(&self) -> &Self {
         match self {
             Self::List(item) => item,

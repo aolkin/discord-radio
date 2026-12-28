@@ -187,7 +187,7 @@ pub trait Declared {
     }
 }
 
-fn find<'a, T: Declared>(declared: &'a [T], name: &str) -> Option<&'a T> {
+pub fn find<'a, T: Declared>(declared: &'a [T], name: &str) -> Option<&'a T> {
     declared.iter().find(|item| item.name() == name)
 }
 
@@ -203,7 +203,7 @@ pub struct Trigger {
 
 impl Trigger {
     pub fn is_for_timer(&self, timer: &str) -> bool {
-        self.on == TriggerKind::Timer && self.timer.as_ref().map(TimerName::as_str) == Some(timer)
+        self.on == TriggerKind::Timer && self.timer.as_deref() == Some(timer)
     }
 }
 
