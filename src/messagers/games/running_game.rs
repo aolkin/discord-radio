@@ -32,8 +32,8 @@ struct RuleError {
 impl RunningGame {
     pub fn new(game: GameDefinition, settings: &StoredValues) -> anyhow::Result<Self> {
         let mut running = Self {
-            settings: Arc::new(game.fill_settings(settings)?),
-            vars: game.initial_vars()?,
+            settings: Arc::new(game.declarations.fill_settings(settings)?),
+            vars: game.declarations.initial_vars()?,
             game: Arc::new(game),
             latest_error: None,
             named_results: BTreeMap::new(),
@@ -43,11 +43,12 @@ impl RunningGame {
     }
 
     fn update_named_results(&mut self) {
-        self.named_results = named_results(&self.game, &self.settings, &self.vars, Utc::now());
+        let declarations = &self.game.declarations;
+        self.named_results = named_results(declarations, &self.settings, &self.vars, Utc::now());
     }
 
     pub fn check_guild(&self, guild: &Guild) -> anyhow::Result<()> {
-        self.game.check_guild(&self.settings, guild)
+        self.game.declarations.check_guild(&self.settings, guild)
     }
 
     fn run(&mut self, event: Event) -> Vec<Response> {
@@ -98,8 +99,9 @@ impl Messager for RunningGame {
     }
 
     fn update_game(&mut self, game: Arc<GameDefinition>) -> anyhow::Result<()> {
-        let settings = kept_values(&game.settings, &self.game.settings, &self.settings)?;
-        self.vars = kept_values(&game.vars, &self.game.vars, &self.vars)?;
+        let (new, old) = (&game.declarations, &self.game.declarations);
+        let settings = kept_values(&new.settings, &old.settings, &self.settings)?;
+        self.vars = kept_values(&new.vars, &old.vars, &self.vars)?;
         self.settings = Arc::new(settings);
         self.game = game;
         self.update_named_results();
@@ -112,10 +114,11 @@ impl Messager for RunningGame {
         guild: &Guild,
     ) -> anyhow::Result<Vec<Response>> {
         let given = serde_json::from_value(config).context("reading the settings")?;
-        let settings = self.game.fill_settings(&given)?;
-        self.game.check_guild(&settings, guild)?;
+        let declarations = &self.game.declarations;
+        let settings = declarations.fill_settings(&given)?;
+        declarations.check_guild(&settings, guild)?;
         let old = std::mem::replace(&mut self.settings, Arc::new(settings));
-        let names = self.game.settings.iter().map(|setting| &setting.name);
+        let names = declarations.settings.iter().map(|setting| &setting.name);
         let changed: Vec<_> = names
             .filter(|name| self.settings.get(*name) != old.get(*name))
             .cloned()

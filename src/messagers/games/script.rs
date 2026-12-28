@@ -1,5 +1,6 @@
 use super::command::{CommandField, known_fields};
-use super::definition::{GameDefinition, MessageDetail, RuleAction, Slot};
+use super::declarations::Declarations;
+use super::definition::{MessageDetail, RuleAction, Slot};
 use super::evaluate::{Event, RuleRun, seconds_since};
 use super::script_engine::{
     catch_crash, failure, from_dynamic, number, script_engine, shown, to_dynamic, typed,
@@ -69,7 +70,7 @@ impl Values {
         );
         ensure!(run.script_acts, "only an action can change '{name}'");
         let value = from_dynamic(value)
-            .and_then(|value| typed(value, run.game.var_type(name)?))
+            .and_then(|value| typed(value, run.declarations.var_type(name)?))
             .with_context(|| slot.to_string())?;
         run.write(name, &value)
     }
@@ -244,7 +245,7 @@ impl RuleRun {
                 self.respond(Action::Command(command), delay_slot(args.get(2))?.as_ref())
             }
             _ => {
-                let action = row_action(&self.game, name, args)?;
+                let action = row_action(&self.declarations, name, args)?;
                 if let Some(what) = action.needs_message() {
                     self.needs_message(what)?;
                 }
@@ -263,7 +264,7 @@ impl RuleRun {
 }
 
 fn row_action(
-    game: &GameDefinition,
+    declarations: &Declarations,
     name: &str,
     args: &[&mut Dynamic],
 ) -> anyhow::Result<RuleAction> {
@@ -296,7 +297,7 @@ fn row_action(
         },
         "set" => {
             let var = text(0)?;
-            let value = value(1, game.var_type(&var)?)?;
+            let value = value(1, declarations.var_type(&var)?)?;
             RuleAction::Set { var, value }
         }
         "increase" => RuleAction::Increase {
@@ -305,12 +306,12 @@ fn row_action(
         },
         "add" => {
             let var = text(0)?;
-            let value = value(1, game.item_type(&var)?)?;
+            let value = value(1, declarations.item_type(&var)?)?;
             RuleAction::Add { var, value }
         }
         "remove" => {
             let var = text(0)?;
-            let value = value(1, game.item_type(&var)?)?;
+            let value = value(1, declarations.item_type(&var)?)?;
             RuleAction::Remove { var, value }
         }
         "reset" => RuleAction::Reset { var: text(0)? },

@@ -106,6 +106,21 @@ fn a_game_plays_through_and_survives_a_restart() {
 }
 
 #[test]
+fn a_game_is_saved_as_it_was_read_and_refuses_unknown_fields() {
+    let saved = concat!(
+        r#"{"name":"test","settings":[{"name":"word","type":"text"}],"#,
+        r#""vars":[{"name":"misses","type":"number"}],"#,
+        r#""named":[{"name":"today","formula":"now"}],"#,
+        r#""triggers":[{"on":"message","rules":[]}]}"#,
+    );
+    let game: GameDefinition = serde_json::from_str(saved).unwrap();
+    assert_eq!(serde_json::to_string(&game).unwrap(), saved);
+    let misspelled = saved.replace("vars", "varz");
+    let refused = serde_json::from_str::<GameDefinition>(&misspelled).unwrap_err();
+    assert!(refused.to_string().contains("unknown field `varz`"));
+}
+
+#[test]
 fn a_failed_action_undoes_its_rule() {
     let rule = json!({"actions": [
         {"type": "set", "var": "said", "value": {"message": "text"}},

@@ -1,4 +1,5 @@
-use super::definition::{Comparison, GameDefinition, MessageDetail, Slot};
+use super::declarations::Declarations;
+use super::definition::{Comparison, MessageDetail, Slot};
 use super::value::Type;
 use anyhow::{Context as _, ensure};
 use serde::{Deserialize, Serialize};
@@ -53,7 +54,7 @@ impl Operation {
     }
 }
 
-impl GameDefinition {
+impl Declarations {
     pub fn formula_type(&self, formula: &Formula) -> anyhow::Result<Type> {
         Ok(match formula.op {
             Operation::Count

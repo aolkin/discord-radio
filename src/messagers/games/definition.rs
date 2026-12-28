@@ -1,12 +1,12 @@
+use super::declarations::Declarations;
 use super::formula::Formula;
-use super::value::{StoredValues, Type, Value};
+use super::value::{Type, Value};
 use crate::bucket::registry::registry_entry;
-use anyhow::{Context as _, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use std::collections::BTreeMap;
 use std::fmt::{Display, Formatter};
-use strum::IntoEnumIterator as _;
+use std::sync::Arc;
 
 #[derive(Debug, Clone, Serialize, Deserialize, garde::Validate)]
 #[garde(allow_unvalidated)]
@@ -14,12 +14,8 @@ use strum::IntoEnumIterator as _;
 #[serde(deny_unknown_fields)]
 pub struct GameDefinition {
     pub name: String,
-    #[serde(default)]
-    pub settings: Vec<Setting>,
-    #[serde(default)]
-    pub vars: Vec<Var>,
-    #[serde(default)]
-    pub named: Vec<NamedValue>,
+    #[serde(flatten)]
+    pub declarations: Arc<Declarations>,
     #[serde(default)]
     pub triggers: Vec<Trigger>,
 }
@@ -33,90 +29,6 @@ registry_entry!(
 fn validate_game(game: &GameDefinition, _: &()) -> garde::Result {
     game.check()
         .map_err(|e| garde::Error::new(format!("{e:#}")))
-}
-
-impl GameDefinition {
-    pub fn setting(&self, name: &str) -> Option<&Setting> {
-        find(&self.settings, name)
-    }
-
-    pub fn var(&self, name: &str) -> Option<&Var> {
-        find(&self.vars, name)
-    }
-
-    pub fn named_value(&self, name: &str) -> anyhow::Result<&NamedValue> {
-        self.named
-            .iter()
-            .find(|named| named.name == name)
-            .with_context(|| format!("there is no named value '{name}'"))
-    }
-
-    pub fn slot_type(&self, slot: &Slot) -> anyhow::Result<Type> {
-        match slot {
-            Slot::Value(json) => Type::of_typed(json),
-            Slot::Setting(name) => self
-                .setting(name)
-                .map(|setting| setting.ty.clone())
-                .with_context(|| format!("there is no setting '{name}'")),
-            Slot::Var(name) => self.var_type(name).cloned(),
-            Slot::Named(name) => self
-                .slot_type(&self.named_value(name)?.formula)
-                .with_context(|| format!("named value '{name}'")),
-            Slot::Formula(formula) => self.formula_type(formula),
-            Slot::Message(detail) => Ok(self.detail_type(*detail)),
-            Slot::Now => Ok(Type::Time),
-            Slot::Script(script) => Ok(script.returns.clone()),
-        }
-    }
-
-    fn detail_type(&self, detail: MessageDetail) -> Type {
-        match detail {
-            MessageDetail::Text => Type::Text,
-            MessageDetail::Author => Type::User,
-            MessageDetail::Mentions => Type::List(Box::new(Type::User)),
-            MessageDetail::RepliesToBot => Type::YesNo,
-            MessageDetail::ChangedSetting => Type::Choice(
-                self.settings
-                    .iter()
-                    .map(|setting| setting.name.clone())
-                    .collect(),
-            ),
-        }
-    }
-
-    pub fn var_type(&self, name: &str) -> anyhow::Result<&Type> {
-        self.var(name)
-            .map(|var| &var.ty)
-            .with_context(|| format!("there is no var '{name}'"))
-    }
-
-    pub fn item_type(&self, var: &str) -> anyhow::Result<&Type> {
-        match self.var_type(var)? {
-            Type::List(item) => Ok(item),
-            ty => bail!("'{var}' is {ty}, not a list"),
-        }
-    }
-
-    pub fn slot_named(&self, name: &str) -> Option<Slot> {
-        if self.setting(name).is_some() {
-            Some(Slot::Setting(name.to_string()))
-        } else if self.var(name).is_some() {
-            Some(Slot::Var(name.to_string()))
-        } else if self.named_value(name).is_ok() {
-            Some(Slot::Named(name.to_string()))
-        } else {
-            MessageDetail::iter()
-                .find(|detail| detail.to_string() == name)
-                .map(Slot::Message)
-        }
-    }
-
-    pub fn initial_vars(&self) -> anyhow::Result<StoredValues> {
-        self.vars
-            .iter()
-            .map(|var| Ok((var.name.clone(), var.ty.to_json(&var.start()?)?)))
-            .collect()
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
