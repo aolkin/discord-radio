@@ -50,7 +50,7 @@ fn hidden_message_plays_through() {
             "send Hi, Ho 2",
             "advance to playlist \"victory\"",
             "give 5 to 2",
-            "send <@2> solved it after 5 guesses!",
+            "send <@2> solved it!",
         ]
     );
     assert!(!game.active);
@@ -81,7 +81,7 @@ fn hidden_message_starts_over_only_for_a_new_message() {
             "react ✅",
             "send zoo 1",
             "give 5 to 2",
-            "send <@2> solved it after 4 guesses!",
+            "send <@2> solved it!",
         ]
     );
 }

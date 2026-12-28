@@ -62,11 +62,6 @@
     {
       "name": "last guess time",
       "type": "time"
-    },
-    {
-      "name": "guesses",
-      "type": "number",
-      "initial": 0
     }
   ],
   "named": [
@@ -80,6 +75,15 @@
               "message": "text"
             }
           ]
+        }
+      }
+    },
+    {
+      "name": "guessable",
+      "formula": {
+        "script": {
+          "code": "let mode = settings[\"hidden characters\"];\nlet guess = named[\"guess\"];\nguess.len() == 1 && if mode == \"letters\" { guess[0].is_alphabetic() } else if mode == \"letters and digits\" { guess[0].is_alphanumeric() } else { !guess[0].is_whitespace() }",
+          "returns": "yes_no"
         }
       }
     },
@@ -160,10 +164,9 @@
             },
             {
               "left": {
-                "named": "guess"
+                "named": "guessable"
               },
-              "op": "is_one_letter",
-              "not": true
+              "op": "is_no"
             }
           ]
         },
@@ -258,13 +261,6 @@
               }
             },
             {
-              "type": "increase",
-              "var": "guesses",
-              "by": {
-                "value": 1
-              }
-            },
-            {
               "type": "send",
               "text": "{board}"
             },
@@ -309,7 +305,7 @@
                 },
                 {
                   "type": "send",
-                  "text": "{message author} solved it after {guesses} guesses!"
+                  "text": "{message author} solved it!"
                 },
                 {
                   "type": "deactivate"
