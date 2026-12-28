@@ -84,7 +84,7 @@ impl RoutedEntry for Schedule {
     const PATH: &'static str = "/api/schedules";
 
     fn registry(bot_state: Data) -> &'static JsonRegistry<Self> {
-        &bot_state.dj_config_manager.schedules
+        &bot_state.schedules
     }
 }
 

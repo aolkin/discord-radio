@@ -34,7 +34,7 @@ impl ScheduleChoices {
         self.schedules
             .send_replace(build_schedules(&names, bot_state));
         drop(names);
-        let mut schedule_changes = bot_state.dj_config_manager.schedules.subscribe();
+        let mut schedule_changes = bot_state.schedules.subscribe();
         tokio::spawn(async move {
             loop {
                 let _ = schedule_changes.recv().await;
@@ -60,7 +60,7 @@ impl ScheduleChoices {
                 .context("removing the guild schedule")?;
             names.remove(&guild_id);
         } else {
-            bot_state.dj_config_manager.schedules.require(name)?;
+            bot_state.schedules.require(name)?;
             bot_state
                 .state_store
                 .save_guild_schedule(guild_id, name)
@@ -80,8 +80,6 @@ fn build_schedules(
 ) -> HashMap<GuildId, Arc<Schedule>> {
     names
         .iter()
-        .filter_map(|(guild_id, name)| {
-            Some((*guild_id, bot_state.dj_config_manager.schedules.get(name)?))
-        })
+        .filter_map(|(guild_id, name)| Some((*guild_id, bot_state.schedules.get(name)?)))
         .collect()
 }

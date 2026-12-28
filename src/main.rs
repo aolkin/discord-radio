@@ -254,13 +254,10 @@ async fn main() -> anyhow::Result<()> {
     let schedules_path =
         std::env::var("SCHEDULES_PATH").unwrap_or_else(|_| "schedules/".to_string());
     tracing::info!("Using schedules path: {}", schedules_path);
-    let dj_config_manager = DJConfigRegistry::from_storage(
-        dj_configs_path,
-        playlists_path,
-        schedules_path,
-        file_resolver.clone(),
-    )
-    .await;
+    let schedules = JsonRegistry::from_storage(schedules_path, file_resolver.clone()).await;
+    let dj_config_manager =
+        DJConfigRegistry::from_storage(dj_configs_path, playlists_path, file_resolver.clone())
+            .await;
 
     let default_scheme = if file_resolver.bucket().is_ok() {
         "s3://"
@@ -284,6 +281,7 @@ async fn main() -> anyhow::Result<()> {
         tts_encodings,
         state_store,
         preset_manager,
+        schedules,
         dj_config_manager,
         bot_user_id,
         songbird.clone(),
