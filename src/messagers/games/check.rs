@@ -45,8 +45,18 @@ impl GameDefinition {
         for (index, trigger) in self.triggers.iter().enumerate() {
             let on = trigger.on;
             ensure!(
-                self.triggers[..index].iter().all(|other| other.on != on),
-                "{on}: a game can have this trigger only once"
+                on != TriggerKind::Triggered
+                    || trigger
+                        .trigger
+                        .as_ref()
+                        .is_some_and(|name| !name.is_empty()),
+                "{trigger}: the trigger's name is empty"
+            );
+            ensure!(
+                self.triggers[..index]
+                    .iter()
+                    .all(|other| other.on != on || other.trigger != trigger.trigger),
+                "{trigger}: a game can have this trigger only once"
             );
             for (index, rule) in trigger.rules.iter().enumerate() {
                 let check = RuleCheck {
@@ -56,7 +66,7 @@ impl GameDefinition {
                 };
                 check
                     .rule(rule)
-                    .with_context(|| format!("{on}, rule {}", index + 1))?;
+                    .with_context(|| format!("{trigger}, rule {}", index + 1))?;
             }
         }
         Ok(())

@@ -175,8 +175,24 @@ fn find<'a, T: Declared>(declared: &'a [T], name: &str) -> Option<&'a T> {
 #[serde(deny_unknown_fields)]
 pub struct Trigger {
     pub on: TriggerKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trigger: Option<String>,
     #[serde(default)]
     pub rules: Vec<Rule>,
+}
+
+impl Display for Trigger {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self.on {
+            TriggerKind::Message => "player's message",
+            TriggerKind::Activated => "turned on",
+            TriggerKind::Deactivated => "turned off",
+            TriggerKind::Triggered => {
+                let name = self.trigger.as_deref().unwrap_or_default();
+                return write!(f, "trigger '{name}' received");
+            }
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -185,16 +201,7 @@ pub enum TriggerKind {
     Message,
     Activated,
     Deactivated,
-}
-
-impl Display for TriggerKind {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::Message => "player's message",
-            Self::Activated => "turned on",
-            Self::Deactivated => "turned off",
-        })
-    }
+    Triggered,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

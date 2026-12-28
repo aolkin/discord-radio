@@ -38,7 +38,7 @@ impl MessagerBinding {
                     );
                     tracing::error!("Failed to delete the previous ephemeral message: {e:#}");
                 }
-                return Ok(self.extract_ready(sent_id, chained));
+                return Ok(self.extract_ready(Some(sent_id), chained));
             }
             Action::EditMessage(edit) => {
                 let embeds = if edit.title.is_empty() && edit.description.is_empty() {
@@ -79,7 +79,10 @@ impl MessagerBinding {
                     .await
                     .context("running a bot command")?;
             }
-            Action::Activate(active) => return Ok(self.activate(active)),
+            Action::Activate(active) => {
+                let responses = self.activate(active);
+                return Ok(self.extract_ready(None, responses));
+            }
         }
         Ok(VecDeque::new())
     }

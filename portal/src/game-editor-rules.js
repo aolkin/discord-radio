@@ -18,7 +18,11 @@ export const triggerLabels = {
     message: "player's message",
     activated: 'turned on',
     deactivated: 'turned off',
+    triggered: 'trigger received',
 };
+
+export const triggerLabel = ({ on, trigger }) =>
+    on === 'triggered' ? `trigger '${trigger}' received` : triggerLabels[on];
 
 const comparisons = {
     is_yes: { label: 'is yes', left: (type) => type === 'yes_no' },

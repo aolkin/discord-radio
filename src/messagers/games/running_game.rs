@@ -74,4 +74,8 @@ impl Messager for RunningGame {
             Event::Deactivated
         })
     }
+
+    fn triggered(&mut self, trigger: &str) -> Vec<Response> {
+        self.run(Event::Triggered(trigger))
+    }
 }

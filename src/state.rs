@@ -14,13 +14,13 @@ use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
 use crate::messagers::games::GameDefinition;
 use crate::messagers::{
-    IncomingMessage, Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner,
+    Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner, MessagerSelection,
     MessagerStatus,
 };
 use crate::persistence::StateStore;
 use crate::schedule::Schedule;
 use crate::schedule::choices::ScheduleChoices;
-use anyhow::{Context as _, anyhow, bail};
+use anyhow::{Context as _, bail};
 use serde::Serialize;
 use serenity::all::{ChannelId, UserId};
 use serenity::model::id::GuildId;
@@ -180,20 +180,6 @@ impl BotState {
         Ok(())
     }
 
-    pub fn send_to_messagers(
-        &self,
-        channel_id: ChannelId,
-        message: IncomingMessage,
-    ) -> anyhow::Result<()> {
-        if let Some(runners) = self.messagers.lock().unwrap().get(&channel_id) {
-            for (name, runner) in runners {
-                let command = MessagerCommand::Message(message.clone());
-                send_command(runner, channel_id, name, command)?;
-            }
-        }
-        Ok(())
-    }
-
     pub fn add_messager(
         &'static self,
         guild_id: GuildId,
@@ -210,7 +196,10 @@ impl BotState {
         let binding = MessagerBinding::new(guild_id, channel_id, name.clone(), handler);
         let runner = MessagerRunner::spawn(self, binding);
         let activated = if active {
-            send_command(&runner, channel_id, &name, MessagerCommand::Activate(true))
+            runner
+                .commands
+                .send(MessagerCommand::Activate(true))
+                .context("the new messager has stopped")
         } else {
             Ok(())
         };
@@ -218,15 +207,26 @@ impl BotState {
         Some(activated)
     }
 
-    pub fn update_messager(
+    pub fn send_messager_command(
         &self,
-        channel_id: ChannelId,
-        name: &str,
+        selection: MessagerSelection,
         command: MessagerCommand,
-    ) -> Option<anyhow::Result<()>> {
-        let runners = self.messagers.lock().unwrap();
-        let runner = runners.get(&channel_id)?.get(name)?;
-        Some(send_command(runner, channel_id, name, command))
+    ) -> anyhow::Result<usize> {
+        let mut sent = 0;
+        for (channel, runners) in &*self.messagers.lock().unwrap() {
+            for (title, runner) in runners {
+                if selection.guild_id.is_none_or(|id| id == runner.guild_id)
+                    && selection.channel_id.is_none_or(|id| id == *channel)
+                    && selection.name.as_ref().is_none_or(|name| name == title)
+                {
+                    runner.commands.send(command.clone()).with_context(|| {
+                        format!("the messager {title:?} in channel {channel} has stopped")
+                    })?;
+                    sent += 1;
+                }
+            }
+        }
+        Ok(sent)
     }
 
     pub async fn remove_messager(&self, channel_id: ChannelId, name: String) -> anyhow::Result<()> {
@@ -612,16 +612,4 @@ impl Debug for BotState {
 
 impl axum::extract::FromRef<Data> for () {
     fn from_ref(_: &Data) -> Self {}
-}
-
-fn send_command(
-    runner: &MessagerHandle,
-    channel_id: ChannelId,
-    name: &str,
-    command: MessagerCommand,
-) -> anyhow::Result<()> {
-    runner
-        .commands
-        .send(command)
-        .map_err(|_| anyhow!("The messager {name:?} in channel {channel_id} has stopped"))
 }

@@ -24,6 +24,7 @@ import {
     rightType,
     settleAction,
     settleCondition,
+    triggerLabel,
     triggerLabels,
     varOptions,
 } from './game-editor-rules.js';
@@ -76,10 +77,10 @@ const blocks = (form) => [
         })),
     ),
     ...form.triggers.flatMap((trigger, index) => {
-        const title = `When ${triggerLabels[trigger.on]}`;
+        const title = `When ${triggerLabel(trigger)}`;
         const path = ['triggers', index];
         return [
-            { row: trigger, fields: [], title, path },
+            { row: trigger, fields: 'trigger' in trigger ? [reviewField('trigger', 'Trigger name')] : [], title, path },
             ...trigger.rules.map((row, ruleIndex) => ({
                 row,
                 fields: [],
@@ -462,9 +463,8 @@ export function gameEditorState() {
 
         gameActionTypes: actionTypes,
 
-        gameTriggerLabel(on) {
-            return triggerLabels[on];
-        },
+        gameTriggerLabels: triggerLabels,
+        gameTriggerLabel: triggerLabel,
 
         gameRowKey(row) {
             if (!rowKeys.has(row)) {
@@ -499,12 +499,12 @@ export function gameEditorState() {
 
         unusedGameTriggers() {
             return Object.entries(triggerLabels)
-                .filter(([on]) => !this.gameForm.triggers.some((trigger) => trigger.on === on))
+                .filter(([on]) => on === 'triggered' || !this.gameForm.triggers.some((trigger) => trigger.on === on))
                 .map(([value, label]) => ({ value, label }));
         },
 
         addGameTrigger(on) {
-            this.gameForm.triggers.push({ on, rules: [] });
+            this.gameForm.triggers.push({ on, ...(on === 'triggered' && { trigger: '' }), rules: [] });
         },
 
         addGameRule(trigger) {

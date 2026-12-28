@@ -134,16 +134,24 @@
 
         <section class="modal-section" aria-labelledby="game-rules-title">
             <h3 id="game-rules-title" class="section-title">Rules</h3>
-            <template x-for="trigger in gameForm.triggers" :key="trigger.on">
-                <section class="game-trigger" :aria-label="`When ${gameTriggerLabel(trigger.on)}`">
+            <template x-for="trigger in gameForm.triggers" :key="gameRowKey(trigger)">
+                <section class="game-trigger" :aria-label="`When ${gameTriggerLabel(trigger)}`">
                     <div class="game-row">
                         <span class="game-word">When</span>
                         <!-- biome-ignore lint/a11y/useHeadingContent: the heading text comes from x-text -->
-                        <h4 x-text="gameTriggerLabel(trigger.on)"></h4>
+                        <h4 x-text="gameTriggerLabels[trigger.on]"></h4>
+                        <template x-if="trigger.on === 'triggered'">
+                            <input
+                                type="text"
+                                class="form-input"
+                                aria-label="Trigger name"
+                                x-model.trim="trigger.trigger"
+                            >
+                        </template>
                         <button
                             type="button"
                             class="btn btn-icon game-row-end"
-                            :aria-label="`Remove trigger ${gameTriggerLabel(trigger.on)}`"
+                            :aria-label="`Remove trigger ${gameTriggerLabel(trigger)}`"
                             title="Remove trigger"
                             @click="gameForm.triggers.splice(gameForm.triggers.indexOf(trigger), 1)"
                         >
