@@ -609,3 +609,18 @@ impl Debug for BotState {
 impl axum::extract::FromRef<Data> for () {
     fn from_ref(_: &Data) -> Self {}
 }
+
+fn send_to_runner(
+    runner: &MessagerHandle,
+    channel_id: ChannelId,
+    name: &str,
+    command: MessagerCommand,
+) -> anyhow::Result<()> {
+    runner
+        .commands
+        .send(command)
+        .map_err(|_| anyhow!("The messager {name:?} in channel {channel_id} has stopped"))
+}
+
+#[cfg(test)]
+mod tests;

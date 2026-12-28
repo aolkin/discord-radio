@@ -1,14 +1,8 @@
 use super::definition::GameDefinition;
 use super::running_game::RunningGame;
-use crate::bot_command::{ActivateMessagerRequest, BotCommand};
-use crate::bucket::FileResolver;
 use crate::messagers::{Action, IncomingMessage, Messager, RepliedTo, Response};
-use crate::persistence::FileStore;
-use crate::state::{BotState, Data};
 use serde_json::{Value as Json, json};
-use serenity::model::id::{ChannelId, GuildId, MessageId, UserId};
-use std::sync::Arc;
-use std::time::Duration;
+use serenity::model::id::{MessageId, UserId};
 
 fn message(content: &str) -> IncomingMessage {
     IncomingMessage {
@@ -104,78 +98,4 @@ fn a_failed_action_undoes_its_rule() {
 
 fn state(game: &dyn Messager) -> Json {
     serde_json::to_value(game).unwrap()
-}
-
-async fn bot_state(dir: &tempfile::TempDir) -> Data {
-    let folder = dir.path().to_path_buf();
-    let files = FileResolver::new(folder.to_string_lossy().to_string(), None);
-    let store = Arc::new(FileStore::new(folder));
-    let songbird = songbird::Songbird::serenity();
-    Box::leak(Box::new(
-        BotState::new(files, store, UserId::new(1), songbird).await,
-    ))
-}
-
-#[tokio::test]
-async fn commands_activate_and_deactivate_only_the_games_of_their_server() {
-    let dir = tempfile::tempdir().unwrap();
-    let data = bot_state(&dir).await;
-    let (guild, room) = (GuildId::new(1), ChannelId::new(2));
-    let count =
-        |var: &str| json!({"actions": [{"type": "increase", "var": var, "by": {"value": 1}}]});
-    let counter = json!({
-        "name": "counter",
-        "vars": [{"name": "activations", "type": "number"}, {"name": "deactivations", "type": "number"}],
-        "triggers": [
-            {"on": "activated", "rules": [count("activations")]},
-            {"on": "deactivated", "rules": [count("deactivations")]},
-        ],
-    });
-    let mut switcher = game_with(
-        json!([]),
-        "message",
-        json!({"actions": [{"type": "command", "command": "activate_messager", "fields": {
-            "channel_id": {"setting": "room"},
-            "name": {"value": "counter"},
-            "active": {"value": false},
-        }}]}),
-    );
-    switcher["settings"] = json!([{"name": "room", "type": "channel"}]);
-    let add = |name: &str, game: Json, settings: Json, active: bool| {
-        let handler = place(game, settings).unwrap();
-        data.add_messager(guild, room, name.to_string(), handler, active)
-            .unwrap()
-            .unwrap();
-    };
-    add("counter", counter, json!({}), false);
-    add("switcher", switcher, json!({"room": "2"}), true);
-    let mut status = data.messagers.lock().unwrap()[&room]["counter"]
-        .status
-        .clone();
-    let activate = |guild_id: u64, name: &str, active: bool| {
-        let command = BotCommand::ActivateMessager(ActivateMessagerRequest {
-            channel_id: room,
-            name: name.to_string(),
-            active,
-        });
-        async move { command.run(data, GuildId::new(guild_id)).await }
-    };
-
-    activate(1, "counter", true).await.unwrap();
-    activate(1, "counter", true).await.unwrap();
-    for (guild_id, name) in [(9, "counter"), (1, "Counter")] {
-        assert!(activate(guild_id, name, false).await.is_err());
-    }
-    let wait = Duration::from_secs(5);
-    let activated = tokio::time::timeout(wait, status.wait_for(|status| status.active));
-    assert_eq!(
-        activated.await.unwrap().unwrap().state["vars"]["deactivations"],
-        0.0
-    );
-    data.send_to_messagers(room, message("go")).unwrap();
-    let deactivated = tokio::time::timeout(wait, status.wait_for(|status| !status.active));
-    assert_eq!(
-        deactivated.await.unwrap().unwrap().state["vars"],
-        json!({"activations": 1.0, "deactivations": 1.0})
-    );
 }
