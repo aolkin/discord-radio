@@ -55,6 +55,14 @@ impl Type {
             || (self.is_text() && other.is_text())
     }
 
+    pub fn same_kind(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Choice(_), Self::Choice(_)) => true,
+            (Self::List(item), Self::List(other)) => item.same_kind(other),
+            _ => self == other,
+        }
+    }
+
     pub fn single(&self) -> &Self {
         match self {
             Self::List(item) => item,

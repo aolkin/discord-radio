@@ -5,7 +5,7 @@ use anyhow::Context as _;
 use poise::serenity_prelude as serenity;
 use std::collections::VecDeque;
 use std::time::{Instant, SystemTime};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{broadcast, mpsc, watch};
 use tokio::task::JoinHandle;
 
 #[derive(Clone)]
@@ -44,12 +44,15 @@ pub struct MessagerRunner {
     data: Data,
     binding: MessagerBinding,
     commands: mpsc::UnboundedReceiver<MessagerCommand>,
+    saved_games: broadcast::Receiver<String>,
     status: watch::Sender<MessagerStatus>,
 }
 
 impl MessagerRunner {
-    pub fn spawn(data: Data, binding: MessagerBinding) -> MessagerHandle {
+    pub fn spawn(data: Data, mut binding: MessagerBinding) -> MessagerHandle {
         let guild_id = binding.guild_id;
+        let saved_games = data.games.subscribe();
+        update_game(data, &mut binding);
         let (sender, commands) = mpsc::unbounded_channel();
         let (status, receiver) = watch::channel(MessagerStatus::default());
         let task = tokio::spawn(
@@ -57,6 +60,7 @@ impl MessagerRunner {
                 data,
                 binding,
                 commands,
+                saved_games,
                 status,
             }
             .run(),
@@ -109,6 +113,10 @@ impl MessagerRunner {
                     Some(command) => (self.command(command), "immediate"),
                     None => return,
                 },
+                () = saved(&mut self.saved_games, self.binding.handler.game_name()) => {
+                    update_game(self.data, &mut self.binding);
+                    continue;
+                }
                 () = deadline => (self.binding.get_ready_actions(), "delayed"),
             };
             let mut queue: VecDeque<_> = ready
@@ -180,5 +188,23 @@ impl MessagerRunner {
             ),
         };
         self.binding.extract_ready(target, responses)
+    }
+}
+
+async fn saved(saved_games: &mut broadcast::Receiver<String>, game: Option<&str>) {
+    while saved_games
+        .recv()
+        .await
+        .is_ok_and(|name| Some(name.as_str()) != game)
+    {}
+}
+
+fn update_game(data: Data, binding: &mut MessagerBinding) {
+    let games = &data.games;
+    let game = binding.handler.game_name().and_then(|name| games.get(name));
+    if let Some(game) = game
+        && let Err(e) = binding.handler.update_game(game)
+    {
+        tracing::error!("Failed to update the rules of a running game: {e:#}");
     }
 }

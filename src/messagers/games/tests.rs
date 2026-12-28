@@ -3,6 +3,7 @@ use super::running_game::RunningGame;
 use crate::messagers::{Action, IncomingMessage, Messager, RepliedTo, Response};
 use serde_json::{Value as Json, json};
 use serenity::model::id::{MessageId, UserId};
+use std::sync::Arc;
 
 fn message(content: &str) -> IncomingMessage {
     IncomingMessage {
@@ -98,4 +99,67 @@ fn a_failed_action_undoes_its_rule() {
 
 fn state(game: &dyn Messager) -> Json {
     serde_json::to_value(game).unwrap()
+}
+
+#[test]
+fn an_edited_game_keeps_what_its_running_games_still_declare() {
+    let shown =
+        json!({"on": "activated", "rules": [{"actions": [{"type": "send", "text": "{word}"}]}]});
+    let guessed = json!({"on": "message", "rules": [{"actions": [
+        {"type": "increase", "var": "misses", "by": {"value": 1}},
+        {"type": "increase", "var": "retyped var", "by": {"value": 1}},
+    ]}]});
+    let old = json!({
+        "name": "test",
+        "settings": [
+            {"name": "word", "type": "text", "default": "tuna"},
+            {"name": "retyped", "type": "text"},
+            {"name": "gone", "type": "number"},
+            {"name": "more options", "type": {"choice": ["a", "b"]}},
+            {"name": "fewer options", "type": {"choice": ["a", "b"]}},
+        ],
+        "vars": [
+            {"name": "misses", "type": "number"},
+            {"name": "retyped var", "type": "number"},
+            {"name": "gone var", "type": "text"},
+        ],
+        "triggers": [&shown, guessed],
+    });
+    let new = json!({
+        "name": "test",
+        "settings": [
+            {"name": "word", "type": "text", "default": "cod"},
+            {"name": "retyped", "type": "number", "default": 4},
+            {"name": "more options", "type": {"choice": ["c", "b", "a"]}},
+            {"name": "fewer options", "type": {"choice": ["c", "a"]}},
+            {"name": "added", "type": "duration", "default": 9},
+            {"name": "room", "type": "channel"},
+        ],
+        "vars": [
+            {"name": "misses", "type": "number", "initial": 100},
+            {"name": "retyped var", "type": {"list": "text"}, "initial": ["x"]},
+            {"name": "added var", "type": "text", "initial": "hi"},
+        ],
+        "triggers": [shown],
+    });
+
+    let settings = json!({"word": "eel", "retyped": "z", "gone": 3, "more options": "b", "fewer options": "b"});
+    let mut game = place(old, settings).unwrap();
+    game.handle(&message("guess"));
+    let new: Arc<GameDefinition> = Arc::new(serde_json::from_value(new).unwrap());
+    new.check().unwrap();
+    game.update_game(Arc::clone(&new)).unwrap();
+    game.update_game(new).unwrap();
+    let mut game = load(&serde_json::to_value(&game).unwrap());
+
+    let state = state(&*game);
+    assert_eq!(
+        state["settings"],
+        json!({"word": "eel", "retyped": 4.0, "more options": "b", "fewer options": "c", "added": 9.0, "room": null})
+    );
+    assert_eq!(
+        state["vars"],
+        json!({"misses": 1.0, "retyped var": ["x"], "added var": "hi"})
+    );
+    assert_eq!(described(game.activated(true)), ["send eel"]);
 }

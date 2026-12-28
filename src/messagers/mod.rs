@@ -3,6 +3,7 @@ pub mod games;
 mod runner;
 
 use crate::bot_command::{ActivateMessagerRequest, BotCommand};
+use games::GameDefinition;
 pub use runner::{MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
@@ -10,6 +11,7 @@ use serenity::model::guild::Guild;
 use serenity::model::id::{ChannelId, GuildId, MessageId, RoleId, UserId};
 use std::collections::VecDeque;
 use std::fmt::Debug;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 #[typetag::serde(tag = "type")]
@@ -21,6 +23,14 @@ pub trait Messager: Send + Sync + Debug {
         config: serde_json::Value,
         guild: &Guild,
     ) -> anyhow::Result<Vec<Response>>;
+
+    fn game_name(&self) -> Option<&str> {
+        None
+    }
+
+    fn update_game(&mut self, _game: Arc<GameDefinition>) -> anyhow::Result<()> {
+        Ok(())
+    }
 
     fn activated(&mut self, _active: bool) -> Vec<Response> {
         Vec::new()

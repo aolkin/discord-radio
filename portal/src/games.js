@@ -173,7 +173,8 @@ export function games() {
         saveSettings() {
             const { binding, settings } = this.settingsEdit;
             return this.updateGameConfig(binding, settings, () => {
-                this.messagers.find((messager) => isSameGame(messager, binding)).state.settings = settings;
+                const saved = this.messagers.find((messager) => isSameGame(messager, binding));
+                Object.assign(saved.state.settings, settings);
                 this.settingsEdit = null;
             });
         },
