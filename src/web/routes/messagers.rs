@@ -119,38 +119,10 @@ pub async fn update_messager(
             .context("the messager stopped before it took the config")?
             .status(StatusCode::UNPROCESSABLE_ENTITY)?;
     }
-    let mut commands = Vec::new();
-    let mut configured = None;
-    if let Some(config) = request.config {
-        let (reply, result) = oneshot::channel();
-        commands.push(MessagerCommand::Configure(config, reply));
-        configured = Some(result);
-    }
-    commands.extend(request.active.map(MessagerCommand::Activate));
-    bot_state
-        .update_messager(channel_id, &name, commands)
-        .ok_or_else(not_found)??;
-    if let Some(result) = configured {
-        // The game's rules can change after the check above, so the config can still fail.
-        result
-            .await
-            .context("the game stopped before it took the settings")?
-            .status(StatusCode::UNPROCESSABLE_ENTITY)?;
+    if let Some(active) = request.active {
+        send(MessagerCommand::Activate(active))??;
     }
     Ok(StatusCode::OK)
-}
-
-/// Applies the config to a copy of the messager, because the messager itself
-/// belongs to its runner, which cannot check it against the guild.
-fn check_config(
-    state: serde_json::Value,
-    config: serde_json::Value,
-) -> Result<Box<dyn Messager>, ApiError> {
-    let mut copy: Box<dyn Messager> =
-        serde_json::from_value(state).context("copying the messager")?;
-    copy.configure(config)
-        .status(StatusCode::UNPROCESSABLE_ENTITY)?;
-    Ok(copy)
 }
 
 pub async fn unbind_messager(
