@@ -70,10 +70,8 @@ impl Response {
 
 const MAX_DELAY_DAYS: u64 = 365;
 
-/// The shortest a timer runs, so that one that restarts itself cannot keep the bot busy.
 const MIN_TIMER: Duration = Duration::from_secs(1);
 
-/// Less than no time counts as no delay.
 pub fn delay_from_secs(seconds: f64) -> anyhow::Result<Duration> {
     let max = Duration::from_secs(MAX_DELAY_DAYS * 24 * 60 * 60);
     ensure!(
@@ -175,7 +173,6 @@ impl MessagerBinding {
         self.extract_ready(MessageId::new(1), responses)
     }
 
-    /// Starts the timer, or restarts it when it already runs.
     pub fn start_timer(&mut self, timer: String, length: Duration) {
         self.cancel_timer(&timer);
         self.pending.push(PendingAction {
@@ -203,8 +200,6 @@ impl MessagerBinding {
         self.extract_ready(target, responses)
     }
 
-    /// Takes the actions that are due, up to the first finished timer. Its rules can
-    /// still cancel what is due after it.
     pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {
         let now = SystemTime::now();
         self.pending.sort_by_key(|pending| pending.deadline);

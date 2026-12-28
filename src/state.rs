@@ -236,7 +236,6 @@ impl BotState {
             .and_then(|channel| channel.remove(&name));
         if let Some(runner) = removed {
             runner.task.abort();
-            // A runner that still ran could save the removed game again.
             let _ = runner.task.await;
         }
         self.state_store.remove_messager(channel_id, &name).await

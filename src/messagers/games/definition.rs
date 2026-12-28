@@ -175,9 +175,8 @@ fn find<'a, T: Declared>(declared: &'a [T], name: &str) -> Option<&'a T> {
 #[serde(deny_unknown_fields)]
 pub struct Trigger {
     pub on: TriggerKind,
-    /// The timer whose finish runs the rules of a timer trigger.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub timer: Option<TimerName>,
+    pub timer: Option<String>,
     #[serde(default)]
     pub rules: Vec<Rule>,
 }
@@ -189,27 +188,10 @@ impl Display for Trigger {
             TriggerKind::Activated => "turned on",
             TriggerKind::Deactivated => "turned off",
             TriggerKind::Timer => {
-                let timer = self.timer.as_ref().map_or("", TimerName::as_str);
+                let timer = self.timer.as_deref().unwrap_or_default();
                 return write!(f, "timer '{timer}' finishes");
             }
         })
-    }
-}
-
-/// A timer's name without spaces around it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(from = "String")]
-pub struct TimerName(String);
-
-impl From<String> for TimerName {
-    fn from(name: String) -> Self {
-        Self(name.trim().to_string())
-    }
-}
-
-impl TimerName {
-    pub fn as_str(&self) -> &str {
-        &self.0
     }
 }
 
@@ -398,11 +380,11 @@ pub enum RuleAction {
         var: String,
     },
     StartTimer {
-        timer: TimerName,
+        timer: String,
         seconds: Slot,
     },
     CancelTimer {
-        timer: TimerName,
+        timer: String,
     },
     If {
         condition: Condition,

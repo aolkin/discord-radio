@@ -1,21 +1,20 @@
 import {
+    addTrigger,
     addValue,
     mentionedNamed,
     nameAllowed,
     rejectedNames,
+    removeTrigger,
     removeValue,
     saveAsNamed,
     typeName,
+    typeTimer,
     unusedNamed,
 } from './game-editor-names.js';
 import {
     actionFields,
     actionOptions,
     actionTypes,
-    addOption,
-    addTrigger,
-    addValue,
-    argTypes,
     blankAction,
     blankCondition,
     blankGame,
@@ -28,6 +27,8 @@ import {
     rightType,
     settleAction,
     settleCondition,
+    timerNames,
+    triggerLabel,
     triggerLabels,
     varOptions,
 } from './game-editor-rules.js';
@@ -45,8 +46,6 @@ import {
     operationOptions,
     operations,
     removeOption,
-    removeTrigger,
-    removeValue,
     renameOption,
     retypeValue,
     settleFormula,
@@ -54,12 +53,7 @@ import {
     slotGroups,
     slotKey,
     slotName,
-    startHint,
     takesTyped,
-    timerNames,
-    triggerHint,
-    triggerLabel,
-    triggerLabels,
     typedAs,
     typedFits,
     typedInput,
@@ -68,8 +62,6 @@ import {
     typeKey,
     typeOption,
     typeOptions,
-    typeTimer,
-    unusedNamed,
     valueKinds,
 } from './game-editor-types.js';
 import { valueText } from './game-settings.js';
@@ -452,10 +444,6 @@ const parts = {
             this.actionsAt().actions.splice(index, 1);
         },
 
-        startHint(action) {
-            return startHint(this.gameForm, action);
-        },
-
         varOptions(field) {
             return varOptions(this.gameForm, field);
         },
@@ -481,12 +469,9 @@ export function gameEditorState() {
         renameGameOption: renameOption,
         removeGameOption: removeOption,
 
+        gameActionTypes: actionTypes,
         gameTriggerLabels: triggerLabels,
         gameTriggerLabel: triggerLabel,
-
-        gameTriggerHint(trigger) {
-            return triggerHint(this.gameForm, trigger);
-        },
 
         gameTimerNames() {
             return timerNames(this.gameForm);

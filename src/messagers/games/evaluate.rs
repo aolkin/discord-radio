@@ -1,7 +1,7 @@
 use super::command::{bot_command, command_fields};
 use super::definition::{
-    Comparison, Condition, GameDefinition, Join, MessageDetail, Rule, RuleAction, Slot, TextPart,
-    TimerName, Trigger, TriggerKind, text_parts,
+    Comparison, Condition, Declared as _, GameDefinition, Join, MessageDetail, Rule, RuleAction,
+    Slot, TextPart, Trigger, TriggerKind, text_parts,
 };
 use super::formula::{Formula, Operation};
 use super::value::{StoredValues, Type, Value, comparable, emoji, finite};
@@ -34,8 +34,7 @@ impl Event<'_> {
             Self::Activated => trigger.on == TriggerKind::Activated,
             Self::Deactivated => trigger.on == TriggerKind::Deactivated,
             Self::Timer(name) => {
-                trigger.on == TriggerKind::Timer
-                    && trigger.timer.as_ref().map(TimerName::as_str) == Some(name)
+                trigger.on == TriggerKind::Timer && trigger.timer.as_deref() == Some(name)
             }
         }
     }
@@ -250,13 +249,13 @@ impl<'a> RuleRun<'a> {
             }
             RuleAction::StartTimer { timer, seconds } => {
                 let start = Action::StartTimer {
-                    timer: timer.as_str().to_string(),
+                    timer: timer.clone(),
                     length: delay_from_secs(self.read_finite(seconds)?)?,
                 };
                 self.respond(start, None)?;
             }
             RuleAction::CancelTimer { timer } => {
-                self.respond(Action::CancelTimer(timer.as_str().to_string()), None)?;
+                self.respond(Action::CancelTimer(timer.clone()), None)?;
             }
             RuleAction::Deactivate {} => self.respond(Action::Activate(false), None)?,
         }

@@ -1,4 +1,5 @@
 import { commandTypes } from './bot-commands.js';
+import { timerActions, timerTriggers } from './game-editor-rules.js';
 import { blankValue, messageDetails, namedKinds, slotKey, slotReads, valueKinds } from './game-editor-types.js';
 
 export function saveAsNamed(form, owner, key, name) {
@@ -52,6 +53,51 @@ export function nameAllowed(form, name, item) {
     return name !== '' && !/[{}]/.test(name) && !others.some((other) => other.name === name);
 }
 
+const startedTimers = (form) =>
+    timerActions(form)
+        .filter(({ type }) => type === 'start_timer')
+        .map((action) => action.timer);
+
+function settleTimers(form) {
+    for (const trigger of timerTriggers(form)) {
+        const { timer: from, rejectedName: to } = trigger;
+        if (to && !timerTriggers(form).some((other) => other !== trigger && other.timer === to)) {
+            for (const node of [trigger, ...timerActions(form)].filter(({ timer }) => timer === from)) {
+                node.timer = to;
+            }
+            delete trigger.rejectedName;
+        }
+    }
+}
+
+export function typeTimer(form, trigger, text) {
+    trigger.rejectedName = text.trim();
+    settleTimers(form);
+}
+
+export function addTrigger(form, on) {
+    if (on !== 'timer') {
+        form.triggers.push({ on, rules: [] });
+        return;
+    }
+    const taken = timerTriggers(form).flatMap(({ timer, rejectedName }) => [timer, rejectedName]);
+    const waiting = startedTimers(form).find((name) => name !== '' && !taken.includes(name));
+    form.triggers.push({ on, timer: waiting ?? freeName('timer', taken), rules: [] });
+}
+
+export function removeTrigger(form, trigger) {
+    form.triggers.splice(form.triggers.indexOf(trigger), 1);
+    settleTimers(form);
+}
+
+function freeName(base, taken) {
+    let name = base;
+    for (let count = 2; taken.includes(name); count++) {
+        name = `${base} ${count}`;
+    }
+    return name;
+}
+
 function renameReads(node, kind, from, to) {
     for (const [owner, key] of textsWithBraces(node)) {
         owner[key] = owner[key].replace(inBraces, (whole, inner) => (inner.trim() === from ? `{${to}}` : whole));
@@ -71,7 +117,8 @@ function renameValue(form, kind, item, to) {
     item.name = to;
 }
 
-export const rejectedNames = (form) => allValues(form).filter((item) => item.rejectedName !== undefined);
+export const rejectedNames = (form) =>
+    [...allValues(form), ...form.triggers].filter((item) => item.rejectedName !== undefined);
 
 function settleNames(form) {
     for (const [kind, { list }] of Object.entries(namedKinds)) {
@@ -97,11 +144,7 @@ export function removeValue(form, kind, item) {
 
 export function addValue(form, kind) {
     const taken = allValues(form).flatMap((item) => [item.name, item.rejectedName]);
-    const base = `new ${kind}`;
-    let name = base;
-    for (let count = 2; taken.includes(name); count++) {
-        name = `${base} ${count}`;
-    }
+    const name = freeName(`new ${kind}`, taken);
     const type = kind === 'var' ? 'number' : 'text';
     const { list, start } = valueKinds[kind];
     form[list].push({ name, type, [start]: blankValue(type) });

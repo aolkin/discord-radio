@@ -3310,14 +3310,6 @@ fieldset.form-group {
     min-width: 0;
 }
 
-.game-hint {
-    flex: none;
-    width: 0;
-    min-width: 100%;
-    color: var(--color-warning);
-    font-size: var(--font-size-sm);
-}
-
 .game-value {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr)) auto;

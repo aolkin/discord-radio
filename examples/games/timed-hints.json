@@ -32,9 +32,11 @@
       "on": "activated",
       "rules": [
         {
+          "join": "all",
+          "conditions": [],
           "actions": [
             { "type": "reset", "var": "hints sent" },
-            { "type": "send", "text": "{riddle}" },
+            { "type": "send", "text": "{riddle}", "reply": false },
             { "type": "start_timer", "timer": "next hint", "seconds": { "setting": "hint wait" } },
             { "type": "start_timer", "timer": "time limit", "seconds": { "setting": "time limit" } }
           ]
@@ -45,6 +47,8 @@
       "on": "deactivated",
       "rules": [
         {
+          "join": "all",
+          "conditions": [],
           "actions": [
             { "type": "cancel_timer", "timer": "next hint" },
             { "type": "cancel_timer", "timer": "time limit" }
@@ -56,7 +60,10 @@
       "on": "message",
       "rules": [
         {
-          "conditions": [{ "left": { "message": "text" }, "op": "contains", "right": { "setting": "answer" } }],
+          "join": "all",
+          "conditions": [
+            { "left": { "message": "text" }, "op": "contains", "right": { "setting": "answer" }, "not": false }
+          ],
           "actions": [
             { "type": "react", "emoji": { "value": "✅" } },
             { "type": "send", "text": "Solved with {hints left} hints left!", "reply": true },
@@ -70,10 +77,13 @@
       "timer": "next hint",
       "rules": [
         {
-          "conditions": [{ "left": { "named": "hints left" }, "op": "more_than", "right": { "value": 0 } }],
+          "join": "all",
+          "conditions": [
+            { "left": { "named": "hints left" }, "op": "more_than", "right": { "value": 0 }, "not": false }
+          ],
           "actions": [
             { "type": "increase", "var": "hints sent", "by": { "value": 1 } },
-            { "type": "send", "text": "Hint {hints sent}: {latest hint}" },
+            { "type": "send", "text": "Hint {hints sent}: {latest hint}", "reply": false },
             { "type": "start_timer", "timer": "next hint", "seconds": { "setting": "hint wait" } }
           ]
         }
@@ -84,8 +94,10 @@
       "timer": "time limit",
       "rules": [
         {
+          "join": "all",
+          "conditions": [],
           "actions": [
-            { "type": "send", "text": "Time is up! The answer was {answer}." },
+            { "type": "send", "text": "Time is up! The answer was {answer}.", "reply": false },
             { "type": "deactivate" }
           ]
         }

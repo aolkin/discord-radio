@@ -68,7 +68,6 @@ where
 
 pub struct FileStore {
     base_path: PathBuf,
-    /// Messagers save on their own but share a file, so each write waits for the one before it.
     messagers_write: Mutex<()>,
 }
 

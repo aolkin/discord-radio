@@ -1,7 +1,7 @@
 use super::command::command_fields;
 use super::definition::{
-    Condition, GameDefinition, MessageDetail, NamedValue, Rule, RuleAction, Setting, Slot,
-    TextPart, TimerName, TriggerKind, Var, text_parts,
+    Condition, Declared, GameDefinition, MessageDetail, NamedValue, Rule, RuleAction, Slot,
+    TextPart, TriggerKind, text_parts,
 };
 use super::formula::{Formula, Operation, Reach};
 use super::value::{StoredValues, Type};
@@ -129,12 +129,11 @@ fn check_name<'a>(name: &'a str, names: &mut HashSet<&'a str>) -> anyhow::Result
     Ok(())
 }
 
-fn check_timer(timer: &TimerName) -> anyhow::Result<()> {
-    ensure!(!timer.as_str().is_empty(), "the timer's name is empty");
+fn check_timer(timer: &str) -> anyhow::Result<()> {
+    ensure!(!timer.is_empty(), "the timer's name is empty");
     Ok(())
 }
 
-/// How many "if" actions can be inside each other.
 const MAX_IFS: usize = 2;
 
 struct RuleCheck<'a> {

@@ -18,7 +18,10 @@ export const triggerLabels = {
     message: "player's message",
     activated: 'turned on',
     deactivated: 'turned off',
+    timer: 'timer finishes',
 };
+
+export const triggerLabel = ({ on, timer }) => (on === 'timer' ? `timer '${timer}' finishes` : triggerLabels[on]);
 
 const comparisons = {
     is_yes: { label: 'is yes', left: (type) => type === 'yes_no' },
@@ -83,6 +86,8 @@ function commandFields({ command }) {
 
 export const commandOptions = Object.entries(commandTypes).map(([value, { label }]) => ({ value, label }));
 
+const timerField = { key: 'timer', kind: 'timer', label: 'Timer name' };
+
 const emoji = { key: 'emoji', kind: 'slot', label: 'Emoji', type: () => 'emoji', blank: '👀' };
 
 export const actionTypes = {
@@ -137,6 +142,11 @@ export const actionTypes = {
         moreFields: (action) => [...commandFields(action), delay],
         start: () => ({ command: 'advance', fields: {} }),
     },
+    start_timer: {
+        label: 'Start timer',
+        fields: [timerField, { ...seconds('seconds', 'Seconds', 'for'), after: 's' }],
+    },
+    cancel_timer: { label: 'Cancel timer', fields: [timerField] },
     deactivate: { label: 'Turn game off', fields: [] },
     if: {
         label: 'If',
@@ -224,6 +234,7 @@ const blankFields = {
     var: (form, _on, _action, field) => varOptions(form, field)[0]?.value ?? '',
     slot: (form, on, action, field) =>
         field.blank === undefined ? blankSlot(form, on, field.type(form, action)) : { value: field.blank },
+    timer: (form) => timerNames(form)[0] ?? 'timer',
 };
 
 export function blankAction(form, on, type, start) {
@@ -260,3 +271,16 @@ export function settleAction(form, on, action) {
         }
     }
 }
+
+const allActions = (actions) => actions.flatMap((action) => [action, ...allActions(action.actions ?? [])]);
+
+export const timerActions = (form) =>
+    form.triggers
+        .flatMap(({ rules }) => rules.flatMap(({ actions }) => allActions(actions)))
+        .filter(({ type }) => type === 'start_timer' || type === 'cancel_timer');
+
+export const timerTriggers = (form) => form.triggers.filter(({ on }) => on === 'timer');
+
+export const timerNames = (form) => [
+    ...new Set([...timerTriggers(form), ...timerActions(form)].map((node) => node.timer).filter((name) => name !== '')),
+];
