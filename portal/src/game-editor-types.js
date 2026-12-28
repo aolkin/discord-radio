@@ -178,7 +178,7 @@ const slotSource = (slot = 'none') => (typeof slot === 'string' ? [slot] : Objec
 
 export const slotKey = (slot) => {
     const [kind, name] = slotSource(slot);
-    return ['value', 'formula'].includes(kind) || name === undefined ? kind : `${kind}:${name}`;
+    return ['value', 'formula', 'script'].includes(kind) || name === undefined ? kind : `${kind}:${name}`;
 };
 
 export const typedOptions = (expected) =>
@@ -208,7 +208,10 @@ export function slotFromKey(key, expected) {
 
 export function slotName(slot) {
     const [kind, name] = slotSource(slot);
-    return kind === 'message' ? messageDetails[name].name : (name ?? kind);
+    if (kind === 'message') {
+        return messageDetails[name].name;
+    }
+    return typeof name === 'string' ? name : kind;
 }
 
 // Alpine reads an emptied number input as null.
@@ -233,6 +236,9 @@ export function slotType(form, slot, inside = []) {
         const { result, resultOf } = operations[name.op];
         return result ?? resultOf(name.args, typeOf);
     }
+    if (kind === 'script') {
+        return name.returns;
+    }
     if (kind === 'named') {
         const item = inside.includes(name) ? undefined : findValue(form, kind, name);
         return item ? slotType(form, item.formula, [...inside, name]) : null;
@@ -243,12 +249,34 @@ export function slotType(form, slot, inside = []) {
 export const argTypes = (form, { op, args }, expected) =>
     operations[op].wants(args, (slot) => slotType(form, slot), expected);
 
+// A quoted name in a script. A match has what comes before the name and the name as it is written.
+const quotedAfter = (before) => new RegExp(`(${before}\\s*")((?:[^"\\\\]|\\\\.)*)(?=")`, 'g');
+
+export const readsInScript = {
+    setting: [quotedAfter('\\bsettings\\[')],
+    var: [quotedAfter('\\bvars\\['), quotedAfter('(?<!\\.)\\b(?:set|increase|add|remove|reset)\\(')],
+    named: [quotedAfter('\\bnamed\\[')],
+};
+
+export const quoted = (name) => JSON.stringify(name).slice(1, -1);
+
+export function scriptReads(form, code, found) {
+    const names = readsInScript.named.flatMap((pattern) => [...code.matchAll(pattern)].map(([, , name]) => name));
+    for (const item of form.named) {
+        if (names.includes(quoted(item.name))) {
+            slotReads(form, { named: item.name }, found);
+        }
+    }
+}
+
 export function slotReads(form, slot, found = new Map()) {
     const [kind, name] = slotSource(slot);
     if (kind === 'formula') {
         for (const arg of name.args) {
             slotReads(form, arg, found);
         }
+    } else if (kind === 'script') {
+        scriptReads(form, name.code, found);
     } else if (kind !== 'value' && !found.has(slotKey(slot))) {
         found.set(slotKey(slot), [kind, name]);
         const item = kind === 'named' && findValue(form, kind, name);

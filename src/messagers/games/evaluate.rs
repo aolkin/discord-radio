@@ -1,10 +1,11 @@
-use super::command::{bot_command, command_fields};
+use super::command::{CommandField, bot_command, command_fields};
 use super::countdown::countdown;
 use super::definition::{
-    Comparison, Condition, Declared as _, GameDefinition, Join, MessageDetail, Rule, RuleAction,
-    Slot, TextPart, Trigger, TriggerKind, text_parts,
+    Comparison, Condition, ConditionRow, Declared as _, GameDefinition, Join, MessageDetail, Rule,
+    RuleAction, Script, Slot, TextPart, Trigger, TriggerKind, text_parts,
 };
 use super::formula::{Formula, Operation};
+use super::script_engine::MAX_RUNNING_TIME;
 use super::value::{StoredValues, Type, Value, comparable, emoji, finite};
 use crate::bot_command::BotCommand;
 use crate::messagers::{
@@ -17,26 +18,29 @@ use serde_json::{Map, Value as Json};
 use serenity::model::channel::ReactionType;
 use serenity::model::id::{RoleId, UserId};
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::time::Duration;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
-#[derive(Debug, Clone, Copy)]
-pub enum Event<'a> {
-    Message(&'a IncomingMessage),
+#[derive(Debug, Clone)]
+pub enum Event {
+    Message(Rc<IncomingMessage>),
     Activated,
     Deactivated,
-    Triggered(&'a str),
-    SettingChanged(&'a str),
+    Triggered(String),
+    SettingChanged(String),
 }
 
-impl Event<'_> {
-    fn sets_off(self, trigger: &Trigger) -> bool {
+impl Event {
+    fn sets_off(&self, trigger: &Trigger) -> bool {
         match self {
             Self::Message(_) => trigger.on == TriggerKind::Message,
             Self::Activated => trigger.on == TriggerKind::Activated,
             Self::Deactivated => trigger.on == TriggerKind::Deactivated,
             Self::Triggered(name) => {
-                trigger.on == TriggerKind::Triggered && trigger.trigger.as_deref() == Some(name)
+                trigger.on == TriggerKind::Triggered && trigger.trigger.as_ref() == Some(name)
             }
             Self::SettingChanged(_) => trigger.on == TriggerKind::SettingsChanged,
         }
@@ -46,14 +50,14 @@ impl Event<'_> {
 pub struct Outcome {
     pub vars: StoredValues,
     pub responses: Vec<Response>,
-    pub errors: Vec<anyhow::Error>,
+    pub errors: Vec<String>,
 }
 
 pub fn evaluate(
-    game: &GameDefinition,
-    settings: &StoredValues,
+    game: &Arc<GameDefinition>,
+    settings: &Arc<StoredValues>,
     vars: &StoredValues,
-    event: Event<'_>,
+    event: Event,
     now: DateTime<Utc>,
 ) -> Outcome {
     let mut outcome = Outcome {
@@ -61,10 +65,10 @@ pub fn evaluate(
         responses: Vec::new(),
         errors: Vec::new(),
     };
-    let mut run = RuleRun::new(game, settings, vars, event, now);
     let Some(trigger) = game.triggers.iter().find(|t| event.sets_off(t)) else {
         return outcome;
     };
+    let mut run = RuleRun::new(game, settings, vars, event, now);
     for (index, rule) in trigger.rules.iter().enumerate() {
         let holds = run.rule_holds(rule);
         if holds {
@@ -73,12 +77,13 @@ pub fn evaluate(
                     outcome.vars = std::mem::take(&mut run.vars);
                     outcome.responses = std::mem::take(&mut run.responses);
                 }
-                Err(e) => run.errors.push(e),
+                Err(e) => run.errors.push(format!("{e:#}")),
             }
         }
-        let place = || format!("{trigger}, rule {}", index + 1);
-        let errors = run.errors.drain(..).map(|e| e.context(place()));
-        outcome.errors.extend(errors);
+        let errors = run.errors.drain(..);
+        outcome
+            .errors
+            .extend(errors.map(|e| format!("{trigger}, rule {}: {e}", index + 1)));
         if holds {
             break;
         }
@@ -94,8 +99,8 @@ pub enum NamedResult {
 }
 
 pub fn named_results(
-    game: &GameDefinition,
-    settings: &StoredValues,
+    game: &Arc<GameDefinition>,
+    settings: &Arc<StoredValues>,
     vars: &StoredValues,
     now: DateTime<Utc>,
 ) -> BTreeMap<String, NamedResult> {
@@ -116,32 +121,45 @@ pub fn named_results(
         .collect()
 }
 
-struct RuleRun<'a> {
-    game: &'a GameDefinition,
-    settings: &'a StoredValues,
-    event: Event<'a>,
-    now: DateTime<Utc>,
-    vars: StoredValues,
-    responses: Vec<Response>,
-    errors: Vec<anyhow::Error>,
+pub fn seconds_since(now: DateTime<Utc>, time: Option<DateTime<Utc>>) -> f64 {
+    time.map_or(f64::INFINITY, |time| (now - time).as_seconds_f64())
 }
 
-impl<'a> RuleRun<'a> {
+#[derive(Clone)]
+pub struct RuleRun {
+    pub game: Arc<GameDefinition>,
+    settings: Arc<StoredValues>,
+    pub event: Event,
+    pub now: DateTime<Utc>,
+    pub vars: StoredValues,
+    pub named: Rc<RefCell<BTreeMap<String, Value>>>,
+    pub responses: Vec<Response>,
+    errors: Vec<String>,
+    pub deadline: Instant,
+    pub nested_scripts: usize,
+    pub script_acts: bool,
+}
+
+impl RuleRun {
     fn new(
-        game: &'a GameDefinition,
-        settings: &'a StoredValues,
+        game: &Arc<GameDefinition>,
+        settings: &Arc<StoredValues>,
         vars: &StoredValues,
-        event: Event<'a>,
+        event: Event,
         now: DateTime<Utc>,
     ) -> Self {
         Self {
-            game,
-            settings,
+            game: Arc::clone(game),
+            settings: Arc::clone(settings),
             event,
             now,
             vars: vars.clone(),
+            named: Rc::default(),
             responses: Vec::new(),
             errors: Vec::new(),
+            deadline: Instant::now() + MAX_RUNNING_TIME,
+            nested_scripts: 0,
+            script_acts: false,
         }
     }
 
@@ -155,12 +173,19 @@ impl<'a> RuleRun<'a> {
 
     fn condition_counts(&mut self, condition: &Condition) -> bool {
         self.condition_holds(condition).unwrap_or_else(|e| {
-            self.errors.push(e);
+            self.errors.push(format!("{e:#}"));
             false
         })
     }
 
     fn condition_holds(&self, condition: &Condition) -> anyhow::Result<bool> {
+        match condition {
+            Condition::Script { script } => self.script_value(script, &Type::YesNo)?.yes_no(),
+            Condition::Row(row) => self.row_holds(row),
+        }
+    }
+
+    fn row_holds(&self, condition: &ConditionRow) -> anyhow::Result<bool> {
         let left_type = self.game.slot_type(&condition.left)?;
         let left = self.read(&condition.left, &left_type)?;
         let right = || {
@@ -191,7 +216,7 @@ impl<'a> RuleRun<'a> {
         actions.iter().try_for_each(|action| self.act(action))
     }
 
-    fn act(&mut self, action: &RuleAction) -> anyhow::Result<()> {
+    pub fn act(&mut self, action: &RuleAction) -> anyhow::Result<()> {
         match action {
             RuleAction::Send { text, reply, delay } => {
                 self.send(self.render(text)?, *reply, delay.as_ref())?;
@@ -222,8 +247,17 @@ impl<'a> RuleRun<'a> {
                 fields,
                 delay,
             } => {
+                let read = |field: &CommandField| {
+                    let read = |slot: &Slot| match slot {
+                        Slot::Value(Json::String(text)) if field.braces => {
+                            self.render(text).map(Value::Text)
+                        }
+                        _ => self.read(slot, &field.ty),
+                    };
+                    fields.get(field.name).map(read).transpose()
+                };
                 let command = self
-                    .bot_command(command, fields)
+                    .bot_command(command, read)
                     .with_context(|| format!("bot command '{command}'"))?;
                 self.respond(Action::Command(command), delay.as_ref())?;
             }
@@ -258,12 +292,18 @@ impl<'a> RuleRun<'a> {
                     .start()?;
                 self.write(var, &initial)?;
             }
+            RuleAction::Script { code } => self.act_script(code)?,
             RuleAction::Deactivate {} => self.respond(Action::Activate(false), None)?,
         }
         Ok(())
     }
 
-    fn send(&mut self, content: String, reply: bool, delay: Option<&Slot>) -> anyhow::Result<()> {
+    pub fn send(
+        &mut self,
+        content: String,
+        reply: bool,
+        delay: Option<&Slot>,
+    ) -> anyhow::Result<()> {
         let message = OutgoingMessage {
             contents: MessageContents {
                 content,
@@ -292,7 +332,7 @@ impl<'a> RuleRun<'a> {
         self.write(var, &Value::List(items))
     }
 
-    fn respond(&mut self, action: Action, delay: Option<&Slot>) -> anyhow::Result<()> {
+    pub fn respond(&mut self, action: Action, delay: Option<&Slot>) -> anyhow::Result<()> {
         let delay = self.read_delay(delay)?;
         self.responses.push(Response { action, delay });
         Ok(())
@@ -308,23 +348,14 @@ impl<'a> RuleRun<'a> {
         }
     }
 
-    fn bot_command(
+    pub fn bot_command(
         &self,
         command: &str,
-        given: &BTreeMap<String, Slot>,
+        read: impl Fn(&CommandField) -> anyhow::Result<Option<Value>>,
     ) -> anyhow::Result<BotCommand> {
         let mut values = Map::new();
         for field in command_fields(command).context("there is no such command")? {
-            let value = given
-                .get(field.name)
-                .map(|slot| match slot {
-                    Slot::Value(Json::String(text)) if field.braces => {
-                        self.render(text).map(Value::Text)
-                    }
-                    _ => self.read(slot, &field.ty),
-                })
-                .transpose()
-                .with_context(|| format!("field '{}'", field.name))?;
+            let value = read(&field).with_context(|| format!("field '{}'", field.name))?;
             field.fill(value, &mut values)?;
         }
         bot_command(command, values)
@@ -348,10 +379,11 @@ impl<'a> RuleRun<'a> {
         Ok((role, user))
     }
 
-    fn write(&mut self, var: &str, value: &Value) -> anyhow::Result<()> {
+    pub fn write(&mut self, var: &str, value: &Value) -> anyhow::Result<()> {
         let ty = self.game.var_type(var)?;
         let json = ty.to_json(value).with_context(|| format!("var '{var}'"))?;
         self.vars.insert(var.to_string(), json);
+        self.named = Rc::default();
         Ok(())
     }
 
@@ -363,7 +395,7 @@ impl<'a> RuleRun<'a> {
         self.game.var_type(name)?.parse(json)
     }
 
-    fn read(&self, slot: &Slot, expected: &Type) -> anyhow::Result<Value> {
+    pub fn read(&self, slot: &Slot, expected: &Type) -> anyhow::Result<Value> {
         match slot {
             Slot::Value(json) => expected.parse(json),
             Slot::Setting(name) => {
@@ -374,20 +406,27 @@ impl<'a> RuleRun<'a> {
             }
             Slot::Var(name) => self.read_var(name),
             Slot::Named(name) => {
+                if let Some(value) = self.named.borrow().get(name) {
+                    return Ok(value.clone());
+                }
                 let formula = &self.game.named_value(name)?.formula;
-                self.game
+                let value = self
+                    .game
                     .slot_type(formula)
                     .and_then(|ty| self.read(formula, &ty))
-                    .with_context(|| format!("named value '{name}'"))
+                    .with_context(|| format!("named value '{name}'"))?;
+                self.named.borrow_mut().insert(name.clone(), value.clone());
+                Ok(value)
             }
             Slot::Formula(formula) => self.work_out(formula, expected),
+            Slot::Script(Script { code, returns }) => self.script_value(code, returns),
             Slot::Now => Ok(Value::Time(Some(self.now))),
             Slot::Message(detail) => self.read_detail(*detail),
         }
     }
 
-    fn read_detail(&self, detail: MessageDetail) -> anyhow::Result<Value> {
-        Ok(match (detail, self.event) {
+    pub fn read_detail(&self, detail: MessageDetail) -> anyhow::Result<Value> {
+        Ok(match (detail, &self.event) {
             (MessageDetail::Text, Event::Message(message)) => {
                 Value::Text(message.content.trim().to_string())
             }
@@ -433,8 +472,8 @@ impl<'a> RuleRun<'a> {
                 Value::Number(number(0)? / divisor)
             }
             Operation::SecondsSince => Value::Number(match arg(0)? {
-                Value::Time(Some(time)) => (self.now - time).as_seconds_f64(),
-                _ => f64::INFINITY,
+                Value::Time(time) => seconds_since(self.now, time),
+                value => bail!("'{value}' is not a time"),
             }),
             Operation::Item => {
                 let position = number(0)?;

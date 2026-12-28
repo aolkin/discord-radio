@@ -4,10 +4,18 @@ import {
     changedSetting,
     messageDetails,
     namedKinds,
+    quoted,
+    readsInScript,
+    scriptReads,
     slotKey,
     slotReads,
     valueKinds,
 } from './game-editor-types.js';
+
+const renameInScript = (code, pattern, from, to) =>
+    code.replace(pattern, (whole, before, name) => (name === quoted(from) ? before + quoted(to) : whole));
+
+const scriptsOf = (node) => ['script', 'code'].filter((key) => typeof node[key] === 'string').map((key) => [node, key]);
 
 export function saveAsNamed(form, owner, key, name) {
     form.named.push({ name, formula: owner[key] });
@@ -40,6 +48,9 @@ export function unusedNamed(form) {
             for (const [, inner] of owner[key].matchAll(inBraces)) {
                 slotReads(form, { named: inner.trim() }, found);
             }
+        }
+        for (const [owner, key] of scriptsOf(node)) {
+            scriptReads(form, owner[key], found);
         }
         for (const [key, child] of Object.entries(node)) {
             if (key === 'named') {
@@ -76,6 +87,11 @@ function renameReads(node, kind, from, to) {
     }
     for (const [owner, key] of textsWithBraces(node)) {
         owner[key] = owner[key].replace(inBraces, (whole, inner) => (inner.trim() === from ? `{${to}}` : whole));
+    }
+    for (const [owner, key] of scriptsOf(node)) {
+        for (const pattern of readsInScript[kind]) {
+            owner[key] = renameInScript(owner[key], pattern, from, to);
+        }
     }
     for (const [key, child] of Object.entries(node)) {
         if (key === kind && child === from) {

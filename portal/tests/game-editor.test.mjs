@@ -37,3 +37,21 @@ test('a rename reaches every slot and brace, and a name that is not allowed wait
     assert.equal(wrong.actions[1].var, 'answer');
     assert.equal(form.triggers[0].rules[0].actions[0].var, 'answer');
 });
+
+const board = JSON.parse(readFileSync(new URL('../preview/fixtures/games/letter-board.json', import.meta.url), 'utf8'));
+
+test('a game keeps its scripts, and renames reach them', () => {
+    const form = load(board);
+    const { name, ...body } = board;
+    assert.deepEqual(gameToServer(form), body);
+    const [rule] = messageRules(form);
+    rule.actions.push({ type: 'script', code: 'add("guessed", "guessed"); "guessed".remove("guessed");' });
+    typeName(form, named(form.settings, 'message'), 'the "secret"');
+    typeName(form, named(form.vars, 'guessed'), 'tried');
+    typeName(form, named(form.named, 'board'), 'shown');
+    const { code } = named(form.named, 'shown').formula.script;
+    assert.ok(code.includes('settings["the \\"secret\\""].chars()') && code.includes('vars["tried"].contains'));
+    assert.equal(rule.conditions[1].script, '!vars["tried"].contains(message.text.to_lower())');
+    assert.ok(rule.actions[2].code.includes('named["shown"] == settings["the \\"secret\\""]'));
+    assert.equal(rule.actions[3].code, 'add("tried", "guessed"); "guessed".remove("guessed");');
+});

@@ -68,8 +68,12 @@ prometheus = "0.14.0"
 tempfile = "3.0"
 rustix = { version = "1", default-features = false, features = ["std", "time"] }
 emojis = "0.9.1"
+rhai = { version = "1.27", features = ["no_closure", "no_custom_syntax", "no_module", "no_optimize", "no_time"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 tikv-jemallocator = { version = "0.7", features = ["profiling", "stats", "unprefixed_malloc_on_supported_platforms"] }
 tikv-jemalloc-ctl = { version = "0.7", features = ["use_std", "stats"] }
 jemalloc_pprof = { version = "0.9", features = ["symbolize"] }
+
+[profile.dev.package.rhai]
+opt-level = 3

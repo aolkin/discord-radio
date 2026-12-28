@@ -87,11 +87,14 @@ async fn main() -> anyhow::Result<()> {
     rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
         .map_err(|_| anyhow::anyhow!("a process-level crypto provider is already installed"))?;
-    // Set up panic handler to crash the whole process on any thread panic
+    // Set up panic handler to crash the whole process on any thread panic, except inside a game script
     // This ensures the OS can restart the bot instead of running in a broken state
     let default_panic = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic_info| {
         default_panic(panic_info);
+        if messagers::games::script_is_running() {
+            return;
+        }
         tracing::error!("Thread panicked, exiting process: {panic_info}");
         std::process::exit(1);
     }));

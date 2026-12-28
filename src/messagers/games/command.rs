@@ -1,6 +1,6 @@
 use super::value::{Type, Value, finite};
 use crate::bot_command::BotCommand;
-use anyhow::{Context as _, ensure};
+use anyhow::{Context as _, bail, ensure};
 use serde_json::{Map, Value as Json, json};
 
 #[derive(Debug)]
@@ -90,6 +90,17 @@ pub fn command_fields(command: &str) -> Option<Vec<CommandField>> {
         ],
         _ => return None,
     })
+}
+
+pub fn known_fields<'a>(
+    command: &str,
+    mut given: impl Iterator<Item = &'a str>,
+) -> anyhow::Result<Vec<CommandField>> {
+    let fields = command_fields(command).context("there is no such command")?;
+    if let Some(name) = given.find(|name| fields.iter().all(|field| field.name != *name)) {
+        bail!("there is no field '{name}'");
+    }
+    Ok(fields)
 }
 
 impl CommandField {
