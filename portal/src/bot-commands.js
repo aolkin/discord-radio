@@ -115,14 +115,15 @@ export const commandTypes = {
         ],
         summary: (command) => `Send ${quoted(command.content)} to channel ${command.channel_id}`,
     },
-    turn_game: {
-        label: 'Turn a game on or off',
+    activate_messager: {
+        label: 'Activate or deactivate a game',
         fields: [
             channelField('Channel', (app) => app.scheduleTextChannels),
-            { key: 'title', label: 'Title', type: 'text' },
-            { key: 'state', label: 'State', type: 'select', options: ['on', 'off'], default: 'on' },
+            { key: 'name', label: 'Title', type: 'text' },
+            { key: 'active', label: 'Active', type: 'bool', default: 'true', gameType: 'yes_no' },
         ],
-        summary: (command) => `Turn ${command.state} game ${quoted(command.title)} in channel ${command.channel_id}`,
+        summary: (command) =>
+            `${command.active === 'true' ? 'Activate' : 'Deactivate'} game ${quoted(command.name)} in channel ${command.channel_id}`,
     },
     voice_channel: {
         label: 'Voice channel',

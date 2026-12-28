@@ -16,7 +16,7 @@ pub enum BotCommand {
     Dj(DjBotCommand),
     SendMessage(SendMessageRequest),
     VoiceChannel(VoiceChannelRequest),
-    TurnGame(TurnGameRequest),
+    ActivateMessager(ActivateMessagerRequest),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -31,18 +31,10 @@ pub struct VoiceChannelRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TurnGameRequest {
+pub struct ActivateMessagerRequest {
     pub channel_id: ChannelId,
-    pub title: String,
-    pub state: GameState,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, strum::Display)]
-#[serde(rename_all = "snake_case")]
-#[strum(serialize_all = "snake_case")]
-pub enum GameState {
-    On,
-    Off,
+    pub name: String,
+    pub active: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, strum::IntoStaticStr)]
@@ -73,10 +65,16 @@ impl std::fmt::Display for BotCommand {
                 Some(channel_id) => write!(f, "join voice channel {channel_id}"),
                 None => write!(f, "leave voice"),
             },
-            Self::TurnGame(request) => write!(
+            Self::ActivateMessager(request) => write!(
                 f,
-                "turn {} game {:?} in channel {}",
-                request.state, request.title, request.channel_id
+                "{} game {:?} in channel {}",
+                if request.active {
+                    "activate"
+                } else {
+                    "deactivate"
+                },
+                request.name,
+                request.channel_id
             ),
         }
     }
@@ -116,11 +114,11 @@ impl BotCommand {
                     Ok(())
                 }
             },
-            Self::TurnGame(request) => bot_state.turn_game(
+            Self::ActivateMessager(request) => bot_state.activate_messager(
                 guild_id,
                 request.channel_id,
-                &request.title,
-                request.state == GameState::On,
+                &request.name,
+                request.active,
             ),
         }
     }

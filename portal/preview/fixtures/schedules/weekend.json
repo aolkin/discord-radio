@@ -7,7 +7,7 @@
     },
     {
       "rrule": "DTSTART;TZID=America/New_York:20261205T190000\nRRULE:FREQ=WEEKLY;BYHOUR=19;BYMINUTE=0;BYSECOND=0;BYDAY=SA",
-      "command": { "turn_game": { "channel_id": "200000000000000001", "title": "Evening riddle", "state": "on" } }
+      "command": { "activate_messager": { "channel_id": "200000000000000001", "name": "Evening riddle", "active": true } }
     }
   ]
 }

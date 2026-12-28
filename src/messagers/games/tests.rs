@@ -1,6 +1,6 @@
 use super::definition::GameDefinition;
 use super::running_game::RunningGame;
-use crate::bot_command::{BotCommand, GameState, TurnGameRequest};
+use crate::bot_command::{ActivateMessagerRequest, BotCommand};
 use crate::bucket::FileResolver;
 use crate::messagers::{Action, IncomingMessage, Messager, MessagerBinding, RepliedTo, Response};
 use crate::persistence::{FileStore, StateStore as _};
@@ -122,7 +122,7 @@ fn run(binding: &mut MessagerBinding, mut ready: VecDeque<(MessageId, Action)>) 
     seen
 }
 
-fn turn(binding: &mut MessagerBinding, active: bool) -> Vec<String> {
+fn activate(binding: &mut MessagerBinding, active: bool) -> Vec<String> {
     let ready = binding.activate(active);
     run(binding, ready)
 }
@@ -148,7 +148,7 @@ fn pass(binding: &mut MessagerBinding, seconds: u64) -> Vec<String> {
 }
 
 #[test]
-fn timers_restart_cancel_and_are_dropped_while_the_game_is_off() {
+fn timers_restart_cancel_and_are_dropped_while_the_game_is_inactive() {
     let start = |timer: &str, seconds: f64| json!({"type": "start_timer", "timer": timer, "seconds": {"value": seconds}});
     let on = |text: &str, actions: Json| {
         json!({
@@ -177,7 +177,7 @@ fn timers_restart_cancel_and_are_dropped_while_the_game_is_off() {
         ],
     });
     let mut game = bound(game, json!({}));
-    turn(&mut game, true);
+    activate(&mut game, true);
 
     say(&mut game, "start");
     pass(&mut game, 6);
@@ -196,9 +196,9 @@ fn timers_restart_cancel_and_are_dropped_while_the_game_is_off() {
     assert_eq!(pass(&mut game, 1000), ["send again"]);
 
     say(&mut game, "start");
-    assert_eq!(turn(&mut game, false), ["send bye"]);
+    assert_eq!(activate(&mut game, false), ["send bye"]);
     assert_eq!(pass(&mut game, 1), [""; 0]);
-    turn(&mut game, true);
+    activate(&mut game, true);
     assert_eq!(pass(&mut game, 9), ["send a"]);
     assert!(game.pending.is_empty());
 }
@@ -214,7 +214,7 @@ async fn bot_state(dir: &tempfile::TempDir) -> Data {
 }
 
 #[tokio::test]
-async fn commands_turn_only_the_games_of_their_server_on_and_off() {
+async fn commands_activate_and_deactivate_only_the_games_of_their_server() {
     let dir = tempfile::tempdir().unwrap();
     let data = bot_state(&dir).await;
     let (guild, room) = (GuildId::new(1), ChannelId::new(2));
@@ -222,25 +222,25 @@ async fn commands_turn_only_the_games_of_their_server_on_and_off() {
         |var: &str| json!({"actions": [{"type": "increase", "var": var, "by": {"value": 1}}]});
     let counter = json!({
         "name": "counter",
-        "vars": [{"name": "ons", "type": "number"}, {"name": "offs", "type": "number"}],
+        "vars": [{"name": "activations", "type": "number"}, {"name": "deactivations", "type": "number"}],
         "triggers": [
-            {"on": "activated", "rules": [count("ons")]},
-            {"on": "deactivated", "rules": [count("offs")]},
+            {"on": "activated", "rules": [count("activations")]},
+            {"on": "deactivated", "rules": [count("deactivations")]},
         ],
     });
     let mut switcher = game_with(
         json!([]),
         "message",
-        json!({"actions": [{"type": "command", "command": "turn_game", "fields": {
+        json!({"actions": [{"type": "command", "command": "activate_messager", "fields": {
             "channel_id": {"setting": "room"},
-            "title": {"value": "counter"},
-            "state": {"value": "off"},
+            "name": {"value": "counter"},
+            "active": {"value": false},
         }}]}),
     );
     switcher["settings"] = json!([{"name": "room", "type": "channel"}]);
-    let add = |title: &str, game: Json, settings: Json, active: bool| {
+    let add = |name: &str, game: Json, settings: Json, active: bool| {
         let handler = place(game, settings).unwrap();
-        data.add_messager(guild, room, title.to_string(), handler, active)
+        data.add_messager(guild, room, name.to_string(), handler, active)
             .unwrap()
             .unwrap();
     };
@@ -249,28 +249,31 @@ async fn commands_turn_only_the_games_of_their_server_on_and_off() {
     let mut status = data.messagers.lock().unwrap()[&room]["counter"]
         .status
         .clone();
-    let turn = |guild_id: u64, title: &str, state: GameState| {
-        let command = BotCommand::TurnGame(TurnGameRequest {
+    let activate = |guild_id: u64, name: &str, active: bool| {
+        let command = BotCommand::ActivateMessager(ActivateMessagerRequest {
             channel_id: room,
-            title: title.to_string(),
-            state,
+            name: name.to_string(),
+            active,
         });
         async move { command.run(data, GuildId::new(guild_id)).await }
     };
 
-    turn(1, "counter", GameState::On).await.unwrap();
-    turn(1, "counter", GameState::On).await.unwrap();
-    for (guild_id, title) in [(9, "counter"), (1, "Counter")] {
-        assert!(turn(guild_id, title, GameState::Off).await.is_err());
+    activate(1, "counter", true).await.unwrap();
+    activate(1, "counter", true).await.unwrap();
+    for (guild_id, name) in [(9, "counter"), (1, "Counter")] {
+        assert!(activate(guild_id, name, false).await.is_err());
     }
     let wait = Duration::from_secs(5);
-    let on = tokio::time::timeout(wait, status.wait_for(|status| status.active));
-    assert_eq!(on.await.unwrap().unwrap().state["vars"]["offs"], 0.0);
-    data.send_to_messagers(room, message("go")).unwrap();
-    let off = tokio::time::timeout(wait, status.wait_for(|status| !status.active));
+    let activated = tokio::time::timeout(wait, status.wait_for(|status| status.active));
     assert_eq!(
-        off.await.unwrap().unwrap().state["vars"],
-        json!({"ons": 1.0, "offs": 1.0})
+        activated.await.unwrap().unwrap().state["vars"]["deactivations"],
+        0.0
+    );
+    data.send_to_messagers(room, message("go")).unwrap();
+    let deactivated = tokio::time::timeout(wait, status.wait_for(|status| !status.active));
+    assert_eq!(
+        deactivated.await.unwrap().unwrap().state["vars"],
+        json!({"activations": 1.0, "deactivations": 1.0})
     );
 }
 

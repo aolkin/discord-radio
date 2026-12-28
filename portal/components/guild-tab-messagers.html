@@ -16,12 +16,12 @@
                         <label class="form-label">
                             <input
                                 type="checkbox"
-                                :aria-label="`Turn on ${binding.name}`"
+                                :aria-label="`Activate ${binding.name}`"
                                 :checked="binding.active"
                                 :disabled="gamesSaving"
                                 @change="setGameActive(binding, $event.target.checked)"
                             >
-                            On
+                            Active
                         </label>
                         <button
                             type="button"
@@ -98,7 +98,7 @@
                     <div class="form-group">
                         <label class="form-label" for="game-active">
                             <input id="game-active" type="checkbox" x-model="gameActive">
-                            On
+                            Active
                         </label>
                     </div>
                 </div>

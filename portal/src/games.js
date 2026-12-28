@@ -181,11 +181,11 @@ export function games() {
         async setGameActive(binding, active) {
             await this.runAction({
                 saving: 'gamesSaving',
-                label: active ? 'turning game on' : 'turning game off',
+                label: active ? 'activating game' : 'deactivating game',
                 request: () =>
                     apiRequest(gameUrl(binding), { method: 'PATCH', body: { active }, errorMessage: bodyOrStatus }),
-                success: active ? 'Game turned on.' : 'Game turned off.',
-                failure: active ? 'Failed to turn game on' : 'Failed to turn game off',
+                success: active ? 'Game activated.' : 'Game deactivated.',
+                failure: active ? 'Failed to activate game' : 'Failed to deactivate game',
             });
         },
 

@@ -150,7 +150,10 @@ impl MessagerBinding {
         self.active = active;
         let mut responses = self.handler.activated(active);
         for response in &mut responses {
-            if matches!(response.action, Action::Command(BotCommand::TurnGame(_))) {
+            if matches!(
+                response.action,
+                Action::Command(BotCommand::ActivateMessager(_))
+            ) {
                 response.delay = response.delay.max(MIN_PAUSE);
             }
         }

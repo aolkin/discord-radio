@@ -185,11 +185,11 @@ impl Display for Trigger {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self.on {
             TriggerKind::Message => "player's message",
-            TriggerKind::Activated => "turned on",
-            TriggerKind::Deactivated => "turned off",
-            TriggerKind::Triggered => {
-                let name = self.trigger.as_deref().unwrap_or_default();
-                return write!(f, "trigger '{name}' received");
+            TriggerKind::Activated => "activated",
+            TriggerKind::Deactivated => "deactivated",
+            TriggerKind::Timer => {
+                let timer = self.timer.as_deref().unwrap_or_default();
+                return write!(f, "timer '{timer}' finishes");
             }
         })
     }
