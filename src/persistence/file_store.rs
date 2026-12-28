@@ -15,6 +15,7 @@ use tokio::sync::Mutex;
 struct PersistedMap<K, V> {
     base_path: PathBuf,
     filename: String,
+    write: Mutex<()>,
     _phantom: PhantomData<(K, V)>,
 }
 
@@ -27,6 +28,7 @@ where
         Self {
             base_path,
             filename: filename.into(),
+            write: Mutex::new(()),
             _phantom: PhantomData,
         }
     }
@@ -45,12 +47,14 @@ where
 
     async fn insert<T: Serialize>(&self, key: K, value: T) -> Result<()> {
         let value = serde_json::to_value(&value)?;
+        let _write = self.write.lock().await;
         let mut map = self.read().await?;
         map.insert(key, value);
         self.write(&map).await
     }
 
     async fn remove(&self, key: &K) -> Result<()> {
+        let _write = self.write.lock().await;
         let mut map = self.read().await?;
         map.remove(key);
         self.write(&map).await
@@ -68,39 +72,25 @@ where
 
 pub struct FileStore {
     base_path: PathBuf,
-    messagers_write: Mutex<()>,
+    voice_channels: PersistedMap<GuildId, ChannelId>,
+    multitrack_playbacks: PersistedMap<GuildId, MultiTrackPlaybackState>,
+    dj_states: PersistedMap<GuildId, DJState>,
+    messagers: PersistedMap<String, MessagerBinding>,
+    guild_schedules: PersistedMap<GuildId, String>,
+    auto_voice_channels: PersistedMap<GuildId, ChannelId>,
 }
 
 impl FileStore {
     pub fn new(base_path: PathBuf) -> Self {
         Self {
+            voice_channels: PersistedMap::new(base_path.clone(), "voice_channels.json"),
+            multitrack_playbacks: PersistedMap::new(base_path.clone(), "multitrack_playbacks.json"),
+            dj_states: PersistedMap::new(base_path.clone(), "dj_states.json"),
+            messagers: PersistedMap::new(base_path.clone(), "messagers.json"),
+            guild_schedules: PersistedMap::new(base_path.clone(), "guild_schedules.json"),
+            auto_voice_channels: PersistedMap::new(base_path.clone(), "auto_voice_channels.json"),
             base_path,
-            messagers_write: Mutex::new(()),
         }
-    }
-
-    fn voice_channels(&self) -> PersistedMap<GuildId, ChannelId> {
-        PersistedMap::new(self.base_path.clone(), "voice_channels.json")
-    }
-
-    fn multitrack_playbacks(&self) -> PersistedMap<GuildId, MultiTrackPlaybackState> {
-        PersistedMap::new(self.base_path.clone(), "multitrack_playbacks.json")
-    }
-
-    fn dj_states(&self) -> PersistedMap<GuildId, DJState> {
-        PersistedMap::new(self.base_path.clone(), "dj_states.json")
-    }
-
-    fn messagers(&self) -> PersistedMap<String, MessagerBinding> {
-        PersistedMap::new(self.base_path.clone(), "messagers.json")
-    }
-
-    fn guild_schedules(&self) -> PersistedMap<GuildId, String> {
-        PersistedMap::new(self.base_path.clone(), "guild_schedules.json")
-    }
-
-    fn auto_voice_channels(&self) -> PersistedMap<GuildId, ChannelId> {
-        PersistedMap::new(self.base_path.clone(), "auto_voice_channels.json")
     }
 
     fn schedule_run_through_path(&self) -> PathBuf {
@@ -119,15 +109,15 @@ impl StateStore for FileStore {
     }
 
     async fn save_voice_channel(&self, guild_id: GuildId, channel_id: ChannelId) -> Result<()> {
-        self.voice_channels().insert(guild_id, &channel_id).await
+        self.voice_channels.insert(guild_id, &channel_id).await
     }
 
     async fn load_voice_channels(&self) -> Result<HashMap<GuildId, ChannelId>> {
-        self.voice_channels().load_all().await
+        self.voice_channels.load_all().await
     }
 
     async fn remove_voice_channel(&self, guild_id: GuildId) -> Result<()> {
-        self.voice_channels().remove(&guild_id).await
+        self.voice_channels.remove(&guild_id).await
     }
 
     async fn save_multitrack_playback(
@@ -135,49 +125,45 @@ impl StateStore for FileStore {
         guild_id: GuildId,
         state: &MultiTrackPlaybackState,
     ) -> Result<()> {
-        self.multitrack_playbacks().insert(guild_id, state).await
+        self.multitrack_playbacks.insert(guild_id, state).await
     }
 
     async fn load_multitrack_playbacks(&self) -> Result<HashMap<GuildId, MultiTrackPlaybackState>> {
-        self.multitrack_playbacks().load_all().await
+        self.multitrack_playbacks.load_all().await
     }
 
     async fn save_dj_state(&self, guild_id: GuildId, state: &DJStateSnapshot) -> Result<()> {
-        self.dj_states().insert(guild_id, state).await
+        self.dj_states.insert(guild_id, state).await
     }
 
     async fn load_dj_states(&self) -> Result<HashMap<GuildId, DJState>> {
-        self.dj_states().load_all().await
+        self.dj_states.load_all().await
     }
 
     async fn save_messager(&self, binding: &MessagerBinding) -> Result<()> {
-        let _write = self.messagers_write.lock().await;
-        self.messagers()
+        self.messagers
             .insert(format!("{}/{}", binding.channel_id, binding.name), binding)
             .await
     }
 
     async fn load_messagers(&self) -> Result<Vec<MessagerBinding>> {
-        Ok(self.messagers().load_all().await?.into_values().collect())
+        Ok(self.messagers.load_all().await?.into_values().collect())
     }
 
     async fn remove_messager(&self, channel_id: ChannelId, name: &str) -> Result<()> {
-        let _write = self.messagers_write.lock().await;
-        self.messagers()
-            .remove(&format!("{channel_id}/{name}"))
-            .await
+        self.messagers.remove(&format!("{channel_id}/{name}")).await
     }
 
     async fn save_guild_schedule(&self, guild_id: GuildId, schedule: &str) -> Result<()> {
-        self.guild_schedules().insert(guild_id, schedule).await
+        self.guild_schedules.insert(guild_id, schedule).await
     }
 
     async fn remove_guild_schedule(&self, guild_id: GuildId) -> Result<()> {
-        self.guild_schedules().remove(&guild_id).await
+        self.guild_schedules.remove(&guild_id).await
     }
 
     async fn load_guild_schedules(&self) -> Result<HashMap<GuildId, String>> {
-        self.guild_schedules().load_all().await
+        self.guild_schedules.load_all().await
     }
 
     async fn save_auto_voice_channel(
@@ -185,17 +171,15 @@ impl StateStore for FileStore {
         guild_id: GuildId,
         channel_id: ChannelId,
     ) -> Result<()> {
-        self.auto_voice_channels()
-            .insert(guild_id, &channel_id)
-            .await
+        self.auto_voice_channels.insert(guild_id, &channel_id).await
     }
 
     async fn remove_auto_voice_channel(&self, guild_id: GuildId) -> Result<()> {
-        self.auto_voice_channels().remove(&guild_id).await
+        self.auto_voice_channels.remove(&guild_id).await
     }
 
     async fn load_auto_voice_channels(&self) -> Result<HashMap<GuildId, ChannelId>> {
-        self.auto_voice_channels().load_all().await
+        self.auto_voice_channels.load_all().await
     }
 
     async fn save_schedule_run_through(&self, run_through: DateTime<Utc>) -> Result<()> {
