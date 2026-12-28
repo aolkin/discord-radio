@@ -192,6 +192,8 @@ pub enum Comparison {
     IsOneLetter,
     #[strum(to_string = "is yes")]
     IsYes,
+    #[strum(to_string = "is no")]
+    IsNo,
     #[strum(to_string = "is empty")]
     IsEmpty,
 }

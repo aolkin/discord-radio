@@ -30,6 +30,7 @@ const editors = {
     'dj-configs': 'openDjConfigEditor',
     playlists: 'openPlaylistEditor',
     schedules: 'openScheduleEditor',
+    games: 'openGameEditor',
     'signal-presets': 'openPresetEditor',
     'tts-encodings': 'openTtsEncodingEditor',
 };

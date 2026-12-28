@@ -9,6 +9,7 @@ import { dj } from './dj.js';
 import { djConfigs } from './dj-configs.js';
 import { editTree } from './edit-layout.js';
 import { fileBrowser, modals as fileBrowserModals } from './file-browser.js';
+import { gameEditorState } from './game-editor.js';
 import { games } from './games.js';
 import { hiddenMessage } from './hidden-message.js';
 import { logs } from './logs.js';
@@ -42,6 +43,7 @@ function botPortal() {
         ...weightSliders(),
         ...djConfigs(),
         ...schedules(),
+        ...gameEditorState(),
         ...editTree(),
         ...drafts(),
         ...fileBrowser(),

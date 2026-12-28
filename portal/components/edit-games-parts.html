@@ -1,0 +1,171 @@
+<template id="game-value">
+    <template x-if="typedKind() === 'text' && !valueAt().multiline">
+        <input type="text" class="form-input" :aria-label="valueAt().label" x-model="valueAt().owner[valueAt().key]">
+    </template>
+    <template x-if="typedKind() === 'text' && valueAt().multiline">
+        <textarea
+            rows="1"
+            class="form-input growing"
+            :aria-label="valueAt().label"
+            x-model="valueAt().owner[valueAt().key]"
+        ></textarea>
+    </template>
+    <template x-if="typedKind() === 'number'">
+        <input
+            type="number"
+            step="any"
+            class="form-input"
+            :aria-label="valueAt().label"
+            x-model.number="valueAt().owner[valueAt().key]"
+        >
+    </template>
+    <template x-if="typedKind() === 'yes_no'">
+        <select class="form-input" :aria-label="valueAt().label" x-model.boolean="valueAt().owner[valueAt().key]">
+            <template x-if="!typedFits()">
+                <option value="">pick yes or no</option>
+            </template>
+            <option value="false">no</option>
+            <option value="true">yes</option>
+        </select>
+    </template>
+</template>
+
+<template id="game-slot">
+    <span class="game-slot">
+        <select class="form-input" :aria-label="slotAt().label" @change="pickSlot($event.target.value)">
+            <template x-if="slotTyped()">
+                <option value="value" :selected="slotKey() === 'value'">typed value…</option>
+            </template>
+            <template x-if="slotKey() !== 'value' && !slotFits()">
+                <option value="" selected>pick a value</option>
+            </template>
+            <template x-for="group in slotGroups()" :key="group.label">
+                <optgroup :label="group.label">
+                    <template x-for="option in group.options" :key="option.value">
+                        <option
+                            :value="option.value"
+                            :selected="option.value === slotKey()"
+                            x-text="option.label"
+                        ></option>
+                    </template>
+                </optgroup>
+            </template>
+        </select>
+        <template x-if="slotKey() === 'value'">
+            <span
+                class="game-typed"
+                x-data="gameValue(() => ({ owner: slot(), key: 'value', type: slotAt().expected, label: `${slotAt().label}, typed` }))"
+                x-include="#game-value"
+            ></span>
+        </template>
+    </span>
+</template>
+
+<template id="game-condition">
+    <label class="game-switch"> <input type="checkbox" x-model="condition().not"> not </label>
+    <span
+        x-data="gameSlot(() => ({ owner: condition(), key: 'left', on: conditionAt().on, expected: null, typed: false, label: 'Value', changed: () => settleCondition() }))"
+        x-include="#game-slot"
+    ></span>
+    <select class="form-input" aria-label="Comparison" @change="setComparison($event.target.value)">
+        <template x-for="option in comparisonOptions()" :key="option.value">
+            <option :value="option.value" :selected="option.value === condition().op" x-text="option.label"></option>
+        </template>
+    </select>
+    <template x-if="condition().right">
+        <span
+            x-data="gameSlot(() => ({ owner: condition(), key: 'right', on: conditionAt().on, expected: rightType(), typed: true, label: 'Compare with' }))"
+            x-include="#game-slot"
+        ></span>
+    </template>
+    <button
+        type="button"
+        class="btn btn-icon game-row-end"
+        aria-label="Remove condition"
+        title="Remove condition"
+        x-show="conditionRemovable()"
+        @click="conditionAt().remove()"
+    >
+        ×
+    </button>
+</template>
+
+<template id="game-actions">
+    <template x-for="(action, actionIndex) in actionsAt().actions" :key="actionIndex">
+        <div class="game-row">
+            <select
+                class="form-input game-action-type"
+                aria-label="Action"
+                @change="setActionType(actionIndex, $event.target.value)"
+            >
+                <template x-for="option in actionOptions(action)" :key="option.value">
+                    <option
+                        :value="option.value"
+                        :selected="option.value === action.type"
+                        x-text="option.label"
+                    ></option>
+                </template>
+            </select>
+            <template x-for="field in actionFields(action)" :key="`${action.type} ${field.key}`">
+                <span class="game-field" :class="`game-field-${field.kind}`">
+                    <template x-if="field.before">
+                        <span class="game-word" x-text="field.before"></span>
+                    </template>
+                    <template x-if="field.kind === 'message'">
+                        <textarea
+                            rows="1"
+                            class="form-input growing"
+                            :aria-label="field.label"
+                            x-model="action[field.key]"
+                        ></textarea>
+                    </template>
+                    <template x-if="field.kind === 'flag'">
+                        <!-- biome-ignore lint/a11y/noLabelWithoutControl: the label text comes from x-text -->
+                        <label class="game-switch">
+                            <input type="checkbox" x-model="action[field.key]">
+                            <span x-text="field.label"></span>
+                        </label>
+                    </template>
+                    <template x-if="field.kind === 'var'">
+                        <select
+                            class="form-input"
+                            :aria-label="field.label"
+                            @change="setActionVar(action, $event.target.value)"
+                        >
+                            <template
+                                x-if="!varOptions(action, field).some(({ value }) => value === action[field.key])"
+                            >
+                                <option value="" selected>pick a var</option>
+                            </template>
+                            <template x-for="option in varOptions(action, field)" :key="option.value">
+                                <option
+                                    :value="option.value"
+                                    :selected="option.value === action[field.key]"
+                                    x-text="option.label"
+                                ></option>
+                            </template>
+                        </select>
+                    </template>
+                    <template x-if="field.kind === 'slot'">
+                        <span
+                            x-data="gameSlot(() => ({ owner: action, key: field.key, on: actionsAt().on, expected: fieldType(action, field), typed: true, label: field.label }))"
+                            x-include="#game-slot"
+                        ></span>
+                    </template>
+                </span>
+            </template>
+            <button
+                type="button"
+                class="btn btn-icon game-row-end"
+                :aria-label="`Remove action ${gameActionTypes[action.type].label}`"
+                title="Remove action"
+                @click="removeAction(actionIndex)"
+            >
+                ×
+            </button>
+        </div>
+    </template>
+    <div class="game-row">
+        <button type="button" class="btn btn-text btn-sm" @click="addAction()">+ Add action</button>
+    </div>
+</template>

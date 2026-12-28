@@ -145,6 +145,34 @@
 
         <div class="section">
             <div class="section-title">
+                Games
+                <div class="section-actions">
+                    <button
+                        type="button"
+                        class="btn btn-text btn-sm"
+                        :disabled="registryRefreshing('games')"
+                        @click.stop="refreshRegistry('games')"
+                        x-text="registryRefreshing('games') ? 'Refreshing...' : 'Refresh'"
+                    ></button>
+                    <button type="button" class="btn btn-text btn-sm" @click="openItem('games', newItem)">+ New</button>
+                </div>
+            </div>
+            <template x-for="game in gameNames" :key="game">
+                <button
+                    type="button"
+                    class="btn tree-item"
+                    :class="isSelected('games', game) ? 'btn-primary' : 'btn-secondary'"
+                    @click="openItem('games', game)"
+                >
+                    <span x-text="game"></span>
+                    <span class="draft-dot" title="Unsaved changes" x-show="changeCount('games', game) > 0"></span>
+                </button>
+            </template>
+            <div class="empty-state" x-show="gameNames.length === 0">No games</div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">
                 Signal Presets
                 <div class="section-actions">
                     <button

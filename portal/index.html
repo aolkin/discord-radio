@@ -17,7 +17,7 @@
             <div class="edit-view" x-show="route.view === 'edit'">
                 <div>
                     {{> edit-empty}} {{> edit-form}} {{> edit-review}} {{> edit-signal-preset}} {{> edit-dj-configs}}
-                    {{> edit-playlists}} {{> edit-schedules}} {{> edit-tts-encodings}} {{> edit-files}}
+                    {{> edit-playlists}} {{> edit-schedules}} {{> edit-games}} {{> edit-tts-encodings}} {{> edit-files}}
                 </div>
             </div>
 
@@ -134,6 +134,6 @@
 
         {{> modal-bot-profile}} {{> voice-channel-join}} {{> bot-profile-fields}} {{> modal-activity}} {{>
         modal-channel-message}} {{> file-browser-list}} {{> signal-chain-editor}} {{> modal-file-browser}} {{>
-        toast-stack}} {{> upload-widget}}
+        toast-stack}} {{> upload-widget}} {{> edit-games-parts}}
     </body>
 </html>

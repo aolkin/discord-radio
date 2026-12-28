@@ -1,0 +1,65 @@
+{
+  "name": "three-strikes",
+  "settings": [
+    { "name": "secret letter", "type": "text", "default": "q" },
+    { "name": "strikes allowed", "type": "number", "default": 3 },
+    { "name": "round length", "type": "duration", "default": 90 }
+  ],
+  "vars": [
+    { "name": "strikes", "type": "number", "initial": 0 },
+    { "name": "found", "type": "yes_no", "initial": false }
+  ],
+  "triggers": [
+    {
+      "on": "message",
+      "rules": [
+        {
+          "join": "any",
+          "conditions": [
+            { "left": { "var": "found" }, "op": "is_yes", "not": false },
+            { "left": { "message": "text" }, "op": "is_one_letter", "not": true }
+          ],
+          "actions": []
+        },
+        {
+          "join": "all",
+          "conditions": [
+            { "left": { "message": "text" }, "op": "equals", "right": { "setting": "secret letter" }, "not": false }
+          ],
+          "actions": [
+            { "type": "set", "var": "found", "value": { "value": true } },
+            { "type": "send", "text": "Yes, it is {secret letter}!", "reply": true },
+            { "type": "deactivate" }
+          ]
+        },
+        {
+          "join": "all",
+          "conditions": [
+            { "left": { "var": "found" }, "op": "is_no", "not": false },
+            {
+              "left": { "var": "strikes" },
+              "op": "less_than",
+              "right": { "setting": "strikes allowed" },
+              "not": false
+            }
+          ],
+          "actions": [
+            { "type": "increase", "var": "strikes", "by": { "value": 1 } },
+            { "type": "react", "emoji": { "value": "❌" } }
+          ]
+        },
+        { "join": "all", "conditions": [], "actions": [{ "type": "deactivate" }] }
+      ]
+    },
+    {
+      "on": "deactivated",
+      "rules": [
+        {
+          "join": "all",
+          "conditions": [],
+          "actions": [{ "type": "send", "text": "Strikes: {strikes}.", "reply": false }]
+        }
+      ]
+    }
+  ]
+}

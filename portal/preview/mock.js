@@ -15,7 +15,7 @@
         'dj-configs': ['default', 'quiet'],
         'tts-encodings': ['morse'],
         schedules: ['weekday', 'weekend'],
-        games: ['passphrase-lock'],
+        games: ['passphrase-lock', 'three-strikes'],
     };
     const defaultEntries = {
         'signal-presets': new Set(registries['signal-presets']),
