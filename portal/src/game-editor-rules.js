@@ -18,7 +18,7 @@ export const triggerLabels = {
     message: "player's message",
     activated: 'activated',
     deactivated: 'deactivated',
-    timer: 'timer finishes',
+    triggered: 'trigger received',
 };
 
 export const triggerLabel = ({ on, trigger }) =>
@@ -141,11 +141,6 @@ export const actionTypes = {
         moreFields: (action) => [...commandFields(action), delay],
         start: () => ({ command: 'advance', fields: {} }),
     },
-    start_timer: {
-        label: 'Start timer',
-        fields: [timerField, { ...seconds('seconds', 'Seconds', 'for'), after: 's' }],
-    },
-    cancel_timer: { label: 'Cancel timer', fields: [timerField] },
     deactivate: { label: 'Deactivate game', fields: [] },
     if: {
         label: 'If',

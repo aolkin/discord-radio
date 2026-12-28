@@ -2,13 +2,11 @@ use super::definition::GameDefinition;
 use super::running_game::RunningGame;
 use crate::bot_command::{ActivateMessagerRequest, BotCommand};
 use crate::bucket::FileResolver;
-use crate::messagers::{Action, IncomingMessage, Messager, MessagerBinding, RepliedTo, Response};
-use crate::persistence::{FileStore, StateStore as _};
+use crate::messagers::{Action, IncomingMessage, Messager, RepliedTo, Response};
+use crate::persistence::FileStore;
 use crate::state::{BotState, Data};
-use futures_util::future::join_all;
 use serde_json::{Value as Json, json};
 use serenity::model::id::{ChannelId, GuildId, MessageId, UserId};
-use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -108,101 +106,6 @@ fn state(game: &dyn Messager) -> Json {
     serde_json::to_value(game).unwrap()
 }
 
-fn run(binding: &mut MessagerBinding, mut ready: VecDeque<(MessageId, Action)>) -> Vec<String> {
-    let mut seen = Vec::new();
-    while let Some((target, action)) = ready.pop_front() {
-        match action {
-            Action::Activate(active) => ready.extend(binding.activate(active)),
-            Action::StartTimer { timer, length } => binding.start_timer(timer, length),
-            Action::CancelTimer(timer) => binding.cancel_timer(&timer),
-            Action::TimerFinished(timer) => ready.extend(binding.finish_timer(target, &timer)),
-            action => seen.push(described_action(&action)),
-        }
-    }
-    seen
-}
-
-fn activate(binding: &mut MessagerBinding, active: bool) -> Vec<String> {
-    let ready = binding.activate(active);
-    run(binding, ready)
-}
-
-fn say(binding: &mut MessagerBinding, text: &str) -> Vec<String> {
-    let responses = binding.handler.handle(&message(text));
-    let ready = binding.extract_ready(MessageId::new(9), responses);
-    run(binding, ready)
-}
-
-fn pass(binding: &mut MessagerBinding, seconds: u64) -> Vec<String> {
-    for pending in &mut binding.pending {
-        pending.deadline -= Duration::from_secs(seconds);
-    }
-    let mut seen = Vec::new();
-    loop {
-        let ready = binding.get_ready_actions();
-        if ready.is_empty() {
-            return seen;
-        }
-        seen.extend(run(binding, ready));
-    }
-}
-
-#[test]
-fn timers_restart_cancel_and_are_dropped_while_the_game_is_inactive() {
-    let start = |timer: &str, seconds: f64| json!({"type": "start_timer", "timer": timer, "seconds": {"value": seconds}});
-    let on = |text: &str, actions: Json| {
-        json!({
-            "conditions": [{"left": {"message": "text"}, "op": "equals", "right": {"value": text}}],
-            "actions": actions,
-        })
-    };
-    let game = json!({
-        "name": "test",
-        "triggers": [
-            {"on": "message", "rules": [
-                on("start", json!([start("a", 10.0), start("b", 10.0)])),
-                on("cancel", json!([{"type": "cancel_timer", "timer": "a"}])),
-                on("loop", json!([start("loop", 0.0)])),
-            ]},
-            {"on": "deactivated", "rules": [{"actions": [start("b", 0.0), {"type": "send", "text": "bye"}]}]},
-            {"on": "timer", "timer": "a", "rules": [{"actions": [
-                {"type": "send", "text": "a"},
-                {"type": "cancel_timer", "timer": "b"},
-            ]}]},
-            {"on": "timer", "timer": "b", "rules": [{"actions": [{"type": "send", "text": "b"}]}]},
-            {"on": "timer", "timer": "loop", "rules": [{"actions": [
-                {"type": "send", "text": "again"},
-                start("loop", -5.0),
-            ]}]},
-        ],
-    });
-    let mut game = bound(game, json!({}));
-    activate(&mut game, true);
-
-    say(&mut game, "start");
-    pass(&mut game, 6);
-    say(&mut game, "start");
-    assert_eq!(pass(&mut game, 6), [""; 0]);
-    assert_eq!(pass(&mut game, 4), ["send a"]);
-    assert!(game.pending.is_empty());
-
-    say(&mut game, "start");
-    say(&mut game, "cancel");
-    assert_eq!(pass(&mut game, 10), ["send b"]);
-
-    say(&mut game, "loop");
-    assert_eq!(pass(&mut game, 0), [""; 0]);
-    assert_eq!(pass(&mut game, 1), ["send again"]);
-    assert_eq!(pass(&mut game, 1000), ["send again"]);
-
-    say(&mut game, "start");
-    assert_eq!(activate(&mut game, false), ["send bye"]);
-    assert_eq!(pass(&mut game, 1), [""; 0]);
-    activate(&mut game, true);
-    assert_eq!(pass(&mut game, 9), ["send a"]);
-    assert!(game.pending.is_empty());
-}
-
 async fn bot_state(dir: &tempfile::TempDir) -> Data {
     let folder = dir.path().to_path_buf();
     let files = FileResolver::new(folder.to_string_lossy().to_string(), None);
@@ -275,35 +178,4 @@ async fn commands_activate_and_deactivate_only_the_games_of_their_server() {
         deactivated.await.unwrap().unwrap().state["vars"],
         json!({"activations": 1.0, "deactivations": 1.0})
     );
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn games_that_save_at_once_all_keep_their_timers() {
-    let dir = tempfile::tempdir().unwrap();
-    let store = FileStore::new(dir.path().to_path_buf());
-    let mut games: Vec<_> = (0..8)
-        .map(|index| {
-            let mut game = bound(json!({"name": "test"}), json!({}));
-            game.name = index.to_string();
-            game
-        })
-        .collect();
-    for game in &games {
-        store.save_messager(game).await.unwrap();
-    }
-    for game in &mut games {
-        game.start_timer("a".to_string(), Duration::from_secs(60));
-    }
-    let (removed, kept) = games.split_first().unwrap();
-    let saves = join_all(kept.iter().map(|game| store.save_messager(game)));
-    let (saves, remove) = tokio::join!(
-        saves,
-        store.remove_messager(removed.channel_id, &removed.name)
-    );
-    remove.unwrap();
-    saves.into_iter().for_each(Result::unwrap);
-
-    let saved = store.load_messagers().await.unwrap();
-    assert_eq!(saved.len(), kept.len());
-    assert!(saved.iter().all(|game| game.pending.len() == 1));
 }

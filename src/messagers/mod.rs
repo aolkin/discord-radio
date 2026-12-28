@@ -64,8 +64,6 @@ impl Response {
     }
 }
 
-const MIN_PAUSE: Duration = Duration::from_secs(1);
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Action {
     Message(OutgoingMessage),
@@ -148,43 +146,8 @@ impl MessagerBinding {
             return Vec::new();
         }
         self.active = active;
-        let mut responses = self.handler.activated(active);
-        for response in &mut responses {
-            if matches!(
-                response.action,
-                Action::Command(BotCommand::ActivateMessager(_))
-            ) {
-                response.delay = response.delay.max(MIN_PAUSE);
-            }
-        }
+        let responses = self.handler.activated(active);
         self.extract_ready(MessageId::new(1), responses)
-    }
-
-    pub fn start_timer(&mut self, timer: String, length: Duration) {
-        self.cancel_timer(&timer);
-        self.pending.push(PendingAction {
-            deadline: SystemTime::now() + length.max(MIN_PAUSE),
-            target: MessageId::new(1),
-            action: Action::TimerFinished(timer),
-        });
-    }
-
-    pub fn cancel_timer(&mut self, timer: &str) {
-        self.pending.retain(
-            |pending| !matches!(&pending.action, Action::TimerFinished(name) if name == timer),
-        );
-    }
-
-    pub fn finish_timer(
-        &mut self,
-        target: MessageId,
-        timer: &str,
-    ) -> VecDeque<(MessageId, Action)> {
-        if !self.active {
-            return VecDeque::new();
-        }
-        let responses = self.handler.timer_finished(timer);
-        self.extract_ready(target, responses)
     }
 
     pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {

@@ -115,6 +115,16 @@ export const commandTypes = {
         ],
         summary: (command) => `Send ${quoted(command.content)} to channel ${command.channel_id}`,
     },
+    trigger_messager: {
+        label: 'Send a trigger to a game',
+        fields: [
+            channelField('Channel', (app) => app.scheduleTextChannels),
+            { key: 'name', label: 'Title', type: 'text' },
+            { key: 'trigger', label: 'Trigger', type: 'text' },
+        ],
+        summary: (command) =>
+            `Send trigger ${quoted(command.trigger)} to game ${quoted(command.name)} in channel ${command.channel_id}`,
+    },
     activate_messager: {
         label: 'Activate or deactivate a game',
         fields: [

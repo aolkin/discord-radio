@@ -16,6 +16,7 @@ pub enum BotCommand {
     Dj(DjBotCommand),
     SendMessage(SendMessageRequest),
     VoiceChannel(VoiceChannelRequest),
+    TriggerMessager(TriggerMessagerRequest),
     ActivateMessager(ActivateMessagerRequest),
 }
 
@@ -28,6 +29,13 @@ pub struct SendMessageRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VoiceChannelRequest {
     pub channel_id: Option<ChannelId>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TriggerMessagerRequest {
+    pub channel_id: ChannelId,
+    pub name: String,
+    pub trigger: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -65,6 +73,11 @@ impl std::fmt::Display for BotCommand {
                 Some(channel_id) => write!(f, "join voice channel {channel_id}"),
                 None => write!(f, "leave voice"),
             },
+            Self::TriggerMessager(request) => write!(
+                f,
+                "send trigger {:?} to game {:?} in channel {}",
+                request.trigger, request.name, request.channel_id
+            ),
             Self::ActivateMessager(request) => write!(
                 f,
                 "{} game {:?} in channel {}",
@@ -114,11 +127,17 @@ impl BotCommand {
                     Ok(())
                 }
             },
-            Self::ActivateMessager(request) => bot_state.activate_messager(
+            Self::TriggerMessager(request) => bot_state.command_messager(
                 guild_id,
                 request.channel_id,
                 &request.name,
-                request.active,
+                MessagerCommand::Trigger(request.trigger.clone()),
+            ),
+            Self::ActivateMessager(request) => bot_state.command_messager(
+                guild_id,
+                request.channel_id,
+                &request.name,
+                MessagerCommand::Activate(request.active),
             ),
         }
     }

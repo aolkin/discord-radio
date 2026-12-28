@@ -187,9 +187,9 @@ impl Display for Trigger {
             TriggerKind::Message => "player's message",
             TriggerKind::Activated => "activated",
             TriggerKind::Deactivated => "deactivated",
-            TriggerKind::Timer => {
-                let timer = self.timer.as_deref().unwrap_or_default();
-                return write!(f, "timer '{timer}' finishes");
+            TriggerKind::Triggered => {
+                let name = self.trigger.as_deref().unwrap_or_default();
+                return write!(f, "trigger '{name}' received");
             }
         })
     }
