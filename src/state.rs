@@ -209,11 +209,14 @@ impl BotState {
 
     pub fn send_messager_command(
         &self,
-        guild_id: Option<GuildId>,
-        channel_id: Option<ChannelId>,
-        name: Option<&str>,
+        selection: MessagerSelection<'_>,
         command: MessagerCommand,
     ) -> anyhow::Result<usize> {
+        let MessagerSelection {
+            guild_id,
+            channel_id,
+            name,
+        } = selection;
         let mut sent = 0;
         for (channel, runners) in &*self.messagers.lock().unwrap() {
             for (title, runner) in runners {
