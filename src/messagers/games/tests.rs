@@ -344,8 +344,10 @@ async fn a_saved_game_reaches_its_running_games_without_losing_a_guess() {
         data.add_messager(GuildId::new(1), room, title.to_string(), handler, true)
             .unwrap()
             .unwrap();
-        let status = data.messagers.lock().unwrap()[&room][title].status.clone();
-        let vars = &status.borrow().state["vars"];
+        let mut status = data.messagers.lock().unwrap()[&room][title].status.clone();
+        let started = status.wait_for(|status| status.state != Json::Null);
+        let started = tokio::time::timeout(Duration::from_secs(5), started).await;
+        let vars = &started.unwrap().unwrap().state["vars"];
         assert_eq!(*vars, json!({"guesses": 0.0, before: 0.0}));
     }
     let guess = || {
