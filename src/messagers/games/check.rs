@@ -206,6 +206,12 @@ impl RuleCheck<'_> {
                     .with_context(|| format!("bot command '{command}'"))?;
                 self.delay(delay.as_ref())
             }
+            RuleAction::AddRole { role, user, delay }
+            | RuleAction::RemoveRole { role, user, delay } => {
+                self.expect(role, &Type::Role)?;
+                self.expect(user, &Type::User)?;
+                self.delay(delay.as_ref())
+            }
             RuleAction::If { condition, actions } => {
                 ensure!(ifs < MAX_IFS, "an 'if' can hold one more 'if', no deeper");
                 self.condition(condition)?;

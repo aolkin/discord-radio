@@ -15,6 +15,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
 use serenity::model::channel::ReactionType;
+use serenity::model::id::{RoleId, UserId};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -226,6 +227,14 @@ impl<'a> RuleRun<'a> {
                     .with_context(|| format!("bot command '{command}'"))?;
                 self.respond(Action::Command(command), delay.as_ref())?;
             }
+            RuleAction::AddRole { role, user, delay } => {
+                let (role, user) = self.read_role_and_user(role, user)?;
+                self.respond(Action::AddRole { role, user }, delay.as_ref())?;
+            }
+            RuleAction::RemoveRole { role, user, delay } => {
+                let (role, user) = self.read_role_and_user(role, user)?;
+                self.respond(Action::RemoveRole { role, user }, delay.as_ref())?;
+            }
             RuleAction::If { condition, actions } => {
                 if self.condition_counts(condition) {
                     self.act_all(actions)?;
@@ -327,6 +336,16 @@ impl<'a> RuleRun<'a> {
 
     fn read_emoji(&self, slot: &Slot) -> anyhow::Result<ReactionType> {
         emoji(self.read(slot, &Type::Emoji)?.text()?)
+    }
+
+    fn read_role_and_user(&self, role: &Slot, user: &Slot) -> anyhow::Result<(RoleId, UserId)> {
+        let Value::Role(Some(role)) = self.read(role, &Type::Role)? else {
+            bail!("the role is empty");
+        };
+        let Value::User(Some(user)) = self.read(user, &Type::User)? else {
+            bail!("the user is empty");
+        };
+        Ok((role, user))
     }
 
     fn write(&mut self, var: &str, value: &Value) -> anyhow::Result<()> {
