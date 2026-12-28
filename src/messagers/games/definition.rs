@@ -5,7 +5,9 @@ use serde_json::Value as Json;
 use std::fmt::{Display, Formatter};
 use strum::IntoEnumIterator as _;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, garde::Validate)]
+#[garde(allow_unvalidated)]
+#[garde(custom(validate_game))]
 #[serde(deny_unknown_fields)]
 pub struct GameDefinition {
     pub name: String,
@@ -19,19 +21,9 @@ pub struct GameDefinition {
 
 registry_entry!(GameDefinition, "game");
 
-impl garde::Validate for GameDefinition {
-    type Context = ();
-
-    fn validate_into(
-        &self,
-        (): &(),
-        _parent: &mut dyn FnMut() -> garde::Path,
-        report: &mut garde::Report,
-    ) {
-        if let Err(e) = self.check() {
-            report.append(garde::Path::empty(), garde::Error::new(format!("{e:#}")));
-        }
-    }
+fn validate_game(game: &GameDefinition, _: &()) -> garde::Result {
+    game.check()
+        .map_err(|e| garde::Error::new(format!("{e:#}")))
 }
 
 impl GameDefinition {
