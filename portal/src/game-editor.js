@@ -1,8 +1,8 @@
+import { addValue, rejectedNames, removeValue, typeName } from './game-editor-names.js';
 import {
     actionFields,
     actionOptions,
     actionTypes,
-    addValue,
     blankAction,
     blankCondition,
     blankGame,
@@ -10,23 +10,22 @@ import {
     comparisonOptions,
     gameFromServer,
     gameToServer,
-    rejectedNames,
-    removeValue,
-    retypeValue,
     rightType,
     settleAction,
     settleCondition,
+    triggerLabels,
+    varOptions,
+} from './game-editor-rules.js';
+import {
+    retypeValue,
     slotFits,
     slotFromKey,
     slotGroups,
     slotKey,
-    triggerLabels,
     typedFits,
-    typeName,
     valueKinds,
     valueTypes,
-    varOptions,
-} from './game-editor-model.js';
+} from './game-editor-types.js';
 import { registryEditor } from './registry-editor.js';
 
 const reviewField = (key, label) => ({ key, label, optional: true });
@@ -75,10 +74,7 @@ const gameEditor = registryEditor({
     formErrors,
 });
 
-// The parts below back the templates in edit-games-parts.html. Each takes a function
-// that returns its place in the form, so that it follows rows that move or change.
 const parts = {
-    // valueAt() returns { owner, key, type, label }. A null type takes the value as it is.
     gameValue: (valueAt) => ({
         valueAt,
 
@@ -94,7 +90,6 @@ const parts = {
         },
     }),
 
-    // slotAt() returns { owner, key, on, expected, typed, label, changed }.
     gameSlot: (slotAt) => ({
         slotAt,
 
@@ -128,7 +123,6 @@ const parts = {
         },
     }),
 
-    // conditionAt() returns { condition, on, remove }.
     gameCondition: (conditionAt) => ({
         conditionAt,
 
@@ -160,7 +154,6 @@ const parts = {
         },
     }),
 
-    // actionsAt() returns { actions, on }.
     gameActions: (actionsAt) => ({
         actionsAt,
 
@@ -170,10 +163,6 @@ const parts = {
 
         actionFields(action) {
             return actionFields(this.actionsAt().on, action.type);
-        },
-
-        actionLabel(action) {
-            return actionTypes[action.type].label;
         },
 
         setActionType(index, type) {
@@ -212,6 +201,8 @@ export function gameEditorState() {
         ...parts,
         gameValueKinds: Object.entries(valueKinds).map(([kind, spec]) => ({ kind, ...spec })),
         gameValueTypes: Object.entries(valueTypes).map(([value, { label }]) => ({ value, label })),
+
+        gameActionTypes: actionTypes,
 
         gameTriggerLabel(on) {
             return triggerLabels[on];

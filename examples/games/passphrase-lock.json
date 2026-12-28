@@ -11,9 +11,11 @@
       "on": "activated",
       "rules": [
         {
+          "join": "all",
+          "conditions": [],
           "actions": [
             { "type": "set", "var": "misses", "value": { "value": 0 } },
-            { "type": "send", "text": "{clue}" }
+            { "type": "send", "text": "{clue}", "reply": false }
           ]
         }
       ]
@@ -21,9 +23,16 @@
     {
       "on": "message",
       "rules": [
-        { "conditions": [{ "left": { "message": "text" }, "op": "is_empty" }] },
         {
-          "conditions": [{ "left": { "message": "text" }, "op": "equals", "right": { "setting": "answer" } }],
+          "join": "all",
+          "conditions": [{ "left": { "message": "text" }, "op": "is_empty", "not": false }],
+          "actions": []
+        },
+        {
+          "join": "all",
+          "conditions": [
+            { "left": { "message": "text" }, "op": "equals", "right": { "setting": "answer" }, "not": false }
+          ],
           "actions": [
             { "type": "react", "emoji": { "value": "✅" } },
             { "type": "send", "text": "{reveal} Wrong tries: {misses}.", "reply": true },
@@ -31,6 +40,8 @@
           ]
         },
         {
+          "join": "all",
+          "conditions": [],
           "actions": [
             { "type": "react", "emoji": { "value": "❌" } },
             { "type": "increase", "var": "misses", "by": { "value": 1 } }

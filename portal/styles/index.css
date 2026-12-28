@@ -576,6 +576,12 @@ textarea.form-input {
     resize: vertical;
 }
 
+textarea.growing {
+    min-height: var(--control-height);
+    field-sizing: content;
+    resize: none;
+}
+
 .form-input:focus {
     outline: none;
     border-color: var(--color-primary);
@@ -3308,13 +3314,19 @@ fieldset.form-group {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
     gap: 0 var(--space-2);
-    align-items: end;
     padding: var(--space-2) 0;
     border-bottom: 1px solid var(--color-divider);
 }
 
+.game-value > .form-label {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+}
+
 .game-value > .btn-icon {
-    margin-bottom: var(--space-2);
+    grid-area: 2 / -2;
+    align-self: start;
 }
 
 .game-trigger {
@@ -3338,6 +3350,17 @@ fieldset.form-group {
     gap: var(--space-2);
     margin: 0;
     padding: var(--space-2);
+}
+
+.game-row:has(> .btn-icon) {
+    position: relative;
+    padding-right: calc(var(--control-height-sm) + var(--space-3));
+}
+
+.game-row > .btn-icon {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-1);
 }
 
 .game-rule .game-row:not(.game-rule-head) {
@@ -3416,14 +3439,8 @@ fieldset.form-group {
     flex: 1 1 14rem;
 }
 
-.game-field-message input {
+.game-field-message textarea {
     flex: 1;
-}
-
-.form-input.game-add-trigger {
-    width: auto;
-    color: var(--color-primary);
-    border-style: dashed;
 }
 
 @media (max-width: 600px) {
@@ -3435,18 +3452,11 @@ fieldset.form-group {
         grid-column: 1 / -1;
     }
 
+    .game-value > .btn-icon {
+        grid-area: 4 / -2;
+    }
+
     .game-trigger {
         padding: 0 var(--space-2) var(--space-2);
-    }
-
-    .game-row:has(> .btn-icon) {
-        position: relative;
-        padding-right: calc(var(--control-height-sm) + var(--space-3));
-    }
-
-    .game-row > .btn-icon {
-        position: absolute;
-        top: var(--space-2);
-        right: var(--space-1);
     }
 }

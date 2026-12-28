@@ -13,10 +13,6 @@
                     <div class="game-value-group">
                         <!-- biome-ignore lint/a11y/useHeadingContent: the heading text comes from x-text -->
                         <h4 x-text="group.label"></h4>
-                        <span
-                            class="hint"
-                            x-text="group.kind === 'setting' ? 'What whoever places the game fills in. Rules only read settings.' : 'Stored values that rules change.'"
-                        ></span>
                         <template x-for="item in gameForm[group.list]" :key="gameRowKey(item)">
                             <div class="game-value">
                                 <label class="form-label">
@@ -47,7 +43,7 @@
                                 <div class="form-label">
                                     <span x-text="group.startLabel"></span>
                                     <div
-                                        x-data="gameValue(() => ({ owner: item, key: group.start, type: item.type, label: `${group.startLabel} of ${item.name}` }))"
+                                        x-data="gameValue(() => ({ owner: item, key: group.start, type: item.type, label: `${group.startLabel} of ${item.name}`, multiline: group.kind === 'setting' }))"
                                         x-include="#game-value"
                                     ></div>
                                 </div>
@@ -66,7 +62,7 @@
                             type="button"
                             class="btn btn-text btn-sm"
                             @click="addGameValue(group.kind)"
-                            x-text="`+ ${group.kind}`"
+                            x-text="`+ Add ${group.kind}`"
                         ></button>
                     </div>
                 </template>
@@ -75,11 +71,6 @@
 
         <section class="modal-section" aria-labelledby="game-rules-title">
             <h3 id="game-rules-title" class="section-title">Rules</h3>
-            <span class="hint">
-                Rules sit under the trigger they run for. Under a trigger, the first rule whose condition holds runs.
-                Use the arrows to reorder rules within a trigger. Each condition's "not" switch flips it. Message text
-                can include game values in braces, such as {message text}.
-            </span>
             <template x-for="trigger in gameForm.triggers" :key="trigger.on">
                 <section class="game-trigger" :aria-label="`When ${gameTriggerLabel(trigger.on)}`">
                     <div class="game-row">
@@ -119,7 +110,7 @@
                                         :disabled="index === 0"
                                         @click="moveGameRule(trigger, index, -1, $el)"
                                     >
-                                        ▲
+                                        ↑
                                     </button>
                                     <button
                                         type="button"
@@ -129,7 +120,7 @@
                                         :disabled="index === trigger.rules.length - 1"
                                         @click="moveGameRule(trigger, index, 1, $el)"
                                     >
-                                        ▼
+                                        ↓
                                     </button>
                                     <button
                                         type="button"
@@ -157,7 +148,7 @@
                                     :title="newGameCondition(trigger) === null ? 'Add a setting or var to compare first' : ''"
                                     @click="rule.conditions.push(newGameCondition(trigger))"
                                 >
-                                    + condition
+                                    + Add condition
                                 </button>
                             </div>
                             <div class="game-row empty-state" x-show="rule.actions.length === 0">
@@ -169,16 +160,16 @@
                             ></div>
                         </section>
                     </template>
-                    <button type="button" class="btn btn-text btn-sm" @click="addGameRule(trigger)">+ rule</button>
+                    <button type="button" class="btn btn-text btn-sm" @click="addGameRule(trigger)">+ Add rule</button>
                 </section>
             </template>
             <select
-                class="form-input game-add-trigger"
+                class="form-input add-select"
                 aria-label="Add a trigger"
                 x-show="unusedGameTriggers().length > 0"
                 @change="addGameTrigger($event.target.value); $event.target.value = ''"
             >
-                <option value="">+ trigger</option>
+                <option value="">+ Add trigger</option>
                 <template x-for="trigger in unusedGameTriggers()" :key="trigger.value">
                     <option :value="trigger.value" x-text="trigger.label"></option>
                 </template>

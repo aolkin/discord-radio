@@ -388,9 +388,6 @@ export function drafts() {
         },
 
         saveAsError(kind) {
-            if (this.changeCount(kind, this.route.name) > 0 && this.draftErrors(kind).length > 0) {
-                return 'Fix the problems above first';
-            }
             if (!/^[\w-]+$/.test(this.saveAsName)) {
                 return 'Use only letters, digits, - and _';
             }

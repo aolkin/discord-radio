@@ -300,30 +300,6 @@
         return ok();
     };
 
-    // One of the bot's save checks, so that a failed save can be shown.
-    const saveProblem = (kind, body) => {
-        for (const { rules } of (kind === 'games' && body.triggers) || []) {
-            for (const [index, rule] of rules.entries()) {
-                const bad = rule.actions?.find(
-                    ({ emoji }) => typeof emoji?.value === 'string' && !/^\p{RGI_Emoji}$/v.test(emoji.value.trim()),
-                );
-                if (bad) {
-                    return `player's message, rule ${index + 1}: '${bad.emoji.value}' is not a standard emoji`;
-                }
-            }
-        }
-        return null;
-    };
-
-    const saveEntry = (kind, key, body) => {
-        const problem = saveProblem(kind, body);
-        if (problem) {
-            return fail(422, problem);
-        }
-        store.registries[kind][key] = { ...body, name: key };
-        return respond(store.registries[kind][key]);
-    };
-
     const registryRoutes = Object.keys(registries).flatMap((kind) => [
         [
             'GET',
@@ -351,7 +327,8 @@
                 if (defaultEntries[kind]?.has(key)) {
                     return fail(409, 'default entries cannot be overwritten; use Save as');
                 }
-                return saveEntry(kind, key, body);
+                store.registries[kind][key] = { ...body, name: key };
+                return respond(store.registries[kind][key]);
             },
         ],
         [
@@ -362,7 +339,8 @@
                 if (key in store.registries[kind]) {
                     return fail(409, `A ${kind} named "${key}" already exists`);
                 }
-                return saveEntry(kind, key, body);
+                store.registries[kind][key] = { ...body, name: key };
+                return respond(store.registries[kind][key]);
             },
         ],
     ]);
