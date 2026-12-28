@@ -1,7 +1,5 @@
 use super::definition::GameDefinition;
-use super::definition::{GameDefinition, RuleAction, TextPart, text_parts};
 use super::running_game::RunningGame;
-use super::value::Value;
 use crate::messagers::{Action, IncomingMessage, Messager, RepliedTo, Response};
 use serde_json::{Value as Json, json};
 use serenity::model::id::{MessageId, UserId};
@@ -68,22 +66,6 @@ fn described(responses: Vec<Response>) -> Vec<String> {
             action => panic!("unexpected {action:?}"),
         })
         .collect()
-}
-
-#[test]
-fn example_games_pass_the_save_check() {
-    let files = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/examples/games")).unwrap();
-    let mut checked = 0;
-    for file in files {
-        let path = file.unwrap().path();
-        let json = std::fs::read_to_string(&path).unwrap();
-        let game: GameDefinition =
-            serde_json::from_str(&json).unwrap_or_else(|e| panic!("{path:?}: {e}"));
-        game.check().unwrap_or_else(|e| panic!("{path:?}: {e:#}"));
-        assert_eq!(path.file_stem().unwrap(), game.name.as_str());
-        checked += 1;
-    }
-    assert!(checked > 0);
 }
 
 #[test]

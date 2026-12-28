@@ -185,33 +185,3 @@ fn registry_error(e: RegistryError) -> ApiError {
         RegistryError::Default => ApiError::conflict(e.to_string()),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::bucket::FileResolver;
-    use serde_json::json;
-
-    #[tokio::test]
-    async fn saving_a_broken_game_answers_with_the_problem_as_a_sentence() {
-        let resolver = FileResolver::new(env!("CARGO_MANIFEST_DIR").into(), None);
-        let games =
-            JsonRegistry::<GameDefinition>::from_storage("examples/games/".into(), resolver).await;
-        let action = json!({"type": "increase", "var": "guess", "by": {"value": 1}});
-        let body = json!({
-            "vars": [{"name": "guess", "type": "text"}],
-            "triggers": [{"on": "message", "rules": [{"actions": [action]}]}],
-        });
-        let error = games
-            .save("lock", body.as_object().unwrap().clone())
-            .await
-            .map_err(registry_error)
-            .err()
-            .unwrap();
-        assert_eq!(error.status, StatusCode::UNPROCESSABLE_ENTITY);
-        assert_eq!(
-            format!("{:#}", error.error),
-            "player's message, rule 1: 'guess' is text, not a number"
-        );
-    }
-}

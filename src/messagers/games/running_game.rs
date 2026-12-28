@@ -14,7 +14,6 @@ pub struct RunningGame {
 }
 
 impl RunningGame {
-    /// Starts a checked game with the given settings, filling in the default of each missing one.
     pub fn new(game: GameDefinition, settings: &StoredValues) -> anyhow::Result<Self> {
         Ok(Self {
             settings: game.fill_settings(settings)?,

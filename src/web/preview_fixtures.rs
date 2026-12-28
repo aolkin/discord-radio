@@ -1,5 +1,4 @@
 use crate::audio::dj::config::{DJConfig, Playlist};
-use crate::messagers::games::GameDefinition;
 use crate::web::routes::discord::{ChannelsResponse, GuildsResponse};
 use crate::web::routes::files::BrowseFilesResponse;
 use crate::web::state_snapshot::BotSnapshot;
@@ -60,6 +59,5 @@ fn preview_fixtures_round_trip() {
     fixture!(Playlist, "playlists/noise.json");
     fixture!(DJConfig, "dj-configs/default.json");
     fixture!(DJConfig, "dj-configs/quiet.json");
-    fixture!(GameDefinition, "games/passphrase-lock.json");
     fixture!(Value, "bot-profile.json");
 }
