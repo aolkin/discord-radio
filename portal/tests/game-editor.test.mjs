@@ -200,7 +200,7 @@ test('slots of each type offer the values, comparisons and actions that fit', ()
     assert.deepEqual(settled({ var: 'solvers' }, 'is_yes'), ['contains', { var: 'first solver' }]);
     assert.deepEqual(settled({ setting: 'prize' }, 'equals'), ['equals', { value: null }]);
     assert.deepEqual(settled({ message: 'text' }, 'matches', { value: 'x' }), ['matches', { value: 'x' }]);
-    assert.deepEqual(settled({ message: 'text' }, 'is_one_of', { value: 'x' }), ['is_one_of', { value: [] }]);
+    assert.deepEqual(settled({ message: 'text' }, 'is_one_of', { value: 'x' }), ['is_one_of', { value: ['x'] }]);
     assert.deepEqual(settled({ message: 'author' }, 'is_one_of'), ['is_one_of', { var: 'solvers' }]);
     assert.deepEqual(settled({ var: 'found' }, 'contains_all_of', { setting: 'words' }), ['contains_all_of', { setting: 'words' }]);
 

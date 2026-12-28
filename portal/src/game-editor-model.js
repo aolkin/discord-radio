@@ -805,9 +805,11 @@ export function settleCondition(form, on, condition) {
         return;
     }
     const expected = rightType(form, condition);
-    if (!condition.right || !slotFits(form, on, condition.right, expected)) {
-        condition.right = blankSlot(form, on, expected);
-    }
+    const value = condition.right?.value;
+    const carried = { value: Array.isArray(value) ? value[0] : [value] };
+    condition.right =
+        [condition.right, carried].find((slot) => slot && slotFits(form, on, slot, expected)) ??
+        blankSlot(form, on, expected);
 }
 
 /** A new condition on the first value the rule can read, or null when there is none. */
