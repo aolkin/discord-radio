@@ -2,15 +2,18 @@ import { commandTypes } from './bot-commands.js';
 import {
     blankSlot,
     changedSetting,
+    firstFormula,
     isList,
     isNumeric,
     optionLabel,
+    resultOptions,
     singleType,
     slotFits,
     slotFromKey,
     slotGroups,
     slotType,
     startOf,
+    typeFromOption,
     typeKey,
     valueKinds,
 } from './game-editor-types.js';
@@ -165,7 +168,7 @@ export const actionTypes = {
     },
     cancel_timer: { label: 'Cancel timer', fields: [timerField] },
     deactivate: { label: 'Turn game off', fields: [] },
-    script: { label: 'Script', fields: [], onlyKept: true },
+    script: { label: 'Script', fields: [] },
     if: {
         label: 'If',
         fields: [],
@@ -177,7 +180,7 @@ export const blankGame = () => ({ name: '', settings: [], vars: [], named: [], t
 
 export const blankRule = () => ({ join: 'all', conditions: [], actions: [] });
 
-export const isScripted = (condition) => 'script' in condition;
+export const isScripted = (row) => 'script' in row || row.type === 'script';
 
 export function gameFromServer(name, game) {
     const values = (kind) => {
@@ -192,6 +195,8 @@ export function gameToServer({ settings, vars, named, triggers }) {
         Object.fromEntries(Object.entries(item).filter(([, value]) => value !== null || startOf(item.type) !== null));
     return { settings: settings.map(withoutEmpty), vars: vars.map(withoutEmpty), named, triggers };
 }
+
+export const putAside = new WeakMap();
 
 export const varOptions = (form, { fits }) =>
     form.vars
@@ -277,9 +282,9 @@ export function actionOptions(form, on, current, ifs = 0) {
     const canBeIf = ifs < maxIfs && blankCondition(form, on) !== null;
     return Object.entries(actionTypes)
         .filter(
-            ([type, { needsMessage, onlyKept, fields }]) =>
+            ([type, { needsMessage, fields }]) =>
                 type === current ||
-                (!onlyKept &&
+                (type !== 'script' &&
                     (type !== 'if' || canBeIf) &&
                     (!needsMessage || on === 'message') &&
                     fields.every((field) => field.kind !== 'var' || blankFields.var(form, on, {}, field) !== '')),
@@ -294,6 +299,34 @@ export function settleAction(form, on, action) {
         }
     }
 }
+
+function switchOver(owner, key, start) {
+    const current = owner[key];
+    owner[key] = putAside.get(current) ?? start();
+    putAside.delete(current);
+    // Reads the new row back, because a reactive owner gives out its own version of it.
+    putAside.set(owner[key], current);
+}
+
+export const hasPickers = (form, on, condition) => putAside.has(condition) || blankCondition(form, on) !== null;
+
+export const switchCondition = (form, on, owner, key) =>
+    switchOver(owner, key, () => (isScripted(owner[key]) ? blankCondition(form, on) : { script: '' }));
+
+export const switchAction = (form, on, actions, index) =>
+    switchOver(actions, index, () =>
+        isScripted(actions[index]) ? blankAction(form, on, 'send') : { type: 'script', code: '' },
+    );
+
+export const switchFormula = (form, on, owner, key, expected) =>
+    switchOver(owner, key, () => {
+        if (isScripted(owner[key])) {
+            return firstFormula(form, on, expected);
+        }
+        const types = resultOptions(expected).flatMap(({ options }) => options.map(({ value }) => value));
+        const returns = types.includes('number') ? 'number' : typeFromOption(types[0] ?? 'text');
+        return { script: { code: '', returns } };
+    });
 
 const allActions = (actions) => actions.flatMap((action) => [action, ...allActions(action.actions ?? [])]);
 
