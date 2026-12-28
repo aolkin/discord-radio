@@ -1,4 +1,5 @@
 import { commandTypes } from './bot-commands.js';
+import { putAside } from './game-editor-rules.js';
 import {
     blankValue,
     changedSetting,
@@ -14,6 +15,11 @@ import {
 
 const renameInScript = (code, pattern, from, to) =>
     code.replace(pattern, (whole, before, name) => (name === quoted(from) ? before + quoted(to) : whole));
+
+const nodesIn = (node) =>
+    node === null || typeof node !== 'object'
+        ? []
+        : [node, ...Object.values(node).flatMap(nodesIn), ...nodesIn(putAside.get(node) ?? null)];
 
 const scriptsOf = (node) => ['script', 'code'].filter((key) => typeof node[key] === 'string').map((key) => [node, key]);
 
@@ -93,18 +99,15 @@ function renameReads(node, kind, from, to) {
             owner[key] = renameInScript(owner[key], pattern, from, to);
         }
     }
-    for (const [key, child] of Object.entries(node)) {
-        if (key === kind && child === from) {
-            node[key] = to;
-        } else if (child !== null && typeof child === 'object') {
-            renameReads(child, kind, from, to);
-        }
+    if (node[kind] === from) {
+        node[kind] = to;
     }
 }
 
 function renameValue(form, kind, item, to) {
-    renameReads(form.triggers, kind, item.name, to);
-    renameReads(form.named, kind, item.name, to);
+    for (const node of nodesIn([form.triggers, form.named])) {
+        renameReads(node, kind, item.name, to);
+    }
     item.name = to;
 }
 

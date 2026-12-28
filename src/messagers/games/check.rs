@@ -149,7 +149,10 @@ impl RuleCheck<'_> {
     }
 
     fn rule(&self, rule: &Rule) -> anyhow::Result<()> {
-        rule.conditions.iter().try_for_each(|c| self.condition(c))?;
+        for (index, condition) in rule.conditions.iter().enumerate() {
+            self.condition(condition)
+                .with_context(|| format!("condition {}", index + 1))?;
+        }
         self.actions(&rule.actions, 0)
     }
 
@@ -177,7 +180,11 @@ impl RuleCheck<'_> {
     }
 
     fn actions(&self, actions: &[RuleAction], ifs: usize) -> anyhow::Result<()> {
-        actions.iter().try_for_each(|a| self.action(a, ifs))
+        for (index, action) in actions.iter().enumerate() {
+            self.action(action, ifs)
+                .with_context(|| format!("action {}", index + 1))?;
+        }
+        Ok(())
     }
 
     fn action(&self, action: &RuleAction, ifs: usize) -> anyhow::Result<()> {
@@ -219,7 +226,7 @@ impl RuleCheck<'_> {
             }
             RuleAction::If { condition, actions } => {
                 ensure!(ifs < MAX_IFS, "an 'if' can hold one more 'if', no deeper");
-                self.condition(condition)?;
+                self.condition(condition).context("condition")?;
                 self.actions(actions, ifs + 1)
             }
             RuleAction::Set { var, value } => self.set(var, value),

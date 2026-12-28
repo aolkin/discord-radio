@@ -207,7 +207,7 @@
                             <template x-for="(ruleCondition, conditionIndex) in rule.conditions" :key="conditionIndex">
                                 <div
                                     class="game-row game-condition"
-                                    x-data="gameCondition(() => ({ condition: ruleCondition, on: trigger.on, remove: () => rule.conditions.splice(conditionIndex, 1) }))"
+                                    x-data="gameCondition(() => ({ condition: ruleCondition, owner: rule.conditions, key: conditionIndex, on: trigger.on, remove: () => rule.conditions.splice(conditionIndex, 1) }))"
                                     x-include="#game-condition"
                                 ></div>
                             </template>

@@ -21,10 +21,14 @@ import {
     fieldOwner,
     gameFromServer,
     gameToServer,
+    hasPickers,
     isScripted,
     rightType,
     settleAction,
     settleCondition,
+    switchAction,
+    switchCondition,
+    switchFormula,
     triggerLabel,
     triggerLabels,
     varOptions,
@@ -44,7 +48,9 @@ import {
     operations,
     removeOption,
     renameOption,
+    resultOptions,
     retypeValue,
+    setResultType,
     settleFormula,
     slotFromKey,
     slotGroups,
@@ -231,13 +237,17 @@ const parts = {
             return typedAs(this.slotAt().expected);
         },
 
+        slotIsFormula() {
+            return ['formula', 'script'].includes(this.slotKey());
+        },
+
         slotFormulaOffered() {
-            return (this.slotAt().depth ?? 0) < formulaDepth || this.slotKey() === 'formula';
+            return (this.slotAt().depth ?? 0) < formulaDepth || this.slotIsFormula();
         },
 
         formulaAt() {
-            const { on, expected, label, changed, depth = 0, inside } = this.slotAt();
-            return { formula: this.slot().formula, on, expected, label, changed, inside, depth: depth + 1 };
+            const { depth = 0, ...place } = this.slotAt();
+            return { ...place, depth: depth + 1 };
         },
 
         slotNamed() {
@@ -245,18 +255,10 @@ const parts = {
             return this.gameForm.named.find((item) => item.name === named) ?? null;
         },
 
-        slotScript() {
-            return this.slot()?.script?.code ?? null;
-        },
-
-        namedScript() {
-            return this.slotNamed().formula.script?.code ?? null;
-        },
-
         namedFormulaAt() {
             const inside = this.slotNamed();
             const { on } = this.slotAt();
-            return { formula: inside.formula.formula, on, expected: null, label: inside.name, inside, depth: 1 };
+            return { owner: inside, key: 'formula', on, expected: null, label: inside.name, inside, depth: 1 };
         },
 
         canBeNamed() {
@@ -285,7 +287,7 @@ const parts = {
         slotUnpicked() {
             const key = this.slotKey();
             return (
-                !['formula', 'script'].includes(key) &&
+                !this.slotIsFormula() &&
                 !(key === 'none' && this.slotAt().blankLabel !== undefined) &&
                 !(key === 'value' && this.slotTyped()) &&
                 !this.slotGroups().some(({ options }) => options.some(({ value }) => value === key))
@@ -312,8 +314,38 @@ const parts = {
     gameFormula: (place) => ({
         place,
 
+        formula() {
+            const { owner, key } = this.place();
+            return owner[key].formula ?? null;
+        },
+
+        script() {
+            const { owner, key } = this.place();
+            return owner[key].script ?? null;
+        },
+
+        switchFormula() {
+            const { owner, key, on, expected, changed } = this.place();
+            switchFormula(this.gameForm, on, owner, key, expected);
+            changed?.();
+        },
+
+        resultOptions() {
+            return resultOptions(this.place().expected, this.script().returns);
+        },
+
+        resultPicked(option) {
+            return typeOption(this.script().returns) === option;
+        },
+
+        setResultType(option) {
+            const { owner, key, changed } = this.place();
+            setResultType(owner[key], option);
+            changed?.();
+        },
+
         parts() {
-            const { op } = this.place().formula;
+            const { op } = this.formula();
             return operations[op].parts.map((part, index) => ({
                 key: `${op} ${index}`,
                 word: typeof part === 'string' ? part : null,
@@ -322,18 +354,19 @@ const parts = {
         },
 
         operationOptions() {
-            const { formula, expected } = this.place();
-            return operationOptions(expected, formula.op);
+            return operationOptions(this.place().expected, this.formula().op);
         },
 
         setOperation(op) {
-            const { formula, on, expected, changed } = this.place();
+            const { on, expected, changed } = this.place();
+            const formula = this.formula();
             Object.assign(formula, blankFormula(this.gameForm, on, expected, op, formula.args));
             changed?.();
         },
 
         argAt(index) {
-            const { formula, on, expected, label, changed, depth, inside } = this.place();
+            const { on, expected, label, changed, depth, inside } = this.place();
+            const formula = this.formula();
             return {
                 owner: formula.args,
                 key: index,
@@ -367,6 +400,16 @@ const parts = {
             return isScripted(this.condition());
         },
 
+        conditionHasPickers() {
+            const { condition, on } = this.conditionAt();
+            return hasPickers(this.gameForm, on, condition);
+        },
+
+        switchCondition() {
+            const { owner, key, on } = this.conditionAt();
+            switchCondition(this.gameForm, on, owner, key);
+        },
+
         comparisonOptions() {
             return comparisonOptions(this.gameForm, this.condition());
         },
@@ -396,6 +439,13 @@ const parts = {
 
         actionFields(action) {
             return actionFields(this.actionsAt().on, action);
+        },
+
+        actionScripted: isScripted,
+
+        switchAction(index) {
+            const { actions, on } = this.actionsAt();
+            switchAction(this.gameForm, on, actions, index);
         },
 
         setActionType(index, type) {
@@ -432,7 +482,7 @@ const parts = {
         },
 
         ifConditionAt(action) {
-            return { condition: action.condition, on: this.actionsAt().on };
+            return { condition: action.condition, owner: action, key: 'condition', on: this.actionsAt().on };
         },
 
         ifActionsAt(action) {
