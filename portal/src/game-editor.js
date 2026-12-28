@@ -72,6 +72,7 @@ const gameEditor = registryEditor({
     blankForm: blankGame,
     blocks,
     formErrors,
+    copyErrors: formErrors,
 });
 
 const parts = {

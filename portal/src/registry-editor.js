@@ -135,6 +135,7 @@ export function registryEditor({
     blankForm,
     blocks,
     formErrors,
+    copyErrors,
     afterSave,
     savedPath,
 }) {
@@ -155,6 +156,7 @@ export function registryEditor({
         toBody,
         blocks,
         formErrors,
+        copyErrors,
         afterSave,
         savedPath,
         form,
@@ -388,11 +390,16 @@ export function drafts() {
         },
 
         saveAsError(kind) {
+            const spec = specs[kind];
+            const [problem] = spec.copyErrors?.(this[spec.form]) ?? [];
+            if (problem) {
+                return problem;
+            }
             if (!/^[\w-]+$/.test(this.saveAsName)) {
                 return 'Use only letters, digits, - and _';
             }
-            return this[specs[kind].list].includes(this.saveAsName)
-                ? `A ${specs[kind].label} named ${this.saveAsName} already exists`
+            return this[spec.list].includes(this.saveAsName)
+                ? `A ${spec.label} named ${this.saveAsName} already exists`
                 : '';
         },
 
