@@ -1,4 +1,4 @@
-use super::{Action, IncomingMessage, MessagerBinding};
+use super::{Action, IncomingMessage, MessagerBinding, Response};
 use crate::audio::dj::segments::Completed;
 use crate::state::Data;
 use anyhow::Context as _;
@@ -139,17 +139,14 @@ impl MessagerRunner {
         }
     }
 
-    fn configure(
-        &mut self,
-        config: serde_json::Value,
-    ) -> anyhow::Result<VecDeque<(serenity::MessageId, Action)>> {
+    fn configure(&mut self, config: serde_json::Value) -> anyhow::Result<Vec<Response>> {
         let guild = self
             .data
             .cache
             .get()
             .and_then(|cache| cache.guild(self.binding.guild_id))
             .context("the bot has not loaded this server yet")?;
-        self.binding.configure(config, &guild)
+        self.binding.handler.configure(config, &guild)
     }
 
     fn command(&mut self, command: MessagerCommand) -> VecDeque<(serenity::MessageId, Action)> {
@@ -161,9 +158,10 @@ impl MessagerRunner {
         match command {
             MessagerCommand::Activate(active) => self.binding.activate(active),
             MessagerCommand::Configure(config, reply) => match self.configure(config) {
-                Ok(ready) => {
+                Ok(responses) => {
                     let _ = reply.send(Ok(()));
-                    ready
+                    self.binding
+                        .extract_ready(serenity::MessageId::new(1), responses)
                 }
                 Err(e) => {
                     let _ = reply.send(Err(e));

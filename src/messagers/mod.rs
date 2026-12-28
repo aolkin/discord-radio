@@ -23,17 +23,13 @@ pub trait Messager: Send + Sync + Debug {
         &mut self,
         config: serde_json::Value,
         guild: &Guild,
-    ) -> anyhow::Result<Vec<String>>;
+    ) -> anyhow::Result<Vec<Response>>;
 
     fn activated(&mut self, _active: bool) -> Vec<Response> {
         Vec::new()
     }
 
     fn timer_finished(&mut self, _timer: &str) -> Vec<Response> {
-        Vec::new()
-    }
-
-    fn setting_changed(&mut self, _setting: &str) -> Vec<Response> {
         Vec::new()
     }
 }
@@ -180,19 +176,6 @@ impl MessagerBinding {
             }
         }
         self.extract_ready(MessageId::new(1), responses)
-    }
-
-    pub fn configure(
-        &mut self,
-        config: serde_json::Value,
-        guild: &Guild,
-    ) -> anyhow::Result<VecDeque<(MessageId, Action)>> {
-        let changed = self.handler.configure(config, guild)?;
-        let responses = changed
-            .iter()
-            .flat_map(|setting| self.handler.setting_changed(setting))
-            .collect();
-        Ok(self.extract_ready(MessageId::new(1), responses))
     }
 
     pub fn start_timer(&mut self, timer: String, length: Duration) {
