@@ -15,6 +15,7 @@
         'dj-configs': ['default', 'quiet'],
         'tts-encodings': ['morse'],
         schedules: ['weekday', 'weekend'],
+        games: ['passphrase-lock'],
     };
     const defaultEntries = {
         'signal-presets': new Set(registries['signal-presets']),
@@ -193,7 +194,7 @@
             channel_name: store.channels.channels.find((channel) => channel.channel_id === game.channel_id)?.name,
             name: game.name,
             active: game.active,
-            state: { ...game.handler, last_guess: null, guessed: [] },
+            state: game.state,
         }));
         const template = snapshot.guilds[0];
         snapshot.guilds = store.guilds.guilds
@@ -250,6 +251,13 @@
         guild.schedule_events = radio.schedule === 'weekday' ? radio.scheduleEvents : [];
     };
 
+    const blankValues = { text: '', number: 0, duration: 0, yes_no: false };
+
+    const startingValues = (declared = [], field, given = {}) =>
+        Object.fromEntries(
+            declared.map((item) => [item.name, given[item.name] ?? item[field] ?? blankValues[item.type]]),
+        );
+
     const folderOf = (key) => key.slice(0, key.lastIndexOf('/') + 1);
 
     const listFiles = (prefix) => {
@@ -283,6 +291,14 @@
     const respond = (data, status = 200) =>
         new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
     const fail = (status, message) => new Response(message, { status });
+
+    const bindMessager = (guildId, { channel_id, name, active }, state) => {
+        if (store.games.some((entry) => entry.channel_id === channel_id && entry.name === name)) {
+            return fail(409, `A game named "${name}" already exists in channel ${channel_id}`);
+        }
+        store.games.push({ guild_id: guildId, channel_id, name, active, state });
+        return ok();
+    };
 
     const registryRoutes = Object.keys(registries).flatMap((kind) => [
         [
@@ -463,25 +479,31 @@
             store.radio.announcements = store.radio.announcements.filter((entry) => entry.channel_id !== channelId);
             return ok();
         }),
-        guildRoute('POST', 'messagers', ({ body }, guildId) => {
-            if (store.games.some((entry) => entry.channel_id === body.channel_id && entry.name === body.name)) {
-                return fail(409, `A game named "${body.name}" already exists in channel ${body.channel_id}`);
+        guildRoute('POST', 'messagers', ({ body }, guildId) =>
+            bindMessager(guildId, body, { ...body.handler, last_guess: null, guessed: [] }),
+        ),
+        guildRoute('POST', 'messagers/rules-game', ({ body }, guildId) => {
+            const definition = store.registries.games[body.game];
+            if (!definition) {
+                return fail(422, `game "${body.game}" (games/${body.game}.json) is missing or invalid`);
             }
-            store.games.push({
-                guild_id: guildId,
-                channel_id: body.channel_id,
-                name: body.name,
-                handler: body.handler,
-                active: body.active,
+            return bindMessager(guildId, body, {
+                type: 'Game',
+                game: structuredClone(definition),
+                settings: startingValues(definition.settings, 'default', body.settings),
+                vars: startingValues(definition.vars, 'initial'),
             });
-            return ok();
         }),
         guildRoute('PATCH', 'messagers/([^/]+)/([^/]+)', ({ body }, _guildId, [channelId, name]) => {
             const game = store.games.find(
                 (entry) => entry.channel_id === channelId && entry.name === decodeURIComponent(name),
             );
             game.active = body.active ?? game.active;
-            game.handler.config = body.config ?? game.handler.config;
+            if (body.config && game.state.type === 'Game') {
+                game.state.settings = startingValues(game.state.game.settings, 'default', body.config);
+            } else if (body.config) {
+                game.state.config = body.config;
+            }
             return ok();
         }),
         guildRoute('DELETE', 'messagers/([^/]+)/([^/]+)', (_request, _guildId, [channelId, name]) => {

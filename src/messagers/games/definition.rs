@@ -1,10 +1,13 @@
 use super::value::{StoredValues, Type};
+use crate::bucket::registry::registry_entry;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use std::fmt::{Display, Formatter};
 use strum::IntoEnumIterator as _;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, garde::Validate)]
+#[garde(allow_unvalidated)]
+#[garde(custom(validate_game))]
 #[serde(deny_unknown_fields)]
 pub struct GameDefinition {
     pub name: String,
@@ -14,6 +17,13 @@ pub struct GameDefinition {
     pub vars: Vec<Var>,
     #[serde(default)]
     pub triggers: Vec<Trigger>,
+}
+
+registry_entry!(GameDefinition, "game");
+
+fn validate_game(game: &GameDefinition, _: &()) -> garde::Result {
+    game.check()
+        .map_err(|e| garde::Error::new(format!("{e:#}")))
 }
 
 impl GameDefinition {

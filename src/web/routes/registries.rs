@@ -2,6 +2,7 @@ use crate::audio::dj::config::{DJConfig, Playlist};
 use crate::audio::dj::tts::TtsEncodingDef;
 use crate::audio::presets::SignalParameters;
 use crate::bucket::registry::{JsonRegistry, RegistryEntry, RegistryError};
+use crate::messagers::games::GameDefinition;
 use crate::schedule::Schedule;
 use crate::state::Data;
 use crate::web::error::{ApiError, WithStatus};
@@ -85,6 +86,14 @@ impl RoutedEntry for Schedule {
 
     fn registry(bot_state: Data) -> &'static JsonRegistry<Self> {
         &bot_state.schedules
+    }
+}
+
+impl RoutedEntry for GameDefinition {
+    const PATH: &'static str = "/api/games";
+
+    fn registry(bot_state: Data) -> &'static JsonRegistry<Self> {
+        &bot_state.games
     }
 }
 

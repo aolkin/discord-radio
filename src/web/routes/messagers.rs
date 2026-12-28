@@ -1,4 +1,4 @@
-use crate::messagers::games::{GameDefinition, RunningGame, StoredValues};
+use crate::messagers::games::{RunningGame, StoredValues};
 use crate::messagers::{Messager, MessagerCommand};
 use crate::state::Data;
 use crate::web::error::{ApiError, WithStatus as _};
@@ -23,7 +23,7 @@ pub struct BindRequest {
 pub struct BindRulesGameRequest {
     pub channel_id: ChannelId,
     pub name: String,
-    pub game: GameDefinition,
+    pub game: String,
     #[serde(default)]
     pub settings: StoredValues,
     pub active: bool,
@@ -42,11 +42,11 @@ pub async fn bind_rules_game(
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<BindRulesGameRequest>,
 ) -> Result<StatusCode, ApiError> {
-    request
-        .game
-        .check()
+    let game = bot_state
+        .games
+        .require(&request.game)
         .status(StatusCode::UNPROCESSABLE_ENTITY)?;
-    let running = RunningGame::new(request.game, &request.settings)
+    let running = RunningGame::new((*game).clone(), &request.settings)
         .status(StatusCode::UNPROCESSABLE_ENTITY)?;
     bind(
         bot_state,

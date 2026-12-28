@@ -1,6 +1,7 @@
 use crate::audio::dj::config::{DJConfig, Playlist};
 use crate::audio::dj::tts::TtsEncodingDef;
 use crate::audio::presets::SignalParameters;
+use crate::messagers::games::GameDefinition;
 use crate::schedule::Schedule;
 use crate::state::Data;
 use crate::web::routes::registries;
@@ -151,6 +152,7 @@ pub async fn run_portal_server(bot_state: Data, port: u16, bot_name: &str) -> an
         .merge(registries::routes::<TtsEncodingDef>())
         .route("/api/schedule-runs", post(routes::schedules::next_runs))
         .merge(registries::routes::<Schedule>())
+        .merge(registries::routes::<GameDefinition>())
         .route(
             "/api/files",
             get(routes::files::browse_files).delete(routes::files::delete_file),
