@@ -294,7 +294,7 @@ fn placing_points_at_the_first_problem() {
         ),
         (
             json!({"vars": [{"name": "a", "type": "number", "initial": null}]}),
-            "var 'a': null is not text, a number or a yes/no value",
+            "var 'a': null is empty, not a number",
         ),
         (
             json!({"triggers": [{"on": "activated"}, {"on": "activated"}]}),
