@@ -44,10 +44,6 @@ impl Messager for RunningGame {
         Ok(Vec::new())
     }
 
-    fn check(&self) -> anyhow::Result<()> {
-        self.game.check()
-    }
-
     fn activated(&mut self, active: bool) -> Vec<Response> {
         self.run(if active {
             Event::Activated

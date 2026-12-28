@@ -42,6 +42,10 @@ pub async fn bind_rules_game(
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<BindRulesGameRequest>,
 ) -> Result<StatusCode, ApiError> {
+    request
+        .game
+        .check()
+        .status(StatusCode::UNPROCESSABLE_ENTITY)?;
     let running = RunningGame::new(request.game, &request.settings)
         .status(StatusCode::UNPROCESSABLE_ENTITY)?;
     bind(
@@ -69,10 +73,6 @@ fn bind(bot_state: Data, guild_id: GuildId, request: BindRequest) -> Result<Stat
             ),
         ));
     }
-    request
-        .handler
-        .check()
-        .status(StatusCode::UNPROCESSABLE_ENTITY)?;
     bot_state
         .add_messager(
             guild_id,
