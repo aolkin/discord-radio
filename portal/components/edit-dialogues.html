@@ -17,8 +17,18 @@
         </template>
         {{/edit-game-values}}
 
-        <section class="modal-section" aria-labelledby="dialogue-steps-title">
-            <h3 id="dialogue-steps-title" class="section-title">Steps</h3>
+        <section
+            class="modal-section"
+            :class="{ 'dialogue-steps-graph': dialogueView === 'graph' }"
+            aria-labelledby="dialogue-steps-title"
+        >
+            <div class="section-title dialogue-steps-head">
+                <h3 id="dialogue-steps-title">Steps</h3>
+                <div class="segmented" role="radiogroup" aria-label="Steps view" @change="keepDialogueView()">
+                    {{> segment name="dialogue-view" value="list" model="dialogueView" label="List"}} {{> segment
+                    name="dialogue-view" value="graph" model="dialogueView" label="Graph"}}
+                </div>
+            </div>
             <div class="form-group">
                 <label class="form-label" for="dialogue-editor-intro">Text above the Start button</label>
                 <textarea
@@ -30,15 +40,21 @@
                 {{> edit-game-mentions items="gameMentions(dialogueForm.intro)" on="'dialogue'"}}
                 <div class="hint">Sent with a Start button when each player has their own conversation.</div>
             </div>
+            <template x-if="dialogueView === 'graph'">{{> edit-dialogue-graph}}</template>
             <template x-for="(step, stepIndex) in dialogueForm.steps" :key="gameRowKey(step)">
-                <section class="game-trigger" :aria-label="dialogueStepLabel(step)">
+                <section
+                    class="game-trigger"
+                    :aria-label="dialogueStepLabel(step)"
+                    x-show="dialogueView === 'list' || step === pickedDialogueStep()"
+                >
                     <div class="game-row">
                         <span class="game-word">Step</span>
                         <input
                             type="text"
-                            class="form-input"
+                            class="form-input dialogue-step-name"
                             aria-label="Step name (optional)"
                             placeholder="Name (optional)"
+                            :id="stepNameId(step)"
                             x-model="step.name"
                         >
                         <span class="game-word" x-show="stepIndex === 0">Conversations begin here</span>
@@ -55,7 +71,7 @@
                                 <span class="game-word">Say</span>
                                 <textarea
                                     rows="1"
-                                    class="form-input growing"
+                                    class="form-input growing dialogue-step-text"
                                     :id="stepTextId(step)"
                                     x-model="step.text"
                                 ></textarea>
@@ -136,7 +152,14 @@
                     </button>
                 </section>
             </template>
-            <button type="button" class="btn btn-text btn-sm" @click="addDialogueStep()">+ Add step</button>
+            <button
+                type="button"
+                class="btn btn-text btn-sm"
+                x-show="dialogueView === 'list'"
+                @click="addDialogueStep()"
+            >
+                + Add step
+            </button>
         </section>
     </form>
 </section>

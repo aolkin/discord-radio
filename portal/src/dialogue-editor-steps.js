@@ -41,12 +41,14 @@ export function stepLabel(steps, step) {
     return label.length > labelLength ? `${label.slice(0, labelLength).trimEnd()}…` : label;
 }
 
-const exits = ({ choices, typed }) => [
+export const exits = ({ choices, typed }) => [
     ...choices.map((exit, index) => ({ exit, place: `choice ${index + 1}` })),
     ...(typed?.answers ?? []).map((exit, index) => ({ exit, place: `typed answer ${index + 1}` })),
 ];
 
 export const hasStep = (form, id) => form.steps.some((step) => step.id === id);
+
+export const endsConversation = (step) => !step.typed && step.choices.length === 0;
 
 const emptyTexts = (step) =>
     [
@@ -82,7 +84,15 @@ export function addStep(form) {
     return step.id;
 }
 
-const isHidden = ({ path }) => path[0] === 'steps' && path.at(-1) === 'id';
+const isHidden = ({ path }) => path[0] === 'steps' && (path[2] === 'position' || path.at(-1) === 'id');
+
+const placeOf = ({ position }) => `${position?.x},${position?.y}`;
+
+const hasMovedSteps = (saved, form) =>
+    form.steps.some((step) => {
+        const before = saved.steps.find(({ id }) => id === step.id);
+        return before !== undefined && placeOf(before) !== placeOf(step);
+    });
 
 function withNextStepLabel({ steps }, path, value) {
     const labelOf = (id) => {
@@ -115,9 +125,9 @@ function withParts(change) {
     ];
 }
 
-// Shows next steps by their labels.
+// Shows moved steps as one change, however many moved, and next steps by their labels.
 export function stepChanges(changes, saved, form) {
-    return changes
+    const shown = changes
         .filter((change) => !isHidden(change))
         .flatMap(withParts)
         .map((change) => ({
@@ -125,4 +135,5 @@ export function stepChanges(changes, saved, form) {
             saved: withNextStepLabel(saved, change.path, change.saved),
             form: withNextStepLabel(form, change.path, change.form),
         }));
+    return hasMovedSteps(saved, form) ? [...shown, { path: ['graph'], form: 'steps moved' }] : shown;
 }

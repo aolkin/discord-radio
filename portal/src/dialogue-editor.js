@@ -6,11 +6,13 @@ import {
     blankTyped,
     dialogueFromServer,
     dialogueToServer,
+    endsConversation,
     hasStep,
     stepChanges,
     stepErrors,
     stepLabel,
 } from './dialogue-editor-steps.js';
+import { dialogueGraphState } from './dialogue-graph.js';
 import { reviewField, valueBlocks, formErrors as valueErrors } from './game-editor.js';
 import { registryEditor } from './registry-editor.js';
 
@@ -76,6 +78,7 @@ export function dialogueEditorState() {
     return {
         ...dialogueEditor.state(),
         ...dialogueEditor.methods,
+        ...dialogueGraphState(),
 
         // The parts of the game editor read and change `gameForm`.
         dialogueAsGame: () => ({
@@ -99,12 +102,15 @@ export function dialogueEditorState() {
 
         focusNewDialogueStep() {
             const step = this.dialogueForm.steps.at(-1);
+            this.pickNewDialogueStep(step);
             this.focusWhenShown(`#${this.stepTextId(step)}`);
         },
 
         hasDialogueStep(id) {
             return hasStep(this.dialogueForm, id);
         },
+
+        endsDialogue: endsConversation,
 
         // The option for a new step has no id.
         setNextStep(exit, id) {

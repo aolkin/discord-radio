@@ -24,8 +24,15 @@ document.addEventListener('alpine:init', () => {
             },
             { threshold: [1] },
         );
+        const size = new ResizeObserver(() =>
+            document.documentElement.style.setProperty('--draft-bar-height', `${element.offsetHeight}px`),
+        );
         observer.observe(element);
-        cleanup(() => observer.disconnect());
+        size.observe(element);
+        cleanup(() => {
+            observer.disconnect();
+            size.disconnect();
+        });
     });
 });
 

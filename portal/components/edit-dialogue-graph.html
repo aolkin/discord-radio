@@ -1,0 +1,101 @@
+<div class="dialogue-graph" x-data="dialogueGraph()" x-effect="drawGraph()" @keydown.escape.window="cancelDrag()">
+    <div class="graph-toolbar">
+        <button type="button" class="btn btn-text btn-sm" @click="addDialogueStep()">+ Add step</button>
+        <button type="button" class="btn btn-text btn-sm" :disabled="isArranged()" @click="arrangeGraph()">
+            Arrange
+        </button>
+        <span class="graph-zoom">
+            <button
+                type="button"
+                class="btn btn-icon"
+                aria-label="Zoom out"
+                title="Zoom out"
+                :disabled="!canZoom(-1)"
+                @click="zoomBy(-1)"
+            >
+                −
+            </button>
+            <button
+                type="button"
+                class="btn btn-icon"
+                aria-label="Zoom in"
+                title="Zoom in"
+                :disabled="!canZoom(1)"
+                @click="zoomBy(1)"
+            >
+                +
+            </button>
+        </span>
+    </div>
+    <div
+        class="graph-area"
+        x-ref="area"
+        @pointermove="moveDrag($event)"
+        @pointerup="endDrag($event)"
+        @pointercancel="cancelDrag()"
+        @scroll="scrollDrag()"
+    >
+        <div class="graph-space" :style="{ width: `${graph.width * zoom}px`, height: `${graph.height * zoom}px` }">
+            <div class="graph-canvas" x-ref="canvas" :style="canvasStyle()" @pointerdown.self="startViewDrag($event)">
+                <svg class="graph-lines" aria-hidden="true">
+                    <path :d="graph.lines[0]" />
+                    <path class="graph-arrows" :d="graph.arrows[0]" />
+                    <g class="is-picked">
+                        <path :d="graph.lines[1]" />
+                        <path class="graph-arrows" :d="graph.arrows[1]" />
+                    </g>
+                </svg>
+                <template x-for="(node, index) in graph.nodes" :key="gameRowKey(node.step)">
+                    <div
+                        class="graph-node"
+                        :id="nodeId(node.step)"
+                        :class="{ 'is-over': drag?.over === node.step, 'is-picked': node.step === pickedDialogueStep() }"
+                        :style="{ left: `${node.x}px`, top: `${node.y}px`, height: `${node.height}px` }"
+                        @pointerdown="startDrag($event, node)"
+                        @click="pickDialogueStep(node.step)"
+                    >
+                        <button
+                            type="button"
+                            class="graph-node-head"
+                            title="Arrow keys move the step"
+                            :aria-pressed="node.step === pickedDialogueStep()"
+                            :style="{ height: `${headHeight(index)}px` }"
+                            @keydown="keyNode($event, node)"
+                        >
+                            <span class="graph-start" x-show="index === 0">Conversations begin here</span>
+                            <span
+                                class="graph-name"
+                                x-show="node.step.name.trim() || !node.step.text.trim()"
+                                x-text="dialogueStepLabel(node.step)"
+                            ></span>
+                            <span
+                                class="graph-text"
+                                :class="{ 'is-name': !node.step.name.trim() }"
+                                x-text="node.step.text"
+                            ></span>
+                        </button>
+                        <template x-for="row in node.rows" :key="gameRowKey(row.exit)">
+                            <div class="graph-row" :class="{ 'is-lost': !hasDialogueStep(row.exit.goto) }">
+                                <span
+                                    class="graph-label"
+                                    :class="{ 'is-place': !row.exit.label }"
+                                    x-text="row.exit.label || row.place"
+                                ></span>
+                                <span class="graph-lost" x-show="!hasDialogueStep(row.exit.goto)">no step</span>
+                                <span
+                                    class="graph-handle"
+                                    :class="{ 'is-left': row.side === -1 }"
+                                    title="Drag to the next step"
+                                    @pointerdown.stop="startDrag($event, node, row.exit)"
+                                    @click.stop
+                                ></span>
+                            </div>
+                        </template>
+                        <div class="graph-row graph-end" x-show="endsDialogue(node.step)">Ends the conversation</div>
+                    </div>
+                </template>
+                <svg class="graph-lines graph-pulled" aria-hidden="true"><path :d="graph.pulled" /></svg>
+            </div>
+        </div>
+    </div>
+</div>

@@ -91,9 +91,9 @@ test('a dialogue is offered only what works without a chat message', () => {
     );
 });
 
-test('the review shows next steps by their labels, and no ids', () => {
-    const step = (id) => ({ id, name: `the ${id}`, text: '' });
-    const saved = { steps: [step('a'), step('b'), step('c')] };
+test('the review shows moved steps as one change, next steps by their labels, and no ids', () => {
+    const step = (id, x) => ({ id, name: `the ${id}`, text: '', position: { x, y: 0 } });
+    const saved = { steps: [step('a', 0), step('b', 300), step('c', 600)] };
     const text = { path: ['steps', 0, 'text'], saved: 'before', form: 'after' };
     const goto = { path: ['steps', 0, 'choices', 0, 'goto'], saved: 'b', form: 'c' };
     const added = { path: ['steps', 0, 'choices', 1], saved: undefined, form: { label: 'Go', goto: 'gone' } };
@@ -102,13 +102,18 @@ test('the review shows next steps by their labels, and no ids', () => {
         goto,
         added,
         { path: ['steps', 1, 'id'], saved: 'b', form: 'c' },
+        { path: ['steps', 1, 'position', 'x'], saved: 300, form: 600 },
     ];
     const shown = [
         text,
         { ...goto, saved: 'the b', form: 'the c' },
         { ...added, form: { label: 'Go', goto: '' } },
     ];
-    assert.deepEqual(stepChanges(changes, saved, { steps: [step('a'), step('c')] }), shown);
+    assert.deepEqual(stepChanges(changes, saved, { steps: [step('a', 0), step('c', 600)] }), shown);
+    assert.deepEqual(stepChanges(changes, saved, { steps: [step('a', 0), step('c', 610)] }), [
+        ...shown,
+        { path: ['graph'], form: 'steps moved' },
+    ]);
 });
 
 test('the review of an added or removed step has its choices and typed answers', () => {
