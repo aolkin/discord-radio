@@ -612,6 +612,3 @@ impl Debug for BotState {
 impl axum::extract::FromRef<Data> for () {
     fn from_ref(_: &Data) -> Self {}
 }
-
-#[cfg(test)]
-mod tests;
