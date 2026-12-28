@@ -18,14 +18,13 @@ pub struct GameDefinition {
 
 impl GameDefinition {
     pub fn setting(&self, name: &str) -> Option<&Setting> {
-        self.settings.iter().find(|setting| setting.name == name)
+        find(&self.settings, name)
     }
 
     pub fn var(&self, name: &str) -> Option<&Var> {
-        self.vars.iter().find(|var| var.name == name)
+        find(&self.vars, name)
     }
 
-    /// Finds the game value or message detail that braces in message text name.
     pub fn slot_named(&self, name: &str) -> Option<Slot> {
         if self.setting(name).is_some() {
             Some(Slot::Setting(name.to_string()))
@@ -41,7 +40,7 @@ impl GameDefinition {
     pub fn initial_vars(&self) -> anyhow::Result<StoredValues> {
         self.vars
             .iter()
-            .map(|var| Ok((var.name.clone(), var.initial()?)))
+            .map(|var| Ok((var.name.clone(), var.start()?)))
             .collect()
     }
 }
@@ -56,9 +55,17 @@ pub struct Setting {
     pub default: Option<Json>,
 }
 
-impl Setting {
-    pub fn default(&self) -> anyhow::Result<Json> {
-        starting_value(&self.ty, self.default.as_ref())
+impl Declared for Setting {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn ty(&self) -> &Type {
+        &self.ty
+    }
+
+    fn typed_start(&self) -> Option<&Json> {
+        self.default.as_ref()
     }
 }
 
@@ -72,16 +79,36 @@ pub struct Var {
     pub initial: Option<Json>,
 }
 
-impl Var {
-    pub fn initial(&self) -> anyhow::Result<Json> {
-        starting_value(&self.ty, self.initial.as_ref())
+impl Declared for Var {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn ty(&self) -> &Type {
+        &self.ty
+    }
+
+    fn typed_start(&self) -> Option<&Json> {
+        self.initial.as_ref()
     }
 }
 
-fn starting_value(ty: &Type, declared: Option<&Json>) -> anyhow::Result<Json> {
-    declared
-        .map_or_else(|| Ok(ty.blank()), |json| ty.parse(json))?
-        .to_json()
+pub trait Declared {
+    fn name(&self) -> &str;
+
+    fn ty(&self) -> &Type;
+
+    fn typed_start(&self) -> Option<&Json>;
+
+    fn start(&self) -> anyhow::Result<Json> {
+        self.typed_start()
+            .map_or_else(|| Ok(self.ty().blank()), |json| self.ty().parse(json))?
+            .to_json()
+    }
+}
+
+fn find<'a, T: Declared>(declared: &'a [T], name: &str) -> Option<&'a T> {
+    declared.iter().find(|item| item.name() == name)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -140,30 +167,23 @@ pub struct Condition {
     pub not: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, strum::Display)]
 #[serde(rename_all = "snake_case")]
 pub enum Comparison {
+    #[strum(to_string = "equals")]
     Equals,
+    #[strum(to_string = "is more than")]
     MoreThan,
+    #[strum(to_string = "is less than")]
     LessThan,
+    #[strum(to_string = "contains")]
     Contains,
+    #[strum(to_string = "is one letter")]
     IsOneLetter,
+    #[strum(to_string = "is yes")]
     IsYes,
+    #[strum(to_string = "is empty")]
     IsEmpty,
-}
-
-impl Display for Comparison {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::Equals => "equals",
-            Self::MoreThan => "is more than",
-            Self::LessThan => "is less than",
-            Self::Contains => "contains",
-            Self::IsOneLetter => "is one letter",
-            Self::IsYes => "is yes",
-            Self::IsEmpty => "is empty",
-        })
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -219,7 +239,6 @@ pub enum RuleAction {
         var: String,
         by: Slot,
     },
-    // serde skips unknown fields on a variant without braces, even with deny_unknown_fields.
     TurnOff {},
 }
 

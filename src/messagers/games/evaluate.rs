@@ -30,8 +30,6 @@ pub struct Outcome {
     pub errors: Vec<anyhow::Error>,
 }
 
-/// Runs the first rule under the event's trigger whose conditions hold. When
-/// one of its actions fails, the outcome has the original vars and no responses.
 pub fn evaluate(
     game: &GameDefinition,
     settings: &StoredValues,

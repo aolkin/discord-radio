@@ -1,6 +1,6 @@
 use super::definition::{
-    Comparison, Condition, GameDefinition, MessageDetail, Rule, RuleAction, Slot, TextPart,
-    TriggerKind, text_parts,
+    Comparison, Condition, Declared, GameDefinition, MessageDetail, Rule, RuleAction, Slot,
+    TextPart, TriggerKind, text_parts,
 };
 use super::value::{StoredValues, Type, Value, standard_emoji};
 use anyhow::{Context as _, bail, ensure};
@@ -8,18 +8,14 @@ use std::collections::HashSet;
 use strum::IntoEnumIterator as _;
 
 impl GameDefinition {
-    /// Finds the first problem that would stop the game from running as written.
     pub fn check(&self) -> anyhow::Result<()> {
         let mut names = HashSet::new();
         for setting in &self.settings {
-            check_name(&setting.name, &mut names)
-                .and_then(|()| setting.default().map(drop))
+            check_declared(setting, &mut names)
                 .with_context(|| format!("setting '{}'", setting.name))?;
         }
         for var in &self.vars {
-            check_name(&var.name, &mut names)
-                .and_then(|()| var.initial().map(drop))
-                .with_context(|| format!("var '{}'", var.name))?;
+            check_declared(var, &mut names).with_context(|| format!("var '{}'", var.name))?;
         }
         for (index, trigger) in self.triggers.iter().enumerate() {
             let on = trigger.on;
@@ -36,7 +32,6 @@ impl GameDefinition {
         Ok(())
     }
 
-    /// Fills in the default of each missing setting.
     pub fn fill_settings(&self, given: &StoredValues) -> anyhow::Result<StoredValues> {
         if let Some(name) = given.keys().find(|name| self.setting(name).is_none()) {
             bail!("there is no setting '{name}'");
@@ -46,13 +41,21 @@ impl GameDefinition {
             .map(|setting| {
                 let value = match given.get(&setting.name) {
                     Some(json) => setting.ty.parse(json).and_then(|value| value.to_json()),
-                    None => setting.default(),
+                    None => setting.start(),
                 }
                 .with_context(|| format!("setting '{}'", setting.name))?;
                 Ok((setting.name.clone(), value))
             })
             .collect()
     }
+}
+
+fn check_declared<'a>(
+    declared: &'a impl Declared,
+    names: &mut HashSet<&'a str>,
+) -> anyhow::Result<()> {
+    check_name(declared.name(), names)?;
+    declared.start().map(drop)
 }
 
 fn check_name<'a>(name: &'a str, names: &mut HashSet<&'a str>) -> anyhow::Result<()> {

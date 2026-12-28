@@ -5,15 +5,18 @@ use serenity::model::channel::ReactionType;
 use std::collections::BTreeMap;
 use std::fmt::{Display, Formatter};
 
-/// The stored values of settings or vars by name, each in the JSON form of its declared type.
 pub type StoredValues = BTreeMap<String, Json>;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, strum::Display)]
 #[serde(rename_all = "snake_case")]
 pub enum Type {
+    #[strum(to_string = "text")]
     Text,
+    #[strum(to_string = "a number")]
     Number,
+    #[strum(to_string = "a duration")]
     Duration,
+    #[strum(to_string = "a yes/no value")]
     YesNo,
 }
 
@@ -43,17 +46,6 @@ impl Type {
     }
 }
 
-impl Display for Type {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::Text => "text",
-            Self::Number => "a number",
-            Self::Duration => "a duration",
-            Self::YesNo => "a yes/no value",
-        })
-    }
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     Text(String),
@@ -62,7 +54,6 @@ pub enum Value {
 }
 
 impl Value {
-    /// Reads a value typed into a rule, whose type is that of its JSON form.
     pub fn typed(json: &Json) -> anyhow::Result<Self> {
         match json {
             Json::String(text) => Ok(Self::Text(text.clone())),

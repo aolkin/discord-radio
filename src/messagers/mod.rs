@@ -13,7 +13,6 @@ use std::time::{Duration, SystemTime};
 
 #[typetag::serde(tag = "type")]
 pub trait Messager: Send + Sync + Debug {
-    /// Checks a new messager and puts it in its starting state.
     fn place(&mut self) -> anyhow::Result<()> {
         Ok(())
     }

@@ -13,7 +13,8 @@ use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
 use crate::messagers::{
-    Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus,
+    IncomingMessage, Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner,
+    MessagerStatus,
 };
 use crate::persistence::StateStore;
 use crate::schedule::Schedule;
@@ -176,13 +177,12 @@ impl BotState {
     pub fn send_to_messagers(
         &self,
         channel_id: ChannelId,
-        command: MessagerCommand,
+        message: IncomingMessage,
     ) -> anyhow::Result<()> {
         if let Some(runners) = self.messagers.lock().unwrap().get(&channel_id) {
             for (name, runner) in runners {
-                runner.commands.send(command.clone()).map_err(|_| {
-                    anyhow!("The messager {name:?} in channel {channel_id} has stopped")
-                })?;
+                let command = MessagerCommand::Message(message.clone());
+                send_command(runner, channel_id, name, command)?;
             }
         }
         Ok(())
@@ -215,25 +215,15 @@ impl BotState {
         Some(activated)
     }
 
-    pub fn messager_state(&self, channel_id: ChannelId, name: &str) -> Option<serde_json::Value> {
-        let runners = self.messagers.lock().unwrap();
-        let runner = runners.get(&channel_id)?.get(name)?;
-        Some(runner.status.borrow().state.clone())
-    }
-
     pub fn update_messager(
         &self,
         channel_id: ChannelId,
         name: &str,
-        commands: Vec<MessagerCommand>,
+        command: MessagerCommand,
     ) -> Option<anyhow::Result<()>> {
         let runners = self.messagers.lock().unwrap();
         let runner = runners.get(&channel_id)?.get(name)?;
-        Some(
-            commands
-                .into_iter()
-                .try_for_each(|command| send_command(runner, channel_id, name, command)),
-        )
+        Some(send_command(runner, channel_id, name, command))
     }
 
     pub async fn remove_messager(&self, channel_id: ChannelId, name: String) -> anyhow::Result<()> {
