@@ -3348,6 +3348,10 @@ fieldset:is(.game-list, .game-options) {
     grid-row: auto;
 }
 
+.game-shared {
+    grid-column: 1 / -1;
+}
+
 .game-list-item,
 .game-emoji {
     display: flex;

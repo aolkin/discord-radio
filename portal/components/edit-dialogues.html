@@ -1,0 +1,167 @@
+<section class="card" x-data="dialogueAsGame()" x-show="route.kind === 'dialogues' && !draftReviewing">
+    <h2 class="card-title">
+        <span x-text="dialogueEditorIsNew ? 'New Dialogue' : 'Edit Dialogue'"></span>
+        <span class="default-tag" x-show="isDefault('dialogues', route.name)">Default</span>
+    </h2>
+    <div class="loading" x-show="dialogueEditorLoading">Loading...</div>
+    <form x-show="!dialogueEditorLoading" @submit.prevent="reviewDraft('dialogues')">
+        <button type="submit" hidden></button>
+        {{#> name-field id="dialogue-editor-name" form="dialogueForm" isNew="dialogueEditorIsNew"
+        kind="dialogues"}}{{/name-field}} {{#> edit-game-values id="dialogue-values-title" title="Dialogue values"
+        reader="step"}}
+        <template x-if="group.kind === 'var'">
+            <label class="game-switch game-shared">
+                <input type="checkbox" x-model="item.shared">
+                one value for all conversations
+            </label>
+        </template>
+        {{/edit-game-values}}
+
+        <section class="modal-section" aria-labelledby="dialogue-steps-title">
+            <h3 id="dialogue-steps-title" class="section-title">Steps</h3>
+            <div class="form-group">
+                <label class="form-label" for="dialogue-editor-intro">Text above the Start button</label>
+                <textarea
+                    id="dialogue-editor-intro"
+                    rows="1"
+                    class="form-input growing"
+                    x-model="dialogueForm.intro"
+                ></textarea>
+                {{> edit-game-mentions items="gameMentions(dialogueForm.intro)" on="'dialogue'"}}
+                <div class="hint">Shown when each player has their own conversation.</div>
+            </div>
+            <template x-for="(step, stepIndex) in dialogueForm.steps" :key="gameRowKey(step)">
+                <section class="game-trigger" :aria-label="`Step ${step.name}`">
+                    <div class="game-row">
+                        <span class="game-word">Step</span>
+                        <input
+                            type="text"
+                            class="form-input"
+                            aria-label="Step name"
+                            :value="step.rejectedName ?? step.name"
+                            @change="nameDialogueStep(step, $event.target.value)"
+                            :aria-invalid="step.rejectedName !== undefined"
+                        >
+                        <span class="game-word" x-show="stepIndex === 0">Conversations begin here</span>
+                        {{> edit-row-buttons what="step" list="dialogueForm.steps" index="stepIndex"
+                        remove="removeDialogueStep(stepIndex)"}}
+                    </div>
+                    <div class="game-rule">
+                        <div
+                            x-data="gameActions(() => ({ actions: step.actions, on: 'dialogue', ifs: 0 }))"
+                            x-include="#game-actions"
+                        ></div>
+                        <div class="game-row">
+                            <label class="game-field game-field-message">
+                                <span class="game-word">Say</span>
+                                <textarea rows="1" class="form-input growing" x-model="step.text"></textarea>
+                            </label>
+                            {{> edit-game-mentions items="gameMentions(step.text)" on="'dialogue'"}}
+                        </div>
+                    </div>
+                    <template x-for="(choice, choiceIndex) in step.choices" :key="gameRowKey(choice)">
+                        <section class="game-rule" :aria-label="`Choice ${choiceIndex + 1}`">
+                            <div class="game-row game-rule-head">
+                                <label class="game-field">
+                                    <span class="game-word">Button</span>
+                                    <input type="text" class="form-input" x-model="choice.label">
+                                </label>
+                                {{> edit-row-buttons what="choice" list="step.choices" index="choiceIndex"
+                                remove="step.choices.splice(choiceIndex, 1)"}} {{> edit-game-mentions
+                                items="gameMentions(choice.label)" on="'dialogue'"}}
+                            </div>
+                            {{> edit-dialogue-answer answer="choice" when="Show if"}}
+                        </section>
+                    </template>
+                    <template x-if="step.typed">
+                        <section class="game-rule" aria-label="Typed answer">
+                            <div class="game-row game-rule-head">
+                                <label class="game-field">
+                                    <span class="game-word">Button for typing an answer</span>
+                                    <input type="text" class="form-input" x-model="step.typed.label">
+                                </label>
+                                <button
+                                    type="button"
+                                    class="btn btn-icon"
+                                    aria-label="Remove typed answer"
+                                    title="Remove typed answer"
+                                    @click="delete step.typed"
+                                >
+                                    ×
+                                </button>
+                                {{> edit-game-mentions items="gameMentions(step.typed.label)" on="'dialogue'"}}
+                            </div>
+                            <template x-for="(answer, answerIndex) in step.typed.answers" :key="gameRowKey(answer)">
+                                <section :aria-label="`Typed answer ${answerIndex + 1}`">
+                                    <div class="game-row game-rule-head">
+                                        <span class="game-word" x-text="`Answer ${answerIndex + 1}`"></span>
+                                        {{> edit-row-buttons what="typed answer" list="step.typed.answers"
+                                        index="answerIndex" remove="step.typed.answers.splice(answerIndex, 1)"}}
+                                    </div>
+                                    {{> edit-dialogue-answer answer="answer" when="If"}}
+                                </section>
+                            </template>
+                            <div class="game-row">
+                                <button type="button" class="btn btn-text btn-sm" @click="addAnswer(step.typed)">
+                                    + Add answer
+                                </button>
+                            </div>
+                            <div class="game-row">
+                                <label class="game-field game-field-message">
+                                    <span class="game-word">If no answer fits, say</span>
+                                    <textarea
+                                        rows="1"
+                                        class="form-input growing"
+                                        x-model="step.typed.no_match"
+                                    ></textarea>
+                                </label>
+                                {{> edit-game-mentions items="gameMentions(step.typed.no_match)" on="'dialogue'"}}
+                            </div>
+                        </section>
+                    </template>
+                    <template x-if="step.timeout">
+                        <section class="game-rule" aria-label="Timeout">
+                            <div class="game-row">
+                                <span class="game-word">After</span>
+                                <span
+                                    x-data="gameSlot(() => ({ owner: step.timeout, key: 'seconds', on: 'dialogue', expected: 'number', typed: true, label: 'Seconds to wait' }))"
+                                    x-include="#game-slot"
+                                ></span>
+                                {{> edit-dialogue-goto word="s, go to" exit="step.timeout"}}
+                                <button
+                                    type="button"
+                                    class="btn btn-icon"
+                                    aria-label="Remove timeout"
+                                    title="Remove timeout"
+                                    @click="delete step.timeout"
+                                >
+                                    ×
+                                </button>
+                            </div>
+                        </section>
+                    </template>
+                    <button type="button" class="btn btn-text btn-sm" @click="addDialogueChoice(step)">
+                        + Add choice
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-text btn-sm"
+                        x-show="!step.typed"
+                        @click="addTypedAnswer(step)"
+                    >
+                        + Add typed answer
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-text btn-sm"
+                        x-show="!step.timeout"
+                        @click="addStepTimeout(step)"
+                    >
+                        + Add timeout
+                    </button>
+                </section>
+            </template>
+            <button type="button" class="btn btn-text btn-sm" @click="addDialogueStep()">+ Add step</button>
+        </section>
+    </form>
+</section>

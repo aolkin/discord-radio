@@ -1,0 +1,12 @@
+<div class="game-row game-condition" x-show="{{answer}}.conditions.length > 0">
+    <span
+        class="game-word"
+        x-text="{{answer}}.conditions.length > 1 ? '{{when}} all of these hold' : '{{when}}'"
+    ></span>
+</div>
+{{> edit-game-conditions rule=answer on="'dialogue'"}}
+<div
+    x-data="gameActions(() => ({ actions: {{answer}}.actions, on: 'dialogue', ifs: 0 }))"
+    x-include="#game-actions"
+></div>
+<div class="game-row">{{> edit-dialogue-goto word="Go to" exit=answer}}</div>

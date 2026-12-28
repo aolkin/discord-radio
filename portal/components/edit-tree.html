@@ -143,34 +143,8 @@
             <div class="empty-state" x-show="schedules.length === 0">No schedules</div>
         </div>
 
-        <div class="section">
-            <div class="section-title">
-                Games
-                <div class="section-actions">
-                    <button
-                        type="button"
-                        class="btn btn-text btn-sm"
-                        :disabled="registryRefreshing('games')"
-                        @click.stop="refreshRegistry('games')"
-                        x-text="registryRefreshing('games') ? 'Refreshing...' : 'Refresh'"
-                    ></button>
-                    <button type="button" class="btn btn-text btn-sm" @click="openItem('games', newItem)">+ New</button>
-                </div>
-            </div>
-            <template x-for="game in gameNames" :key="game">
-                <button
-                    type="button"
-                    class="btn tree-item"
-                    :class="isSelected('games', game) ? 'btn-primary' : 'btn-secondary'"
-                    @click="openItem('games', game)"
-                >
-                    <span x-text="game"></span>
-                    <span class="default-tag" x-show="isDefault('games', game)">Default</span>
-                    <span class="draft-dot" title="Unsaved changes" x-show="changeCount('games', game) > 0"></span>
-                </button>
-            </template>
-            <div class="empty-state" x-show="gameNames.length === 0">No games</div>
-        </div>
+        {{> edit-tree-section title="Games" kind="games" list="gameNames"}} {{> edit-tree-section title="Dialogues"
+        kind="dialogues" list="dialogueNames"}}
 
         <div class="section">
             <div class="section-title">

@@ -1,0 +1,18 @@
+<template x-for="(ruleCondition, conditionIndex) in {{rule}}.conditions" :key="conditionIndex">
+    <div
+        class="game-row game-condition"
+        x-data="gameCondition(() => ({ condition: ruleCondition, owner: {{rule}}.conditions, key: conditionIndex, on: {{on}}, remove: () => {{rule}}.conditions.splice(conditionIndex, 1) }))"
+        x-include="#game-condition"
+    ></div>
+</template>
+<div class="game-row game-condition">
+    <button
+        type="button"
+        class="btn btn-text btn-sm"
+        :disabled="newGameCondition({{on}}) === null"
+        :title="newGameCondition({{on}}) === null ? 'Add a setting or var to compare first' : ''"
+        @click="{{rule}}.conditions.push(newGameCondition({{on}}))"
+    >
+        + Add condition
+    </button>
+</div>

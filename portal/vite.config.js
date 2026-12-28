@@ -33,6 +33,7 @@ function previewSite() {
                 recursive: true,
             });
             cpSync(resolve(portal, '../examples/games'), resolve(fixtures, 'games'), { recursive: true });
+            cpSync(resolve(portal, '../examples/dialogues'), resolve(fixtures, 'dialogues'), { recursive: true });
         },
     };
 }

@@ -1,0 +1,31 @@
+<span class="game-row-end">
+    <button
+        type="button"
+        class="btn btn-icon"
+        :aria-label="`Move {{what}} ${ {{index}} + 1} up`"
+        title="Move up"
+        :disabled="{{index}} === 0"
+        @click="moveGameRow({{list}}, {{index}}, -1, $el)"
+    >
+        ↑
+    </button>
+    <button
+        type="button"
+        class="btn btn-icon"
+        :aria-label="`Move {{what}} ${ {{index}} + 1} down`"
+        title="Move down"
+        :disabled="{{index}} === {{list}}.length - 1"
+        @click="moveGameRow({{list}}, {{index}}, 1, $el)"
+    >
+        ↓
+    </button>
+    <button
+        type="button"
+        class="btn btn-icon"
+        :aria-label="`Remove {{what}} ${ {{index}} + 1}`"
+        title="Remove {{what}}"
+        @click="{{remove}}"
+    >
+        ×
+    </button>
+</span>

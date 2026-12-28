@@ -1,0 +1,19 @@
+<span class="game-word">{{word}}</span>
+<select
+    class="form-input"
+    aria-label="Next step"
+    :aria-invalid="!hasDialogueStep({{exit}}.goto)"
+    @change="setNextStep({{exit}}, $event.target.value)"
+>
+    <template x-if="!hasDialogueStep({{exit}}.goto)">
+        <option
+            :value="{{exit}}.goto"
+            selected
+            x-text="{{exit}}.goto === '' ? 'pick a step' : `${ {{exit}}.goto} (not found)`"
+        ></option>
+    </template>
+    <template x-for="next in dialogueForm.steps" :key="gameRowKey(next)">
+        <option :value="next.name" :selected="next.name === {{exit}}.goto" x-text="next.name"></option>
+    </template>
+    <option :value="newStep">+ New step</option>
+</select>

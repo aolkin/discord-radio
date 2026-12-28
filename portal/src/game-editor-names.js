@@ -43,9 +43,14 @@ export function mentionedNamed(form, text) {
 
 const inBraces = /\{([^}]*)\}/g;
 
+const dialogueTexts = ['intro', 'text', 'label', 'no_match'];
+
 function textsWithBraces(node) {
     if (node.type === 'send') {
         return [[node, 'text']];
+    }
+    if (node.type === undefined) {
+        return dialogueTexts.filter((key) => typeof node[key] === 'string').map((key) => [node, key]);
     }
     if (node.type !== 'command') {
         return [];
@@ -56,6 +61,7 @@ function textsWithBraces(node) {
 }
 
 export function unusedNamed(form) {
+    const { named, ...rules } = form;
     const found = new Map();
     const visit = (node) => {
         for (const [owner, key] of textsWithBraces(node)) {
@@ -74,8 +80,8 @@ export function unusedNamed(form) {
             }
         }
     };
-    visit(form.triggers);
-    return form.named.filter(({ name }) => !found.has(slotKey({ named: name })));
+    visit(rules);
+    return named.filter(({ name }) => !found.has(slotKey({ named: name })));
 }
 
 const allValues = (form) => [...form.settings, ...form.vars, ...form.named];
@@ -130,7 +136,7 @@ export function removeTrigger(form, trigger) {
     settleTimers(form);
 }
 
-function freeName(base, taken) {
+export function freeName(base, taken) {
     let name = base;
     for (let count = 2; taken.includes(name); count++) {
         name = `${base} ${count}`;
@@ -167,14 +173,14 @@ function renameReads(node, kind, from, to) {
 }
 
 function renameValue(form, kind, item, to) {
-    for (const node of nodesIn([form.triggers, form.named])) {
+    for (const node of nodesIn(form)) {
         renameReads(node, kind, item.name, to);
     }
     item.name = to;
 }
 
 export const rejectedNames = (form) =>
-    [...allValues(form), ...form.triggers].filter((item) => item.rejectedName !== undefined);
+    [...allValues(form), ...(form.triggers ?? [])].filter((item) => item.rejectedName !== undefined);
 
 function settleNames(form) {
     for (const [kind, { list }] of Object.entries(namedKinds)) {

@@ -6,7 +6,7 @@
     { "name": "patience", "type": "duration", "default": 120 }
   ],
   "vars": [
-    { "name": "asked about the gate", "type": "yes_no" },
+    { "name": "asked about the gate", "type": "yes_no", "initial": false },
     { "name": "let in", "type": { "list": "user" }, "shared": true }
   ],
   "named": [],

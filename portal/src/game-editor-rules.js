@@ -5,6 +5,7 @@ import {
     firstFormula,
     isList,
     isNumeric,
+    messageDetails,
     optionLabel,
     resultOptions,
     singleType,
@@ -110,7 +111,7 @@ const roleFields = (before) => [
         label: 'User',
         before,
         type: () => 'user',
-        start: (on) => (on === 'message' ? { message: 'author' } : undefined),
+        start: (on) => (messageDetails.author.on.includes(on) ? { message: 'author' } : undefined),
     },
     delay,
 ];
@@ -171,10 +172,11 @@ export const actionTypes = {
     remove_role: { label: 'Remove role', fields: roleFields('from') },
     start_timer: {
         label: 'Start timer',
+        gamesOnly: true,
         fields: [timerField, { ...seconds('seconds', 'Seconds', 'for'), after: 's' }],
     },
-    cancel_timer: { label: 'Cancel timer', fields: [timerField] },
-    deactivate: { label: 'Turn game off', fields: [] },
+    cancel_timer: { label: 'Cancel timer', gamesOnly: true, fields: [timerField] },
+    deactivate: { label: 'Turn this off', fields: [] },
     script: { label: 'Script', fields: [] },
     if: {
         label: 'If',
@@ -189,19 +191,23 @@ export const blankRule = () => ({ join: 'all', conditions: [], actions: [] });
 
 export const isScripted = (row) => 'script' in row || row.type === 'script';
 
-export function gameFromServer(name, game) {
+export function valuesFromServer(saved) {
     const values = (kind) => {
         const { list, start } = valueKinds[kind];
-        return game[list].map((item) => ({ ...item, [start]: item[start] ?? startOf(item.type) }));
+        return saved[list].map((item) => ({ ...item, [start]: item[start] ?? startOf(item.type) }));
     };
-    return { name, settings: values('setting'), vars: values('var'), named: game.named, triggers: game.triggers };
+    return { settings: values('setting'), vars: values('var'), named: saved.named };
 }
 
-export function gameToServer({ settings, vars, named, triggers }) {
+export function valuesToServer({ settings, vars, named }) {
     const withoutEmpty = (item) =>
         Object.fromEntries(Object.entries(item).filter(([, value]) => value !== null || startOf(item.type) !== null));
-    return { settings: settings.map(withoutEmpty), vars: vars.map(withoutEmpty), named, triggers };
+    return { settings: settings.map(withoutEmpty), vars: vars.map(withoutEmpty), named };
 }
+
+export const gameFromServer = (name, game) => ({ name, ...valuesFromServer(game), triggers: game.triggers });
+
+export const gameToServer = (form) => ({ ...valuesToServer(form), triggers: form.triggers });
 
 export const putAside = new WeakMap();
 
@@ -244,7 +250,7 @@ export function settleCondition(form, on, condition) {
 
 export function blankCondition(form, on) {
     const first = slotGroups(form, on, null)[0]?.options[0];
-    const usual = { message: { message: 'text' }, settings_changed: changedSetting }[on];
+    const usual = { message: { message: 'text' }, dialogue: { message: 'text' }, settings_changed: changedSetting }[on];
     const left = usual ?? (first && slotFromKey(first.value));
     if (!left) {
         return null;
@@ -291,11 +297,12 @@ export function actionOptions(form, on, current, ifs = 0) {
     const canBeIf = ifs < maxIfs && blankCondition(form, on) !== null;
     return Object.entries(actionTypes)
         .filter(
-            ([type, { needsMessage, fields }]) =>
+            ([type, { needsMessage, gamesOnly, fields }]) =>
                 type === current ||
                 (type !== 'script' &&
                     (type !== 'if' || canBeIf) &&
                     (!needsMessage || on === 'message') &&
+                    (!gamesOnly || on !== 'dialogue') &&
                     fields.every((field) => field.kind !== 'var' || blankFields.var(form, on, {}, field) !== '')),
         )
         .map(([value, { label }]) => ({ value, label }));
