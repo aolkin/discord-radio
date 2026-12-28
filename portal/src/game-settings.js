@@ -1,5 +1,4 @@
-import { typedProblem, valueKinds, valueTypes } from './game-editor-model.js';
-import { valueText } from './game-editor-review.js';
+import { typedFits, valueKinds, valueTypes } from './game-editor-model.js';
 
 /** A settings form: the game and a value for each of its settings, from `current` or else the default. */
 export function settingsForm(game, current = {}) {
@@ -12,11 +11,21 @@ export function settingsForm(game, current = {}) {
 }
 
 export const settingsFilledIn = ({ game, settings }) =>
-    (game.settings ?? []).every(({ name, type }) => typedProblem(settings[name], type) === '');
+    (game.settings ?? []).every(({ name, type }) => typedFits(settings[name], type));
 
 export function valueLabel({ name, type }) {
     const { unit } = valueTypes[type];
     return unit ? `${name} (${unit})` : name;
+}
+
+function valueText(value) {
+    if (typeof value === 'boolean') {
+        return value ? 'yes' : 'no';
+    }
+    if (value === '') {
+        return '(empty)';
+    }
+    return typeof value === 'string' ? `"${value}"` : String(value);
 }
 
 /** A running game's current values, grouped into settings and vars. */
