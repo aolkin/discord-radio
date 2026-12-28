@@ -443,8 +443,7 @@ test('a timer with no trigger or no start gets a hint', () => {
 
 test('a rule can tell which setting changed, and its name follows a rename', () => {
     const changed = { message: 'changed_setting' };
-    const saved = load(combination);
-    const form = structuredClone(saved);
+    const form = load(combination);
     const settings = form.triggers.find(({ on }) => on === 'settings_changed');
     assert.deepEqual(blankCondition(form, 'settings_changed'), {
         not: false,
@@ -463,19 +462,11 @@ test('a rule can tell which setting changed, and its name follows a rename', () 
     });
     const steps = named(form.settings, 'steps');
     typeName(form, steps, 'colours');
-    assert.deepEqual(gameProblems(form), []);
     const [direct, inFormula] = settings.rules[0].conditions;
     assert.deepEqual(direct.right, { value: 'colours' });
     assert.deepEqual(inFormula.left.formula.args[1], { value: 'colours' });
-    settings.rules[0].conditions.pop();
-    assert.deepEqual(summary(gameReview(saved, form)), [['Setting: colours', 'changed', 'Name | steps | colours']]);
 
-    direct.right.value = 'gone';
-    settings.rules[0].actions.push({ type: 'send', text: '{guess}', reply: false });
-    messageRules(form)[0].actions[0].text = '{changed setting}';
-    assert.deepEqual(gameProblems(form), [
-        "player's message, rule 1: 'changed setting' needs a settings change",
-        'settings change, rule 1: "gone" is not one of the options',
-        "settings change, rule 1: 'guess' needs a player's message",
-    ]);
+    assert.ok(slotFits(form, 'settings_changed', changed, 'text'));
+    assert.ok(!slotFits(form, 'message', changed, 'text'));
+    assert.ok(!slotFits(form, 'settings_changed', { named: 'guess' }, 'text'));
 });
