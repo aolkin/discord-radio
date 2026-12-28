@@ -24,7 +24,7 @@ pub enum Event<'a> {
     Message(&'a IncomingMessage),
     Activated,
     Deactivated,
-    Timer(&'a str),
+    Triggered(&'a str),
     SettingChanged(&'a str),
 }
 

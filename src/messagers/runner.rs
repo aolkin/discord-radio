@@ -171,7 +171,14 @@ impl MessagerRunner {
                     VecDeque::new()
                 }
             },
-            MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),
+            MessagerCommand::Message(_) | MessagerCommand::Trigger(_) if !self.binding.active => {
+                VecDeque::new()
+            }
+            MessagerCommand::Trigger(trigger) => {
+                let responses = self.binding.handler.triggered(&trigger);
+                self.binding
+                    .extract_ready(serenity::MessageId::new(1), responses)
+            }
             MessagerCommand::Message(incoming) => {
                 let responses = self.binding.handler.handle(&incoming);
                 self.binding.extract_ready(incoming.message_id, responses)

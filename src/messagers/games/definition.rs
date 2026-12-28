@@ -217,7 +217,7 @@ pub enum TriggerKind {
     Message,
     Activated,
     Deactivated,
-    Timer,
+    Triggered,
     SettingsChanged,
 }
 

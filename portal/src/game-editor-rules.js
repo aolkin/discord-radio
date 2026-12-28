@@ -19,7 +19,7 @@ export const triggerLabels = {
     message: "player's message",
     activated: 'activated',
     deactivated: 'deactivated',
-    timer: 'timer finishes',
+    triggered: 'trigger received',
     settings_changed: 'settings change',
 };
 

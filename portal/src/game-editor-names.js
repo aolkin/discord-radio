@@ -1,5 +1,4 @@
 import { commandTypes } from './bot-commands.js';
-import { timerActions, timerTriggers } from './game-editor-rules.js';
 import {
     blankValue,
     changedSetting,
@@ -59,51 +58,6 @@ const allValues = (form) => [...form.settings, ...form.vars, ...form.named];
 export function nameAllowed(form, name, item) {
     const others = [...Object.values(messageDetails), ...allValues(form).filter((other) => other !== item)];
     return name !== '' && !/[{}]/.test(name) && !others.some((other) => other.name === name);
-}
-
-const startedTimers = (form) =>
-    timerActions(form)
-        .filter(({ type }) => type === 'start_timer')
-        .map((action) => action.timer);
-
-function settleTimers(form) {
-    for (const trigger of timerTriggers(form)) {
-        const { timer: from, rejectedName: to } = trigger;
-        if (to && !timerTriggers(form).some((other) => other !== trigger && other.timer === to)) {
-            for (const node of [trigger, ...timerActions(form)].filter(({ timer }) => timer === from)) {
-                node.timer = to;
-            }
-            delete trigger.rejectedName;
-        }
-    }
-}
-
-export function typeTimer(form, trigger, text) {
-    trigger.rejectedName = text.trim();
-    settleTimers(form);
-}
-
-export function addTrigger(form, on) {
-    if (on !== 'timer') {
-        form.triggers.push({ on, rules: [] });
-        return;
-    }
-    const taken = timerTriggers(form).flatMap(({ timer, rejectedName }) => [timer, rejectedName]);
-    const waiting = startedTimers(form).find((name) => name !== '' && !taken.includes(name));
-    form.triggers.push({ on, timer: waiting ?? freeName('timer', taken), rules: [] });
-}
-
-export function removeTrigger(form, trigger) {
-    form.triggers.splice(form.triggers.indexOf(trigger), 1);
-    settleTimers(form);
-}
-
-function freeName(base, taken) {
-    let name = base;
-    for (let count = 2; taken.includes(name); count++) {
-        name = `${base} ${count}`;
-    }
-    return name;
 }
 
 function comparedSlots(node) {
