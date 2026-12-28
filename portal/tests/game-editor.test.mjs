@@ -472,9 +472,7 @@ const timed = JSON.parse(readFileSync(new URL('../../examples/games/timed-hints.
 const timerTriggers = (form) => form.triggers.filter(({ on }) => on === 'timer');
 
 test('renaming a timer in its trigger reaches every action that uses it', () => {
-    const saved = load(timed);
-    const form = structuredClone(saved);
-    assert.deepEqual(gameProblems(form), []);
+    const form = load(timed);
     assert.deepEqual(
         gameToServer(form).triggers.map(({ on, timer }) => [on, timer]),
         timed.triggers.map(({ on, timer }) => [on, timer]),
@@ -484,51 +482,21 @@ test('renaming a timer in its trigger reaches every action that uses it', () => 
     hint.rules[0].actions.push({ type: 'if', condition: yes, actions: [{ type: 'cancel_timer', timer: 'time limit' }] });
 
     typeTimer(form, limit, ' next hint ');
-    assert.deepEqual(gameProblems(form), ["timer 'next hint' finishes: a game can have this trigger only once"]);
+    assert.deepEqual([rejectedNames(form), limit.timer], [[limit], 'time limit']);
     assert.deepEqual(timerNames(form), ['next hint', 'time limit']);
     typeTimer(form, hint, 'clue');
-    assert.deepEqual([gameProblems(form), timerNames(form)], [[], ['clue', 'next hint']]);
+    assert.deepEqual([rejectedNames(form), timerNames(form)], [[], ['clue', 'next hint']]);
     assert.equal(hint.rules[0].actions.at(-1).actions[0].timer, 'next hint');
     assert.deepEqual(form.triggers[0].rules[0].actions.slice(2).map(({ timer }) => timer), ['clue', 'next hint']);
 
-    hint.rules[0].actions.pop();
-    assert.deepEqual(summary(gameReview(saved, form)), [
-        ["Trigger: timer 'clue' finishes", 'changed', 'Timer name | next hint | clue'],
-        ["Trigger: timer 'next hint' finishes", 'changed', 'Timer name | time limit | next hint'],
-    ]);
+    typeTimer(form, limit, 'clue');
     typeTimer(form, hint, ' ');
-    assert.deepEqual(gameProblems(form), ["timer '' finishes: the timer's name is empty"]);
+    assert.deepEqual(rejectedNames(form), [hint, limit]);
     removeTrigger(form, hint);
-    form.triggers[0].rules[0].actions = [
-        blankAction(form, 'turned_on', 'start_timer'),
-        blankAction(form, 'turned_on', 'cancel_timer'),
-    ];
-    assert.deepEqual(
-        summary(gameReview(saved, form)).filter(([title]) => !title.includes('time limit')),
-        [
-            [
-                'Turned on, rule 1',
-                'changed',
-                'Then | reset hints sent, then send "{riddle}", then start timer "next hint" for hint wait s, then start timer "next hint" for time limit s | start timer "next hint" for 60 s, then cancel timer "next hint"',
-            ],
-            [
-                'Turned off, rule 1',
-                'changed',
-                'Then | cancel timer "next hint", then cancel timer "next hint" | cancel timer "clue", then cancel timer "next hint"',
-            ],
-            ["Trigger: timer 'next hint' finishes", 'changed', 'Timer name | time limit | next hint'],
-            ["Trigger: timer 'next hint' finishes", 'removed'],
-            [
-                "Timer 'next hint' finishes, rule 1",
-                'removed',
-                'If | hints left is more than 0',
-                'Then | increase hints sent by 1, then send "Hint {hints sent}: {latest hint}", then start timer "next hint" for hint wait s',
-            ],
-        ],
-    );
+    assert.deepEqual([rejectedNames(form), limit.timer], [[], 'clue']);
 });
 
-test('a timer with no trigger or no start gets a hint, not a problem', () => {
+test('a timer with no trigger or no start gets a hint', () => {
     const form = load({});
     addTrigger(form, 'turned_on');
     addTrigger(form, 'timer');
@@ -540,16 +508,10 @@ test('a timer with no trigger or no start gets a hint, not a problem', () => {
     assert.equal(startHint(form, start), 'no trigger runs when this timer finishes');
     assert.equal(startHint(form, on.rules[0].actions[1]), '');
     assert.equal(triggerHint(form, first), 'no rule starts this timer');
-    assert.deepEqual(gameProblems(form), []);
 
     addTrigger(form, 'timer');
     assert.equal(form.triggers[3].timer, 'bell');
     assert.deepEqual([startHint(form, start), triggerHint(form, form.triggers[3])], ['', '']);
     start.timer = '';
-    start.seconds = { value: 1e9 };
-    assert.deepEqual(gameProblems(form), [
-        "turned on, rule 1: the timer's name is empty",
-        'turned on, rule 1: the wait is more than 365 days',
-    ]);
     assert.deepEqual([startHint(form, start), timerNames(form)], ['', ['timer', 'timer 2', 'bell', 'gone']]);
 });

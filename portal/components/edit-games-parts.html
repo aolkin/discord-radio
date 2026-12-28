@@ -334,15 +334,9 @@
                                     class="form-input"
                                     list="game-timer-names"
                                     :aria-label="field.label"
-                                    :aria-invalid="fieldProblem(action, field) !== ''"
                                     :value="action.timer"
                                     @change="action.timer = $event.target.value.trim()"
                                 >
-                                <span
-                                    class="game-problem"
-                                    x-show="fieldProblem(action, field) !== ''"
-                                    x-text="fieldProblem(action, field)"
-                                ></span>
                                 <span
                                     class="game-hint"
                                     x-show="startHint(action) !== ''"
