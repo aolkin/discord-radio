@@ -163,14 +163,16 @@ impl MessagerRunner {
         );
         match command {
             MessagerCommand::Activate(active) => self.binding.activate(active),
-            MessagerCommand::Configure(config, reply) => {
-                let (ready, result) = match self.configure(config) {
-                    Ok(ready) => (ready, Ok(())),
-                    Err(e) => (VecDeque::new(), Err(e)),
-                };
-                let _ = reply.send(result);
-                ready
-            }
+            MessagerCommand::Configure(config, reply) => match self.configure(config) {
+                Ok(ready) => {
+                    let _ = reply.send(Ok(()));
+                    ready
+                }
+                Err(e) => {
+                    let _ = reply.send(Err(e));
+                    VecDeque::new()
+                }
+            },
             MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),
             MessagerCommand::Message(incoming) => {
                 let responses = self.binding.handler.handle(&incoming);
