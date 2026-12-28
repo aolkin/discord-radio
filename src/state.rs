@@ -4,7 +4,7 @@ use crate::audio::analysis::waveform::WaveformHistory;
 use crate::audio::connection::{AudioClock, connect_voice_channel};
 use crate::audio::dj::config::registry::DJConfigRegistry;
 use crate::audio::dj::manager::{DJCommand, DJManager};
-use crate::audio::dj::tts::TtsEncodings;
+use crate::audio::dj::tts::{TTS_ROOT, TtsEncodings};
 use crate::audio::duration::DurationCache;
 use crate::audio::multitrack::TrackManager;
 use crate::audio::presets::SignalParameters;
@@ -110,17 +110,27 @@ pub struct BotState {
 }
 
 impl BotState {
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
+    pub async fn new(
         file_resolver: FileResolver,
-        tts_encodings: TtsEncodings,
         state_store: Arc<dyn StateStore>,
-        preset_manager: JsonRegistry<SignalParameters>,
-        schedules: JsonRegistry<Schedule>,
-        dj_config_manager: &'static DJConfigRegistry,
         bot_user_id: UserId,
         songbird: Arc<Songbird>,
     ) -> Self {
+        let preset_manager =
+            JsonRegistry::from_storage("signal_presets/", file_resolver.clone()).await;
+        let schedules = JsonRegistry::from_storage("schedules/", file_resolver.clone()).await;
+        let dj_config_manager = DJConfigRegistry::from_storage(file_resolver.clone()).await;
+        let default_scheme = if file_resolver.bucket().is_ok() {
+            "s3://"
+        } else {
+            ""
+        };
+        let tts_audio_folder = format!("{default_scheme}{TTS_ROOT}");
+        tracing::info!("Using TTS audio folder: {}", tts_audio_folder);
+        let tts_encodings = TtsEncodings::new(
+            JsonRegistry::from_storage("tts_encodings/", file_resolver.clone()).await,
+            tts_audio_folder,
+        );
         Self {
             songbird,
             duration_cache: DurationCache::new(file_resolver.clone()),

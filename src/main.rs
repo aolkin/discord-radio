@@ -17,9 +17,6 @@ mod startup;
 mod state;
 mod web;
 
-use crate::audio::dj::config::registry::DJConfigRegistry;
-use crate::audio::dj::tts::{TTS_ROOT, TtsEncodings};
-use crate::bucket::registry::JsonRegistry;
 use crate::logging::guild_span;
 use crate::state::{BotState, Data};
 use anyhow::Context;
@@ -239,36 +236,11 @@ async fn main() -> anyhow::Result<()> {
     )?
     .id;
 
-    let preset_manager = JsonRegistry::from_storage("signal_presets/", file_resolver.clone()).await;
-
-    let schedules = JsonRegistry::from_storage("schedules/", file_resolver.clone()).await;
-
-    let dj_config_manager = DJConfigRegistry::from_storage(file_resolver.clone()).await;
-
-    let default_scheme = if file_resolver.bucket().is_ok() {
-        "s3://"
-    } else {
-        ""
-    };
-    let tts_audio_folder = format!("{default_scheme}{TTS_ROOT}");
-    tracing::info!("Using TTS audio folder: {}", tts_audio_folder);
-    let tts_encodings = TtsEncodings::new(
-        JsonRegistry::from_storage("tts_encodings/", file_resolver.clone()).await,
-        tts_audio_folder,
-    );
-
     let songbird =
         songbird::Songbird::serenity_from_config(songbird::Config::default().use_softclip(false));
-    let data: Data = Box::leak(Box::new(BotState::new(
-        file_resolver,
-        tts_encodings,
-        state_store,
-        preset_manager,
-        schedules,
-        dj_config_manager,
-        bot_user_id,
-        songbird.clone(),
-    )));
+    let data: Data = Box::leak(Box::new(
+        BotState::new(file_resolver, state_store, bot_user_id, songbird.clone()).await,
+    ));
 
     let guild_idle_unload_secs = std::env::var("GUILD_IDLE_UNLOAD_SECS")
         .ok()
