@@ -82,10 +82,7 @@ impl MessagerBinding {
             Action::Activate(active) => return Ok(self.activate(active)),
             Action::StartTimer { timer, length } => self.start_timer(timer, length),
             Action::CancelTimer(timer) => self.cancel_timer(&timer),
-            Action::TimerFinished(timer) => {
-                let responses = self.handler.timer_finished(&timer);
-                return Ok(self.extract_ready(target, responses));
-            }
+            Action::TimerFinished(timer) => return Ok(self.finish_timer(target, &timer)),
         }
         Ok(VecDeque::new())
     }

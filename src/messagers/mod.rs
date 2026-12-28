@@ -191,6 +191,18 @@ impl MessagerBinding {
         );
     }
 
+    pub fn finish_timer(
+        &mut self,
+        target: MessageId,
+        timer: &str,
+    ) -> VecDeque<(MessageId, Action)> {
+        if !self.active {
+            return VecDeque::new();
+        }
+        let responses = self.handler.timer_finished(timer);
+        self.extract_ready(target, responses)
+    }
+
     /// Takes the actions that are due, up to the first finished timer. Its rules can
     /// still cancel what is due after it.
     pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {

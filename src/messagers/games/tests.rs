@@ -1459,10 +1459,7 @@ fn run(binding: &mut MessagerBinding, mut ready: VecDeque<(MessageId, Action)>) 
             Action::Activate(active) => ready.extend(binding.activate(active)),
             Action::StartTimer { timer, length } => binding.start_timer(timer, length),
             Action::CancelTimer(timer) => binding.cancel_timer(&timer),
-            Action::TimerFinished(timer) => {
-                let responses = binding.handler.timer_finished(&timer);
-                ready.extend(binding.extract_ready(target, responses));
-            }
+            Action::TimerFinished(timer) => ready.extend(binding.finish_timer(target, &timer)),
             action => seen.push(described_action(&action)),
         }
     }
@@ -1533,7 +1530,7 @@ fn timed_hints_play_through() {
 }
 
 #[test]
-fn timers_restart_cancel_and_go_on_when_the_game_is_off() {
+fn timers_restart_cancel_and_are_dropped_while_the_game_is_off() {
     let start = |timer: &str, seconds: f64| json!({"type": "start_timer", "timer": timer, "seconds": {"value": seconds}});
     let on = |text: &str, actions: Json| {
         json!({
@@ -1582,9 +1579,10 @@ fn timers_restart_cancel_and_go_on_when_the_game_is_off() {
 
     say(&mut game, "start");
     assert_eq!(turn(&mut game, false), ["send bye"]);
-    assert_eq!(pass(&mut game, 1), ["send again", "send b"]);
-    assert_eq!(pass(&mut game, 9), ["send again", "send a"]);
-    assert!(!game.active);
+    assert_eq!(pass(&mut game, 1), [""; 0]);
+    turn(&mut game, true);
+    assert_eq!(pass(&mut game, 9), ["send a"]);
+    assert!(game.pending.is_empty());
 }
 
 #[test]
