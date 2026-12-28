@@ -158,31 +158,27 @@ impl MessagerRunner {
             self.binding.handler.typetag_name(),
             command.name(),
         );
-        match command {
-            MessagerCommand::Activate(active) => self.binding.activate(active),
+        let (target, responses) = match command {
+            MessagerCommand::Activate(active) => (None, self.binding.activate(active)),
             MessagerCommand::Configure(config, reply) => match self.configure(config) {
                 Ok(responses) => {
                     let _ = reply.send(Ok(()));
-                    self.binding
-                        .extract_ready(serenity::MessageId::new(1), responses)
+                    (None, responses)
                 }
                 Err(e) => {
                     let _ = reply.send(Err(e));
-                    VecDeque::new()
+                    (None, Vec::new())
                 }
             },
             MessagerCommand::Message(_) | MessagerCommand::Trigger(_) if !self.binding.active => {
-                VecDeque::new()
+                (None, Vec::new())
             }
-            MessagerCommand::Trigger(trigger) => {
-                let responses = self.binding.handler.triggered(&trigger);
-                self.binding
-                    .extract_ready(serenity::MessageId::new(1), responses)
-            }
-            MessagerCommand::Message(incoming) => {
-                let responses = self.binding.handler.handle(&incoming);
-                self.binding.extract_ready(incoming.message_id, responses)
-            }
-        }
+            MessagerCommand::Trigger(trigger) => (None, self.binding.handler.triggered(&trigger)),
+            MessagerCommand::Message(incoming) => (
+                Some(incoming.message_id),
+                self.binding.handler.handle(&incoming),
+            ),
+        };
+        self.binding.extract_ready(target, responses)
     }
 }
