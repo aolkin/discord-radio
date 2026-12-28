@@ -183,19 +183,23 @@ export const blankRule = () => ({ join: 'all', conditions: [], actions: [] });
 
 export const isScripted = (row) => 'script' in row || row.type === 'script';
 
-export function gameFromServer(name, game) {
+function valuesFromServer(saved) {
     const values = (kind) => {
         const { list, start } = valueKinds[kind];
-        return game[list].map((item) => ({ ...item, [start]: item[start] ?? startOf(item.type) }));
+        return saved[list].map((item) => ({ ...item, [start]: item[start] ?? startOf(item.type) }));
     };
-    return { name, settings: values('setting'), vars: values('var'), named: game.named, triggers: game.triggers };
+    return { settings: values('setting'), vars: values('var'), named: saved.named };
 }
 
-export function gameToServer({ settings, vars, named, triggers }) {
+function valuesToServer({ settings, vars, named }) {
     const withoutEmpty = (item) =>
         Object.fromEntries(Object.entries(item).filter(([, value]) => value !== null || startOf(item.type) !== null));
-    return { settings: settings.map(withoutEmpty), vars: vars.map(withoutEmpty), named, triggers };
+    return { settings: settings.map(withoutEmpty), vars: vars.map(withoutEmpty), named };
 }
+
+export const gameFromServer = (name, game) => ({ name, ...valuesFromServer(game), triggers: game.triggers });
+
+export const gameToServer = (form) => ({ ...valuesToServer(form), triggers: form.triggers });
 
 export const putAside = new WeakMap();
 

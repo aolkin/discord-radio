@@ -72,8 +72,8 @@ import { registryEditor } from './registry-editor.js';
 
 const reviewField = (key, label) => ({ key, label, optional: true });
 
-const blocks = (form) => [
-    ...Object.values(namedKinds).flatMap(({ list, start, label: title, startLabel }) =>
+const valueBlocks = (form) =>
+    Object.values(namedKinds).flatMap(({ list, start, label: title, startLabel }) =>
         form[list].map((row, index) => ({
             row,
             fields: [reviewField('name', 'Name'), reviewField('type', 'Type'), reviewField(start, startLabel)].filter(
@@ -82,7 +82,10 @@ const blocks = (form) => [
             title: `${title}: ${row.name}`,
             path: [list, index],
         })),
-    ),
+    );
+
+const blocks = (form) => [
+    ...valueBlocks(form),
     ...form.triggers.flatMap((trigger, index) => {
         const title = `When ${triggerLabel(trigger)}`;
         const path = ['triggers', index];
@@ -575,9 +578,9 @@ export function gameEditorState() {
             trigger.rules.push(blankRule());
         },
 
-        moveGameRule(trigger, index, step, button) {
-            const [rule] = trigger.rules.splice(index, 1);
-            trigger.rules.splice(index + step, 0, rule);
+        moveGameRow(list, index, step, button) {
+            const [row] = list.splice(index, 1);
+            list.splice(index + step, 0, row);
             this.$nextTick(() => {
                 const target = button.disabled
                     ? [...button.parentElement.children].find((other) => !other.disabled)
@@ -586,8 +589,8 @@ export function gameEditorState() {
             });
         },
 
-        newGameCondition(trigger) {
-            return blankCondition(this.gameForm, trigger.on);
+        newGameCondition(on) {
+            return blankCondition(this.gameForm, on);
         },
     };
 }

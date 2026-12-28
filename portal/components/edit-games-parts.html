@@ -430,15 +430,7 @@
                         <template x-if="field.after">
                             <span class="game-word" x-text="field.after"></span>
                         </template>
-                        <template x-for="item in mentions(action, field)" :key="gameRowKey(item)">
-                            <span
-                                class="game-slot game-mention"
-                                x-data="gameSlot(() => ({ owner: { mention: { named: item.name } }, key: 'mention', on: actionsAt().on }))"
-                                x-include="#game-named"
-                            >
-                                <span class="game-word" x-text="`{${item.name}}`"></span>
-                            </span>
-                        </template>
+                        {{> edit-game-mentions items="mentions(action, field)" on="actionsAt().on"}}
                     </span>
                 </template>
                 <label class="game-switch game-row-end">

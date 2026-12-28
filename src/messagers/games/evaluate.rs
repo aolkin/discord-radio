@@ -1,5 +1,6 @@
 use super::command::{CommandField, bot_command, command_fields};
 use super::countdown::countdown;
+use super::declarations::Declarations;
 use super::definition::{
     Comparison, Condition, ConditionRow, Declared as _, GameDefinition, Join, MessageDetail, Rule,
     RuleAction, Script, Slot, TextPart, Trigger, TriggerKind, text_parts,
@@ -54,7 +55,7 @@ pub struct Outcome {
 }
 
 pub fn evaluate(
-    game: &Arc<GameDefinition>,
+    game: &GameDefinition,
     settings: &Arc<StoredValues>,
     vars: &StoredValues,
     event: Event,
@@ -68,7 +69,7 @@ pub fn evaluate(
     let Some(trigger) = game.triggers.iter().find(|t| event.sets_off(t)) else {
         return outcome;
     };
-    let mut run = RuleRun::new(game, settings, vars, event, now);
+    let mut run = RuleRun::new(&game.declarations, settings, vars, event, now);
     for (index, rule) in trigger.rules.iter().enumerate() {
         let holds = run.rule_holds(rule);
         if holds {
@@ -99,17 +100,18 @@ pub enum NamedResult {
 }
 
 pub fn named_results(
-    game: &Arc<GameDefinition>,
+    declarations: &Arc<Declarations>,
     settings: &Arc<StoredValues>,
     vars: &StoredValues,
     now: DateTime<Utc>,
 ) -> BTreeMap<String, NamedResult> {
-    let run = RuleRun::new(game, settings, vars, Event::Activated, now);
+    let run = RuleRun::new(declarations, settings, vars, Event::Activated, now);
     let result = |formula: &Slot| {
-        let ty = game.slot_type(formula)?;
+        let ty = declarations.slot_type(formula)?;
         ty.to_json(&run.read(formula, &ty)?)
     };
-    game.named
+    declarations
+        .named
         .iter()
         .map(|named| {
             let result = result(&named.formula).map_or_else(
@@ -127,7 +129,7 @@ pub fn seconds_since(now: DateTime<Utc>, time: Option<DateTime<Utc>>) -> f64 {
 
 #[derive(Clone)]
 pub struct RuleRun {
-    pub game: Arc<GameDefinition>,
+    pub declarations: Arc<Declarations>,
     settings: Arc<StoredValues>,
     pub event: Event,
     pub now: DateTime<Utc>,
@@ -142,14 +144,14 @@ pub struct RuleRun {
 
 impl RuleRun {
     fn new(
-        game: &Arc<GameDefinition>,
+        declarations: &Arc<Declarations>,
         settings: &Arc<StoredValues>,
         vars: &StoredValues,
         event: Event,
         now: DateTime<Utc>,
     ) -> Self {
         Self {
-            game: Arc::clone(game),
+            declarations: Arc::clone(declarations),
             settings: Arc::clone(settings),
             event,
             now,
@@ -186,7 +188,7 @@ impl RuleRun {
     }
 
     fn row_holds(&self, condition: &ConditionRow) -> anyhow::Result<bool> {
-        let left_type = self.game.slot_type(&condition.left)?;
+        let left_type = self.declarations.slot_type(&condition.left)?;
         let left = self.read(&condition.left, &left_type)?;
         let right = || {
             let (slot, ty) = condition
@@ -289,7 +291,7 @@ impl RuleRun {
                 }
             }
             RuleAction::Set { var, value } => {
-                let value = self.read(value, self.game.var_type(var)?)?;
+                let value = self.read(value, self.declarations.var_type(var)?)?;
                 self.write(var, &value)?;
             }
             RuleAction::Increase { var, by } => {
@@ -300,7 +302,7 @@ impl RuleRun {
             RuleAction::Add { var, value } => self.add(var, value)?,
             RuleAction::Remove { var, value } => self.remove(var, value)?,
             RuleAction::Reset { var } => {
-                let declared = self.game.var(var);
+                let declared = self.declarations.var(var);
                 let initial = declared
                     .with_context(|| format!("there is no var '{var}'"))?
                     .start()?;
@@ -330,7 +332,7 @@ impl RuleRun {
     }
 
     fn add(&mut self, var: &str, value: &Slot) -> anyhow::Result<()> {
-        let value = self.read(value, self.game.item_type(var)?)?;
+        let value = self.read(value, self.declarations.item_type(var)?)?;
         let mut items = self.read_var(var)?.list()?;
         if !items.iter().any(|item| item.equals(&value)) {
             items.push(value);
@@ -340,7 +342,7 @@ impl RuleRun {
     }
 
     fn remove(&mut self, var: &str, value: &Slot) -> anyhow::Result<()> {
-        let value = self.read(value, self.game.item_type(var)?)?;
+        let value = self.read(value, self.declarations.item_type(var)?)?;
         let mut items = self.read_var(var)?.list()?;
         items.retain(|item| !item.equals(&value));
         self.write(var, &Value::List(items))
@@ -394,7 +396,7 @@ impl RuleRun {
     }
 
     pub fn write(&mut self, var: &str, value: &Value) -> anyhow::Result<()> {
-        let ty = self.game.var_type(var)?;
+        let ty = self.declarations.var_type(var)?;
         let json = ty.to_json(value).with_context(|| format!("var '{var}'"))?;
         self.vars.insert(var.to_string(), json);
         self.named = Rc::default();
@@ -406,14 +408,14 @@ impl RuleRun {
             .vars
             .get(name)
             .with_context(|| format!("there is no var '{name}'"))?;
-        self.game.var_type(name)?.parse(json)
+        self.declarations.var_type(name)?.parse(json)
     }
 
     pub fn read(&self, slot: &Slot, expected: &Type) -> anyhow::Result<Value> {
         match slot {
             Slot::Value(json) => expected.parse(json),
             Slot::Setting(name) => {
-                let ty = self.game.setting(name).map(|setting| &setting.ty);
+                let ty = self.declarations.setting(name).map(|setting| &setting.ty);
                 ty.zip(self.settings.get(name))
                     .with_context(|| format!("there is no setting '{name}'"))
                     .and_then(|(ty, json)| ty.parse(json))
@@ -423,9 +425,9 @@ impl RuleRun {
                 if let Some(value) = self.named.borrow().get(name) {
                     return Ok(value.clone());
                 }
-                let formula = &self.game.named_value(name)?.formula;
+                let formula = &self.declarations.named_value(name)?.formula;
                 let value = self
-                    .game
+                    .declarations
                     .slot_type(formula)
                     .and_then(|ty| self.read(formula, &ty))
                     .with_context(|| format!("named value '{name}'"))?;
@@ -469,7 +471,7 @@ impl RuleRun {
     }
 
     fn work_out(&self, formula: &Formula, expected: &Type) -> anyhow::Result<Value> {
-        let types = self.game.arg_types(formula, Some(expected))?;
+        let types = self.declarations.arg_types(formula, Some(expected))?;
         let arg = |index: usize| self.read(&formula.args[index], &types[index]);
         let number = |index| arg(index)?.number();
         let result = match formula.op {
@@ -515,7 +517,7 @@ impl RuleRun {
                 TextPart::Literal(literal) => Ok(Cow::Borrowed(literal)),
                 TextPart::Name(name) => {
                     let slot = self
-                        .game
+                        .declarations
                         .slot_named(name)
                         .with_context(|| format!("there is no game value '{name}'"))?;
                     let value = self.read(&slot, &Type::Text)?;

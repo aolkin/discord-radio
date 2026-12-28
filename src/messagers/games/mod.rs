@@ -1,6 +1,7 @@
 mod check;
 mod command;
 mod countdown;
+mod declarations;
 mod definition;
 mod evaluate;
 mod formula;

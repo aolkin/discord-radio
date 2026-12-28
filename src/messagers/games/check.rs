@@ -1,19 +1,19 @@
 use super::command::known_fields;
+use super::declarations::Declarations;
 use super::definition::{
     Comparison, Condition, ConditionRow, Declared, GameDefinition, MessageDetail, NamedValue, Rule,
     RuleAction, Slot, TextPart, TriggerKind, text_parts,
 };
 use super::formula::{Formula, Operation, Reach};
 use super::script_engine::check_code;
-use super::value::{StoredValues, Type};
+use super::value::Type;
 use anyhow::{Context as _, bail, ensure};
 use serde_json::{Map, Value as Json};
-use serenity::model::guild::Guild;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use strum::IntoEnumIterator as _;
 
-impl GameDefinition {
-    pub fn check(&self) -> anyhow::Result<()> {
+impl Declarations {
+    pub fn check(&self) -> anyhow::Result<HashMap<&str, Reach>> {
         let mut names = HashSet::new();
         for setting in &self.settings {
             setting
@@ -32,17 +32,24 @@ impl GameDefinition {
             check_name(&named.name, &mut names)
                 .with_context(|| format!("named value '{}'", named.name))?;
         }
-        let named_reaches = &self.named_reaches()?;
+        let named_reaches = self.named_reaches()?;
         for named in &self.named {
             let check = RuleCheck {
-                game: self,
-                named_reaches,
+                declarations: self,
+                named_reaches: &named_reaches,
                 on: None,
             };
             check
                 .named_value(named)
                 .with_context(|| format!("named value '{}'", named.name))?;
         }
+        Ok(named_reaches)
+    }
+}
+
+impl GameDefinition {
+    pub fn check(&self) -> anyhow::Result<()> {
+        let named_reaches = &self.declarations.check()?;
         for (index, trigger) in self.triggers.iter().enumerate() {
             let on = trigger.on;
             ensure!(
@@ -61,7 +68,7 @@ impl GameDefinition {
             );
             for (index, rule) in trigger.rules.iter().enumerate() {
                 let check = RuleCheck {
-                    game: self,
+                    declarations: &self.declarations,
                     named_reaches,
                     on: Some(on),
                 };
@@ -69,42 +76,6 @@ impl GameDefinition {
                     .rule(rule)
                     .with_context(|| format!("{trigger}, rule {}", index + 1))?;
             }
-        }
-        Ok(())
-    }
-
-    pub fn fill_settings(&self, given: &StoredValues) -> anyhow::Result<StoredValues> {
-        if let Some(name) = given.keys().find(|name| self.setting(name).is_none()) {
-            bail!("there is no setting '{name}'");
-        }
-        self.settings
-            .iter()
-            .map(|setting| {
-                let value = match given.get(&setting.name) {
-                    Some(json) => setting.ty.parse(json),
-                    None => setting.start(),
-                }
-                .and_then(|value| {
-                    ensure!(
-                        !setting.ty.is_guild_value() || !value.is_empty(),
-                        "{} must be filled in",
-                        setting.ty.single()
-                    );
-                    setting.ty.to_json(&value)
-                })
-                .with_context(|| format!("setting '{}'", setting.name))?;
-                Ok((setting.name.clone(), value))
-            })
-            .collect()
-    }
-
-    pub fn check_guild(&self, settings: &StoredValues, guild: &Guild) -> anyhow::Result<()> {
-        for setting in &self.settings {
-            setting
-                .ty
-                .parse(&settings[&setting.name])
-                .and_then(|value| setting.ty.check_guild(&value, guild))
-                .with_context(|| format!("setting '{}'", setting.name))?;
         }
         Ok(())
     }
@@ -133,7 +104,7 @@ fn check_name<'a>(name: &'a str, names: &mut HashSet<&'a str>) -> anyhow::Result
 const MAX_IFS: usize = 2;
 
 struct RuleCheck<'a> {
-    game: &'a GameDefinition,
+    declarations: &'a Declarations,
     named_reaches: &'a HashMap<&'a str, Reach>,
     on: Option<TriggerKind>,
 }
@@ -231,9 +202,9 @@ impl RuleCheck<'_> {
             }
             RuleAction::Set { var, value } => self.set(var, value),
             RuleAction::Add { var, value } | RuleAction::Remove { var, value } => {
-                self.expect(value, self.game.item_type(var)?)
+                self.expect(value, self.declarations.item_type(var)?)
             }
-            RuleAction::Reset { var } => self.game.var_type(var).map(drop),
+            RuleAction::Reset { var } => self.declarations.var_type(var).map(drop),
             RuleAction::Increase { var, by } => {
                 self.expect(&Slot::Var(var.clone()), &Type::Number)?;
                 self.expect(by, &Type::Number)
@@ -249,7 +220,7 @@ impl RuleCheck<'_> {
     }
 
     fn set(&self, var: &str, value: &Slot) -> anyhow::Result<()> {
-        let ty = self.game.var_type(var)?;
+        let ty = self.declarations.var_type(var)?;
         ensure!(
             !matches!(ty, Type::List(_)),
             "'{var}' is {ty}, not a single value"
@@ -283,7 +254,7 @@ impl RuleCheck<'_> {
         for part in text_parts(text) {
             if let TextPart::Name(name) = part {
                 let slot = self
-                    .game
+                    .declarations
                     .slot_named(name)
                     .with_context(|| format!("there is no game value '{name}'"))?;
                 self.slot_type(&slot)?;
@@ -342,7 +313,7 @@ impl RuleCheck<'_> {
                 );
             }
         }
-        self.game.slot_type(slot)
+        self.declarations.slot_type(slot)
     }
 
     fn formula(
@@ -352,7 +323,7 @@ impl RuleCheck<'_> {
         expected: Option<&Type>,
     ) -> anyhow::Result<()> {
         slot.reach(self.named_reaches)?;
-        let types = self.game.arg_types(formula, expected)?;
+        let types = self.declarations.arg_types(formula, expected)?;
         formula
             .args
             .iter()
@@ -366,7 +337,7 @@ impl RuleCheck<'_> {
 
     fn typed_left(&self, left: &Slot, right: &Slot) -> anyhow::Result<()> {
         match left {
-            Slot::Value(_) => self.expect(left, &self.game.slot_type(right)?),
+            Slot::Value(_) => self.expect(left, &self.declarations.slot_type(right)?),
             _ => Ok(()),
         }
     }
