@@ -1,4 +1,4 @@
-use super::{Action, IncomingMessage, MessagerBinding, Response};
+use super::{Action, IncomingMessage, MessagerBinding};
 use crate::audio::dj::segments::Completed;
 use crate::state::Data;
 use anyhow::Context as _;
@@ -139,14 +139,17 @@ impl MessagerRunner {
         }
     }
 
-    fn configure(&mut self, config: serde_json::Value) -> anyhow::Result<Vec<Response>> {
+    fn configure(
+        &mut self,
+        config: serde_json::Value,
+    ) -> anyhow::Result<VecDeque<(serenity::MessageId, Action)>> {
         let guild = self
             .data
             .cache
             .get()
             .and_then(|cache| cache.guild(self.binding.guild_id))
             .context("the bot has not loaded this server yet")?;
-        self.binding.handler.configure(config, &guild)
+        self.binding.configure(config, &guild)
     }
 
     fn command(&mut self, command: MessagerCommand) -> VecDeque<(serenity::MessageId, Action)> {
@@ -157,11 +160,13 @@ impl MessagerRunner {
         );
         match command {
             MessagerCommand::Activate(active) => self.binding.activate(active),
-            MessagerCommand::Configure(config) => {
-                self.binding.configure(config).unwrap_or_else(|e| {
-                    tracing::error!("Failed to configure messager: {e:#}");
-                    VecDeque::new()
-                })
+            MessagerCommand::Configure(config, reply) => {
+                let (ready, result) = match self.configure(config) {
+                    Ok(ready) => (ready, Ok(())),
+                    Err(e) => (VecDeque::new(), Err(e)),
+                };
+                let _ = reply.send(result);
+                ready
             }
             MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),
             MessagerCommand::Message(incoming) => {

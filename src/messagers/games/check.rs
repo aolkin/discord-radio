@@ -1,7 +1,7 @@
 use super::command::command_fields;
 use super::definition::{
-    Comparison, Condition, GameDefinition, MessageDetail, NamedValue, Rule, RuleAction, Setting,
-    Slot, TextPart, TimerName, TriggerKind, Var, text_parts,
+    Comparison, Condition, Declared, GameDefinition, MessageDetail, NamedValue, Rule, RuleAction,
+    Slot, TextPart, TriggerKind, text_parts,
 };
 use super::formula::{Formula, Operation, Reach};
 use super::value::{StoredValues, Type};
@@ -139,7 +139,6 @@ const MAX_IFS: usize = 2;
 struct RuleCheck<'a> {
     game: &'a GameDefinition,
     named_reaches: &'a HashMap<&'a str, Reach>,
-    /// The trigger of the rule, or nothing for a named value, which fits any trigger until a rule reads it.
     on: Option<TriggerKind>,
 }
 
@@ -366,7 +365,6 @@ impl RuleCheck<'_> {
         }
     }
 
-    /// Checks that a typed value on the left of "equals" also fits what is on its right.
     fn typed_left(&self, left: &Slot, right: &Slot) -> anyhow::Result<()> {
         match left {
             Slot::Value(_) => self.expect(left, &self.game.slot_type(right)?),
