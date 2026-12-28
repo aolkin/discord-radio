@@ -292,6 +292,14 @@
         new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
     const fail = (status, message) => new Response(message, { status });
 
+    const bindMessager = (guildId, { channel_id, name, active }, state) => {
+        if (store.games.some((entry) => entry.channel_id === channel_id && entry.name === name)) {
+            return fail(409, `A game named "${name}" already exists in channel ${channel_id}`);
+        }
+        store.games.push({ guild_id: guildId, channel_id, name, active, state });
+        return ok();
+    };
+
     const registryRoutes = Object.keys(registries).flatMap((kind) => [
         [
             'GET',
@@ -471,29 +479,20 @@
             store.radio.announcements = store.radio.announcements.filter((entry) => entry.channel_id !== channelId);
             return ok();
         }),
-        guildRoute('POST', 'messagers', ({ body }, guildId) => {
-            if (store.games.some((entry) => entry.channel_id === body.channel_id && entry.name === body.name)) {
-                return fail(409, `A game named "${body.name}" already exists in channel ${body.channel_id}`);
-            }
+        guildRoute('POST', 'messagers', ({ body }, guildId) =>
+            bindMessager(guildId, body, { ...body.handler, last_guess: null, guessed: [] }),
+        ),
+        guildRoute('POST', 'messagers/rules-game', ({ body }, guildId) => {
             const definition = store.registries.games[body.game];
-            if (body.game && !definition) {
+            if (!definition) {
                 return fail(422, `game "${body.game}" (games/${body.game}.json) is missing or invalid`);
             }
-            store.games.push({
-                guild_id: guildId,
-                channel_id: body.channel_id,
-                name: body.name,
-                active: body.active,
-                state: definition
-                    ? {
-                          type: 'Game',
-                          game: structuredClone(definition),
-                          settings: startingValues(definition.settings, 'default', body.settings),
-                          vars: startingValues(definition.vars, 'initial'),
-                      }
-                    : { ...body.handler, last_guess: null, guessed: [] },
+            return bindMessager(guildId, body, {
+                type: 'Game',
+                game: structuredClone(definition),
+                settings: startingValues(definition.settings, 'default', body.settings),
+                vars: startingValues(definition.vars, 'initial'),
             });
-            return ok();
         }),
         guildRoute('PATCH', 'messagers/([^/]+)/([^/]+)', ({ body }, _guildId, [channelId, name]) => {
             const game = store.games.find(
