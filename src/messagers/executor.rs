@@ -1,8 +1,9 @@
+use super::buttons::button_rows;
 use super::{Action, MessageContents, MessagerBinding, OutgoingMessage};
 use crate::commands::message::build_message;
 use crate::state::Data;
 use anyhow::Context as _;
-use poise::serenity_prelude as serenity;
+use poise::serenity_prelude::{self as serenity, Builder as _};
 use std::collections::VecDeque;
 
 impl MessagerBinding {
@@ -18,13 +19,18 @@ impl MessagerBinding {
                     contents,
                     reply,
                     ephemeral,
+                    private_token,
+                    buttons,
                     chained,
                 } = message;
                 let reply = reply && self.ephemeral_message != Some(target);
-                let sent_id = self
-                    .send(target, reply, contents)
-                    .await
-                    .context("sending a message")?;
+                let ephemeral = ephemeral && private_token.is_none();
+                let rows = button_rows(&buttons);
+                let sent_id = match private_token {
+                    Some(token) => send_private(&token, contents, rows).await,
+                    None => self.send(target, reply, contents, rows).await,
+                }
+                .context("sending a message")?;
                 if ephemeral
                     && let Some(previous) = self.ephemeral_message.replace(sent_id)
                     && let Err(e) = self
@@ -41,25 +47,23 @@ impl MessagerBinding {
                 return Ok(self.extract_ready(sent_id, chained));
             }
             Action::EditMessage(edit) => {
-                let embeds = if edit.title.is_empty() && edit.description.is_empty() {
-                    Vec::new()
-                } else {
-                    vec![
-                        serenity::CreateEmbed::new()
-                            .title(edit.title)
-                            .description(edit.description),
-                    ]
-                };
                 self.channel_id
                     .edit_message(
                         crate::http(),
                         target,
                         serenity::EditMessage::new()
                             .content(edit.content)
-                            .embeds(embeds),
+                            .embeds(embeds(edit.title, edit.description)),
                     )
                     .await
                     .context("editing a message")?;
+            }
+            Action::RemoveButtons { interaction_token } => {
+                serenity::EditInteractionResponse::new()
+                    .components(Vec::new())
+                    .execute(crate::http(), &interaction_token)
+                    .await
+                    .context("removing the buttons of a message")?;
             }
             Action::AddReaction(emoji) => {
                 self.channel_id
@@ -104,12 +108,14 @@ impl MessagerBinding {
         target: serenity::MessageId,
         reply: bool,
         contents: MessageContents,
+        rows: Vec<serenity::CreateActionRow>,
     ) -> anyhow::Result<serenity::MessageId> {
         let mut builder = build_message(
             non_empty(contents.content),
             non_empty(contents.title),
             non_empty(contents.description),
-        );
+        )
+        .components(rows);
         if reply {
             builder = builder.reference_message((self.channel_id, target));
         }
@@ -119,6 +125,32 @@ impl MessagerBinding {
             .await?
             .id)
     }
+}
+
+async fn send_private(
+    token: &str,
+    contents: MessageContents,
+    rows: Vec<serenity::CreateActionRow>,
+) -> anyhow::Result<serenity::MessageId> {
+    let sent = serenity::CreateInteractionResponseFollowup::new()
+        .content(contents.content)
+        .embeds(embeds(contents.title, contents.description))
+        .components(rows)
+        .ephemeral(true)
+        .execute(crate::http(), (None, token))
+        .await?;
+    Ok(sent.id)
+}
+
+fn embeds(title: String, description: String) -> Vec<serenity::CreateEmbed> {
+    if title.is_empty() && description.is_empty() {
+        return Vec::new();
+    }
+    vec![
+        serenity::CreateEmbed::new()
+            .title(title)
+            .description(description),
+    ]
 }
 
 fn non_empty(text: String) -> Option<String> {

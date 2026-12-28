@@ -1,4 +1,4 @@
-use super::{Action, IncomingMessage, MessagerBinding, Response};
+use super::{Action, ButtonPress, IncomingMessage, MessagerBinding, Response};
 use crate::audio::dj::segments::Completed;
 use crate::state::Data;
 use anyhow::Context as _;
@@ -10,14 +10,28 @@ use tokio::task::JoinHandle;
 
 pub enum MessagerCommand {
     Message(IncomingMessage),
+    Press(ButtonPress),
     Activate(bool),
     Configure(serde_json::Value, oneshot::Sender<anyhow::Result<()>>),
+}
+
+impl From<IncomingMessage> for MessagerCommand {
+    fn from(message: IncomingMessage) -> Self {
+        Self::Message(message)
+    }
+}
+
+impl From<ButtonPress> for MessagerCommand {
+    fn from(press: ButtonPress) -> Self {
+        Self::Press(press)
+    }
 }
 
 impl MessagerCommand {
     fn name(&self) -> &'static str {
         match self {
             Self::Message(_) => "message",
+            Self::Press(_) => "press",
             Self::Activate(_) => "activate",
             Self::Configure(..) => "configure",
         }
@@ -176,10 +190,16 @@ impl MessagerRunner {
                     VecDeque::new()
                 }
             },
-            MessagerCommand::Message(_) if !self.binding.active => VecDeque::new(),
+            MessagerCommand::Message(_) | MessagerCommand::Press(_) if !self.binding.active => {
+                VecDeque::new()
+            }
             MessagerCommand::Message(incoming) => {
                 let responses = self.binding.handler.handle(&incoming);
                 self.binding.extract_ready(incoming.message_id, responses)
+            }
+            MessagerCommand::Press(press) => {
+                let responses = self.binding.handler.button_pressed(&press);
+                self.binding.extract_ready(press.message_id, responses)
             }
         }
     }

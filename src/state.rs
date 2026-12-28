@@ -14,8 +14,7 @@ use crate::bucket::registry::JsonRegistry;
 use crate::logging::JsonLogger;
 use crate::messagers::games::GameDefinition;
 use crate::messagers::{
-    IncomingMessage, Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner,
-    MessagerStatus,
+    Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus,
 };
 use crate::persistence::StateStore;
 use crate::schedule::Schedule;
@@ -183,12 +182,11 @@ impl BotState {
     pub fn send_to_messagers(
         &self,
         channel_id: ChannelId,
-        message: IncomingMessage,
+        event: impl Into<MessagerCommand> + Clone,
     ) -> anyhow::Result<()> {
         if let Some(runners) = self.messagers.lock().unwrap().get(&channel_id) {
             for (name, runner) in runners {
-                let command = MessagerCommand::Message(message.clone());
-                send_command(runner, channel_id, name, command)?;
+                send_command(runner, channel_id, name, event.clone().into())?;
             }
         }
         Ok(())

@@ -1,3 +1,4 @@
+mod buttons;
 mod countdown;
 mod executor;
 pub mod games;
@@ -5,6 +6,7 @@ mod runner;
 
 use crate::bot_command::BotCommand;
 use anyhow::ensure;
+pub use buttons::{Button, ButtonPress, submitted_text, text_box};
 pub use countdown::countdown;
 use games::GameDefinition;
 pub use runner::{MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus};
@@ -40,6 +42,10 @@ pub trait Messager: Send + Sync + Debug {
     }
 
     fn timer_finished(&mut self, _timer: &str) -> Vec<Response> {
+        Vec::new()
+    }
+
+    fn button_pressed(&mut self, _press: &ButtonPress) -> Vec<Response> {
         Vec::new()
     }
 }
@@ -95,6 +101,7 @@ pub fn delay_from_secs(seconds: f64) -> anyhow::Result<Duration> {
 pub enum Action {
     Message(OutgoingMessage),
     EditMessage(MessageContents),
+    RemoveButtons { interaction_token: String },
     AddReaction(ReactionType),
     RemoveReaction(ReactionType),
     GiveRole { role: RoleId, user: UserId },
@@ -111,6 +118,7 @@ impl Action {
         match self {
             Self::Message(_) => "message",
             Self::EditMessage(_) => "edit_message",
+            Self::RemoveButtons { .. } => "remove_buttons",
             Self::AddReaction(_) => "add_reaction",
             Self::RemoveReaction(_) => "remove_reaction",
             Self::GiveRole { .. } => "give_role",
@@ -138,6 +146,9 @@ pub struct OutgoingMessage {
     pub contents: MessageContents,
     pub reply: bool,
     pub ephemeral: bool,
+    /// The token of an interaction. Only the user who caused it sees the message.
+    pub private_token: Option<String>,
+    pub buttons: Vec<Button>,
     pub chained: Vec<Response>,
 }
 
