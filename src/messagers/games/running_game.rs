@@ -14,15 +14,23 @@ pub struct RunningGame {
     game: GameDefinition,
     settings: StoredValues,
     vars: StoredValues,
+    named_results: BTreeMap<String, NamedResult>,
 }
 
 impl RunningGame {
     pub fn new(game: GameDefinition, settings: &StoredValues) -> anyhow::Result<Self> {
-        Ok(Self {
+        let mut running = Self {
             settings: game.fill_settings(settings)?,
             vars: game.initial_vars()?,
             game,
-        })
+            named_results: BTreeMap::new(),
+        };
+        running.update_named_results();
+        Ok(running)
+    }
+
+    fn update_named_results(&mut self) {
+        self.named_results = named_results(&self.game, &self.settings, &self.vars, Utc::now());
     }
 
     pub fn check_guild(&self, guild: &Guild) -> anyhow::Result<()> {
@@ -35,6 +43,7 @@ impl RunningGame {
             tracing::error!("Game {:?} failed: {error:#}", self.game.name);
         }
         self.vars = outcome.vars;
+        self.update_named_results();
         outcome.responses
     }
 }
@@ -54,11 +63,8 @@ impl Messager for RunningGame {
         let settings = self.game.fill_settings(&given)?;
         self.game.check_guild(&settings, guild)?;
         self.settings = settings;
+        self.update_named_results();
         Ok(Vec::new())
-    }
-
-    fn named_results(&self) -> BTreeMap<String, NamedResult> {
-        named_results(&self.game, &self.settings, &self.vars, Utc::now())
     }
 
     fn activated(&mut self, active: bool) -> Vec<Response> {

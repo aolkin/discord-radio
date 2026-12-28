@@ -3,13 +3,12 @@ pub mod games;
 mod runner;
 
 use crate::bot_command::BotCommand;
-use games::NamedResult;
 pub use runner::{MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
 use serenity::model::guild::Guild;
 use serenity::model::id::{ChannelId, GuildId, MessageId, RoleId, UserId};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::VecDeque;
 use std::fmt::Debug;
 use std::time::{Duration, SystemTime};
 
@@ -22,10 +21,6 @@ pub trait Messager: Send + Sync + Debug {
         config: serde_json::Value,
         guild: &Guild,
     ) -> anyhow::Result<Vec<Response>>;
-
-    fn named_results(&self) -> BTreeMap<String, NamedResult> {
-        BTreeMap::new()
-    }
 
     fn activated(&mut self, _active: bool) -> Vec<Response> {
         Vec::new()

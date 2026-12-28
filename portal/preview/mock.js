@@ -208,8 +208,7 @@
             channel_name: store.channels.channels.find((channel) => channel.channel_id === game.channel_id)?.name,
             name: game.name,
             active: game.active,
-            state: game.state,
-            named: namedResults(game.state),
+            state: { ...game.state, named_results: namedResults(game.state) },
         }));
         const template = snapshot.guilds[0];
         snapshot.guilds = store.guilds.guilds

@@ -65,15 +65,15 @@ function rounded(value) {
     return typeof value === 'number' ? Number(value.toFixed(3)) || 0 : value;
 }
 
-function namedValues(game, results, guildChoices) {
+function namedValues({ game, named_results }, guildChoices) {
     return game.named.map(({ name }) => {
-        const { value, problem } = results[name];
+        const { value, problem } = named_results[name];
         const text = problem ?? valueText(rounded(value), slotType(game, { named: name }), guildChoices);
         return { name, label: name, text };
     });
 }
 
-export const currentValues = (state, results, guildChoices) =>
+export const currentValues = (state, guildChoices) =>
     [
         ...Object.values(valueKinds).map(({ label, list }) => ({
             label,
@@ -83,5 +83,5 @@ export const currentValues = (state, results, guildChoices) =>
                 text: valueText(rounded(state[list][item.name]), item.type, guildChoices),
             })),
         })),
-        { label: namedKinds.named.label, values: namedValues(state.game, results, guildChoices) },
+        { label: namedKinds.named.label, values: namedValues(state, guildChoices) },
     ].filter(({ values }) => values.length > 0);

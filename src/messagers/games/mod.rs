@@ -9,6 +9,5 @@ mod tests;
 mod value;
 
 pub use definition::GameDefinition;
-pub use evaluate::NamedResult;
 pub use running_game::RunningGame;
 pub use value::StoredValues;
