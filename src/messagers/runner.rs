@@ -1,4 +1,4 @@
-use super::{Action, ButtonPress, IncomingMessage, MessagerBinding, Response};
+use super::{Action, ButtonPress, IncomingMessage, MessagerBinding, NO_MESSAGE, Response};
 use crate::audio::dj::segments::Completed;
 use crate::state::Data;
 use anyhow::Context as _;
@@ -199,7 +199,7 @@ impl MessagerRunner {
             }
             MessagerCommand::Press(press) => {
                 let responses = self.binding.handler.button_pressed(&press);
-                self.binding.extract_ready(press.message_id, responses)
+                self.binding.extract_ready(NO_MESSAGE, responses)
             }
         }
     }

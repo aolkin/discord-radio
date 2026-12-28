@@ -105,13 +105,13 @@ impl Handler {
             .create_response(ctx, serenity::CreateInteractionResponse::Acknowledge)
             .await
             .context("acknowledging a button press")?;
-        self.data.send_to_messagers(
+        self.data.send_press(
+            interaction.guild_id,
             interaction.channel_id,
             ButtonPress {
                 button: interaction.data.custom_id,
                 token: interaction.token,
                 user_id: interaction.user.id,
-                message_id: interaction.message.id,
                 text: None,
             },
         )
@@ -126,16 +126,13 @@ impl Handler {
             .create_response(ctx, serenity::CreateInteractionResponse::Acknowledge)
             .await
             .context("acknowledging a submitted text")?;
-        let message = interaction
-            .message
-            .context("the text box was not opened from a message")?;
-        self.data.send_to_messagers(
+        self.data.send_press(
+            interaction.guild_id,
             interaction.channel_id,
             ButtonPress {
                 button: interaction.data.custom_id,
                 token: interaction.token,
                 user_id: interaction.user.id,
-                message_id: message.id,
                 text: submitted_text(interaction.data.components),
             },
         )

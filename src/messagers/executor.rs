@@ -1,5 +1,5 @@
 use super::buttons::button_rows;
-use super::{Action, MessageContents, MessagerBinding, OutgoingMessage};
+use super::{Action, Destination, MessageContents, MessagerBinding, NO_MESSAGE, OutgoingMessage};
 use crate::commands::message::build_message;
 use crate::state::Data;
 use anyhow::Context as _;
@@ -19,18 +19,35 @@ impl MessagerBinding {
                     contents,
                     reply,
                     ephemeral,
-                    private_token,
+                    to,
                     buttons,
                     chained,
+                    on_failure,
                 } = message;
                 let reply = reply && self.ephemeral_message != Some(target);
-                let ephemeral = ephemeral && private_token.is_none();
                 let rows = button_rows(&buttons);
-                let sent_id = match private_token {
-                    Some(token) => send_private(&token, contents, rows).await,
-                    None => self.send(target, reply, contents, rows).await,
-                }
-                .context("sending a message")?;
+                let sent = match to {
+                    Destination::Channel => {
+                        self.send(target, reply, contents, rows).await.map(Some)
+                    }
+                    Destination::Private { interaction_token } => {
+                        send_private(&interaction_token, contents, rows)
+                            .await
+                            .map(|()| None)
+                    }
+                    Destination::DirectMessages(user) => {
+                        send_direct(user, contents, rows).await.map(|()| None)
+                    }
+                };
+                let sent_id = match sent {
+                    Ok(Some(sent_id)) => sent_id,
+                    Ok(None) => return Ok(self.extract_ready(NO_MESSAGE, chained)),
+                    Err(e) if !on_failure.is_empty() => {
+                        tracing::warn!("Failed to send a message: {e:#}");
+                        return Ok(self.extract_ready(target, on_failure));
+                    }
+                    Err(e) => return Err(e.context("sending a message")),
+                };
                 if ephemeral
                     && let Some(previous) = self.ephemeral_message.replace(sent_id)
                     && let Err(e) = self
@@ -110,12 +127,7 @@ impl MessagerBinding {
         contents: MessageContents,
         rows: Vec<serenity::CreateActionRow>,
     ) -> anyhow::Result<serenity::MessageId> {
-        let mut builder = build_message(
-            non_empty(contents.content),
-            non_empty(contents.title),
-            non_empty(contents.description),
-        )
-        .components(rows);
+        let mut builder = create_message(contents, rows);
         if reply {
             builder = builder.reference_message((self.channel_id, target));
         }
@@ -127,19 +139,41 @@ impl MessagerBinding {
     }
 }
 
+fn create_message(
+    contents: MessageContents,
+    rows: Vec<serenity::CreateActionRow>,
+) -> serenity::CreateMessage {
+    build_message(
+        non_empty(contents.content),
+        non_empty(contents.title),
+        non_empty(contents.description),
+    )
+    .components(rows)
+}
+
+async fn send_direct(
+    user: serenity::UserId,
+    contents: MessageContents,
+    rows: Vec<serenity::CreateActionRow>,
+) -> anyhow::Result<()> {
+    user.direct_message(crate::http(), create_message(contents, rows))
+        .await?;
+    Ok(())
+}
+
 async fn send_private(
     token: &str,
     contents: MessageContents,
     rows: Vec<serenity::CreateActionRow>,
-) -> anyhow::Result<serenity::MessageId> {
-    let sent = serenity::CreateInteractionResponseFollowup::new()
+) -> anyhow::Result<()> {
+    serenity::CreateInteractionResponseFollowup::new()
         .content(contents.content)
         .embeds(embeds(contents.title, contents.description))
         .components(rows)
         .ephemeral(true)
         .execute(crate::http(), (None, token))
         .await?;
-    Ok(sent.id)
+    Ok(())
 }
 
 fn embeds(title: String, description: String) -> Vec<serenity::CreateEmbed> {

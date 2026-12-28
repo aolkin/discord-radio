@@ -1,6 +1,6 @@
 use super::definition::DialogueDefinition;
 use super::running_dialogue::{ConversationMode, DialogueConfig, RunningDialogue};
-use crate::messagers::{Action, Button, ButtonPress, MessagerBinding};
+use crate::messagers::{Action, Button, ButtonPress, Destination, MessagerBinding};
 use serde_json::{Value as Json, json};
 use serenity::model::guild::Guild;
 use serenity::model::id::{ChannelId, GuildId, MessageId, UserId};
@@ -18,6 +18,7 @@ fn gatekeeper() -> Json {
 struct Channel {
     binding: MessagerBinding,
     buttons: Vec<Button>,
+    refuses_direct_messages: bool,
 }
 
 impl Channel {
@@ -37,6 +38,7 @@ impl Channel {
         Self {
             binding,
             buttons: Vec::new(),
+            refuses_direct_messages: false,
         }
     }
 
@@ -57,11 +59,10 @@ impl Channel {
             button: button.id.clone(),
             token: "token".to_string(),
             user_id: UserId::new(player),
-            message_id: MessageId::new(9),
             text: text.map(str::to_string),
         };
         let responses = self.binding.handler.button_pressed(&press);
-        let ready = self.binding.extract_ready(press.message_id, responses);
+        let ready = self.binding.extract_ready(MessageId::new(1), responses);
         self.run(ready)
     }
 
@@ -89,10 +90,19 @@ impl Channel {
         while let Some((target, action)) = ready.pop_front() {
             match action {
                 Action::Message(message) => {
-                    let private = message.private_token.map_or("", |_| "private: ");
+                    let to = match message.to {
+                        Destination::Channel => String::new(),
+                        Destination::Private { .. } => "private: ".to_string(),
+                        Destination::DirectMessages(_) if self.refuses_direct_messages => {
+                            ready.extend(self.binding.extract_ready(target, message.on_failure));
+                            continue;
+                        }
+                        Destination::DirectMessages(user) => format!("to {user}: "),
+                    };
+                    ready.extend(self.binding.extract_ready(target, message.chained));
                     let labels = message.buttons.iter().map(|b| format!(" [{}]", b.label));
                     let labels: String = labels.collect();
-                    seen.push(format!("{private}{}{labels}", message.contents.content));
+                    seen.push(format!("{to}{}{labels}", message.contents.content));
                     self.buttons.extend(message.buttons);
                 }
                 Action::RemoveButtons { .. } => seen.push("remove buttons".to_string()),
@@ -205,6 +215,54 @@ fn each_player_has_a_private_conversation_and_shares_the_shared_vars() {
             "The gatekeeper has fallen asleep. [Wake the gatekeeper]"
         )]
     );
+}
+
+#[test]
+fn a_player_starts_in_the_channel_and_plays_in_direct_messages() {
+    let intro = "A gatekeeper blocks the road. [Start]";
+    let mut channel = Channel::new(gatekeeper(), ConversationMode::PlayerDirect);
+    assert_eq!(channel.turn(true), [intro]);
+    let start = channel.button("Start");
+    channel.refuses_direct_messages = true;
+    assert_eq!(
+        channel.press(1, &start, None),
+        [
+            "private: I could not send you a direct message. Check that you allow them from this server, then try again."
+        ]
+    );
+    channel.refuses_direct_messages = false;
+    let direct = |text: &str| format!("to 1: {text}");
+    assert_eq!(
+        channel.press(1, &start, None),
+        [
+            direct(intro),
+            "private: I sent you a direct message. Continue there.".to_string()
+        ]
+    );
+    assert_eq!(channel.state()["conversations"], json!([]));
+
+    let direct_start = channel.button("Start");
+    assert_eq!(channel.press(1, &direct_start, None), [direct(GATE)]);
+    for label in ["What is behind the gate?", "Go on", "Let me in"] {
+        channel.choose(1, label);
+    }
+    let answer = channel.button("Answer");
+    assert_eq!(
+        channel.press(1, &answer, Some("cod")),
+        [direct("\"cod? No.\"")]
+    );
+    assert_eq!(
+        channel.press(1, &answer, Some("swordfish")),
+        [
+            "remove buttons".to_string(),
+            direct("The gate swings open."),
+            direct("Let in so far: <@1>.")
+        ]
+    );
+    assert_eq!(channel.press(1, &direct_start, None), [direct(GATE)]);
+
+    channel.configure(json!({}), "player_public");
+    assert_eq!(channel.press(1, &direct_start, None), [DEAD_BUTTON]);
 }
 
 #[test]

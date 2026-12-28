@@ -15,7 +15,8 @@ use crate::logging::JsonLogger;
 use crate::messagers::dialogues::DialogueDefinition;
 use crate::messagers::games::GameDefinition;
 use crate::messagers::{
-    Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus,
+    ButtonPress, Messager, MessagerBinding, MessagerCommand, MessagerHandle, MessagerRunner,
+    MessagerStatus,
 };
 use crate::persistence::StateStore;
 use crate::schedule::Schedule;
@@ -191,6 +192,25 @@ impl BotState {
         if let Some(runners) = self.messagers.lock().unwrap().get(&channel_id) {
             for (name, runner) in runners {
                 send_command(runner, channel_id, name, event.clone().into())?;
+            }
+        }
+        Ok(())
+    }
+
+    /// A button of a direct message can belong to a messager of any channel.
+    pub fn send_press(
+        &self,
+        guild_id: Option<GuildId>,
+        channel_id: ChannelId,
+        press: ButtonPress,
+    ) -> anyhow::Result<()> {
+        if guild_id.is_some() {
+            return self.send_to_messagers(channel_id, press);
+        }
+        let channels: Vec<_> = self.messagers.lock().unwrap().keys().copied().collect();
+        for channel_id in channels {
+            if let Err(e) = self.send_to_messagers(channel_id, press.clone()) {
+                tracing::error!("Failed to dispatch a button press: {e:#}");
             }
         }
         Ok(())

@@ -85,6 +85,9 @@ impl Response {
     }
 }
 
+/// The target of responses that have no message in the channel to act on.
+const NO_MESSAGE: MessageId = MessageId::new(1);
+
 const MAX_DELAY_DAYS: u64 = 365;
 
 const MIN_PAUSE: Duration = Duration::from_secs(1);
@@ -147,10 +150,22 @@ pub struct OutgoingMessage {
     pub contents: MessageContents,
     pub reply: bool,
     pub ephemeral: bool,
-    /// The token of an interaction. Only the user who caused it sees the message.
-    pub private_token: Option<String>,
+    pub to: Destination,
     pub buttons: Vec<Button>,
     pub chained: Vec<Response>,
+    /// Run instead of `chained` when the message cannot be sent.
+    pub on_failure: Vec<Response>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub enum Destination {
+    #[default]
+    Channel,
+    /// Only the user who caused the interaction sees the message.
+    Private {
+        interaction_token: String,
+    },
+    DirectMessages(UserId),
 }
 
 impl OutgoingMessage {

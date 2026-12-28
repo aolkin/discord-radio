@@ -33,6 +33,7 @@ test('private conversations warn of a wait that Discord does not allow', () => {
     form.settings.patience = 901;
     assert.ok(isWarned('player_private'));
     assert.ok(!isWarned('player_public'));
+    assert.ok(!isWarned('player_direct'));
 
     form.settings.patience = 900;
     assert.ok(!isWarned('player_private'));

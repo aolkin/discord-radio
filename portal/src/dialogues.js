@@ -4,6 +4,7 @@ export const conversationModes = {
     shared: 'One shared',
     player_public: 'One per player, public',
     player_private: 'One per player, private',
+    player_direct: 'One per player, in direct messages',
 };
 
 const privateMessageSeconds = 15 * 60;

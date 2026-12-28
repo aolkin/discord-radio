@@ -1,7 +1,7 @@
 use super::definition::{Answer, DialogueDefinition, Step};
 use crate::messagers::games::{Declarations, Event, RuleAction, RuleError, RuleRun, StoredValues};
 use crate::messagers::{
-    Action, Button, ButtonPress, IncomingMessage, Messager, OutgoingMessage, Response,
+    Action, Button, ButtonPress, Destination, IncomingMessage, Messager, OutgoingMessage, Response,
 };
 use anyhow::{Context as _, bail, ensure};
 use chrono::Utc;
@@ -13,9 +13,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 const START: &str = "start";
+const DIRECT_START: &str = "direct_start";
 const TYPED: &str = "text";
 
 const DEAD_BUTTON: &str = "That button no longer works.";
+
+const INVITED: &str = "I sent you a direct message. Continue there.";
+
+const CANNOT_INVITE: &str = "I could not send you a direct message. Check that you allow them from this server, then try again.";
 
 const TIMEOUT_RETRY: Duration = Duration::from_secs(60);
 
@@ -39,6 +44,7 @@ pub enum ConversationMode {
     Shared,
     PlayerPublic,
     PlayerPrivate,
+    PlayerDirect,
 }
 
 #[derive(Debug, Deserialize)]
@@ -58,8 +64,7 @@ struct Conversation {
     /// What the player typed to get to the step. Empty after a button or a timeout.
     typed: String,
     vars: StoredValues,
-    /// The latest interaction of the player, when the conversation is private.
-    token: Option<String>,
+    to: Destination,
 }
 
 struct Vars {
@@ -115,8 +120,12 @@ impl RunningDialogue {
 
     fn open(&mut self) -> Vec<Response> {
         let opened = match self.mode {
-            ConversationMode::Shared => self.begin(None, None),
-            ConversationMode::PlayerPublic | ConversationMode::PlayerPrivate => self.introduce(),
+            ConversationMode::Shared => self.begin(None, Destination::Channel),
+            ConversationMode::PlayerPublic
+            | ConversationMode::PlayerPrivate
+            | ConversationMode::PlayerDirect => self
+                .introduce(None, START)
+                .map(|intro| vec![Response::immediate(Action::Message(intro))]),
         };
         opened.unwrap_or_else(|e| {
             self.record(&e, None);
@@ -124,15 +133,29 @@ impl RunningDialogue {
         })
     }
 
-    fn introduce(&self) -> anyhow::Result<Vec<Response>> {
-        let run = self.rule_run(&self.initial_vars()?, None, "");
+    fn introduce(&self, player: Option<UserId>, start: &str) -> anyhow::Result<OutgoingMessage> {
+        let run = self.rule_run(&self.initial_vars()?, player, "");
         let start = Button {
-            id: self.button_id(START),
+            id: self.button_id(start),
             label: "Start".to_string(),
             asks_text: false,
         };
         let intro = shown(&run, &self.definition.intro).context("intro")?;
-        Ok(vec![message(intro, vec![start], None)])
+        Ok(OutgoingMessage {
+            buttons: vec![start],
+            ..OutgoingMessage::text(intro)
+        })
+    }
+
+    fn invite(&self, press: &ButtonPress) -> anyhow::Result<Vec<Response>> {
+        let player = press.user_id;
+        let invitation = OutgoingMessage {
+            to: Destination::DirectMessages(player),
+            chained: vec![note(press, INVITED)],
+            on_failure: vec![note(press, CANNOT_INVITE)],
+            ..self.introduce(Some(player), DIRECT_START)?
+        };
+        Ok(vec![Response::immediate(Action::Message(invitation))])
     }
 
     /// A timeout that comes due while the dialogue is off is lost.
@@ -162,11 +185,8 @@ impl RunningDialogue {
     }
 
     fn start(&mut self, press: &ButtonPress) -> anyhow::Result<Vec<Response>> {
-        if self.mode == ConversationMode::Shared {
-            return Ok(vec![note(press, DEAD_BUTTON)]);
-        }
         let player = Some(press.user_id);
-        let token = self.token(press);
+        let to = self.destination(press);
         let open = self
             .conversations
             .iter()
@@ -175,20 +195,16 @@ impl RunningDialogue {
             Some(conversation) => {
                 let run = self.rule_run(&conversation.vars, player, &conversation.typed);
                 let conversation = Conversation {
-                    token,
+                    to,
                     ..conversation.clone()
                 };
                 self.show(run, conversation)
             }
-            None => self.begin(player, token),
+            None => self.begin(player, to),
         }
     }
 
-    fn begin(
-        &mut self,
-        player: Option<UserId>,
-        token: Option<String>,
-    ) -> anyhow::Result<Vec<Response>> {
+    fn begin(&mut self, player: Option<UserId>, to: Destination) -> anyhow::Result<Vec<Response>> {
         let first = self.definition.steps.first();
         let conversation = Conversation {
             player,
@@ -196,14 +212,14 @@ impl RunningDialogue {
             turn: None,
             typed: String::new(),
             vars: self.initial_vars()?,
-            token,
+            to,
         };
         let run = self.rule_run(&conversation.vars, player, "");
         self.enter(run, conversation)
     }
 
     fn answer(&mut self, button: &str, press: &ButtonPress) -> anyhow::Result<Vec<Response>> {
-        let token = self.token(press);
+        let to = self.destination(press);
         let Some((conversation, pressed)) = button
             .split_once(':')
             .and_then(|(turn, pressed)| Some((self.at_turn(turn)?, pressed)))
@@ -219,7 +235,7 @@ impl RunningDialogue {
                 "This conversation belongs to someone else.",
             )]);
         }
-        conversation.token = token;
+        conversation.to = to;
         let mut conversation = conversation.clone();
 
         let player = Some(press.user_id);
@@ -233,7 +249,7 @@ impl RunningDialogue {
         let Some(answer) = pick(&run, step, pressed).with_context(place)? else {
             if let Some(typed) = step.typed.as_ref().filter(|_| pressed == TYPED) {
                 let text = shown(&run, &typed.no_match).with_context(place)?;
-                return Ok(vec![message(text, Vec::new(), conversation.token)]);
+                return Ok(vec![message(text, Vec::new(), conversation.to)]);
             }
             let mut responses = vec![note(press, DEAD_BUTTON), remove_buttons];
             responses.extend(self.show(run, conversation)?);
@@ -281,7 +297,7 @@ impl RunningDialogue {
             .with_context(|| format!("step '{}'", step.name))?;
         for response in &mut run.responses {
             if let Action::Message(message) = &mut response.action {
-                message.private_token.clone_from(&conversation.token);
+                message.to.clone_from(&conversation.to);
             }
         }
 
@@ -323,7 +339,8 @@ impl RunningDialogue {
         }
         let goes_on = !buttons.is_empty() || step.timeout.is_some();
         let text = shown(run, &step.text)?;
-        run.responses.push(message(text, buttons, None));
+        run.responses
+            .push(message(text, buttons, Destination::Channel));
         start_timeout(run, step, turn)?;
         Ok(goes_on.then_some(turn))
     }
@@ -351,8 +368,12 @@ impl RunningDialogue {
             .find(|conversation| conversation.turn == Some(turn))
     }
 
-    fn token(&self, press: &ButtonPress) -> Option<String> {
-        (self.mode == ConversationMode::PlayerPrivate).then(|| press.token.clone())
+    fn destination(&self, press: &ButtonPress) -> Destination {
+        match self.mode {
+            ConversationMode::Shared | ConversationMode::PlayerPublic => Destination::Channel,
+            ConversationMode::PlayerPrivate => private(press),
+            ConversationMode::PlayerDirect => Destination::DirectMessages(press.user_id),
+        }
     }
 
     fn button_id(&self, button: &str) -> String {
@@ -422,16 +443,22 @@ fn shown(run: &RuleRun, text: &str) -> anyhow::Result<String> {
     Ok(text)
 }
 
-fn message(content: String, buttons: Vec<Button>, private_token: Option<String>) -> Response {
+fn message(content: String, buttons: Vec<Button>, to: Destination) -> Response {
     Response::immediate(Action::Message(OutgoingMessage {
         buttons,
-        private_token,
+        to,
         ..OutgoingMessage::text(content)
     }))
 }
 
 fn note(press: &ButtonPress, text: &str) -> Response {
-    message(text.to_string(), Vec::new(), Some(press.token.clone()))
+    message(text.to_string(), Vec::new(), private(press))
+}
+
+fn private(press: &ButtonPress) -> Destination {
+    Destination::Private {
+        interaction_token: press.token.clone(),
+    }
 }
 
 fn cancel_timeout(turn: u64) -> Response {
@@ -488,8 +515,10 @@ impl Messager for RunningDialogue {
         let Some(button) = press.button.strip_prefix(&self.button_id("")) else {
             return Vec::new();
         };
-        let pressed = match button {
-            START => self.start(press),
+        let pressed = match (button, self.mode) {
+            (START, ConversationMode::PlayerDirect) => self.invite(press),
+            (START, ConversationMode::PlayerPublic | ConversationMode::PlayerPrivate)
+            | (DIRECT_START, ConversationMode::PlayerDirect) => self.start(press),
             _ => self.answer(button, press),
         };
         pressed.unwrap_or_else(|e| {

@@ -3,7 +3,7 @@ use poise::serenity_prelude::{
     CreateModal, InputTextStyle,
 };
 use serde::{Deserialize, Serialize};
-use serenity::model::id::{MessageId, UserId};
+use serenity::model::id::UserId;
 
 const ASKS_TEXT_PREFIX: &str = "text:";
 const BUTTONS_PER_ROW: usize = 5;
@@ -24,7 +24,6 @@ pub struct ButtonPress {
     /// The interaction token, which Discord accepts for 15 minutes.
     pub token: String,
     pub user_id: UserId,
-    pub message_id: MessageId,
     pub text: Option<String>,
 }
 
