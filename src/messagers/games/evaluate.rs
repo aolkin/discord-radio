@@ -1,4 +1,5 @@
 use super::command::{bot_command, command_fields};
+use super::countdown::countdown;
 use super::definition::{
     Comparison, Condition, Declared as _, GameDefinition, Join, MessageDetail, Rule, RuleAction,
     Slot, TextPart, TriggerKind, text_parts,
@@ -8,7 +9,6 @@ use super::value::{StoredValues, Type, Value, comparable, emoji, finite};
 use crate::bot_command::BotCommand;
 use crate::messagers::{
     Action, IncomingMessage, Mention, MessageContents, OutgoingMessage, RepliedTo, Response,
-    countdown,
 };
 use anyhow::{Context as _, ensure};
 use chrono::{DateTime, Utc};

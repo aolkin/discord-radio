@@ -1,10 +1,8 @@
-mod countdown;
 mod executor;
 pub mod games;
 mod runner;
 
 use crate::bot_command::BotCommand;
-pub use countdown::countdown;
 pub use runner::{MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
