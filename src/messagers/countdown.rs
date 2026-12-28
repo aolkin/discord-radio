@@ -1,41 +1,25 @@
 use super::{Action, Response, delay_from_secs};
-use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
-use std::collections::VecDeque;
 
 const CLOCKS: [&str; 12] = [
     "🕛", "🕐", "🕑", "🕒", "🕓", "🕔", "🕕", "🕖", "🕗", "🕘", "🕙", "🕚",
 ];
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct Countdown {
-    pub remaining: f64,
-    pub total: f64,
-}
-
-impl Countdown {
-    pub fn responses(self) -> Vec<Response> {
-        let remaining = self.remaining.max(0.0);
-        let step = self.total.max(remaining) / 12.0;
-        let parts = ((remaining / step).ceil() as usize).clamp(1, 12);
-        let ticks = (1..parts).rev().filter_map(|part| {
-            let delay = delay_from_secs(remaining - part as f64 * step).ok()?;
-            Some(Response {
-                action: Action::ClockTick(part),
-                delay,
-            })
-        });
-        std::iter::once(Response::immediate(Action::AddReaction(clock(parts))))
-            .chain(ticks)
-            .collect()
-    }
-}
-
-pub fn tick(part: usize) -> VecDeque<Action> {
-    VecDeque::from([
-        Action::AddReaction(clock(part)),
-        Action::RemoveReaction(clock(part + 1)),
-    ])
+pub fn countdown(remaining: f64, total: f64) -> Vec<Response> {
+    let remaining = remaining.max(0.0);
+    let step = total.max(remaining) / 12.0;
+    let parts = ((remaining / step).ceil() as usize).clamp(1, 12);
+    let changes = (1..parts).rev().filter_map(|part| {
+        let delay = delay_from_secs(remaining - part as f64 * step).ok()?;
+        let actions = [
+            Action::AddReaction(clock(part)),
+            Action::RemoveReaction(clock(part + 1)),
+        ];
+        Some(actions.map(|action| Response { action, delay }))
+    });
+    std::iter::once(Response::immediate(Action::AddReaction(clock(parts))))
+        .chain(changes.flatten())
+        .collect()
 }
 
 fn clock(part: usize) -> ReactionType {

@@ -1,4 +1,3 @@
-use super::countdown::tick;
 use super::{Action, MessageContents, MessagerBinding, OutgoingMessage};
 use crate::commands::message::build_message;
 use crate::state::Data;
@@ -73,15 +72,6 @@ impl MessagerBinding {
                     .delete_reaction(crate::http(), target, None, emoji)
                     .await
                     .context("removing a reaction")?;
-            }
-            Action::Countdown(countdown) => {
-                return Ok(self.extract_ready(target, countdown.responses()));
-            }
-            Action::ClockTick(part) => {
-                return Ok(tick(part)
-                    .into_iter()
-                    .map(|action| (target, action))
-                    .collect());
             }
             Action::Command(command) => {
                 command

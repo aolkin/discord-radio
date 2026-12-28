@@ -1,7 +1,7 @@
 use crate::audio::dj::manager::AdvanceDjStateRequest;
 use crate::bot_command::{BotCommand, DjBotCommand};
 use crate::messagers::{
-    Action, Countdown, IncomingMessage, MessageContents, Messager, OutgoingMessage, Response,
+    Action, IncomingMessage, MessageContents, Messager, OutgoingMessage, Response, countdown,
 };
 use anyhow::Context as _;
 use chrono::{DateTime, Utc};
@@ -108,10 +108,7 @@ impl Messager for HiddenMessage {
         if let Some(last) = self.last_guess {
             let elapsed = (now - last).as_seconds_f64();
             if elapsed < self.config.cooldown {
-                return vec![Response::immediate(Action::Countdown(Countdown {
-                    remaining: self.config.cooldown - elapsed,
-                    total: self.config.cooldown,
-                }))];
+                return countdown(self.config.cooldown - elapsed, self.config.cooldown);
             }
         }
         self.last_guess = Some(now);

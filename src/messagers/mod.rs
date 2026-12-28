@@ -5,7 +5,7 @@ mod runner;
 
 use crate::bot_command::BotCommand;
 use anyhow::ensure;
-pub use countdown::Countdown;
+pub use countdown::countdown;
 pub use runner::{MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
@@ -80,8 +80,6 @@ pub enum Action {
     EditMessage(MessageContents),
     AddReaction(ReactionType),
     RemoveReaction(ReactionType),
-    Countdown(Countdown),
-    ClockTick(usize),
     Command(BotCommand),
     Activate(bool),
 }
@@ -93,8 +91,6 @@ impl Action {
             Self::EditMessage(_) => "edit_message",
             Self::AddReaction(_) => "add_reaction",
             Self::RemoveReaction(_) => "remove_reaction",
-            Self::Countdown(_) => "countdown",
-            Self::ClockTick(_) => "clock_tick",
             Self::Activate(_) => "activate",
             Self::Command(command) => command.name(),
         }

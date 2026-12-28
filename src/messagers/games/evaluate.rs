@@ -7,8 +7,8 @@ use super::formula::{Formula, Operation};
 use super::value::{StoredValues, Type, Value, comparable, emoji, finite};
 use crate::bot_command::BotCommand;
 use crate::messagers::{
-    Action, Countdown, IncomingMessage, Mention, MessageContents, OutgoingMessage, RepliedTo,
-    Response, delay_from_secs,
+    Action, IncomingMessage, Mention, MessageContents, OutgoingMessage, RepliedTo, Response,
+    countdown, delay_from_secs,
 };
 use anyhow::{Context as _, ensure};
 use chrono::{DateTime, Utc};
@@ -205,11 +205,13 @@ impl<'a> RuleRun<'a> {
                 total,
                 delay,
             } => {
-                let countdown = Countdown {
-                    remaining: self.read_finite(remaining)?,
-                    total: self.read_finite(total)?,
-                };
-                self.respond(Action::Countdown(countdown), delay.as_ref())?;
+                let responses = countdown(self.read_finite(remaining)?, self.read_finite(total)?);
+                let wait = self.read_delay(delay.as_ref())?;
+                self.responses
+                    .extend(responses.into_iter().map(|response| Response {
+                        delay: wait + response.delay,
+                        ..response
+                    }));
             }
             RuleAction::Command {
                 command,
@@ -279,12 +281,16 @@ impl<'a> RuleRun<'a> {
     }
 
     fn respond(&mut self, action: Action, delay: Option<&Slot>) -> anyhow::Result<()> {
-        let delay = match delay {
-            Some(slot) => delay_from_secs(self.read_finite(slot)?)?,
-            None => Duration::ZERO,
-        };
+        let delay = self.read_delay(delay)?;
         self.responses.push(Response { action, delay });
         Ok(())
+    }
+
+    fn read_delay(&self, delay: Option<&Slot>) -> anyhow::Result<Duration> {
+        match delay {
+            Some(slot) => delay_from_secs(self.read_finite(slot)?),
+            None => Ok(Duration::ZERO),
+        }
     }
 
     fn bot_command(
