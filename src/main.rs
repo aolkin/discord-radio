@@ -174,7 +174,7 @@ async fn main() -> anyhow::Result<()> {
         }
     };
 
-    let bucket: Option<Arc<s3::Bucket>> = bucket::init_from_env().map(Arc::from);
+    let bucket: Option<Arc<bucket::PrefixedBucket>> = bucket::init_from_env().map(Arc::new);
     if bucket.is_some() {
         tracing::info!("Bucket client initialized");
     } else {
