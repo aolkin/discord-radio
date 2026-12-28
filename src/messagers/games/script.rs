@@ -25,7 +25,7 @@ const ACTIONS: [(&str, RangeInclusive<usize>); 13] = [
     ("react", 1..=2),
     ("unreact", 1..=2),
     ("countdown", 2..=3),
-    ("give_role", 2..=3),
+    ("add_role", 2..=3),
     ("remove_role", 2..=3),
     ("set", 2..=2),
     ("increase", 2..=2),
@@ -282,7 +282,7 @@ fn row_action(
             total: value(1, &Type::Number)?,
             delay: delay(2)?,
         },
-        "give_role" => RuleAction::GiveRole {
+        "add_role" => RuleAction::AddRole {
             role: value(0, &Type::Role)?,
             user: value(1, &Type::User)?,
             delay: delay(2)?,
