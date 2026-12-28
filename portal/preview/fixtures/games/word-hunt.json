@@ -1,0 +1,50 @@
+{
+  "name": "word-hunt",
+  "settings": [
+    { "name": "words", "type": { "list": "text" }, "default": ["ready, set, go", "lighthouse"] },
+    { "name": "hints", "type": { "choice": ["none", "first letters"] }, "default": "none" },
+    { "name": "found reaction", "type": "emoji", "default": "✅" },
+    { "name": "prize", "type": "playlist" },
+    { "name": "solver role", "type": "role" },
+    { "name": "news channel", "type": "channel" }
+  ],
+  "vars": [
+    { "name": "found", "type": { "list": "text" }, "initial": [] },
+    { "name": "last find", "type": "time" },
+    { "name": "first solver", "type": "user" },
+    { "name": "solvers", "type": { "list": "user" } }
+  ],
+  "triggers": [
+    {
+      "on": "activated",
+      "rules": [
+        {
+          "join": "all",
+          "conditions": [],
+          "actions": [
+            { "type": "reset", "var": "found" },
+            { "type": "send", "text": "Find the hidden words!", "reply": false }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "message",
+      "rules": [
+        {
+          "join": "all",
+          "conditions": [
+            { "left": { "setting": "words" }, "op": "contains", "right": { "message": "text" }, "not": false },
+            { "left": { "var": "found" }, "op": "contains", "right": { "message": "text" }, "not": true }
+          ],
+          "actions": [
+            { "type": "add", "var": "found", "value": { "message": "text" } },
+            { "type": "set", "var": "last find", "value": "now" },
+            { "type": "react", "emoji": { "setting": "found reaction" } },
+            { "type": "send", "text": "Found so far: {found}. News is in {news channel}.", "reply": false }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,9 +1,10 @@
 use super::definition::{
-    Comparison, Condition, Declared, GameDefinition, MessageDetail, Rule, RuleAction, Slot,
-    TextPart, TriggerKind, text_parts,
+    Condition, Declared, GameDefinition, MessageDetail, Rule, RuleAction, Slot, TextPart,
+    TriggerKind, text_parts,
 };
-use super::value::{StoredValues, Type, Value, standard_emoji};
+use super::value::{StoredValues, Type};
 use anyhow::{Context as _, bail, ensure};
+use serenity::model::guild::Guild;
 use std::collections::HashSet;
 use strum::IntoEnumIterator as _;
 
@@ -11,11 +12,17 @@ impl GameDefinition {
     pub fn check(&self) -> anyhow::Result<()> {
         let mut names = HashSet::new();
         for setting in &self.settings {
-            check_declared(setting, &mut names)
+            setting
+                .ty
+                .check_setting()
+                .and_then(|()| check_declared(setting, &mut names))
                 .with_context(|| format!("setting '{}'", setting.name))?;
         }
         for var in &self.vars {
-            check_declared(var, &mut names).with_context(|| format!("var '{}'", var.name))?;
+            var.ty
+                .check_var()
+                .and_then(|()| check_declared(var, &mut names))
+                .with_context(|| format!("var '{}'", var.name))?;
         }
         for (index, trigger) in self.triggers.iter().enumerate() {
             let on = trigger.on;
@@ -40,13 +47,32 @@ impl GameDefinition {
             .iter()
             .map(|setting| {
                 let value = match given.get(&setting.name) {
-                    Some(json) => setting.ty.parse(json).and_then(|value| value.to_json()),
+                    Some(json) => setting.ty.parse(json),
                     None => setting.start(),
                 }
+                .and_then(|value| {
+                    ensure!(
+                        !setting.ty.is_guild_value() || !value.is_empty(),
+                        "{} must be filled in",
+                        setting.ty.single()
+                    );
+                    setting.ty.to_json(&value)
+                })
                 .with_context(|| format!("setting '{}'", setting.name))?;
                 Ok((setting.name.clone(), value))
             })
             .collect()
+    }
+
+    pub fn check_guild(&self, settings: &StoredValues, guild: &Guild) -> anyhow::Result<()> {
+        for setting in &self.settings {
+            setting
+                .ty
+                .parse(&settings[&setting.name])
+                .and_then(|value| setting.ty.check_guild(&value, guild))
+                .with_context(|| format!("setting '{}'", setting.name))?;
+        }
+        Ok(())
     }
 }
 
@@ -55,7 +81,7 @@ fn check_declared<'a>(
     names: &mut HashSet<&'a str>,
 ) -> anyhow::Result<()> {
     check_name(declared.name(), names)?;
-    declared.start().map(drop)
+    declared.ty().to_json(&declared.start()?).map(drop)
 }
 
 fn check_name<'a>(name: &'a str, names: &mut HashSet<&'a str>) -> anyhow::Result<()> {
@@ -86,26 +112,8 @@ impl RuleCheck<'_> {
             left, op, right, ..
         } = condition;
         let left_type = self.slot_type(left)?;
-        let right_type = match op {
-            Comparison::Equals => Some(left_type),
-            Comparison::MoreThan | Comparison::LessThan => {
-                self.expect(left, &Type::Number)?;
-                Some(Type::Number)
-            }
-            Comparison::Contains => {
-                self.expect(left, &Type::Text)?;
-                Some(Type::Text)
-            }
-            Comparison::IsOneLetter | Comparison::IsEmpty => {
-                self.expect(left, &Type::Text)?;
-                None
-            }
-            Comparison::IsYes | Comparison::IsNo => {
-                self.expect(left, &Type::YesNo)?;
-                None
-            }
-        };
-        match (right, right_type) {
+        ensure!(op.fits(&left_type), "'{op}' does not fit {left_type}");
+        match (right, op.right_type(&left_type)) {
             (Some(right), Some(ty)) => self.expect(right, &ty),
             (None, Some(_)) => bail!("'{op}' needs a value to compare with"),
             (Some(_), None) => bail!("'{op}' takes no value to compare with"),
@@ -132,13 +140,20 @@ impl RuleCheck<'_> {
             }
             RuleAction::React { emoji } => {
                 self.needs_message("a reaction")?;
-                self.expect(emoji, &Type::Text)?;
-                if let Slot::Value(json) = emoji {
-                    standard_emoji(Value::typed(json)?.text()?)?;
-                }
-                Ok(())
+                self.expect(emoji, &Type::Emoji)
             }
-            RuleAction::Set { var, value } => self.expect(value, &self.var_type(var)?),
+            RuleAction::Set { var, value } => {
+                let ty = self.game.var_type(var)?;
+                ensure!(
+                    !matches!(ty, Type::List(_)),
+                    "'{var}' is {ty}, not a single value"
+                );
+                self.expect(value, ty)
+            }
+            RuleAction::Add { var, value } | RuleAction::Remove { var, value } => {
+                self.expect(value, self.game.item_type(var)?)
+            }
+            RuleAction::Reset { var } => self.game.var_type(var).map(drop),
             RuleAction::Increase { var, by } => {
                 self.expect(&Slot::Var(var.clone()), &Type::Number)?;
                 self.expect(by, &Type::Number)
@@ -156,6 +171,9 @@ impl RuleCheck<'_> {
     }
 
     fn expect(&self, slot: &Slot, expected: &Type) -> anyhow::Result<()> {
+        if let Slot::Value(json) = slot {
+            return expected.parse_typed(json).map(drop);
+        }
         let actual = self.slot_type(slot)?;
         ensure!(
             expected.accepts(&actual),
@@ -165,25 +183,9 @@ impl RuleCheck<'_> {
     }
 
     fn slot_type(&self, slot: &Slot) -> anyhow::Result<Type> {
-        match slot {
-            Slot::Value(json) => Ok(Value::typed(json)?.type_of()),
-            Slot::Setting(name) => self
-                .game
-                .setting(name)
-                .map(|setting| setting.ty.clone())
-                .with_context(|| format!("there is no setting '{name}'")),
-            Slot::Var(name) => self.var_type(name),
-            Slot::Message(detail) => {
-                self.needs_message(&slot.to_string())?;
-                Ok(detail.ty())
-            }
+        if matches!(slot, Slot::Message(_)) {
+            self.needs_message(&slot.to_string())?;
         }
-    }
-
-    fn var_type(&self, name: &str) -> anyhow::Result<Type> {
-        self.game
-            .var(name)
-            .map(|var| var.ty.clone())
-            .with_context(|| format!("there is no var '{name}'"))
+        self.game.slot_type(slot)
     }
 }

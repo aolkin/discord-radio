@@ -3,7 +3,9 @@ use super::evaluate::{Event, evaluate};
 use super::value::StoredValues;
 use crate::messagers::{IncomingMessage, Messager, Response};
 use anyhow::Context as _;
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
+use serenity::model::guild::Guild;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -22,8 +24,12 @@ impl RunningGame {
         })
     }
 
+    pub fn check_guild(&self, guild: &Guild) -> anyhow::Result<()> {
+        self.game.check_guild(&self.settings, guild)
+    }
+
     fn run(&mut self, event: Event<'_>) -> Vec<Response> {
-        let outcome = evaluate(&self.game, &self.settings, &self.vars, event);
+        let outcome = evaluate(&self.game, &self.settings, &self.vars, event, Utc::now());
         for error in outcome.errors {
             tracing::error!("Game {:?} failed: {error:#}", self.game.name);
         }
@@ -38,9 +44,15 @@ impl Messager for RunningGame {
         self.run(Event::Message(message))
     }
 
-    fn configure(&mut self, config: serde_json::Value) -> anyhow::Result<Vec<Response>> {
+    fn configure(
+        &mut self,
+        config: serde_json::Value,
+        guild: &Guild,
+    ) -> anyhow::Result<Vec<Response>> {
         let given = serde_json::from_value(config).context("reading the settings")?;
-        self.settings = self.game.fill_settings(&given)?;
+        let settings = self.game.fill_settings(&given)?;
+        self.game.check_guild(&settings, guild)?;
+        self.settings = settings;
         Ok(Vec::new())
     }
 

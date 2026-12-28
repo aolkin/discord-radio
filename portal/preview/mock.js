@@ -15,7 +15,7 @@
         'dj-configs': ['default', 'quiet'],
         'tts-encodings': ['morse'],
         schedules: ['weekday', 'weekend'],
-        games: ['passphrase-lock', 'three-strikes'],
+        games: ['passphrase-lock', 'three-strikes', 'word-hunt'],
     };
     const defaultEntries = {
         'signal-presets': new Set(registries['signal-presets']),
@@ -44,11 +44,13 @@
     const loadJson = async (path) => (await realFetch(`${fixtureBase}/${path}`)).json();
 
     const ready = (async () => {
-        const [guilds, channels, voiceChannels, botProfile, trackListing, imageListing, memberLogs, djLogs, ...snapshots] =
+        const [guilds, channels, voiceChannels, roles, emojis, botProfile, trackListing, imageListing, memberLogs, djLogs, ...snapshots] =
             await Promise.all([
                 loadJson('guilds.json'),
                 loadJson('channels.json'),
                 loadJson('voice-channels.json'),
+                loadJson('roles.json'),
+                loadJson('emojis.json'),
                 loadJson('bot-profile.json'),
                 loadJson('files/tracks.json'),
                 loadJson('files/images.json'),
@@ -59,6 +61,7 @@
         store.guilds = guilds;
         store.channels = channels;
         store.voiceChannels = voiceChannels;
+        Object.assign(store, { roles, emojis });
         const recent = (lines, spacing) =>
             lines.slice(-12).map((line, index) => ({
                 ...line,
@@ -251,11 +254,16 @@
         guild.schedule_events = radio.schedule === 'weekday' ? radio.scheduleEvents : [];
     };
 
-    const blankValues = { text: '', number: 0, duration: 0, yes_no: false };
+    const blankValue = (type) => {
+        if (typeof type === 'object') {
+            return type.choice ? type.choice[0] : [];
+        }
+        return { text: '', number: 0, duration: 0, yes_no: false }[type] ?? null;
+    };
 
     const startingValues = (declared, field, given = {}) =>
         Object.fromEntries(
-            declared.map((item) => [item.name, given[item.name] ?? item[field] ?? blankValues[item.type]]),
+            declared.map((item) => [item.name, given[item.name] ?? item[field] ?? blankValue(item.type)]),
         );
 
     const folderOf = (key) => key.slice(0, key.lastIndexOf('/') + 1);
@@ -363,6 +371,8 @@
         ],
         guildRoute('GET', 'channels', () => respond(store.channels)),
         guildRoute('POST', 'channels/([^/]+)/send', ok),
+        guildRoute('GET', 'roles', () => respond(store.roles)),
+        guildRoute('GET', 'emojis', () => respond(store.emojis)),
         guildRoute('GET', 'voice-channels', () => respond(store.voiceChannels)),
         guildRoute('POST', 'voice-channels/([^/]+)/join', (_request, guildId, [channelId]) => {
             const channel = store.voiceChannels.channels.find((candidate) => candidate.channel_id === channelId);

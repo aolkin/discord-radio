@@ -2,7 +2,7 @@ use crate::messagers::games::{RunningGame, StoredValues};
 use crate::messagers::{Messager, MessagerCommand};
 use crate::state::Data;
 use crate::web::error::{ApiError, WithStatus as _};
-use crate::web::routes::discord::sendable_channels;
+use crate::web::routes::discord::{cached_guild, sendable_channels};
 use anyhow::Context as _;
 use axum::Json as AxumJson;
 use axum::extract::{Path, State};
@@ -47,6 +47,9 @@ pub async fn bind_rules_game(
         .require(&request.game)
         .status(StatusCode::UNPROCESSABLE_ENTITY)?;
     let running = RunningGame::new((*game).clone(), &request.settings)
+        .status(StatusCode::UNPROCESSABLE_ENTITY)?;
+    running
+        .check_guild(&*cached_guild(&bot_state, guild_id)?)
         .status(StatusCode::UNPROCESSABLE_ENTITY)?;
     bind(
         bot_state,

@@ -1,0 +1,6 @@
+{
+  "roles": [
+    { "role_id": "400000000000000001", "name": "Moderator" },
+    { "role_id": "400000000000000002", "name": "Puzzle solver" }
+  ]
+}

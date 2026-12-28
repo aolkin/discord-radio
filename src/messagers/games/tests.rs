@@ -93,8 +93,9 @@ fn a_failed_action_undoes_its_rule() {
     ]);
     let mut game = place(game_with(vars, "message", rule), json!({})).unwrap();
     assert_eq!(described(game.handle(&message("hi"))), [""; 0]);
-    assert_eq!(
-        serde_json::to_value(&game).unwrap()["vars"],
-        json!({"said": "", "total": 1e308})
-    );
+    assert_eq!(state(&*game)["vars"], json!({"said": "", "total": 1e308}));
+}
+
+fn state(game: &dyn Messager) -> Json {
+    serde_json::to_value(game).unwrap()
 }

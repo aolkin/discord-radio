@@ -17,16 +17,26 @@ import {
     varOptions,
 } from './game-editor-rules.js';
 import {
+    addOption,
+    blankValue,
+    choiceOptions,
+    isCustomEmoji,
+    removeOption,
+    renameOption,
     retypeValue,
     slotFits,
     slotFromKey,
     slotGroups,
     slotKey,
+    takesTyped,
     typedFits,
     typedInput,
+    typeKey,
+    typeOption,
+    typeOptions,
     valueKinds,
-    valueTypes,
 } from './game-editor-types.js';
+import { valueText } from './game-settings.js';
 import { registryEditor } from './registry-editor.js';
 
 const reviewField = (key, label) => ({ key, label, optional: true });
@@ -76,6 +86,9 @@ const gameEditor = registryEditor({
     copyErrors: formErrors,
 });
 
+const withPicked = (options, value, name) =>
+    options.some((option) => option.value === value) ? options : [{ value, label: `${name} (not found)` }, ...options];
+
 const parts = {
     gameValue: (valueAt) => ({
         valueAt,
@@ -88,6 +101,60 @@ const parts = {
         typedFits() {
             const { owner, key, type } = this.valueAt();
             return typedFits(owner[key], type);
+        },
+
+        typedValue() {
+            const { owner, key } = this.valueAt();
+            return owner[key];
+        },
+
+        setTyped(text) {
+            const { owner, key } = this.valueAt();
+            owner[key] = text === '' ? null : text;
+        },
+
+        pickOptions() {
+            const { type } = this.valueAt();
+            const kind = typeKey(type);
+            const value = this.typedValue();
+            const names = { choice: choiceOptions(type), playlist: this.playlists }[kind];
+            const options = names?.map((name) => ({ value: name, label: name })) ?? this.guildChoices[kind];
+            if (kind === 'playlist') {
+                return withPicked([{ value: '', label: '(none)' }, ...options], value ?? '', value);
+            }
+            return value === null
+                ? [{ value: '', label: `Choose a ${kind}` }, ...options]
+                : withPicked(options, value, valueText(value, type));
+        },
+
+        emojiOptions() {
+            const value = this.typedValue();
+            const options = this.valueAt().placed ? this.guildChoices.emoji : [];
+            return isCustomEmoji(value) ? withPicked(options, value, valueText(value, 'emoji')) : options;
+        },
+
+        hasCustomEmoji() {
+            return isCustomEmoji(this.typedValue());
+        },
+
+        itemAt(index) {
+            const { type, label, placed } = this.valueAt();
+            return {
+                owner: this.typedValue(),
+                key: index,
+                type: type.list,
+                label: `${label}, item ${index + 1}`,
+                placed,
+            };
+        },
+
+        addItem(button) {
+            this.typedValue().push(blankValue(this.valueAt().type.list));
+            this.$nextTick(() => button.previousElementSibling.lastElementChild.querySelector('input, select').focus());
+        },
+
+        removeItem(index) {
+            this.typedValue().splice(index, 1);
         },
     }),
 
@@ -104,17 +171,20 @@ const parts = {
         },
 
         slotTyped() {
-            return this.slotAt().typed || this.slotKey() === 'value';
+            const { typed, expected } = this.slotAt();
+            return (typed || this.slotKey() === 'value') && (expected === null || takesTyped(expected));
+        },
+
+        slotUnpicked() {
+            const { on, expected } = this.slotAt();
+            return (
+                !(this.slotKey() === 'value' && this.slotTyped()) && !slotFits(this.gameForm, on, this.slot(), expected)
+            );
         },
 
         slotGroups() {
             const { on, expected } = this.slotAt();
             return slotGroups(this.gameForm, on, expected);
-        },
-
-        slotFits() {
-            const { on, expected } = this.slotAt();
-            return slotFits(this.gameForm, on, this.slot(), expected);
         },
 
         pickSlot(picked) {
@@ -184,8 +254,8 @@ const parts = {
             return field.type(this.gameForm, action);
         },
 
-        varOptions(action, field) {
-            return varOptions(this.gameForm, this.fieldType(action, field));
+        varOptions(field) {
+            return varOptions(this.gameForm, field);
         },
 
         setActionVar(action, name) {
@@ -200,8 +270,13 @@ export function gameEditorState() {
         ...gameEditor.state(),
         ...gameEditor.methods,
         ...parts,
-        gameValueKinds: Object.entries(valueKinds).map(([kind, spec]) => ({ kind, ...spec })),
-        gameValueTypes: Object.entries(valueTypes).map(([value, { label }]) => ({ value, label })),
+        gameValueKinds: Object.entries(valueKinds).map(([kind, spec]) => ({ kind, types: typeOptions(kind), ...spec })),
+        gameTypeOption: typeOption,
+        gameTakesTyped: takesTyped,
+        gameChoiceOptions: choiceOptions,
+        addGameOption: addOption,
+        renameGameOption: renameOption,
+        removeGameOption: removeOption,
 
         gameActionTypes: actionTypes,
 
