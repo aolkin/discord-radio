@@ -57,7 +57,9 @@ pub struct TtsEncodings {
 }
 
 impl TtsEncodings {
-    pub fn new(registry: JsonRegistry<TtsEncodingDef>, audio_root: String) -> Self {
+    pub fn new(registry: JsonRegistry<TtsEncodingDef>, default_scheme: &str) -> Self {
+        let audio_root = format!("{default_scheme}{TTS_ROOT}");
+        tracing::info!("Using TTS audio folder: {}", audio_root);
         Self {
             registry,
             audio_root,

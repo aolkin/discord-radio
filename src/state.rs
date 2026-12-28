@@ -4,7 +4,7 @@ use crate::audio::analysis::waveform::WaveformHistory;
 use crate::audio::connection::{AudioClock, connect_voice_channel};
 use crate::audio::dj::config::registry::DJConfigRegistry;
 use crate::audio::dj::manager::{DJCommand, DJManager};
-use crate::audio::dj::tts::{TTS_ROOT, TtsEncodings};
+use crate::audio::dj::tts::TtsEncodings;
 use crate::audio::duration::DurationCache;
 use crate::audio::multitrack::TrackManager;
 use crate::audio::presets::SignalParameters;
@@ -125,11 +125,9 @@ impl BotState {
         } else {
             ""
         };
-        let tts_audio_folder = format!("{default_scheme}{TTS_ROOT}");
-        tracing::info!("Using TTS audio folder: {}", tts_audio_folder);
         let tts_encodings = TtsEncodings::new(
             JsonRegistry::from_storage("tts_encodings/", file_resolver.clone()).await,
-            tts_audio_folder,
+            default_scheme,
         );
         Self {
             songbird,
