@@ -3449,6 +3449,18 @@ fieldset:is(.game-list, .game-options) {
     max-width: 100%;
 }
 
+.game-named {
+    display: contents;
+}
+
+.game-field:has(> .game-mention) {
+    flex-wrap: wrap;
+}
+
+.game-mention {
+    flex-basis: 100%;
+}
+
 .game-typed {
     max-width: 100%;
 }

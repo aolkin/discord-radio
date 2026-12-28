@@ -172,37 +172,41 @@
                 </template>
             </span>
         </template>
-        <template x-if="slotNamed()">
-            <button
-                type="button"
-                class="btn btn-text btn-sm"
-                :aria-expanded="namedOpen"
-                :aria-label="`${namedOpen ? 'Hide' : 'Edit'} formula of ${slotNamed().name}`"
-                @click="namedOpen = !namedOpen"
-                x-text="namedOpen ? 'hide formula' : 'formula'"
-            ></button>
-        </template>
-        <template x-if="slotNamed() && namedOpen">
-            <span class="game-formula">
-                <span class="game-naming">
-                    <input
-                        type="text"
-                        class="form-input"
-                        aria-label="Named value name"
-                        :value="slotNamed().rejectedName ?? slotNamed().name"
-                        @change="nameGameValue(slotNamed(), $event.target.value)"
-                        :aria-invalid="slotNamed().rejectedName !== undefined"
-                    >
-                    <span class="game-word">=</span>
-                </span>
-                <span
-                    class="game-formula-parts"
-                    x-data="gameFormula(() => namedFormulaAt())"
-                    x-include="#game-formula"
-                ></span>
-            </span>
-        </template>
+        <span class="game-named" x-include="#game-named"></span>
     </span>
+</template>
+
+<template id="game-named">
+    <template x-if="slotNamed()">
+        <button
+            type="button"
+            class="btn btn-text btn-sm"
+            :aria-expanded="namedOpen"
+            :aria-label="`${namedOpen ? 'Hide' : 'Edit'} formula of ${slotNamed().name}`"
+            @click="namedOpen = !namedOpen"
+            x-text="namedOpen ? 'hide formula' : 'formula'"
+        ></button>
+    </template>
+    <template x-if="slotNamed() && namedOpen">
+        <span class="game-formula">
+            <span class="game-naming">
+                <input
+                    type="text"
+                    class="form-input"
+                    aria-label="Named value name"
+                    :value="slotNamed().rejectedName ?? slotNamed().name"
+                    @change="nameGameValue(slotNamed(), $event.target.value)"
+                    :aria-invalid="slotNamed().rejectedName !== undefined"
+                >
+                <span class="game-word">=</span>
+            </span>
+            <span
+                class="game-formula-parts"
+                x-data="gameFormula(() => namedFormulaAt())"
+                x-include="#game-formula"
+            ></span>
+        </span>
+    </template>
 </template>
 
 <template id="game-formula">
@@ -284,6 +288,18 @@
                             :aria-label="field.label"
                             x-model="action[field.key]"
                         ></textarea>
+                    </template>
+                    <template
+                        x-for="item in field.kind === 'message' ? mentionedIn(action[field.key]) : []"
+                        :key="gameRowKey(item)"
+                    >
+                        <span
+                            class="game-slot game-mention"
+                            x-data="gameSlot(() => ({ owner: { mention: { named: item.name } }, key: 'mention', on: actionsAt().on }))"
+                            x-include="#game-named"
+                        >
+                            <span class="game-word" x-text="`{${item.name}}`"></span>
+                        </span>
                     </template>
                     <template x-if="field.kind === 'flag'">
                         <!-- biome-ignore lint/a11y/noLabelWithoutControl: the label text comes from x-text -->

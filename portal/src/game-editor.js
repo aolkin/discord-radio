@@ -30,6 +30,7 @@ import {
     blankValue,
     choiceOptions,
     isCustomEmoji,
+    mentionedNamed,
     nameAllowed,
     namedKinds,
     operationOptions,
@@ -385,6 +386,10 @@ const parts = {
         setActionType(index, type) {
             const { actions, on } = this.actionsAt();
             actions[index] = blankAction(this.gameForm, on, type);
+        },
+
+        mentionedIn(text) {
+            return mentionedNamed(this.gameForm, text);
         },
 
         addAction() {

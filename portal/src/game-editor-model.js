@@ -526,6 +526,11 @@ export function saveAsNamed(form, owner, key, name) {
     owner[key] = { named: name };
 }
 
+export function mentionedNamed(form, text) {
+    const names = [...text.matchAll(braces)].map(([, inner]) => inner.trim());
+    return form.named.filter(({ name }) => names.includes(name));
+}
+
 /** The named values that no rule reads, not even through another named value. */
 export function unusedNamed(form) {
     const found = new Map();
