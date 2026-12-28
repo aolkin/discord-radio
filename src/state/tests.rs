@@ -1,0 +1,95 @@
+use super::*;
+use crate::messagers::games::RunningGame;
+use crate::persistence::FileStore;
+use serde_json::{Value as Json, json};
+
+const GUILD: GuildId = GuildId::new(1);
+const ROOM: ChannelId = ChannelId::new(2);
+
+async fn bot_state(dir: &tempfile::TempDir) -> Data {
+    let folder = dir.path().to_path_buf();
+    let files = FileResolver::new(folder.to_string_lossy().to_string(), None);
+    let store = Arc::new(FileStore::new(folder));
+    let songbird = Songbird::serenity();
+    Box::leak(Box::new(
+        BotState::new(files, store, UserId::new(1), songbird).await,
+    ))
+}
+
+fn add(
+    data: Data,
+    name: &str,
+    game: Json,
+    settings: Json,
+    active: bool,
+) -> watch::Receiver<MessagerStatus> {
+    let game = serde_json::from_value(game).unwrap();
+    let settings = serde_json::from_value(settings).unwrap();
+    let handler = Box::new(RunningGame::new(game, &settings).unwrap());
+    data.add_messager(GUILD, ROOM, name.to_string(), handler, active)
+        .unwrap()
+        .unwrap();
+    data.messagers.lock().unwrap()[&ROOM][name].status.clone()
+}
+
+#[tokio::test]
+async fn a_saved_game_reaches_its_running_games_without_losing_a_guess() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("games")).unwrap();
+    let counter = |name: &str, var: &str| {
+        let count = |var: &str| json!({"type": "increase", "var": var, "by": {"value": 1}});
+        json!({
+            "name": name,
+            "vars": [{"name": "guesses", "type": "number"}, {"name": var, "type": "number"}],
+            "triggers": [{"on": "triggered", "trigger": "guess", "rules": [
+                {"actions": [count("guesses"), count(var)]},
+            ]}],
+        })
+    };
+    let save = |game: Json| {
+        let file = format!("games/{}.json", game["name"].as_str().unwrap());
+        std::fs::write(dir.path().join(file), game.to_string()).unwrap();
+    };
+    save(counter("saved", "before"));
+    let data = bot_state(&dir).await;
+    let games = [
+        ("one", "saved", "before", "after"),
+        ("two", "saved", "before", "after"),
+        ("alone", "not saved", "placed", "placed"),
+    ];
+    for (title, name, before, _) in games {
+        let mut status = add(data, title, counter(name, "placed"), json!({}), true);
+        let started = status.wait_for(|status| status.state != Json::Null);
+        let started = tokio::time::timeout(Duration::from_secs(5), started).await;
+        let vars = &started.unwrap().unwrap().state["vars"];
+        assert_eq!(*vars, json!({"guesses": 0.0, before: 0.0}));
+    }
+    let guess = || {
+        let command = MessagerCommand::Trigger("guess".to_string());
+        data.send_messager_command(MessagerSelection::default(), command)
+            .unwrap();
+    };
+    let reaches = async |title: &str, guesses: f64, var: &str| {
+        let mut status = data.messagers.lock().unwrap()[&ROOM][title].status.clone();
+        let reached = status.wait_for(|MessagerStatus { state, .. }| {
+            state["vars"]["guesses"] == guesses && state["vars"].get(var).is_some()
+        });
+        let reached = tokio::time::timeout(Duration::from_secs(5), reached).await;
+        reached.unwrap().unwrap().state["vars"][var].as_f64()
+    };
+
+    save(counter("saved", "after"));
+    tokio::join!(data.games.reload(), async {
+        for _ in 0..20 {
+            guess();
+            tokio::task::yield_now().await;
+        }
+    });
+    for (title, _, _, after) in games {
+        reaches(title, 20.0, after).await;
+    }
+    guess();
+    for (title, _, _, after) in games {
+        assert!(reaches(title, 21.0, after).await > Some(0.0));
+    }
+}
