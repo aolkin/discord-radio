@@ -1,6 +1,6 @@
 use super::value::{Type, Value, finite};
 use crate::bot_command::BotCommand;
-use crate::messagers::{MAX_DELAY_DAYS, delay_from_secs};
+use crate::messagers::delay_from_secs;
 use anyhow::{Context as _, bail, ensure};
 use serde_json::{Map, Value as Json, json};
 
@@ -88,7 +88,6 @@ pub fn command_fields(command: &str) -> Option<Vec<CommandField>> {
     })
 }
 
-/// The fields of the bot command. Fails when one of the given names is not a field.
 pub fn known_fields<'a>(
     command: &str,
     mut given: impl Iterator<Item = &'a str>,

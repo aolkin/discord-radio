@@ -165,6 +165,7 @@ export const actionTypes = {
     },
     cancel_timer: { label: 'Cancel timer', fields: [timerField] },
     deactivate: { label: 'Turn game off', fields: [] },
+    script: { label: 'Script', fields: [], onlyKept: true },
     if: {
         label: 'If',
         fields: [],
@@ -175,6 +176,8 @@ export const actionTypes = {
 export const blankGame = () => ({ name: '', settings: [], vars: [], named: [], triggers: [] });
 
 export const blankRule = () => ({ join: 'all', conditions: [], actions: [] });
+
+export const isScripted = (condition) => 'script' in condition;
 
 export function gameFromServer(name, game) {
     const values = (kind) => {
@@ -274,9 +277,10 @@ export function actionOptions(form, on, current, ifs = 0) {
     const canBeIf = ifs < maxIfs && blankCondition(form, on) !== null;
     return Object.entries(actionTypes)
         .filter(
-            ([type, { needsMessage, fields }]) =>
+            ([type, { needsMessage, onlyKept, fields }]) =>
                 type === current ||
-                ((type !== 'if' || canBeIf) &&
+                (!onlyKept &&
+                    (type !== 'if' || canBeIf) &&
                     (!needsMessage || on === 'message') &&
                     fields.every((field) => field.kind !== 'var' || blankFields.var(form, on, {}, field) !== '')),
         )

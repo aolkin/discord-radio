@@ -14,21 +14,18 @@ use std::sync::Arc;
 #[serde(deny_unknown_fields)]
 pub struct RunningGame {
     game: Arc<GameDefinition>,
-    #[serde(default)]
     settings: Arc<StoredValues>,
-    #[serde(default)]
     vars: StoredValues,
     named_results: BTreeMap<String, NamedResult>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     latest_error: Option<RuleError>,
 }
 
-/// Why a rule failed, and the player's message it ran for.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RuleError {
     problem: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     message: Option<String>,
 }
 
@@ -83,10 +80,9 @@ impl Messager for RunningGame {
         guild: &Guild,
     ) -> anyhow::Result<Vec<Response>> {
         let given = serde_json::from_value(config).context("reading the settings")?;
-        let old = std::mem::replace(
-            &mut self.settings,
-            Arc::new(self.game.fill_settings(&given)?),
-        );
+        let settings = self.game.fill_settings(&given)?;
+        self.game.check_guild(&settings, guild)?;
+        let old = std::mem::replace(&mut self.settings, Arc::new(settings));
         let names = self.game.settings.iter().map(|setting| &setting.name);
         let changed: Vec<_> = names
             .filter(|name| self.settings.get(*name) != old.get(*name))

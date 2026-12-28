@@ -75,6 +75,5 @@ tikv-jemallocator = { version = "0.7", features = ["profiling", "stats", "unpref
 tikv-jemalloc-ctl = { version = "0.7", features = ["use_std", "stats"] }
 jemalloc_pprof = { version = "0.9", features = ["symbolize"] }
 
-# Without this, scripts in a debug build run into their time limit and use up a thread's stack.
 [profile.dev.package.rhai]
 opt-level = 3

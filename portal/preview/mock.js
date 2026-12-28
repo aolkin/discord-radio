@@ -517,7 +517,6 @@
                 game: structuredClone(definition),
                 settings: startingValues(definition.settings, 'default', body.settings),
                 vars: startingValues(definition.vars, 'initial'),
-                // The mock runs no rules, so this shows what a failed one leaves.
                 ...(body.game === 'letter-board' && {
                     latest_error: {
                         problem:

@@ -1,42 +1,16 @@
 {
   "name": "letter-board",
   "settings": [
-    {
-      "name": "message",
-      "type": "text",
-      "default": "Meet at the old pier"
-    },
+    { "name": "message", "type": "text", "default": "Meet at the old pier" },
     {
       "name": "hidden characters",
-      "type": {
-        "choice": [
-          "letters",
-          "letters and digits",
-          "all"
-        ]
-      },
+      "type": { "choice": ["letters", "letters and digits", "all"] },
       "default": "letters"
     },
-    {
-      "name": "hidden symbol",
-      "type": "text",
-      "default": "□"
-    },
-    {
-      "name": "guesses per hint",
-      "type": "number",
-      "default": 5
-    }
+    { "name": "hidden symbol", "type": "text", "default": "□" },
+    { "name": "guesses per hint", "type": "number", "default": 5 }
   ],
-  "vars": [
-    {
-      "name": "guessed",
-      "type": {
-        "list": "text"
-      },
-      "initial": []
-    }
-  ],
+  "vars": [{ "name": "guessed", "type": { "list": "text" }, "initial": [] }],
   "named": [
     {
       "name": "board",
@@ -47,31 +21,16 @@
         }
       }
     },
-    {
-      "name": "length",
-      "formula": {
-        "script": {
-          "code": "settings[\"message\"].len()",
-          "returns": "number"
-        }
-      }
-    }
+    { "name": "length", "formula": { "script": { "code": "settings[\"message\"].len()", "returns": "number" } } }
   ],
   "triggers": [
     {
       "on": "activated",
       "rules": [
         {
-          "actions": [
-            {
-              "type": "reset",
-              "var": "guessed"
-            },
-            {
-              "type": "send",
-              "text": "{board}"
-            }
-          ]
+          "join": "all",
+          "conditions": [],
+          "actions": [{ "type": "reset", "var": "guessed" }, { "type": "send", "text": "{board}", "reply": false }]
         }
       ]
     },
@@ -79,41 +38,22 @@
       "on": "message",
       "rules": [
         {
+          "join": "all",
           "conditions": [
-            {
-              "left": {
-                "message": "text"
-              },
-              "op": "is_one_letter"
-            },
-            {
-              "script": "!vars[\"guessed\"].contains(message.text.to_lower())"
-            }
+            { "left": { "message": "text" }, "op": "is_one_letter", "not": false },
+            { "script": "!vars[\"guessed\"].contains(message.text.to_lower())" }
           ],
           "actions": [
             {
               "type": "add",
               "var": "guessed",
-              "value": {
-                "formula": {
-                  "op": "lower",
-                  "args": [
-                    {
-                      "message": "text"
-                    }
-                  ]
-                }
-              }
+              "value": { "formula": { "op": "lower", "args": [{ "message": "text" }] } }
             },
             {
               "type": "send",
               "text": "{board}",
-              "delay": {
-                "script": {
-                  "code": "random(1, 3)",
-                  "returns": "number"
-                }
-              }
+              "delay": { "script": { "code": "random(1, 3)", "returns": "number" } },
+              "reply": false
             },
             {
               "type": "script",
@@ -128,12 +68,9 @@
       "timer": "hint",
       "rules": [
         {
-          "actions": [
-            {
-              "type": "send",
-              "text": "The message has {length} characters."
-            }
-          ]
+          "join": "all",
+          "conditions": [],
+          "actions": [{ "type": "send", "text": "The message has {length} characters.", "reply": false }]
         }
       ]
     }
