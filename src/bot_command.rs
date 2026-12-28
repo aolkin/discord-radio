@@ -134,7 +134,7 @@ impl BotCommand {
             },
             Self::TriggerMessager(request) => {
                 bot_state.send_messager_command(
-                    guild_id,
+                    Some(guild_id),
                     request.channel_id,
                     request.name.as_deref(),
                     MessagerCommand::Trigger(request.trigger.clone()),
@@ -143,7 +143,7 @@ impl BotCommand {
             }
             Self::ActivateMessager(request) => {
                 let sent = bot_state.send_messager_command(
-                    guild_id,
+                    Some(guild_id),
                     Some(request.channel_id),
                     Some(&request.name),
                     MessagerCommand::Activate(request.active),

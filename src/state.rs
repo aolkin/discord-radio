@@ -209,7 +209,7 @@ impl BotState {
 
     pub fn send_messager_command(
         &self,
-        guild_id: GuildId,
+        guild_id: Option<GuildId>,
         channel_id: Option<ChannelId>,
         name: Option<&str>,
         command: MessagerCommand,
@@ -217,7 +217,7 @@ impl BotState {
         let mut sent = 0;
         for (channel, runners) in &*self.messagers.lock().unwrap() {
             for (title, runner) in runners {
-                if runner.guild_id == guild_id
+                if guild_id.is_none_or(|id| id == runner.guild_id)
                     && channel_id.is_none_or(|id| id == *channel)
                     && name.is_none_or(|name| name == title)
                 {
