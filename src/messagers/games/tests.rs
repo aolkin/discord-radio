@@ -1,5 +1,3 @@
-mod scripts;
-
 use super::definition::GameDefinition;
 use super::running_game::RunningGame;
 use crate::messagers::{Action, IncomingMessage, Messager, RepliedTo, Response};
@@ -68,14 +66,6 @@ fn described(responses: Vec<Response>) -> Vec<String> {
             action => panic!("unexpected {action:?}"),
         })
         .collect()
-}
-
-fn described_action(action: &Action) -> String {
-    match action {
-        Action::Message(message) => format!("send {}", message.contents.content),
-        Action::Activate(active) => format!("active {active}"),
-        action => panic!("unexpected {action:?}"),
-    }
 }
 
 #[test]
