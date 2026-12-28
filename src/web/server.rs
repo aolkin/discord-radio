@@ -117,6 +117,10 @@ pub async fn run_portal_server(bot_state: Data, port: u16, bot_name: &str) -> an
         )
         .route("/messagers", post(routes::messagers::bind_messager))
         .route(
+            "/messagers/rules-game",
+            post(routes::messagers::bind_rules_game),
+        )
+        .route(
             "/messagers/{channel_id}/{name}",
             delete(routes::messagers::unbind_messager).patch(routes::messagers::update_messager),
         )

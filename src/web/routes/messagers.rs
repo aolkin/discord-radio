@@ -1,4 +1,3 @@
-use crate::messagers::games::hidden_message::HiddenMessage;
 use crate::messagers::games::{GameDefinition, RunningGame, StoredValues};
 use crate::messagers::{Messager, MessagerCommand};
 use crate::state::Data;
@@ -16,36 +15,18 @@ use tokio::sync::oneshot;
 pub struct BindRequest {
     pub channel_id: ChannelId,
     pub name: String,
+    pub handler: Box<dyn Messager>,
     pub active: bool,
-    pub game: Option<GameDefinition>,
-    #[serde(default)]
-    pub settings: StoredValues,
-    pub handler: Option<HandWrittenGame>,
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(tag = "type")]
-pub enum HandWrittenGame {
-    HiddenMessage(HiddenMessage),
-}
-
-fn new_messager(
-    game: Option<GameDefinition>,
-    settings: &StoredValues,
-    handler: Option<HandWrittenGame>,
-) -> Result<Box<dyn Messager>, ApiError> {
-    match (game, handler) {
-        (Some(game), None) => {
-            let running =
-                RunningGame::new(game, settings).status(StatusCode::UNPROCESSABLE_ENTITY)?;
-            Ok(Box::new(running))
-        }
-        (None, Some(HandWrittenGame::HiddenMessage(game))) => Ok(Box::new(game)),
-        _ => Err(ApiError::new(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            anyhow::anyhow!("Give either a game or a handler"),
-        )),
-    }
+pub struct BindRulesGameRequest {
+    pub channel_id: ChannelId,
+    pub name: String,
+    pub game: GameDefinition,
+    #[serde(default)]
+    pub settings: StoredValues,
+    pub active: bool,
 }
 
 pub async fn bind_messager(
@@ -53,6 +34,29 @@ pub async fn bind_messager(
     Path(guild_id): Path<GuildId>,
     AxumJson(request): AxumJson<BindRequest>,
 ) -> Result<StatusCode, ApiError> {
+    bind(bot_state, guild_id, request)
+}
+
+pub async fn bind_rules_game(
+    State(bot_state): State<Data>,
+    Path(guild_id): Path<GuildId>,
+    AxumJson(request): AxumJson<BindRulesGameRequest>,
+) -> Result<StatusCode, ApiError> {
+    let running = RunningGame::new(request.game, &request.settings)
+        .status(StatusCode::UNPROCESSABLE_ENTITY)?;
+    bind(
+        bot_state,
+        guild_id,
+        BindRequest {
+            channel_id: request.channel_id,
+            name: request.name,
+            handler: Box::new(running),
+            active: request.active,
+        },
+    )
+}
+
+fn bind(bot_state: Data, guild_id: GuildId, request: BindRequest) -> Result<StatusCode, ApiError> {
     let sendable = sendable_channels(bot_state, guild_id)?
         .iter()
         .any(|(id, _)| *id == request.channel_id);
@@ -65,13 +69,12 @@ pub async fn bind_messager(
             ),
         ));
     }
-    let handler = new_messager(request.game, &request.settings, request.handler)?;
     bot_state
         .add_messager(
             guild_id,
             request.channel_id,
             request.name.clone(),
-            handler,
+            request.handler,
             request.active,
         )
         .ok_or_else(|| {
@@ -106,7 +109,7 @@ pub async fn update_messager(
         send(MessagerCommand::Configure(config, reply))??;
         result
             .await
-            .context("the game stopped before it took the settings")?
+            .context("the messager stopped before it took the config")?
             .status(StatusCode::UNPROCESSABLE_ENTITY)?;
     }
     if let Some(active) = request.active {
