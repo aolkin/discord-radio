@@ -1,24 +1,15 @@
-use super::value::{Type, Value};
+use super::value::{Type, Value, finite};
 use crate::bot_command::BotCommand;
-use crate::messagers::{MAX_DELAY_DAYS, delay_from_secs};
+use crate::messagers::delay_from_secs;
 use anyhow::{Context as _, ensure};
 use serde_json::{Map, Value as Json, json};
 
-/// A field of a bot command, under the name it has in a schedule.
 #[derive(Debug)]
-#[cfg_attr(test, derive(serde::Serialize))]
 pub struct CommandField {
     pub name: &'static str,
-    #[cfg_attr(test, serde(rename = "type"))]
     pub ty: Type,
     pub required: bool,
-    /// A field and the value of it that makes this one required.
-    #[cfg_attr(test, serde(skip_serializing_if = "Option::is_none"))]
     pub required_with: Option<(&'static str, &'static str)>,
-    #[cfg_attr(test, serde(skip_serializing_if = "std::ops::Not::not"))]
-    pub whole: bool,
-    /// Typed text can name game values in braces, as message text does.
-    #[cfg_attr(test, serde(skip_serializing_if = "std::ops::Not::not"))]
     pub braces: bool,
 }
 
@@ -28,7 +19,6 @@ fn required(name: &'static str, ty: Type) -> CommandField {
         ty,
         required: true,
         required_with: None,
-        whole: false,
         braces: false,
     }
 }
@@ -47,7 +37,6 @@ fn optional(name: &'static str, ty: Type) -> CommandField {
     }
 }
 
-/// The fields of the bot command, or `None` when there is no such command.
 pub fn command_fields(command: &str) -> Option<Vec<CommandField>> {
     let choice = |options: [&str; 2]| Type::Choice(options.map(str::to_string).to_vec());
     let tier = || required("tier", choice(["manual", "override"]));
@@ -59,10 +48,7 @@ pub fn command_fields(command: &str) -> Option<Vec<CommandField>> {
         "tts_message" => vec![
             with_braces(required("message", Type::Text)),
             volume(),
-            CommandField {
-                whole: true,
-                ..optional("loops", Type::Number)
-            },
+            optional("loops", Type::Number),
             optional("encoding", Type::Text),
             optional("playlist", Type::Playlist),
         ],
@@ -98,8 +84,6 @@ pub fn command_fields(command: &str) -> Option<Vec<CommandField>> {
 }
 
 impl CommandField {
-    /// Adds the field's value to the command's `values`, which hold the fields before it.
-    /// An empty optional field is left out.
     pub fn fill(&self, value: Option<Value>, values: &mut Map<String, Json>) -> anyhow::Result<()> {
         let name = self.name;
         let is_required = self.required
@@ -112,11 +96,7 @@ impl CommandField {
         };
         let json = match value {
             Value::Number(number) => self.number(number),
-            // Text from a setting or var can be anything, so a choice is checked here.
-            _ => self
-                .ty
-                .to_json(&value)
-                .and_then(|json| self.ty.parse(&json).map(|_| json)),
+            _ => self.ty.to_json(&value),
         }
         .with_context(|| format!("field '{name}'"))?;
         values.insert(name.to_string(), json);
@@ -124,24 +104,18 @@ impl CommandField {
     }
 
     fn number(&self, number: f64) -> anyhow::Result<Json> {
-        ensure!(number >= 0.0, "the number is negative");
-        // The DJ adds a duration to the current time, which panics past the clock's range.
-        ensure!(
-            self.ty != Type::Duration || delay_from_secs(number).is_ok(),
-            "the duration is more than {MAX_DELAY_DAYS} days"
-        );
-        // The commands hold their numbers as f32 and u32.
-        ensure!(number <= f64::from(f32::MAX), "the number is too large");
-        if !self.whole {
-            return Ok(Json::from(number));
+        if self.ty == Type::Duration {
+            delay_from_secs(number)?;
         }
-        ensure!(number.fract() == 0.0, "the number is not whole");
-        ensure!(number <= f64::from(u32::MAX), "the number is too large");
-        Ok(Json::from(number as u32))
+        let number = finite(number)?;
+        Ok(if number.fract() == 0.0 {
+            Json::from(number as i64)
+        } else {
+            Json::from(number)
+        })
     }
 }
 
-/// Builds the command from its fields' values as a schedule holds it.
 pub fn bot_command(command: &str, mut values: Map<String, Json>) -> anyhow::Result<BotCommand> {
     if command == "set_channel_status" {
         let text = values.remove("text");

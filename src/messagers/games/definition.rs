@@ -377,7 +377,6 @@ pub enum RuleAction {
         #[serde(default)]
         actions: Vec<RuleAction>,
     },
-    // serde skips unknown fields on a variant without braces, even with deny_unknown_fields.
     Deactivate {},
 }
 

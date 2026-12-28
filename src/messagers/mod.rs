@@ -63,9 +63,8 @@ impl Response {
     }
 }
 
-pub const MAX_DELAY_DAYS: u64 = 365;
+const MAX_DELAY_DAYS: u64 = 365;
 
-/// Less than no time counts as no delay.
 pub fn delay_from_secs(seconds: f64) -> anyhow::Result<Duration> {
     let max = Duration::from_secs(MAX_DELAY_DAYS * 24 * 60 * 60);
     ensure!(
@@ -82,7 +81,6 @@ pub enum Action {
     AddReaction(ReactionType),
     RemoveReaction(ReactionType),
     Countdown(Countdown),
-    /// Moves the clock of a countdown on to this many twelfths.
     ClockTick(usize),
     Command(BotCommand),
     Activate(bool),

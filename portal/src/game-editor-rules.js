@@ -1,3 +1,4 @@
+import { commandTypes } from './bot-commands.js';
 import {
     blankSlot,
     isList,
@@ -49,18 +50,60 @@ const listVar = (before) => ({ key: 'var', kind: 'var', label: 'Var', before, fi
 
 const listItem = { key: 'value', kind: 'slot', label: 'Value', type: varItemType };
 
+const delay = {
+    key: 'delay',
+    kind: 'slot',
+    label: 'Wait',
+    before: 'wait',
+    after: 's',
+    blankLabel: '0',
+    type: () => 'number',
+};
+
+const seconds = (key, label, before) => ({ key, kind: 'slot', label, before, type: () => 'number', blank: 60 });
+
+function commandFields({ command }) {
+    return commandTypes[command].fields.map((control) => {
+        const { key, label, type, options, optional, blankLabel = '(none)', braces } = control;
+        const choice = Array.isArray(options) ? { choice: options } : 'text';
+        const gameType = control.gameType ?? (type === 'number' ? type : choice);
+        return {
+            key,
+            kind: 'slot',
+            inFields: true,
+            label,
+            before: label,
+            ...(gameType === 'text' && { control }),
+            braces,
+            type: () => gameType,
+            ...(optional && { blankLabel }),
+        };
+    });
+}
+
+export const commandOptions = Object.entries(commandTypes).map(([value, { label }]) => ({ value, label }));
+
+const emoji = { key: 'emoji', kind: 'slot', label: 'Emoji', type: () => 'emoji', blank: '👀' };
+
 export const actionTypes = {
     send: {
         label: 'Send message',
         fields: [
             { key: 'text', kind: 'message', label: 'Message text' },
             { key: 'reply', kind: 'flag', label: 'as a reply', needsMessage: true },
+            delay,
         ],
     },
     react: {
         label: 'React',
         needsMessage: true,
-        fields: [{ key: 'emoji', kind: 'slot', label: 'Emoji', type: () => 'emoji', blank: '👀' }],
+        fields: [emoji, delay],
+    },
+    unreact: { label: 'Remove reaction', needsMessage: true, fields: [emoji, delay] },
+    countdown: {
+        label: 'Countdown',
+        needsMessage: true,
+        fields: [seconds('remaining', 'Seconds left'), seconds('total', 'Total seconds', 'of'), delay],
     },
     set: {
         label: 'Set var',
@@ -88,7 +131,18 @@ export const actionTypes = {
     add: { label: 'Add to list', fields: [listItem, listVar('to')] },
     remove: { label: 'Remove from list', fields: [listItem, listVar('from')] },
     reset: { label: 'Reset var', fields: [{ key: 'var', kind: 'var', label: 'Var', fits: () => true }] },
+    command: {
+        label: 'Run bot command',
+        fields: [{ key: 'command', kind: 'command', label: 'Command' }],
+        moreFields: (action) => [...commandFields(action), delay],
+        start: () => ({ command: 'advance', fields: {} }),
+    },
     deactivate: { label: 'Turn game off', fields: [] },
+    if: {
+        label: 'If',
+        fields: [],
+        start: (form, on) => ({ condition: blankCondition(form, on), actions: [] }),
+    },
 };
 
 export const blankGame = () => ({ name: '', settings: [], vars: [], named: [], triggers: [] });
@@ -155,8 +209,14 @@ export function blankCondition(form, on) {
     return condition;
 }
 
-export const actionFields = (on, type) =>
-    actionTypes[type].fields.filter((field) => !field.needsMessage || on === 'message');
+export function actionFields(on, action) {
+    const { fields, moreFields } = actionTypes[action.type];
+    return [...fields, ...(moreFields?.(action) ?? [])].filter((field) => !field.needsMessage || on === 'message');
+}
+
+export const fieldOwner = (action, field) => (field.inFields ? action.fields : action);
+
+const maxIfs = 2;
 
 const blankFields = {
     message: () => '',
@@ -166,31 +226,35 @@ const blankFields = {
         field.blank === undefined ? blankSlot(form, on, field.type(form, action)) : { value: field.blank },
 };
 
-export function blankAction(form, on, type) {
-    const action = { type };
-    const fields = actionFields(on, type);
+export function blankAction(form, on, type, start) {
+    const action = { type, ...(start ?? actionTypes[type].start?.(form, on)) };
+    const fields = actionFields(on, action).filter(
+        ({ kind, blankLabel }) => kind !== 'command' && blankLabel === undefined,
+    );
     for (const field of [
         ...fields.filter(({ kind }) => kind === 'var'),
         ...fields.filter(({ kind }) => kind !== 'var'),
     ]) {
-        action[field.key] = blankFields[field.kind](form, on, action, field);
+        fieldOwner(action, field)[field.key] = blankFields[field.kind](form, on, action, field);
     }
     return action;
 }
 
-export function actionOptions(form, on, current) {
+export function actionOptions(form, on, current, ifs = 0) {
+    const canBeIf = ifs < maxIfs && blankCondition(form, on) !== null;
     return Object.entries(actionTypes)
         .filter(
             ([type, { needsMessage, fields }]) =>
                 type === current ||
-                ((!needsMessage || on === 'message') &&
+                ((type !== 'if' || canBeIf) &&
+                    (!needsMessage || on === 'message') &&
                     fields.every((field) => field.kind !== 'var' || blankFields.var(form, on, {}, field) !== '')),
         )
         .map(([value, { label }]) => ({ value, label }));
 }
 
 export function settleAction(form, on, action) {
-    for (const field of actionFields(on, action.type)) {
+    for (const field of actionFields(on, action)) {
         if (field.kind === 'slot' && !slotFits(form, on, action[field.key], field.type(form, action))) {
             action[field.key] = blankFields.slot(form, on, action, field);
         }

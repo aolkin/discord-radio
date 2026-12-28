@@ -3386,6 +3386,17 @@ fieldset:is(.game-list, .game-options) {
     min-width: 0;
 }
 
+.game-row:has(> .btn-icon) {
+    position: relative;
+    padding-right: calc(var(--control-height-sm) + var(--space-3));
+}
+
+.game-row > .btn-icon {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-1);
+}
+
 .game-rule .game-row:not(.game-rule-head) {
     border-top: 1px solid var(--color-divider);
 }

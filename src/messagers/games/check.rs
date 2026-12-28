@@ -8,6 +8,7 @@ use super::value::{StoredValues, Type};
 use crate::messagers::delay_from_secs;
 use anyhow::{Context as _, bail, ensure};
 use serde_json::{Map, Value as Json};
+use serenity::model::guild::Guild;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use strum::IntoEnumIterator as _;
 
@@ -119,7 +120,6 @@ fn check_name<'a>(name: &'a str, names: &mut HashSet<&'a str>) -> anyhow::Result
     Ok(())
 }
 
-/// How many "if" actions can be inside each other.
 const MAX_IFS: usize = 2;
 
 struct RuleCheck<'a> {
@@ -157,7 +157,6 @@ impl RuleCheck<'_> {
         }
     }
 
-    /// `ifs` counts the "if" actions around these.
     fn actions(&self, actions: &[RuleAction], ifs: usize) -> anyhow::Result<()> {
         actions.iter().try_for_each(|a| self.action(a, ifs))
     }
@@ -165,11 +164,7 @@ impl RuleCheck<'_> {
     fn action(&self, action: &RuleAction, ifs: usize) -> anyhow::Result<()> {
         match action {
             RuleAction::Send { text, reply, delay } => {
-                if *reply {
-                    self.needs_message("a reply")?;
-                }
-                ensure!(!text.trim().is_empty(), "the message text is empty");
-                self.braces(text)?;
+                self.message(text, *reply)?;
                 self.delay(delay.as_ref())
             }
             RuleAction::React { emoji, delay } | RuleAction::Unreact { emoji, delay } => {
@@ -201,14 +196,7 @@ impl RuleCheck<'_> {
                 self.condition(condition)?;
                 self.actions(actions, ifs + 1)
             }
-            RuleAction::Set { var, value } => {
-                let ty = self.game.var_type(var)?;
-                ensure!(
-                    !matches!(ty, Type::List(_)),
-                    "'{var}' is {ty}, not a single value"
-                );
-                self.expect(value, ty)
-            }
+            RuleAction::Set { var, value } => self.set(var, value),
             RuleAction::Add { var, value } | RuleAction::Remove { var, value } => {
                 self.expect(value, self.game.item_type(var)?)
             }
@@ -219,6 +207,23 @@ impl RuleCheck<'_> {
             }
             RuleAction::Deactivate {} => Ok(()),
         }
+    }
+
+    fn message(&self, text: &str, reply: bool) -> anyhow::Result<()> {
+        if reply {
+            self.needs_message("a reply")?;
+        }
+        ensure!(!text.trim().is_empty(), "the message text is empty");
+        self.braces(text)
+    }
+
+    fn set(&self, var: &str, value: &Slot) -> anyhow::Result<()> {
+        let ty = self.game.var_type(var)?;
+        ensure!(
+            !matches!(ty, Type::List(_)),
+            "'{var}' is {ty}, not a single value"
+        );
+        self.expect(value, ty)
     }
 
     fn command(&self, command: &str, given: &BTreeMap<String, Slot>) -> anyhow::Result<()> {

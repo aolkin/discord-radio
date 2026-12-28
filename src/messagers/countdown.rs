@@ -7,7 +7,6 @@ const CLOCKS: [&str; 12] = [
     "🕛", "🕐", "🕑", "🕒", "🕓", "🕔", "🕕", "🕖", "🕗", "🕘", "🕙", "🕚",
 ];
 
-/// A clock reaction that shows how many twelfths of `total` seconds are left.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Countdown {
     pub remaining: f64,
@@ -15,7 +14,6 @@ pub struct Countdown {
 }
 
 impl Countdown {
-    /// Adds the first clock, then ticks down to the last twelfth.
     pub fn responses(self) -> Vec<Response> {
         let remaining = self.remaining.max(0.0);
         let step = self.total.max(remaining) / 12.0;
@@ -33,7 +31,6 @@ impl Countdown {
     }
 }
 
-/// Replaces the clock of the twelfth before with the one for `part` twelfths.
 pub fn tick(part: usize) -> VecDeque<Action> {
     VecDeque::from([
         Action::AddReaction(clock(part)),

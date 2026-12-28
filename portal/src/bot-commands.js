@@ -1,6 +1,7 @@
 import { optionalSeconds, optionalText, presetText, ttsEncodingField } from './form-fields.js';
 
 const tier = { key: 'tier', label: 'Tier', type: 'select', options: ['manual', 'override'], default: 'manual' };
+const duration = (key, label) => ({ ...optionalSeconds(key, label), gameType: 'duration' });
 const volume = { key: 'volume', label: 'Volume', type: 'number', step: 'any', min: 0, optional: true };
 const playlistOption = (label, blankLabel) => ({
     key: 'playlist',
@@ -9,6 +10,7 @@ const playlistOption = (label, blankLabel) => ({
     optional: true,
     blankLabel,
     options: (app) => app.playlists,
+    gameType: 'playlist',
 });
 
 const quoted = (text) => `"${text}"`;
@@ -27,7 +29,7 @@ export const djCommandTypes = {
     tts_message: {
         label: 'Say a TTS message',
         fields: [
-            { key: 'message', label: 'Message', type: 'text' },
+            { key: 'message', label: 'Message', type: 'text', braces: true },
             volume,
             { key: 'loops', label: 'Loops', type: 'number', step: 1, min: 0, optional: true },
             { ...ttsEncodingField, optional: true },
@@ -40,14 +42,14 @@ export const djCommandTypes = {
         fields: [
             { key: 'filename', label: 'File', type: 'text' },
             volume,
-            optionalSeconds('start_position', 'Start Position (s)'),
-            optionalSeconds('duration', 'Duration (s)'),
+            duration('start_position', 'Start Position (s)'),
+            duration('duration', 'Duration (s)'),
         ],
         summary: (command) => `Play ${command.filename}`,
     },
     force_idle: {
         label: 'Go idle',
-        fields: [presetText('signal_preset', 'Signal Preset', true), optionalSeconds('duration', 'Duration (s)')],
+        fields: [presetText('signal_preset', 'Signal Preset', true), duration('duration', 'Duration (s)')],
         summary: (command) => (command.signal_preset ? `Go idle with ${command.signal_preset}` : 'Go idle'),
     },
     set_signal_preset: {
@@ -55,8 +57,8 @@ export const djCommandTypes = {
         fields: [
             tier,
             presetText('preset', 'Signal Preset', true),
-            optionalSeconds('fade_duration', 'Fade Duration (s)'),
-            optionalSeconds('duration', 'Duration (s)'),
+            duration('fade_duration', 'Fade Duration (s)'),
+            duration('duration', 'Duration (s)'),
         ],
         summary: (command) =>
             command.preset
@@ -75,8 +77,8 @@ export const djCommandTypes = {
                 optional: true,
                 blankLabel: 'Clear',
             },
-            optionalText('text', 'Text'),
-            optionalSeconds('duration', 'Duration (s)'),
+            { ...optionalText('text', 'Text'), braces: true },
+            duration('duration', 'Duration (s)'),
         ],
         summary: (command) =>
             ({
@@ -100,16 +102,16 @@ const channelField = (label, channels) => ({
     label,
     type: 'select',
     options: (app) => channels(app).map(({ channel_id, name }) => ({ value: channel_id, label: name })),
+    gameType: 'channel',
 });
 
-/** The bot commands a schedule can run, with the fields of each. */
 export const commandTypes = {
     ...djCommandTypes,
     send_message: {
         label: 'Send a message',
         fields: [
             channelField('Channel', (app) => app.scheduleTextChannels),
-            { key: 'content', label: 'Message', type: 'text' },
+            { key: 'content', label: 'Message', type: 'text', braces: true },
         ],
         summary: (command) => `Send ${quoted(command.content)} to channel ${command.channel_id}`,
     },

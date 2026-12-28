@@ -16,7 +16,9 @@ import {
     blankCondition,
     blankGame,
     blankRule,
+    commandOptions,
     comparisonOptions,
+    fieldOwner,
     gameFromServer,
     gameToServer,
     rightType,
@@ -32,9 +34,6 @@ import {
     blankValue,
     canBeNamed,
     choiceOptions,
-    commandOptions,
-    comparisonOptions,
-    fieldOwner,
     firstFormula,
     formulaDepth,
     isCustomEmoji,
@@ -199,9 +198,6 @@ const parts = {
         },
     }),
 
-    // slotAt() returns { owner, key, on, expected, typed, label, changed, depth, inside, blankLabel }.
-    // `depth` counts the formulas around the slot, and `inside` is the named value it is part of.
-    // A slot with a `blankLabel` can be left out.
     gameSlot: (slotAt) => ({
         slotAt,
         namedOpen: false,
@@ -376,7 +372,6 @@ const parts = {
         },
     }),
 
-    // actionsAt() returns { actions, on, ifs }. `ifs` counts the "if" actions around these.
     gameActions: (actionsAt) => ({
         actionsAt,
 

@@ -14,7 +14,6 @@ use anyhow::{Context as _, ensure};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
-use serenity::constants::MESSAGE_CODE_LIMIT;
 use serenity::model::channel::ReactionType;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -113,15 +112,6 @@ pub fn named_results(
         .collect()
 }
 
-fn check_length(message: &str) -> anyhow::Result<()> {
-    let length = message.chars().count();
-    ensure!(
-        length <= MESSAGE_CODE_LIMIT,
-        "the message has {length} characters, more than Discord's limit of {MESSAGE_CODE_LIMIT}"
-    );
-    Ok(())
-}
-
 struct RuleRun<'a> {
     game: &'a GameDefinition,
     settings: &'a StoredValues,
@@ -129,7 +119,6 @@ struct RuleRun<'a> {
     now: DateTime<Utc>,
     vars: StoredValues,
     responses: Vec<Response>,
-    /// Why conditions that count as false because of an error failed.
     errors: Vec<anyhow::Error>,
 }
 
@@ -160,7 +149,6 @@ impl<'a> RuleRun<'a> {
         }
     }
 
-    /// Whether the condition holds. One that fails counts as false, even with "not".
     fn condition_counts(&mut self, condition: &Condition) -> bool {
         self.condition_holds(condition).unwrap_or_else(|e| {
             self.errors.push(e);
@@ -202,19 +190,7 @@ impl<'a> RuleRun<'a> {
     fn act(&mut self, action: &RuleAction) -> anyhow::Result<()> {
         match action {
             RuleAction::Send { text, reply, delay } => {
-                let content = self.render(text)?;
-                check_length(&content)?;
-                if !content.trim().is_empty() {
-                    let message = OutgoingMessage {
-                        contents: MessageContents {
-                            content,
-                            ..MessageContents::default()
-                        },
-                        reply: *reply,
-                        ..OutgoingMessage::default()
-                    };
-                    self.respond(Action::Message(message), delay.as_ref())?;
-                }
+                self.send(self.render(text)?, *reply, delay.as_ref())?;
             }
             RuleAction::React { emoji, delay } => {
                 let reaction = self.read_emoji(emoji)?;
@@ -259,20 +235,8 @@ impl<'a> RuleRun<'a> {
                 let by = self.read(by, &Type::Number)?.number()?;
                 self.write(var, &Value::Number(current + by))?;
             }
-            RuleAction::Add { var, value } => {
-                let value = self.read(value, self.game.item_type(var)?)?;
-                let mut items = self.read_var(var)?.list()?;
-                if !items.iter().any(|item| item.equals(&value)) {
-                    items.push(value);
-                    self.write(var, &Value::List(items))?;
-                }
-            }
-            RuleAction::Remove { var, value } => {
-                let value = self.read(value, self.game.item_type(var)?)?;
-                let mut items = self.read_var(var)?.list()?;
-                items.retain(|item| !item.equals(&value));
-                self.write(var, &Value::List(items))?;
-            }
+            RuleAction::Add { var, value } => self.add(var, value)?,
+            RuleAction::Remove { var, value } => self.remove(var, value)?,
             RuleAction::Reset { var } => {
                 let declared = self.game.var(var);
                 let initial = declared
@@ -283,6 +247,35 @@ impl<'a> RuleRun<'a> {
             RuleAction::Deactivate {} => self.respond(Action::Activate(false), None)?,
         }
         Ok(())
+    }
+
+    fn send(&mut self, content: String, reply: bool, delay: Option<&Slot>) -> anyhow::Result<()> {
+        let message = OutgoingMessage {
+            contents: MessageContents {
+                content,
+                ..MessageContents::default()
+            },
+            reply,
+            ..OutgoingMessage::default()
+        };
+        self.respond(Action::Message(message), delay)
+    }
+
+    fn add(&mut self, var: &str, value: &Slot) -> anyhow::Result<()> {
+        let value = self.read(value, self.game.item_type(var)?)?;
+        let mut items = self.read_var(var)?.list()?;
+        if !items.iter().any(|item| item.equals(&value)) {
+            items.push(value);
+            self.write(var, &Value::List(items))?;
+        }
+        Ok(())
+    }
+
+    fn remove(&mut self, var: &str, value: &Slot) -> anyhow::Result<()> {
+        let value = self.read(value, self.game.item_type(var)?)?;
+        let mut items = self.read_var(var)?.list()?;
+        items.retain(|item| !item.equals(&value));
+        self.write(var, &Value::List(items))
     }
 
     fn respond(&mut self, action: Action, delay: Option<&Slot>) -> anyhow::Result<()> {
@@ -313,11 +306,7 @@ impl<'a> RuleRun<'a> {
                 .with_context(|| format!("field '{}'", field.name))?;
             field.fill(value, &mut values)?;
         }
-        let command = bot_command(command, values)?;
-        if let BotCommand::SendMessage(request) = &command {
-            check_length(&request.content)?;
-        }
-        Ok(command)
+        bot_command(command, values)
     }
 
     fn read_finite(&self, slot: &Slot) -> anyhow::Result<f64> {
