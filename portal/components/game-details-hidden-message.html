@@ -1,0 +1,18 @@
+<div class="hint">
+    <div>
+        Hides
+        <span x-text="binding.state.config.mode"></span>
+        <template x-if="binding.state.config.cooldown > 0">
+            <span x-text="'; cooldown ' + binding.state.config.cooldown + 's'"></span>
+        </template>
+        <template x-if="binding.state.config.prize">
+            <span x-text="'; prize ' + binding.state.config.prize"></span>
+        </template>
+    </div>
+    <div x-text="'Guesses: ' + (binding.state.guessed.join('') || 'none')"></div>
+    <div
+        x-show="binding.state.config.cooldown > 0 && binding.state.last_guess && Date.now() - Date.parse(binding.state.last_guess) < binding.state.config.cooldown * 1000"
+    >
+        Cooldown active
+    </div>
+</div>

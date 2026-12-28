@@ -1,83 +1,26 @@
 {
   "name": "hidden-message",
   "settings": [
-    {
-      "name": "message",
-      "type": "text",
-      "default": ""
-    },
+    { "name": "message", "type": "text", "default": "" },
     {
       "name": "hidden characters",
-      "type": {
-        "choice": [
-          "letters",
-          "letters and digits",
-          "everything but spaces"
-        ]
-      },
+      "type": { "choice": ["letters", "letters and digits", "everything but spaces"] },
       "default": "letters"
     },
-    {
-      "name": "in it reaction",
-      "type": "emoji",
-      "default": "✅"
-    },
-    {
-      "name": "not in it reaction",
-      "type": "emoji",
-      "default": "❌"
-    },
-    {
-      "name": "already guessed reaction",
-      "type": "emoji",
-      "default": "🔁"
-    },
-    {
-      "name": "hidden symbol",
-      "type": "text",
-      "default": "⬛"
-    },
-    {
-      "name": "cooldown",
-      "type": "duration",
-      "default": 0
-    },
-    {
-      "name": "prize playlist",
-      "type": "playlist"
-    },
-    {
-      "name": "solver role",
-      "type": "role"
-    }
+    { "name": "in it reaction", "type": "emoji", "default": "✅" },
+    { "name": "not in it reaction", "type": "emoji", "default": "❌" },
+    { "name": "already guessed reaction", "type": "emoji", "default": "🔁" },
+    { "name": "hidden symbol", "type": "text", "default": "⬛" },
+    { "name": "cooldown", "type": "duration", "default": 0 },
+    { "name": "prize playlist", "type": "playlist" },
+    { "name": "solver role", "type": "role" }
   ],
   "vars": [
-    {
-      "name": "guessed",
-      "type": {
-        "list": "text"
-      },
-      "initial": []
-    },
-    {
-      "name": "last guess time",
-      "type": "time"
-    }
+    { "name": "guessed", "type": { "list": "text" }, "initial": [] },
+    { "name": "last guess time", "type": "time" }
   ],
   "named": [
-    {
-      "name": "guess",
-      "formula": {
-        "formula": {
-          "op": "lower",
-          "args": [
-            {
-              "message": "text"
-            }
-          ]
-        }
-      }
-    },
+    { "name": "guess", "formula": { "formula": { "op": "lower", "args": [{ "message": "text" }] } } },
     {
       "name": "guessable",
       "formula": {
@@ -98,19 +41,7 @@
     },
     {
       "name": "solved",
-      "formula": {
-        "formula": {
-          "op": "equals",
-          "args": [
-            {
-              "named": "board"
-            },
-            {
-              "setting": "message"
-            }
-          ]
-        }
-      }
+      "formula": { "formula": { "op": "equals", "args": [{ "named": "board" }, { "setting": "message" }] } }
     },
     {
       "name": "wait",
@@ -118,19 +49,8 @@
         "formula": {
           "op": "minus",
           "args": [
-            {
-              "setting": "cooldown"
-            },
-            {
-              "formula": {
-                "op": "seconds_since",
-                "args": [
-                  {
-                    "var": "last guess time"
-                  }
-                ]
-              }
-            }
+            { "setting": "cooldown" },
+            { "formula": { "op": "seconds_since", "args": [{ "var": "last guess time" }] } }
           ]
         }
       }
@@ -140,14 +60,7 @@
     {
       "on": "activated",
       "rules": [
-        {
-          "actions": [
-            {
-              "type": "send",
-              "text": "{board}"
-            }
-          ]
-        }
+        { "join": "all", "conditions": [], "actions": [{ "type": "send", "text": "{board}", "reply": false }] }
       ]
     },
     {
@@ -156,96 +69,36 @@
         {
           "join": "any",
           "conditions": [
-            {
-              "left": {
-                "named": "solved"
-              },
-              "op": "is_yes"
-            },
-            {
-              "left": {
-                "named": "guessable"
-              },
-              "op": "is_no"
-            }
-          ]
-        },
-        {
-          "conditions": [
-            {
-              "left": {
-                "named": "wait"
-              },
-              "op": "more_than",
-              "right": {
-                "value": 0
-              }
-            }
+            { "left": { "named": "solved" }, "op": "is_yes", "not": false },
+            { "left": { "named": "guessable" }, "op": "is_no", "not": false }
           ],
-          "actions": [
-            {
-              "type": "countdown",
-              "remaining": {
-                "named": "wait"
-              },
-              "total": {
-                "setting": "cooldown"
-              }
-            }
-          ]
+          "actions": []
         },
         {
+          "join": "all",
+          "conditions": [{ "left": { "named": "wait" }, "op": "more_than", "right": { "value": 0 }, "not": false }],
+          "actions": [{ "type": "countdown", "remaining": { "named": "wait" }, "total": { "setting": "cooldown" } }]
+        },
+        {
+          "join": "all",
+          "conditions": [],
           "actions": [
-            {
-              "type": "set",
-              "var": "last guess time",
-              "value": "now"
-            },
+            { "type": "set", "var": "last guess time", "value": "now" },
             {
               "type": "react",
               "emoji": {
                 "formula": {
                   "op": "if",
                   "args": [
-                    {
-                      "formula": {
-                        "op": "contains",
-                        "args": [
-                          {
-                            "var": "guessed"
-                          },
-                          {
-                            "named": "guess"
-                          }
-                        ]
-                      }
-                    },
-                    {
-                      "setting": "already guessed reaction"
-                    },
+                    { "formula": { "op": "contains", "args": [{ "var": "guessed" }, { "named": "guess" }] } },
+                    { "setting": "already guessed reaction" },
                     {
                       "formula": {
                         "op": "if",
                         "args": [
-                          {
-                            "formula": {
-                              "op": "contains",
-                              "args": [
-                                {
-                                  "setting": "message"
-                                },
-                                {
-                                  "named": "guess"
-                                }
-                              ]
-                            }
-                          },
-                          {
-                            "setting": "in it reaction"
-                          },
-                          {
-                            "setting": "not in it reaction"
-                          }
+                          { "formula": { "op": "contains", "args": [{ "setting": "message" }, { "named": "guess" }] } },
+                          { "setting": "in it reaction" },
+                          { "setting": "not in it reaction" }
                         ]
                       }
                     }
@@ -253,63 +106,26 @@
                 }
               }
             },
-            {
-              "type": "add",
-              "var": "guessed",
-              "value": {
-                "named": "guess"
-              }
-            },
-            {
-              "type": "send",
-              "text": "{board}"
-            },
+            { "type": "add", "var": "guessed", "value": { "named": "guess" } },
+            { "type": "send", "text": "{board}", "reply": false },
             {
               "type": "if",
-              "condition": {
-                "left": {
-                  "named": "solved"
-                },
-                "op": "is_yes"
-              },
+              "condition": { "left": { "named": "solved" }, "op": "is_yes", "not": false },
               "actions": [
                 {
                   "type": "if",
-                  "condition": {
-                    "left": {
-                      "setting": "prize playlist"
-                    },
-                    "op": "is_empty",
-                    "not": true
-                  },
+                  "condition": { "left": { "setting": "prize playlist" }, "op": "is_empty", "not": true },
                   "actions": [
                     {
                       "type": "command",
                       "command": "advance",
-                      "fields": {
-                        "playlist": {
-                          "setting": "prize playlist"
-                        }
-                      }
+                      "fields": { "playlist": { "setting": "prize playlist" } }
                     }
                   ]
                 },
-                {
-                  "type": "give_role",
-                  "role": {
-                    "setting": "solver role"
-                  },
-                  "user": {
-                    "message": "author"
-                  }
-                },
-                {
-                  "type": "send",
-                  "text": "{message author} solved it!"
-                },
-                {
-                  "type": "deactivate"
-                }
+                { "type": "give_role", "role": { "setting": "solver role" }, "user": { "message": "author" } },
+                { "type": "send", "text": "{message author} solved it!", "reply": false },
+                { "type": "deactivate" }
               ]
             }
           ]
@@ -320,26 +136,13 @@
       "on": "settings_changed",
       "rules": [
         {
+          "join": "all",
           "conditions": [
-            {
-              "left": {
-                "message": "changed_setting"
-              },
-              "op": "equals",
-              "right": {
-                "value": "message"
-              }
-            }
+            { "left": { "message": "changed_setting" }, "op": "equals", "right": { "value": "message" }, "not": false }
           ],
           "actions": [
-            {
-              "type": "reset",
-              "var": "guessed"
-            },
-            {
-              "type": "send",
-              "text": "New puzzle! {board}"
-            }
+            { "type": "reset", "var": "guessed" },
+            { "type": "send", "text": "New puzzle! {board}", "reply": false }
           ]
         }
       ]

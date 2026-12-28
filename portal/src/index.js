@@ -11,6 +11,7 @@ import { editTree } from './edit-layout.js';
 import { fileBrowser, modals as fileBrowserModals } from './file-browser.js';
 import { gameEditorState } from './game-editor.js';
 import { games } from './games.js';
+import { hiddenMessage } from './hidden-message.js';
 import { logs } from './logs.js';
 import { modalMethods, modals } from './modal.js';
 import { playlists } from './playlists.js';
@@ -51,6 +52,7 @@ function botPortal() {
         ...activity(),
         ...channels(),
         ...games(),
+        ...hiddenMessage(),
         ...logs(),
         ...visualizer(),
         ...waveform(),

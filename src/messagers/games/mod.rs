@@ -4,6 +4,7 @@ mod countdown;
 mod definition;
 mod evaluate;
 mod formula;
+pub mod hidden_message;
 mod running_game;
 mod script;
 mod script_engine;
