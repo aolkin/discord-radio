@@ -5,6 +5,7 @@ import { botProfile, modals as botProfileModals } from './bot-profile.js';
 import { channels, modals as channelsModals } from './channels.js';
 import './chip-input.js';
 import { connection } from './connection.js';
+import { dialogueEditorState } from './dialogue-editor.js';
 import { dj } from './dj.js';
 import { djConfigs } from './dj-configs.js';
 import { editTree } from './edit-layout.js';
@@ -44,6 +45,7 @@ function botPortal() {
         ...djConfigs(),
         ...schedules(),
         ...gameEditorState(),
+        ...dialogueEditorState(),
         ...editTree(),
         ...drafts(),
         ...fileBrowser(),

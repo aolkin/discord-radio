@@ -75,14 +75,14 @@ export function blankValue(type) {
     return typeKey(type) === 'choice' ? (type.choice[0] ?? '') : valueTypes[type].blank;
 }
 
-const detailLabels = { message: 'Message', settings_changed: 'Settings change' };
+const detailLabels = { message: 'Message', dialogue: 'Player', settings_changed: 'Settings change' };
 
 export const messageDetails = {
-    text: { name: 'message text', on: 'message', type: 'text' },
-    author: { name: 'message author', on: 'message', type: 'user' },
-    mentions: { name: 'message mentions', on: 'message', type: { list: 'user' } },
-    replies_to_bot: { name: 'replies to the bot', on: 'message', type: 'yes_no' },
-    changed_setting: { name: 'changed setting', on: 'settings_changed' },
+    text: { name: 'message text', on: ['message', 'dialogue'], type: 'text' },
+    author: { name: 'message author', on: ['message', 'dialogue'], type: 'user' },
+    mentions: { name: 'message mentions', on: ['message'], type: { list: 'user' } },
+    replies_to_bot: { name: 'replies to the bot', on: ['message'], type: 'yes_no' },
+    changed_setting: { name: 'changed setting', on: ['settings_changed'] },
 };
 
 export const changedSetting = { message: 'changed_setting' };
@@ -294,7 +294,9 @@ export function slotReads(form, slot, found = new Map()) {
 }
 
 const hasDetails = (form, on, slot) =>
-    [...slotReads(form, slot).values()].every(([kind, name]) => kind !== 'message' || messageDetails[name].on === on);
+    [...slotReads(form, slot).values()].every(
+        ([kind, name]) => kind !== 'message' || messageDetails[name].on.includes(on),
+    );
 
 const readsNamed = (form, slot, name) => slotReads(form, slot).has(slotKey({ named: name }));
 
@@ -347,7 +349,7 @@ const namedOptions = (form, on, expected, inside) =>
         .map(({ name, slot }) => ({ value: slotKey(slot), label: optionLabel(name, slotType(form, slot)) }));
 
 export function slotGroups(form, on, expected, inside) {
-    const details = Object.keys(messageDetails).filter((name) => messageDetails[name].on === on);
+    const details = Object.keys(messageDetails).filter((name) => messageDetails[name].on.includes(on));
     const groups = [
         { label: 'Time', options: expected === 'time' ? [{ value: 'now', label: 'now' }] : [] },
         ...Object.entries(valueKinds).map(([kind, { label }]) => ({

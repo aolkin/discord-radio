@@ -70,15 +70,18 @@ import {
 import { valueText } from './game-settings.js';
 import { registryEditor } from './registry-editor.js';
 
-const reviewField = (key, label) => ({ key, label, optional: true });
+export const reviewField = (key, label) => ({ key, label, optional: true });
 
-const valueBlocks = (form) =>
+export const valueBlocks = (form) =>
     Object.values(namedKinds).flatMap(({ list, start, label: title, startLabel }) =>
         form[list].map((row, index) => ({
             row,
-            fields: [reviewField('name', 'Name'), reviewField('type', 'Type'), reviewField(start, startLabel)].filter(
-                ({ key }) => key in row,
-            ),
+            fields: [
+                reviewField('name', 'Name'),
+                reviewField('type', 'Type'),
+                reviewField('shared', 'Shared'),
+                reviewField(start, startLabel),
+            ].filter(({ key }) => key in row),
             title: `${title}: ${row.name}`,
             path: [list, index],
         })),
@@ -101,7 +104,7 @@ const blocks = (form) => [
     }),
 ];
 
-const formErrors = (form) =>
+export const formErrors = (form) =>
     rejectedNames(form).map(({ name }) => `The new name of '${name}' must be unused and not empty, without braces`);
 
 const rowKeys = new WeakMap();
@@ -543,6 +546,10 @@ export function gameEditorState() {
 
         nameGameValue(item, text) {
             typeName(this.gameForm, item, text);
+        },
+
+        gameMentions(text) {
+            return mentionedNamed(this.gameForm, text);
         },
 
         unusedGameNamed() {

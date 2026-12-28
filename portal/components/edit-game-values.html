@@ -54,6 +54,7 @@
                         >
                             ×
                         </button>
+                        {{#if @partial-block}}{{> @partial-block}}{{/if}}
                         <template x-if="gameChoiceOptions(item.type)">
                             <fieldset class="form-label game-options" :aria-label="`Options of ${item.name}`">
                                 <span>Options</span>

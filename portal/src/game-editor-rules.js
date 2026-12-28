@@ -5,6 +5,7 @@ import {
     firstFormula,
     isList,
     isNumeric,
+    messageDetails,
     optionLabel,
     resultOptions,
     singleType,
@@ -109,7 +110,7 @@ const roleFields = (before) => [
         label: 'User',
         before,
         type: () => 'user',
-        start: (on) => (on === 'message' ? { message: 'author' } : undefined),
+        start: (on) => (messageDetails.author.on.includes(on) ? { message: 'author' } : undefined),
     },
     delay,
 ];
@@ -168,7 +169,7 @@ export const actionTypes = {
     },
     add_role: { label: 'Add role', fields: roleFields('to') },
     remove_role: { label: 'Remove role', fields: roleFields('from') },
-    deactivate: { label: 'Deactivate game', fields: [] },
+    deactivate: { label: 'Deactivate this', fields: [] },
     script: { label: 'Script', fields: [] },
     if: {
         label: 'If',
@@ -183,7 +184,7 @@ export const blankRule = () => ({ join: 'all', conditions: [], actions: [] });
 
 export const isScripted = (row) => 'script' in row || row.type === 'script';
 
-function valuesFromServer(saved) {
+export function valuesFromServer(saved) {
     const values = (kind) => {
         const { list, start } = valueKinds[kind];
         return saved[list].map((item) => ({ ...item, [start]: item[start] ?? startOf(item.type) }));
@@ -191,7 +192,7 @@ function valuesFromServer(saved) {
     return { settings: values('setting'), vars: values('var'), named: saved.named };
 }
 
-function valuesToServer({ settings, vars, named }) {
+export function valuesToServer({ settings, vars, named }) {
     const withoutEmpty = (item) =>
         Object.fromEntries(Object.entries(item).filter(([, value]) => value !== null || startOf(item.type) !== null));
     return { settings: settings.map(withoutEmpty), vars: vars.map(withoutEmpty), named };
@@ -242,7 +243,7 @@ export function settleCondition(form, on, condition) {
 
 export function blankCondition(form, on) {
     const first = slotGroups(form, on, null)[0]?.options[0];
-    const usual = { message: { message: 'text' }, settings_changed: changedSetting }[on];
+    const usual = { message: { message: 'text' }, dialogue: { message: 'text' }, settings_changed: changedSetting }[on];
     const left = usual ?? (first && slotFromKey(first.value));
     if (!left) {
         return null;

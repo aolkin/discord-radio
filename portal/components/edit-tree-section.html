@@ -1,0 +1,28 @@
+<div class="section">
+    <div class="section-title">
+        {{title}}
+        <div class="section-actions">
+            <button
+                type="button"
+                class="btn btn-text btn-sm"
+                :disabled="registryRefreshing('{{kind}}')"
+                @click.stop="refreshRegistry('{{kind}}')"
+                x-text="registryRefreshing('{{kind}}') ? 'Refreshing...' : 'Refresh'"
+            ></button>
+            <button type="button" class="btn btn-text btn-sm" @click="openItem('{{kind}}', newItem)">+ New</button>
+        </div>
+    </div>
+    <template x-for="name in {{list}}" :key="name">
+        <button
+            type="button"
+            class="btn tree-item"
+            :class="isSelected('{{kind}}', name) ? 'btn-primary' : 'btn-secondary'"
+            @click="openItem('{{kind}}', name)"
+        >
+            <span x-text="name"></span>
+            <span class="default-tag" x-show="isDefault('{{kind}}', name)">Default</span>
+            <span class="draft-dot" title="Unsaved changes" x-show="changeCount('{{kind}}', name) > 0"></span>
+        </button>
+    </template>
+    <div class="empty-state" x-show="{{list}}.length === 0">No {{kind}}</div>
+</div>

@@ -83,11 +83,16 @@ function owningBlock(blocks, path) {
         .reduce((best, block) => (best && best.path.length >= block.path.length ? best : block), undefined);
 }
 
+function draftChanges({ changes }, { saved, form }) {
+    const all = diff(saved, form);
+    return changes ? changes(all, saved, form) : all;
+}
+
 function reviewGroups(spec, draft) {
     const formBlocks = spec.blocks(draft.form);
     const savedBlocks = spec.blocks(draft.saved);
     const groups = new Map();
-    for (const change of diff(draft.saved, draft.form)) {
+    for (const change of draftChanges(spec, draft)) {
         if (change.path.join('/') === 'name' && change.saved === '') {
             continue;
         }
@@ -134,6 +139,7 @@ export function registryEditor({
     toBody,
     blankForm,
     blocks,
+    changes,
     formErrors,
     copyErrors,
     afterSave,
@@ -155,6 +161,7 @@ export function registryEditor({
         label,
         toBody,
         blocks,
+        changes,
         formErrors,
         copyErrors,
         afterSave,
@@ -292,7 +299,7 @@ export function drafts() {
 
         changeCount(kind, key) {
             const draft = this.drafts[kind][key];
-            return draft ? diff(draft.saved, draft.form).length : 0;
+            return draft ? draftChanges(specs[kind], draft).length : 0;
         },
 
         isChanged(kind, path) {

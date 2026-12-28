@@ -26,6 +26,7 @@ export function connection() {
             this.loadTtsEncodings();
             this.loadSchedules();
             this.loadGameNames();
+            this.loadDialogueNames();
             this.loadDjConfigPlaylists();
             this.initRouter();
             // Update current time every 500ms for smooth progress bars

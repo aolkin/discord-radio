@@ -16,11 +16,13 @@
         'tts-encodings': ['morse'],
         schedules: ['weekday', 'weekend'],
         games: ['combination-lock', 'escape-room', 'hidden-message', 'letter-board', 'passphrase-lock', 'three-strikes', 'word-hunt'],
+        dialogues: ['gatekeeper'],
     };
     const defaultEntries = {
         'signal-presets': new Set(registries['signal-presets']),
         'tts-encodings': new Set(registries['tts-encodings']),
         games: new Set(['hidden-message']),
+        dialogues: new Set(),
     };
     const modes = ['track', 'tts', 'noise'];
     const scheduleNames = ['weekday', 'weekend'];

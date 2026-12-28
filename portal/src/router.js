@@ -31,6 +31,7 @@ const editors = {
     playlists: 'openPlaylistEditor',
     schedules: 'openScheduleEditor',
     games: 'openGameEditor',
+    dialogues: 'openDialogueEditor',
     'signal-presets': 'openPresetEditor',
     'tts-encodings': 'openTtsEncodingEditor',
 };
