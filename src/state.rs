@@ -207,18 +207,7 @@ impl BotState {
         Some(activated)
     }
 
-    pub fn update_messager(
-        &self,
-        channel_id: ChannelId,
-        name: &str,
-        command: MessagerCommand,
-    ) -> Option<anyhow::Result<()>> {
-        let runners = self.messagers.lock().unwrap();
-        let runner = runners.get(&channel_id)?.get(name)?;
-        Some(send_command(runner, channel_id, name, command))
-    }
-
-    pub fn command_messager(
+    pub fn send_command(
         &self,
         guild_id: GuildId,
         channel_id: ChannelId,
@@ -233,7 +222,7 @@ impl BotState {
             .with_context(|| {
                 format!("this server has no game named {name:?} in channel {channel_id}")
             })?;
-        send_command(runner, channel_id, name, command)
+        send_to_runner(runner, channel_id, name, command)
     }
 
     pub async fn remove_messager(&self, channel_id: ChannelId, name: String) -> anyhow::Result<()> {

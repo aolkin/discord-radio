@@ -2,7 +2,7 @@ mod executor;
 pub mod games;
 mod runner;
 
-use crate::bot_command::BotCommand;
+use crate::bot_command::{ActivateMessagerRequest, BotCommand};
 pub use runner::{MessagerCommand, MessagerHandle, MessagerRunner, MessagerStatus};
 use serde::{Deserialize, Serialize};
 use serenity::model::channel::ReactionType;
@@ -146,7 +146,19 @@ impl MessagerBinding {
             return Vec::new();
         }
         self.active = active;
-        let responses = self.handler.activated(active);
+        let mut responses = self.handler.activated(active);
+        if !active {
+            responses.retain(|response| {
+                !matches!(
+                    response.action,
+                    Action::Activate(true)
+                        | Action::Command(BotCommand::ActivateMessager(ActivateMessagerRequest {
+                            active: true,
+                            ..
+                        }))
+                )
+            });
+        }
         self.extract_ready(MessageId::new(1), responses)
     }
 
