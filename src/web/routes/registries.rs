@@ -91,6 +91,7 @@ impl RoutedEntry for Schedule {
 
 impl RoutedEntry for GameDefinition {
     const PATH: &'static str = "/api/games";
+    const FLAG_DEFAULTS: bool = true;
 
     fn registry(bot_state: Data) -> &'static JsonRegistry<Self> {
         &bot_state.games
