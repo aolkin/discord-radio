@@ -394,8 +394,9 @@ const parts = {
             actions[index] = blankAction(this.gameForm, on, type);
         },
 
-        mentionedIn(text) {
-            return mentionedNamed(this.gameForm, text);
+        mentions(action, field) {
+            const text = field.kind === 'message' ? action[field.key] : field.braces && action.fields[field.key]?.value;
+            return mentionedNamed(this.gameForm, text || '');
         },
 
         setActionCommand(index, command) {

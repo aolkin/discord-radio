@@ -225,6 +225,7 @@ function commandFields({ command }) {
             label,
             before: label,
             ...(spec.type === 'text' && { control }),
+            braces: spec.braces,
             type: () => spec.type,
             ...(spec.required ? {} : { blankLabel }),
         };
