@@ -10,7 +10,7 @@ use crate::bot_command::BotCommand;
 use crate::messagers::{
     Action, IncomingMessage, Mention, MessageContents, OutgoingMessage, RepliedTo, Response,
 };
-use anyhow::{Context as _, ensure};
+use anyhow::{Context as _, bail, ensure};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
@@ -25,6 +25,7 @@ pub enum Event<'a> {
     Activated,
     Deactivated,
     Triggered(&'a str),
+    SettingChanged(&'a str),
 }
 
 impl Event<'_> {
@@ -36,6 +37,7 @@ impl Event<'_> {
             Self::Triggered(name) => {
                 trigger.on == TriggerKind::Triggered && trigger.trigger.as_deref() == Some(name)
             }
+            Self::SettingChanged(_) => trigger.on == TriggerKind::SettingsChanged,
         }
     }
 }
@@ -361,29 +363,37 @@ impl<'a> RuleRun<'a> {
             }
             Slot::Formula(formula) => self.work_out(formula, expected),
             Slot::Now => Ok(Value::Time(Some(self.now))),
-            Slot::Message(detail) => {
-                let Event::Message(message) = self.event else {
-                    anyhow::bail!("'{detail}' needs a player's message");
-                };
-                Ok(match detail {
-                    MessageDetail::Text => Value::Text(message.content.trim().to_string()),
-                    MessageDetail::Author => Value::User(Some(message.author_id)),
-                    MessageDetail::Mentions => Value::List(
-                        message
-                            .mentions
-                            .iter()
-                            .filter_map(|mention| match mention {
-                                Mention::User(id) => Some(Value::User(Some(*id))),
-                                Mention::Role(_) | Mention::Channel(_) => None,
-                            })
-                            .collect(),
-                    ),
-                    MessageDetail::RepliesToBot => {
-                        Value::YesNo(message.replied_to == RepliedTo::Bot)
-                    }
-                })
-            }
+            Slot::Message(detail) => self.read_detail(*detail),
         }
+    }
+
+    fn read_detail(&self, detail: MessageDetail) -> anyhow::Result<Value> {
+        Ok(match (detail, self.event) {
+            (MessageDetail::Text, Event::Message(message)) => {
+                Value::Text(message.content.trim().to_string())
+            }
+            (MessageDetail::Author, Event::Message(message)) => {
+                Value::User(Some(message.author_id))
+            }
+            (MessageDetail::Mentions, Event::Message(message)) => Value::List(
+                message
+                    .mentions
+                    .iter()
+                    .filter_map(|mention| match mention {
+                        Mention::User(id) => Some(Value::User(Some(*id))),
+                        Mention::Role(_) | Mention::Channel(_) => None,
+                    })
+                    .collect(),
+            ),
+            (MessageDetail::RepliesToBot, Event::Message(message)) => {
+                Value::YesNo(message.replied_to == RepliedTo::Bot)
+            }
+            (MessageDetail::ChangedSetting, Event::SettingChanged(name)) => {
+                Value::Text(name.to_string())
+            }
+            (MessageDetail::ChangedSetting, _) => bail!("'{detail}' needs a settings change"),
+            _ => bail!("'{detail}' needs a player's message"),
+        })
     }
 
     fn work_out(&self, formula: &Formula, expected: &Type) -> anyhow::Result<Value> {

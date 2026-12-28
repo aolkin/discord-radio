@@ -1,7 +1,7 @@
 use super::command::command_fields;
 use super::definition::{
-    Condition, Declared, GameDefinition, MessageDetail, NamedValue, Rule, RuleAction, Slot,
-    TextPart, TriggerKind, text_parts,
+    Comparison, Condition, Declared, GameDefinition, MessageDetail, NamedValue, Rule, RuleAction,
+    Slot, TextPart, TriggerKind, text_parts,
 };
 use super::formula::{Formula, Operation, Reach};
 use super::value::{StoredValues, Type};
@@ -36,7 +36,7 @@ impl GameDefinition {
             let check = RuleCheck {
                 game: self,
                 named_reaches,
-                on: TriggerKind::Message,
+                on: None,
             };
             check
                 .named_value(named)
@@ -62,7 +62,7 @@ impl GameDefinition {
                 let check = RuleCheck {
                     game: self,
                     named_reaches,
-                    on,
+                    on: Some(on),
                 };
                 check
                     .rule(rule)
@@ -134,7 +134,7 @@ const MAX_IFS: usize = 2;
 struct RuleCheck<'a> {
     game: &'a GameDefinition,
     named_reaches: &'a HashMap<&'a str, Reach>,
-    on: TriggerKind,
+    on: Option<TriggerKind>,
 }
 
 impl RuleCheck<'_> {
@@ -159,7 +159,13 @@ impl RuleCheck<'_> {
         let left_type = self.slot_type(left)?;
         ensure!(op.fits(&left_type), "'{op}' does not fit {left_type}");
         match (right, op.right_type(&left_type)) {
-            (Some(right), Some(ty)) => self.expect(right, &ty),
+            (Some(right), Some(ty)) => {
+                self.expect(right, &ty)?;
+                match op {
+                    Comparison::Equals => self.typed_left(left, right),
+                    _ => Ok(()),
+                }
+            }
             (None, Some(_)) => bail!("'{op}' needs a value to compare with"),
             (Some(_), None) => bail!("'{op}' takes no value to compare with"),
             (None, None) => Ok(()),
@@ -282,7 +288,7 @@ impl RuleCheck<'_> {
 
     fn needs_message(&self, what: &str) -> anyhow::Result<()> {
         ensure!(
-            self.on == TriggerKind::Message,
+            self.on.is_none_or(|on| on == TriggerKind::Message),
             "{what} needs a player's message"
         );
         Ok(())
@@ -310,10 +316,17 @@ impl RuleCheck<'_> {
     fn slot_type(&self, slot: &Slot) -> anyhow::Result<Type> {
         match slot {
             Slot::Formula(formula) => self.formula(slot, formula, None)?,
-            _ if slot.reach(self.named_reaches)?.needs_message => {
-                self.needs_message(&slot.to_string())?;
+            _ => {
+                let reach = slot.reach(self.named_reaches)?;
+                if reach.needs_message {
+                    self.needs_message(&slot.to_string())?;
+                }
+                ensure!(
+                    !reach.needs_settings_change
+                        || self.on.is_none_or(|on| on == TriggerKind::SettingsChanged),
+                    "{slot} needs a settings change"
+                );
             }
-            _ => {}
         }
         self.game.slot_type(slot)
     }
@@ -330,6 +343,17 @@ impl RuleCheck<'_> {
             .args
             .iter()
             .zip(&types)
-            .try_for_each(|(arg, ty)| self.expect(arg, ty))
+            .try_for_each(|(arg, ty)| self.expect(arg, ty))?;
+        match (formula.op, formula.args.as_slice()) {
+            (Operation::Equals, [left, right]) => self.typed_left(left, right),
+            _ => Ok(()),
+        }
+    }
+
+    fn typed_left(&self, left: &Slot, right: &Slot) -> anyhow::Result<()> {
+        match left {
+            Slot::Value(_) => self.expect(left, &self.game.slot_type(right)?),
+            _ => Ok(()),
+        }
     }
 }

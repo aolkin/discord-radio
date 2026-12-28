@@ -77,6 +77,21 @@
           ]
         }
       ]
+    },
+    {
+      "on": "settings_changed",
+      "rules": [
+        {
+          "join": "all",
+          "conditions": [
+            { "left": { "message": "changed_setting" }, "op": "equals", "right": { "value": "steps" }, "not": false }
+          ],
+          "actions": [
+            { "type": "reset", "var": "progress" },
+            { "type": "send", "text": "The combination is new. Start over!", "reply": false }
+          ]
+        }
+      ]
     }
   ]
 }

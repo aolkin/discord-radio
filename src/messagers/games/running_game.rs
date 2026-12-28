@@ -62,9 +62,16 @@ impl Messager for RunningGame {
         let given = serde_json::from_value(config).context("reading the settings")?;
         let settings = self.game.fill_settings(&given)?;
         self.game.check_guild(&settings, guild)?;
-        self.settings = settings;
-        self.update_named_results();
-        Ok(Vec::new())
+        let old = std::mem::replace(&mut self.settings, settings);
+        let names = self.game.settings.iter().map(|setting| &setting.name);
+        let changed: Vec<_> = names
+            .filter(|name| self.settings.get(*name) != old.get(*name))
+            .cloned()
+            .collect();
+        Ok(changed
+            .iter()
+            .flat_map(|setting| self.run(Event::SettingChanged(setting)))
+            .collect())
     }
 
     fn activated(&mut self, active: bool) -> Vec<Response> {

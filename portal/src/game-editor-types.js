@@ -75,12 +75,19 @@ export function blankValue(type) {
     return typeKey(type) === 'choice' ? (type.choice[0] ?? '') : valueTypes[type].blank;
 }
 
+const detailLabels = { message: 'Message', settings_changed: 'Settings change' };
+
 export const messageDetails = {
-    text: { name: 'message text', type: 'text' },
-    author: { name: 'message author', type: 'user' },
-    mentions: { name: 'message mentions', type: { list: 'user' } },
-    replies_to_bot: { name: 'replies to the bot', type: 'yes_no' },
+    text: { name: 'message text', on: 'message', type: 'text' },
+    author: { name: 'message author', on: 'message', type: 'user' },
+    mentions: { name: 'message mentions', on: 'message', type: { list: 'user' } },
+    replies_to_bot: { name: 'replies to the bot', on: 'message', type: 'yes_no' },
+    changed_setting: { name: 'changed setting', on: 'settings_changed' },
 };
+
+export const changedSetting = { message: 'changed_setting' };
+
+const detailType = (form, name) => messageDetails[name].type ?? { choice: form.settings.map((item) => item.name) };
 
 export const valueKinds = {
     setting: {
@@ -230,7 +237,7 @@ export function slotType(form, slot, inside = []) {
         const item = inside.includes(name) ? undefined : findValue(form, kind, name);
         return item ? slotType(form, item.formula, [...inside, name]) : null;
     }
-    return (kind === 'message' ? messageDetails[name].type : findValue(form, kind, name)?.type) ?? null;
+    return kind === 'message' ? detailType(form, name) : (findValue(form, kind, name)?.type ?? null);
 }
 
 export const argTypes = (form, { op, args }, expected) =>
@@ -243,7 +250,7 @@ export function slotReads(form, slot, found = new Map()) {
             slotReads(form, arg, found);
         }
     } else if (kind !== 'value' && !found.has(slotKey(slot))) {
-        found.set(slotKey(slot), kind);
+        found.set(slotKey(slot), [kind, name]);
         const item = kind === 'named' && findValue(form, kind, name);
         if (item) {
             slotReads(form, item.formula, found);
@@ -252,7 +259,8 @@ export function slotReads(form, slot, found = new Map()) {
     return found;
 }
 
-const readsMessage = (form, slot) => [...slotReads(form, slot).values()].includes('message');
+const hasDetails = (form, on, slot) =>
+    [...slotReads(form, slot).values()].every(([kind, name]) => kind !== 'message' || messageDetails[name].on === on);
 
 const readsNamed = (form, slot, name) => slotReads(form, slot).has(slotKey({ named: name }));
 
@@ -288,7 +296,7 @@ export function slotFits(form, on, slot, expected) {
     if (kind === 'formula') {
         return type === null || value.op === 'if' || typeFits(expected, type);
     }
-    return type !== null && typeFits(expected, type) && (on === 'message' || !readsMessage(form, slot));
+    return type !== null && typeFits(expected, type) && hasDetails(form, on, slot);
 }
 
 export const optionLabel = (name, type) => `${name} · ${typeLabel(type)}`;
@@ -305,7 +313,7 @@ const namedOptions = (form, on, expected, inside) =>
         .map(({ name, slot }) => ({ value: slotKey(slot), label: optionLabel(name, slotType(form, slot)) }));
 
 export function slotGroups(form, on, expected, inside) {
-    const details = on === 'message' ? Object.entries(messageDetails) : [];
+    const details = Object.keys(messageDetails).filter((name) => messageDetails[name].on === on);
     const groups = [
         { label: 'Time', options: expected === 'time' ? [{ value: 'now', label: 'now' }] : [] },
         ...Object.entries(valueKinds).map(([kind, { label }]) => ({
@@ -314,10 +322,11 @@ export function slotGroups(form, on, expected, inside) {
         })),
         { label: namedKinds.named.label, options: namedOptions(form, on, expected, inside) },
         {
-            label: 'Message',
+            label: detailLabels[on],
             options: details
-                .filter(([, detail]) => typeFits(expected, detail.type))
-                .map(([key, { name, type }]) => ({ value: slotKey({ message: key }), label: optionLabel(name, type) })),
+                .map((key) => ({ slot: { message: key }, type: detailType(form, key) }))
+                .filter(({ type }) => typeFits(expected, type))
+                .map(({ slot, type }) => ({ value: slotKey(slot), label: optionLabel(slotName(slot), type) })),
         },
     ];
     return groups.filter((group) => group.options.length > 0);

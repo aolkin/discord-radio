@@ -1,5 +1,13 @@
 import { commandTypes } from './bot-commands.js';
-import { blankValue, messageDetails, namedKinds, slotKey, slotReads, valueKinds } from './game-editor-types.js';
+import {
+    blankValue,
+    changedSetting,
+    messageDetails,
+    namedKinds,
+    slotKey,
+    slotReads,
+    valueKinds,
+} from './game-editor-types.js';
 
 export function saveAsNamed(form, owner, key, name) {
     form.named.push({ name, formula: owner[key] });
@@ -52,7 +60,20 @@ export function nameAllowed(form, name, item) {
     return name !== '' && !/[{}]/.test(name) && !others.some((other) => other.name === name);
 }
 
+function comparedSlots(node) {
+    if (node.op !== 'equals') {
+        return [];
+    }
+    return node.args ?? [node.left, node.right];
+}
+
 function renameReads(node, kind, from, to) {
+    const compared = comparedSlots(node);
+    if (kind === 'setting' && compared.some((slot) => slotKey(slot) === slotKey(changedSetting))) {
+        for (const slot of compared.filter((other) => other?.value === from)) {
+            slot.value = to;
+        }
+    }
     for (const [owner, key] of textsWithBraces(node)) {
         owner[key] = owner[key].replace(inBraces, (whole, inner) => (inner.trim() === from ? `{${to}}` : whole));
     }

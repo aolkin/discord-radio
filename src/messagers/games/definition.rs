@@ -59,8 +59,23 @@ impl GameDefinition {
                 .slot_type(&self.named_value(name)?.formula)
                 .with_context(|| format!("named value '{name}'")),
             Slot::Formula(formula) => self.formula_type(formula),
-            Slot::Message(detail) => Ok(detail.ty()),
+            Slot::Message(detail) => Ok(self.detail_type(*detail)),
             Slot::Now => Ok(Type::Time),
+        }
+    }
+
+    fn detail_type(&self, detail: MessageDetail) -> Type {
+        match detail {
+            MessageDetail::Text => Type::Text,
+            MessageDetail::Author => Type::User,
+            MessageDetail::Mentions => Type::List(Box::new(Type::User)),
+            MessageDetail::RepliesToBot => Type::YesNo,
+            MessageDetail::ChangedSetting => Type::Choice(
+                self.settings
+                    .iter()
+                    .map(|setting| setting.name.clone())
+                    .collect(),
+            ),
         }
     }
 
@@ -191,6 +206,7 @@ impl Display for Trigger {
                 let name = self.trigger.as_deref().unwrap_or_default();
                 return write!(f, "trigger '{name}' received");
             }
+            TriggerKind::SettingsChanged => "settings change",
         })
     }
 }
@@ -202,6 +218,7 @@ pub enum TriggerKind {
     Activated,
     Deactivated,
     Triggered,
+    SettingsChanged,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -314,17 +331,8 @@ pub enum MessageDetail {
     Mentions,
     #[strum(to_string = "replies to the bot")]
     RepliesToBot,
-}
-
-impl MessageDetail {
-    pub fn ty(self) -> Type {
-        match self {
-            Self::Text => Type::Text,
-            Self::Author => Type::User,
-            Self::Mentions => Type::List(Box::new(Type::User)),
-            Self::RepliesToBot => Type::YesNo,
-        }
-    }
+    #[strum(to_string = "changed setting")]
+    ChangedSetting,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
