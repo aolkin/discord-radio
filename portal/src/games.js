@@ -35,7 +35,7 @@ export function games() {
         },
 
         runningGameLabel({ name, state, channel_id, channel_name }) {
-            const game = state.type === 'Game' ? state.game.name : 'hidden message';
+            const game = state.type === 'Game' ? state.game.name : state.type;
             return `${name} (${game}) in ${channelLabel(channel_id, channel_name)}`;
         },
 
@@ -73,7 +73,7 @@ export function games() {
         async loadPickedGame() {
             const name = this.gamePick;
             this.placementForm = null;
-            if (name === '' || name === hiddenMessagePick) {
+            if (!this.gameNames.includes(name)) {
                 return;
             }
             try {
@@ -95,12 +95,12 @@ export function games() {
             return this.gameChannelSelection !== '' && this.gameTitle.trim() !== '';
         },
 
-        async addGame(game, onAdded) {
+        async addGame(route, game, onAdded) {
             await this.runAction({
                 saving: 'gamesSaving',
                 label: 'adding game',
                 request: () =>
-                    apiRequest(`/api/guilds/${this.route.name}/messagers`, {
+                    apiRequest(`/api/guilds/${this.route.name}/${route}`, {
                         method: 'POST',
                         body: {
                             channel_id: this.gameChannelSelection,
@@ -121,7 +121,7 @@ export function games() {
 
         addPickedGame() {
             const { game, settings } = this.placementForm;
-            return this.addGame({ game: game.name, settings });
+            return this.addGame('messagers/rules-game', { game: game.name, settings });
         },
 
         async updateGameConfig(binding, config, onSaved) {

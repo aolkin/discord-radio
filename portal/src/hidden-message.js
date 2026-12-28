@@ -20,7 +20,7 @@ export function hiddenMessage() {
             if (this.editingGame) {
                 return this.updateGameConfig(this.editingGame, config, () => this.cancelGameEdit());
             }
-            return this.addGame({ handler: { type: 'HiddenMessage', config } }, () => {
+            return this.addGame('messagers', { handler: { type: 'HiddenMessage', config } }, () => {
                 this.hiddenMessageForm = hiddenMessageForm();
             });
         },
