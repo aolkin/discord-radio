@@ -82,11 +82,9 @@ pub fn evaluate(
 #[serde(rename_all = "snake_case")]
 pub enum NamedResult {
     Value(Json),
-    /// Why the named value has no value now.
     Problem(String),
 }
 
-/// Works out every named value as it is now, outside of any event.
 pub fn named_results(
     game: &GameDefinition,
     settings: &StoredValues,
@@ -238,7 +236,6 @@ impl RuleRun<'_> {
         self.game.var_type(name)?.parse(json)
     }
 
-    /// Reads the slot. The `expected` type is that of a typed value, which does not say its own.
     fn read(&self, slot: &Slot, expected: &Type) -> anyhow::Result<Value> {
         match slot {
             Slot::Value(json) => expected.parse(json),

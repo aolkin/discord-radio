@@ -300,7 +300,6 @@ impl Value {
         }
     }
 
-    /// Whether a list holds the other value, or text has the other text in it.
     pub fn contains(&self, other: &Self) -> anyhow::Result<bool> {
         Ok(match self {
             Self::List(items) => items.iter().any(|item| item.equals(other)),
@@ -359,7 +358,6 @@ fn rounded(number: f64) -> f64 {
     if !rounded.is_finite() {
         number
     } else if rounded == 0.0 {
-        // Drops the sign of -0.
         0.0
     } else {
         rounded

@@ -1,10 +1,11 @@
 use super::definition::{
-    Condition, GameDefinition, MessageDetail, NamedValue, Rule, RuleAction, Setting, Slot,
-    TextPart, TriggerKind, Var, text_parts,
+    Condition, Declared, GameDefinition, MessageDetail, NamedValue, Rule, RuleAction, Slot,
+    TextPart, TriggerKind, text_parts,
 };
 use super::formula::{Formula, Operation, Reach};
 use super::value::{StoredValues, Type};
 use anyhow::{Context as _, bail, ensure};
+use serenity::model::guild::Guild;
 use std::collections::{HashMap, HashSet};
 use strum::IntoEnumIterator as _;
 

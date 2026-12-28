@@ -5,10 +5,7 @@
     { "name": "cooldown", "type": "duration", "default": 10 },
     { "name": "right reaction", "type": "emoji", "default": "✅" }
   ],
-  "vars": [
-    { "name": "progress", "type": "number", "initial": 0 },
-    { "name": "last try", "type": "time" }
-  ],
+  "vars": [{ "name": "progress", "type": "number", "initial": 0 }, { "name": "last try", "type": "time" }],
   "named": [
     { "name": "guess", "formula": { "formula": { "op": "lower", "args": [{ "message": "text" }] } } },
     {
@@ -45,10 +42,13 @@
       "on": "message",
       "rules": [
         {
-          "conditions": [{ "left": { "named": "wait" }, "op": "more_than", "right": { "value": 0 } }],
+          "join": "all",
+          "conditions": [{ "left": { "named": "wait" }, "op": "more_than", "right": { "value": 0 }, "not": false }],
           "actions": [{ "type": "send", "text": "Wait {wait} seconds.", "reply": true }]
         },
         {
+          "join": "all",
+          "conditions": [],
           "actions": [
             { "type": "set", "var": "last try", "value": "now" },
             {

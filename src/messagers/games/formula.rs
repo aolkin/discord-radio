@@ -1,14 +1,11 @@
 use super::definition::{Comparison, GameDefinition, Slot};
 use super::value::Type;
-use anyhow::{Context as _, bail, ensure};
+use anyhow::{Context as _, ensure};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::fmt::{Display, Formatter};
 
-/// How deep formulas can nest, counting through the named values they read.
 const MAX_DEPTH: usize = 30;
 
-/// How many values a formula can read, counting each time it reads one through a named value.
 const MAX_READS: usize = 1000;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -18,18 +15,24 @@ pub struct Formula {
     pub args: Vec<Slot>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, strum::Display)]
 #[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
 pub enum Operation {
+    #[strum(to_string = "count of")]
     Count,
+    #[strum(to_string = "trimmed and lowercased")]
     Lower,
     Equals,
     Contains,
     Plus,
     Minus,
     Times,
+    #[strum(to_string = "divided by")]
     Divide,
+    #[strum(to_string = "seconds since")]
     SecondsSince,
+    #[strum(to_string = "item of")]
     Item,
     If,
 }
@@ -50,30 +53,8 @@ impl Operation {
     }
 }
 
-impl Display for Operation {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::Count => "count of",
-            Self::Lower => "trimmed and lowercased",
-            Self::Equals => "equals",
-            Self::Contains => "contains",
-            Self::Plus => "plus",
-            Self::Minus => "minus",
-            Self::Times => "times",
-            Self::Divide => "divided by",
-            Self::SecondsSince => "seconds since",
-            Self::Item => "item of",
-            Self::If => "if",
-        })
-    }
-}
-
 impl GameDefinition {
     pub fn formula_type(&self, formula: &Formula) -> anyhow::Result<Type> {
-        let arg = |index: usize| {
-            let slot = formula.args.get(index);
-            self.slot_type(slot.with_context(|| wrong_arity(formula))?)
-        };
         Ok(match formula.op {
             Operation::Count
             | Operation::Plus
@@ -83,13 +64,11 @@ impl GameDefinition {
             | Operation::SecondsSince => Type::Number,
             Operation::Lower => Type::Text,
             Operation::Equals | Operation::Contains => Type::YesNo,
-            Operation::Item => arg(1)?.single().clone(),
-            Operation::If => arg(1)?,
+            Operation::Item => self.slot_type(&formula.args[1])?.single().clone(),
+            Operation::If => self.slot_type(&formula.args[1])?,
         })
     }
 
-    /// The type each of the formula's slots must have. The `expected` type is that of the
-    /// slot holding the formula, which the branches of an "if" then share.
     pub fn arg_types(
         &self,
         formula: &Formula,
@@ -100,33 +79,32 @@ impl GameDefinition {
             ensure!(matches!(ty, Type::List(_)), "{slot} is {ty}, not a list");
             Ok(ty)
         };
-        Ok(match (formula.op, formula.args.as_slice()) {
-            (Operation::Count, [list]) => vec![list_type(list)?],
-            (Operation::Lower, [_]) => vec![Type::Text],
-            (Operation::Equals, [left, _]) => vec![self.slot_type(left)?; 2],
-            (Operation::Contains, [left, _]) => {
-                let left = self.slot_type(left)?;
+        let args = &formula.args;
+        Ok(match formula.op {
+            Operation::Count => vec![list_type(&args[0])?],
+            Operation::Lower => vec![Type::Text],
+            Operation::Equals => vec![self.slot_type(&args[0])?; 2],
+            Operation::Contains => {
+                let left = self.slot_type(&args[0])?;
                 let contains = Comparison::Contains;
                 ensure!(contains.fits(&left), "'{contains}' does not fit {left}");
                 let right = left.single().clone();
                 vec![left, right]
             }
-            (Operation::Plus | Operation::Minus | Operation::Times | Operation::Divide, [_, _]) => {
+            Operation::Plus | Operation::Minus | Operation::Times | Operation::Divide => {
                 vec![Type::Number; 2]
             }
-            (Operation::SecondsSince, [_]) => vec![Type::Time],
-            (Operation::Item, [_, list]) => vec![Type::Number, list_type(list)?],
-            (Operation::If, [_, then, _]) => {
+            Operation::SecondsSince => vec![Type::Time],
+            Operation::Item => vec![Type::Number, list_type(&args[1])?],
+            Operation::If => {
                 let branch = expected
                     .cloned()
-                    .map_or_else(|| self.slot_type(then), anyhow::Ok)?;
+                    .map_or_else(|| self.slot_type(&args[1]), anyhow::Ok)?;
                 vec![Type::YesNo, branch.clone(), branch]
             }
-            _ => bail!(wrong_arity(formula)),
         })
     }
 
-    /// What each named value reads. Fails when one of them reads itself.
     pub fn named_reaches(&self) -> anyhow::Result<HashMap<&str, Reach>> {
         let mut known = HashMap::new();
         for named in &self.named {
@@ -158,16 +136,10 @@ impl GameDefinition {
     }
 }
 
-fn wrong_arity(Formula { op, args }: &Formula) -> String {
-    let arity = op.arity();
-    format!("'{op}' has {} values, not {arity}", args.len())
-}
-
 fn too_deep() -> String {
     format!("formulas are nested more than {MAX_DEPTH} deep, counting named values")
 }
 
-/// What working out a slot takes, through its formulas and named values.
 #[derive(Debug, Clone, Copy)]
 pub struct Reach {
     depth: usize,
@@ -184,7 +156,6 @@ impl Slot {
         }
     }
 
-    /// Fails when the slot takes too much work. `named` holds every named value it reads.
     pub fn reach(&self, named: &HashMap<&str, Reach>) -> anyhow::Result<Reach> {
         let mut reach = Reach {
             depth: 0,
@@ -197,8 +168,14 @@ impl Slot {
                     .get(name.as_str())
                     .with_context(|| format!("there is no named value '{name}'"))?;
             }
-            Self::Formula(formula) => {
-                for arg in &formula.args {
+            Self::Formula(Formula { op, args }) => {
+                ensure!(
+                    args.len() == op.arity(),
+                    "'{op}' has {} values, not {}",
+                    args.len(),
+                    op.arity()
+                );
+                for arg in args {
                     let arg = arg.reach(named)?;
                     reach.depth = reach.depth.max(arg.depth);
                     reach.reads += arg.reads;

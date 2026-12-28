@@ -23,7 +23,6 @@ pub trait Messager: Send + Sync + Debug {
         guild: &Guild,
     ) -> anyhow::Result<Vec<Response>>;
 
-    /// The value that each named value of the game has now, by name.
     fn named_results(&self) -> BTreeMap<String, NamedResult> {
         BTreeMap::new()
     }

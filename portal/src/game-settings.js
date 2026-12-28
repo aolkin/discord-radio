@@ -8,7 +8,7 @@ import {
     typeKey,
     valueKinds,
     valueTypes,
-} from './game-editor-model.js';
+} from './game-editor-types.js';
 
 export const startingSettings = ({ settings }) =>
     Object.fromEntries(settings.map(({ name, type, default: start }) => [name, start ?? blankValue(type)]));
@@ -58,7 +58,6 @@ export function valueText(value, type, guildChoices = {}) {
     return ['user', 'choice', 'playlist'].includes(key) ? value : typedText(value);
 }
 
-/** Numbers look as they do in the game's messages, with up to three decimals. */
 function rounded(value) {
     if (Array.isArray(value)) {
         return value.map(rounded);
@@ -67,18 +66,13 @@ function rounded(value) {
 }
 
 function namedValues(game, results, guildChoices) {
-    const form = { settings: [], vars: [], named: [], ...game };
-    return form.named.map(({ name }) => {
+    return game.named.map(({ name }) => {
         const { value, problem } = results[name];
-        const text = problem ?? valueText(rounded(value), slotType(form, { named: name }), guildChoices);
+        const text = problem ?? valueText(rounded(value), slotType(game, { named: name }), guildChoices);
         return { name, label: name, text };
     });
 }
 
-/**
- * A running game's current values, grouped into settings, vars and named values.
- * `results` has the value of each named value, or why it has none.
- */
 export const currentValues = (state, results, guildChoices) =>
     [
         ...Object.values(valueKinds).map(({ label, list }) => ({

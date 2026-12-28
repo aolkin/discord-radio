@@ -143,7 +143,7 @@
                         :title="canBeNamed() ? '' : 'Fill in the formula first, with a result that fits'"
                         @click="naming = ''"
                     >
-                        save as named value
+                        Save as named value
                     </button>
                 </template>
                 <template x-if="naming !== null">
@@ -184,7 +184,7 @@
             :aria-expanded="namedOpen"
             :aria-label="`${namedOpen ? 'Hide' : 'Edit'} formula of ${slotNamed().name}`"
             @click="namedOpen = !namedOpen"
-            x-text="namedOpen ? 'hide formula' : 'formula'"
+            x-text="namedOpen ? 'Hide formula' : 'Edit formula'"
         ></button>
     </template>
     <template x-if="slotNamed() && namedOpen">

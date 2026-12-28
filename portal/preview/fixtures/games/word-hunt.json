@@ -14,6 +14,7 @@
     { "name": "first solver", "type": "user" },
     { "name": "solvers", "type": { "list": "user" } }
   ],
+  "named": [],
   "triggers": [
     {
       "on": "activated",

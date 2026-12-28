@@ -91,7 +91,7 @@ export const actionTypes = {
     deactivate: { label: 'Turn game off', fields: [] },
 };
 
-export const blankGame = () => ({ name: '', settings: [], vars: [], triggers: [] });
+export const blankGame = () => ({ name: '', settings: [], vars: [], named: [], triggers: [] });
 
 export const blankRule = () => ({ join: 'all', conditions: [], actions: [] });
 
@@ -100,13 +100,13 @@ export function gameFromServer(name, game) {
         const { list, start } = valueKinds[kind];
         return game[list].map((item) => ({ ...item, [start]: item[start] ?? startOf(item.type) }));
     };
-    return { name, settings: values('setting'), vars: values('var'), triggers: game.triggers };
+    return { name, settings: values('setting'), vars: values('var'), named: game.named, triggers: game.triggers };
 }
 
-export function gameToServer({ settings, vars, triggers }) {
+export function gameToServer({ settings, vars, named, triggers }) {
     const withoutEmpty = (item) =>
         Object.fromEntries(Object.entries(item).filter(([, value]) => value !== null || startOf(item.type) !== null));
-    return { settings: settings.map(withoutEmpty), vars: vars.map(withoutEmpty), triggers };
+    return { settings: settings.map(withoutEmpty), vars: vars.map(withoutEmpty), named, triggers };
 }
 
 export const varOptions = (form, { fits }) =>

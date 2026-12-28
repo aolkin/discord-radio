@@ -10,7 +10,11 @@ const isTextual = (type) => ['text', 'choice', 'emoji'].includes(typeKey(type));
 
 export const isGuildType = (type) => ['user', 'role', 'channel'].includes(typeKey(singleType(type)));
 
-export const takesTyped = (type) => !isGuildType(type) && typeKey(singleType(type)) !== 'time';
+const isAnyList = (type) => typeKey(type) === 'list_of';
+
+export const takesTyped = (type) => !isGuildType(type) && !isAnyList(type) && typeKey(singleType(type)) !== 'time';
+
+export const typedAs = (expected) => (expected === 'text_or_list' ? 'text' : expected);
 
 export const valueTypes = {
     text: { label: 'text', plural: 'text', blank: '', input: 'text', json: 'string' },
@@ -94,19 +98,96 @@ export const valueKinds = {
     },
 };
 
+export const namedKinds = {
+    ...valueKinds,
+    named: { list: 'named', start: 'formula', startLabel: 'Formula', label: 'Named values' },
+};
+
+const numbers = { result: 'number', wants: () => ['number', 'number'] };
+
+export const operations = {
+    count: { label: 'count of a list', parts: ['count of', 0], result: 'number', wants: () => [{ list_of: null }] },
+    lower: {
+        label: 'trimmed and lowercased',
+        parts: [0, 'trimmed and lowercased'],
+        result: 'text',
+        wants: () => ['text'],
+    },
+    equals: {
+        label: 'equals',
+        parts: [0, 'equals', 1],
+        result: 'yes_no',
+        wants: ([left], typeOf) => [null, left ? typeOf(left) : null],
+    },
+    contains: {
+        label: 'contains',
+        parts: [0, 'contains', 1],
+        result: 'yes_no',
+        wants([left], typeOf) {
+            const type = left ? typeOf(left) : null;
+            return ['text_or_list', type && singleType(type)];
+        },
+    },
+    plus: { label: 'plus', parts: [0, 'plus', 1], ...numbers },
+    minus: { label: 'minus', parts: [0, 'minus', 1], ...numbers },
+    times: { label: 'times', parts: [0, 'times', 1], ...numbers },
+    divide: { label: 'divided by', parts: [0, 'divided by', 1], ...numbers },
+    seconds_since: {
+        label: 'seconds since',
+        parts: ['seconds since', 0],
+        result: 'number',
+        wants: () => ['time'],
+    },
+    item: {
+        label: 'item N of a list',
+        parts: ['item', 0, 'of', 1],
+        resultOf([, list], typeOf) {
+            const type = typeOf(list);
+            return type && isList(type) ? type.list : null;
+        },
+        wants: (_args, _typeOf, expected) => ['number', { list_of: expected === 'text_or_list' ? 'text' : expected }],
+    },
+    if: {
+        label: 'if … then … else',
+        parts: ['if', 0, 'then', 1, 'else', 2],
+        resultOf: ([, yes], typeOf) => typeOf(yes),
+        wants([, yes], typeOf, expected) {
+            const isWide = expected === null || expected === 'text_or_list' || isAnyList(expected);
+            return ['yes_no', expected, isWide ? yes && typeOf(yes) : expected];
+        },
+    },
+};
+
+export const formulaDepth = 3;
+
 export const startOf = (type) => (takesTyped(type) ? blankValue(type) : null);
 
-const findValue = (form, kind, name) => form[valueKinds[kind].list].find((item) => item.name === name);
+const findValue = (form, kind, name) => form[namedKinds[kind].list].find((item) => item.name === name);
 
 const slotSource = (slot) => (typeof slot === 'string' ? [slot] : Object.entries(slot)[0]);
 
-const isTyped = (slot) => slotSource(slot)[0] === 'value';
+export const slotKey = (slot) => {
+    const [kind, name] = slotSource(slot);
+    return ['value', 'formula'].includes(kind) || name === undefined ? kind : `${kind}:${name}`;
+};
 
-export const slotKey = (slot) => (isTyped(slot) ? 'value' : slotSource(slot).join(':'));
+export const typedOptions = (expected) =>
+    expected === null
+        ? ['text', 'number', 'yes_no'].map((type) => ({
+              value: `value:${type}`,
+              label: `typed ${valueTypes[type].label}…`,
+          }))
+        : [{ value: 'value', label: 'typed value…' }];
+
+export const typedOption = (slot, expected) => (expected === null ? `value:${typeOfTyped(slot.value)}` : 'value');
 
 export function slotFromKey(key, expected) {
     if (key === 'value') {
-        return { value: blankValue(expected ?? 'text') };
+        const type = typedAs(expected) ?? 'text';
+        return { value: isAnyList(type) ? null : blankValue(type) };
+    }
+    if (key.startsWith('value:')) {
+        return { value: blankValue(key.slice('value:'.length)) };
     }
     if (key === 'now') {
         return key;
@@ -115,28 +196,69 @@ export function slotFromKey(key, expected) {
     return { [key.slice(0, split)]: key.slice(split + 1) };
 }
 
-const typeOfTyped = (value) => ({ number: 'number', boolean: 'yes_no' })[typeof value] ?? 'text';
+export function slotName(slot) {
+    const [kind, name] = slotSource(slot);
+    return kind === 'message' ? messageDetails[name].name : (name ?? kind);
+}
+
+// Alpine reads an emptied number input as null.
+const typeOfTyped = (value) =>
+    value === null ? 'number' : ({ number: 'number', boolean: 'yes_no' }[typeof value] ?? 'text');
 
 export function typedInput(value, type) {
     const followsValue = type === null || (isList(type) && !Array.isArray(value));
     return valueTypes[typeKey(followsValue ? typeOfTyped(value) : type)].input;
 }
 
-export function slotType(form, slot) {
+export function slotType(form, slot, inside = []) {
     const [kind, name] = slotSource(slot);
+    const typeOf = (arg) => slotType(form, arg, inside);
     if (kind === 'value') {
         return typeOfTyped(name);
     }
     if (kind === 'now') {
         return 'time';
     }
+    if (kind === 'formula') {
+        const { result, resultOf } = operations[name.op];
+        return result ?? resultOf(name.args, typeOf);
+    }
+    if (kind === 'named') {
+        const item = inside.includes(name) ? undefined : findValue(form, kind, name);
+        return item ? slotType(form, item.formula, [...inside, name]) : null;
+    }
     return (kind === 'message' ? messageDetails[name].type : findValue(form, kind, name)?.type) ?? null;
 }
+
+export const argTypes = (form, { op, args }, expected) =>
+    operations[op].wants(args, (slot) => slotType(form, slot), expected);
+
+export function slotReads(form, slot, found = new Map()) {
+    const [kind, name] = slotSource(slot);
+    if (kind === 'formula') {
+        for (const arg of name.args) {
+            slotReads(form, arg, found);
+        }
+    } else if (kind !== 'value' && !found.has(slotKey(slot))) {
+        found.set(slotKey(slot), kind);
+        const item = kind === 'named' && findValue(form, kind, name);
+        if (item) {
+            slotReads(form, item.formula, found);
+        }
+    }
+    return found;
+}
+
+const readsMessage = (form, slot) => [...slotReads(form, slot).values()].includes('message');
+
+const readsNamed = (form, slot, name) => slotReads(form, slot).has(slotKey({ named: name }));
 
 const sameType = (one, other) => JSON.stringify(one) === JSON.stringify(other);
 
 const typeFits = (expected, type) =>
     expected === null ||
+    (expected === 'text_or_list' && (type === 'text' || isList(type))) ||
+    (isAnyList(expected) && isList(type) && typeFits(expected.list_of, type.list)) ||
     sameType(type, expected) ||
     (isNumeric(type) && isNumeric(expected)) ||
     (isTextual(type) && isTextual(expected));
@@ -145,7 +267,7 @@ export const isCustomEmoji = (value) => /^<a?:\w+:\d+>$/.test(value ?? '');
 
 export function typedFits(value, type) {
     if (type === null) {
-        return true;
+        return value !== null && !Array.isArray(value);
     }
     if (isList(type)) {
         return Array.isArray(value) && value.every((item) => item !== null && typedFits(item, type.list));
@@ -155,12 +277,15 @@ export function typedFits(value, type) {
 }
 
 export function slotFits(form, on, slot, expected) {
-    const [kind, name] = slotSource(slot);
+    const [kind, value] = slotSource(slot);
     if (kind === 'value') {
-        return (expected === null || takesTyped(expected)) && typedFits(name, expected);
+        return (expected === null || takesTyped(expected)) && typedFits(value, typedAs(expected));
     }
     const type = slotType(form, slot);
-    return type !== null && typeFits(expected, type) && (kind !== 'message' || on === 'message');
+    if (kind === 'formula') {
+        return type === null || value.op === 'if' || typeFits(expected, type);
+    }
+    return type !== null && typeFits(expected, type) && (on === 'message' || !readsMessage(form, slot));
 }
 
 export const optionLabel = (name, type) => `${name} · ${typeLabel(type)}`;
@@ -170,7 +295,13 @@ const valueOptions = (form, kind, expected) =>
         .filter((item) => typeFits(expected, item.type))
         .map((item) => ({ value: slotKey({ [kind]: item.name }), label: optionLabel(item.name, item.type) }));
 
-export function slotGroups(form, on, expected) {
+const namedOptions = (form, on, expected, inside) =>
+    form.named
+        .map(({ name }) => ({ name, slot: { named: name } }))
+        .filter(({ slot }) => slotFits(form, on, slot, expected) && !(inside && readsNamed(form, slot, inside.name)))
+        .map(({ name, slot }) => ({ value: slotKey(slot), label: optionLabel(name, slotType(form, slot)) }));
+
+export function slotGroups(form, on, expected, inside) {
     const details = on === 'message' ? Object.entries(messageDetails) : [];
     const groups = [
         { label: 'Time', options: expected === 'time' ? [{ value: 'now', label: 'now' }] : [] },
@@ -178,6 +309,7 @@ export function slotGroups(form, on, expected) {
             label,
             options: valueOptions(form, kind, expected),
         })),
+        { label: namedKinds.named.label, options: namedOptions(form, on, expected, inside) },
         {
             label: 'Message',
             options: details
@@ -188,9 +320,57 @@ export function slotGroups(form, on, expected) {
     return groups.filter((group) => group.options.length > 0);
 }
 
-export function blankSlot(form, on, expected) {
-    const pick = expected === null || takesTyped(expected) ? null : slotGroups(form, on, expected)[0]?.options[0];
+export function blankSlot(form, on, expected, passed = []) {
+    if (expected === null || takesTyped(expected)) {
+        return slotFromKey('value', expected);
+    }
+    const options = slotGroups(form, on, expected).flatMap((group) => group.options);
+    const picks = options.filter(({ value }) => !value.startsWith('named:'));
+    const pick = picks.find(({ value }) => !passed.includes(value)) ?? picks[0];
     return slotFromKey(pick?.value ?? 'value', expected);
+}
+
+export function settleFormula(form, on, formula, expected) {
+    formula.args.forEach((arg, index) => {
+        const type = argTypes(form, formula, expected)[index];
+        if (!slotFits(form, on, arg, type)) {
+            formula.args[index] = blankSlot(form, on, type);
+        }
+    });
+}
+
+export function blankFormula(form, on, expected, op, kept = []) {
+    const formula = { op, args: [] };
+    const count = operations[op].parts.filter((part) => typeof part === 'number').length;
+    for (let index = 0; index < count; index++) {
+        const type = argTypes(form, formula, expected)[index] ?? null;
+        const slot = kept[index];
+        formula.args.push(slot && slotFits(form, on, slot, type) ? slot : blankSlot(form, on, type, ['now']));
+    }
+    return formula;
+}
+
+export const operationOptions = (expected, current) =>
+    Object.entries(operations)
+        .filter(
+            ([op, { result }]) =>
+                op === current ||
+                (result
+                    ? typeFits(expected, result)
+                    : op === 'if' || expected === null || !(isList(expected) || isAnyList(expected))),
+        )
+        .map(([value, { label }]) => ({ value, label }));
+
+export function firstFormula(form, on, expected) {
+    const formulas = operationOptions(expected).map(({ value }) => blankFormula(form, on, expected, value));
+    const isFilledIn = (formula) =>
+        argTypes(form, formula, expected).every((type, index) => slotFits(form, on, formula.args[index], type));
+    return { formula: formulas.find(isFilledIn) ?? formulas[0] };
+}
+
+export function canBeNamed(form, slot, expected) {
+    const type = slotType(form, slot);
+    return type !== null && typeFits(expected, type);
 }
 
 export function typeOptions(kind) {

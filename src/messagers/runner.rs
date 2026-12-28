@@ -1,9 +1,10 @@
+use super::games::NamedResult;
 use super::{Action, IncomingMessage, MessagerBinding, Response};
 use crate::audio::dj::segments::Completed;
 use crate::state::Data;
 use anyhow::Context as _;
 use poise::serenity_prelude as serenity;
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::time::{Instant, SystemTime};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
@@ -28,6 +29,7 @@ impl MessagerCommand {
 pub struct MessagerStatus {
     pub active: bool,
     pub state: serde_json::Value,
+    pub named: BTreeMap<String, NamedResult>,
 }
 
 pub struct MessagerHandle {
@@ -88,6 +90,7 @@ impl MessagerRunner {
                 self.status.send_replace(MessagerStatus {
                     active: self.binding.active,
                     state,
+                    named: self.binding.handler.named_results(),
                 });
             }
             Err(e) => tracing::error!("Failed to publish messager state: {e:#}"),

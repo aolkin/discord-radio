@@ -182,7 +182,6 @@
         return new Response(null, { status: 200 });
     };
 
-    // The bot works out every named value. This only knows the ones in the fixtures.
     const namedResults = ({ game }) =>
         Object.fromEntries(
             (game?.named ?? []).map(({ name }) => [

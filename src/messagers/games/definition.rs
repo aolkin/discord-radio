@@ -46,7 +46,6 @@ impl GameDefinition {
             .with_context(|| format!("there is no named value '{name}'"))
     }
 
-    /// The slot's type, or an error when it reads a game value that does not exist.
     pub fn slot_type(&self, slot: &Slot) -> anyhow::Result<Type> {
         match slot {
             Slot::Value(json) => Type::of_typed(json),
@@ -154,9 +153,17 @@ pub struct NamedValue {
     pub formula: Slot,
 }
 
-/// Without this, serde reads a null as a value that was left out.
-fn keep_null<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Json>, D::Error> {
-    Json::deserialize(deserializer).map(Some)
+pub trait Declared {
+    fn name(&self) -> &str;
+
+    fn ty(&self) -> &Type;
+
+    fn typed_start(&self) -> Option<&Json>;
+
+    fn start(&self) -> anyhow::Result<Value> {
+        self.typed_start()
+            .map_or_else(|| Ok(self.ty().blank()), |json| self.ty().parse_typed(json))
+    }
 }
 
 fn find<'a, T: Declared>(declared: &'a [T], name: &str) -> Option<&'a T> {

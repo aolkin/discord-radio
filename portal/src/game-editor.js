@@ -1,22 +1,22 @@
-import { addValue, rejectedNames, removeValue, typeName } from './game-editor-names.js';
+import {
+    addValue,
+    mentionedNamed,
+    nameAllowed,
+    rejectedNames,
+    removeValue,
+    saveAsNamed,
+    typeName,
+    unusedNamed,
+} from './game-editor-names.js';
 import {
     actionFields,
     actionOptions,
     actionTypes,
-    addOption,
-    addValue,
-    argTypes,
     blankAction,
     blankCondition,
-    blankFormula,
     blankGame,
     blankRule,
-    blankValue,
-    canBeNamed,
-    choiceOptions,
     comparisonOptions,
-    firstFormula,
-    formulaDepth,
     gameFromServer,
     gameToServer,
     rightType,
@@ -27,29 +27,26 @@ import {
 } from './game-editor-rules.js';
 import {
     addOption,
+    argTypes,
+    blankFormula,
     blankValue,
+    canBeNamed,
     choiceOptions,
+    firstFormula,
+    formulaDepth,
     isCustomEmoji,
-    mentionedNamed,
-    nameAllowed,
     namedKinds,
     operationOptions,
     operations,
-    rejectedNames,
     removeOption,
     renameOption,
     retypeValue,
-    rightType,
-    saveAsNamed,
-    settleAction,
-    settleCondition,
     settleFormula,
     slotFromKey,
     slotGroups,
     slotKey,
     slotName,
     takesTyped,
-    triggerLabels,
     typedAs,
     typedFits,
     typedInput,
@@ -58,7 +55,6 @@ import {
     typeKey,
     typeOption,
     typeOptions,
-    unusedNamed,
     valueKinds,
 } from './game-editor-types.js';
 import { valueText } from './game-settings.js';
@@ -98,7 +94,6 @@ const formErrors = (form) =>
 const rowKeys = new WeakMap();
 let lastRowKey = 0;
 
-/** The formula as it reads in the editor. A formula in one of its slots is in brackets. */
 const formulaText = ({ formula: { op, args } }) =>
     operations[op].parts.map((part) => (typeof part === 'string' ? part : slotText(args[part]))).join(' ');
 
@@ -197,12 +192,9 @@ const parts = {
         },
     }),
 
-    // slotAt() returns { owner, key, on, expected, typed, label, changed, depth, inside }.
-    // `depth` counts the formulas around the slot, and `inside` is the named value it is part of.
     gameSlot: (slotAt) => ({
         slotAt,
         namedOpen: false,
-        // The name being typed for the slot's formula, or null.
         naming: null,
 
         slot() {
@@ -274,7 +266,6 @@ const parts = {
             this.$nextTick(() => root.querySelector('select').focus());
         },
 
-        // True while the picker has no option for what the slot holds.
         slotUnpicked() {
             const key = this.slotKey();
             return (
@@ -297,7 +288,6 @@ const parts = {
         },
     }),
 
-    // place() returns { formula, on, expected, label, changed, depth, inside }.
     gameFormula: (place) => ({
         place,
 
@@ -340,7 +330,6 @@ const parts = {
         },
     }),
 
-    // conditionAt() returns { condition, on, remove }.
     gameCondition: (conditionAt) => ({
         conditionAt,
 
