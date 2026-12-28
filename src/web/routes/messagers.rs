@@ -1,5 +1,5 @@
 use crate::messagers::games::{RunningGame, StoredValues};
-use crate::messagers::{Messager, MessagerCommand};
+use crate::messagers::{Messager, MessagerCommand, MessagerSelection};
 use crate::state::Data;
 use crate::web::error::{ApiError, WithStatus as _};
 use crate::web::routes::discord::{cached_guild, sendable_channels};
@@ -9,7 +9,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use serde::Deserialize;
 use serenity::model::id::{ChannelId, GuildId};
-use tokio::sync::oneshot;
+use tokio::sync::mpsc;
 
 #[derive(Debug, Deserialize)]
 pub struct BindRequest {
@@ -101,26 +101,36 @@ pub struct UpdateRequest {
 
 pub async fn update_messager(
     State(bot_state): State<Data>,
-    Path((_guild_id, channel_id, name)): Path<(GuildId, ChannelId, String)>,
+    Path((guild_id, channel_id, name)): Path<(GuildId, ChannelId, String)>,
     AxumJson(request): AxumJson<UpdateRequest>,
 ) -> Result<StatusCode, ApiError> {
     let send = |command| {
-        bot_state
-            .update_messager(channel_id, &name, command)
-            .ok_or_else(|| {
-                ApiError::not_found(format!("No game named {name:?} in channel {channel_id}"))
-            })
+        let sent = bot_state.send_messager_command(
+            MessagerSelection {
+                guild_id: Some(guild_id),
+                channel_id: Some(channel_id),
+                name: Some(name.clone()),
+            },
+            command,
+        )?;
+        if sent == 0 {
+            return Err(ApiError::not_found(format!(
+                "No game named {name:?} in channel {channel_id}"
+            )));
+        }
+        Ok(())
     };
     if let Some(config) = request.config {
-        let (reply, result) = oneshot::channel();
-        send(MessagerCommand::Configure(config, reply))??;
+        let (reply, mut result) = mpsc::unbounded_channel();
+        send(MessagerCommand::Configure(config, reply))?;
         result
+            .recv()
             .await
             .context("the messager stopped before it took the config")?
             .status(StatusCode::UNPROCESSABLE_ENTITY)?;
     }
     if let Some(active) = request.active {
-        send(MessagerCommand::Activate(active))??;
+        send(MessagerCommand::Activate(active))?;
     }
     Ok(StatusCode::OK)
 }

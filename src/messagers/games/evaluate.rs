@@ -2,7 +2,7 @@ use super::command::{bot_command, command_fields};
 use super::countdown::countdown;
 use super::definition::{
     Comparison, Condition, Declared as _, GameDefinition, Join, MessageDetail, Rule, RuleAction,
-    Slot, TextPart, TriggerKind, text_parts,
+    Slot, TextPart, Trigger, TriggerKind, text_parts,
 };
 use super::formula::{Formula, Operation};
 use super::value::{StoredValues, Type, Value, comparable, emoji, finite};
@@ -24,14 +24,18 @@ pub enum Event<'a> {
     Message(&'a IncomingMessage),
     Activated,
     Deactivated,
+    Triggered(&'a str),
 }
 
 impl Event<'_> {
-    fn trigger(self) -> TriggerKind {
+    fn sets_off(self, trigger: &Trigger) -> bool {
         match self {
-            Self::Message(_) => TriggerKind::Message,
-            Self::Activated => TriggerKind::Activated,
-            Self::Deactivated => TriggerKind::Deactivated,
+            Self::Message(_) => trigger.on == TriggerKind::Message,
+            Self::Activated => trigger.on == TriggerKind::Activated,
+            Self::Deactivated => trigger.on == TriggerKind::Deactivated,
+            Self::Triggered(name) => {
+                trigger.on == TriggerKind::Triggered && trigger.trigger.as_deref() == Some(name)
+            }
         }
     }
 }
@@ -49,19 +53,16 @@ pub fn evaluate(
     event: Event<'_>,
     now: DateTime<Utc>,
 ) -> Outcome {
-    let on = event.trigger();
     let mut outcome = Outcome {
         vars: vars.clone(),
         responses: Vec::new(),
         errors: Vec::new(),
     };
     let mut run = RuleRun::new(game, settings, vars, event, now);
-    let rules = game
-        .triggers
-        .iter()
-        .find(|trigger| trigger.on == on)
-        .map_or(&[][..], |trigger| &trigger.rules);
-    for (index, rule) in rules.iter().enumerate() {
+    let Some(trigger) = game.triggers.iter().find(|t| event.sets_off(t)) else {
+        return outcome;
+    };
+    for (index, rule) in trigger.rules.iter().enumerate() {
         let holds = run.rule_holds(rule);
         if holds {
             match run.act_all(&rule.actions) {
@@ -72,7 +73,7 @@ pub fn evaluate(
                 Err(e) => run.errors.push(e),
             }
         }
-        let place = || format!("{on}, rule {}", index + 1);
+        let place = || format!("{trigger}, rule {}", index + 1);
         let errors = run.errors.drain(..).map(|e| e.context(place()));
         outcome.errors.extend(errors);
         if holds {

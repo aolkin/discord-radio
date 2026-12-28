@@ -25,6 +25,10 @@ pub trait Messager: Send + Sync + Debug {
     fn activated(&mut self, _active: bool) -> Vec<Response> {
         Vec::new()
     }
+
+    fn triggered(&mut self, _trigger: &str) -> Vec<Response> {
+        Vec::new()
+    }
 }
 #[derive(Debug, Clone)]
 pub struct IncomingMessage {
@@ -137,13 +141,12 @@ impl MessagerBinding {
         }
     }
 
-    pub fn activate(&mut self, active: bool) -> VecDeque<(MessageId, Action)> {
+    pub fn activate(&mut self, active: bool) -> Vec<Response> {
         if self.active == active {
-            return VecDeque::new();
+            return Vec::new();
         }
         self.active = active;
-        let responses = self.handler.activated(active);
-        self.extract_ready(MessageId::new(1), responses)
+        self.handler.activated(active)
     }
 
     pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {
@@ -157,9 +160,10 @@ impl MessagerBinding {
 
     pub fn extract_ready(
         &mut self,
-        target: MessageId,
+        target: Option<MessageId>,
         responses: Vec<Response>,
     ) -> VecDeque<(MessageId, Action)> {
+        let target = target.unwrap_or(MessageId::new(1));
         let mut ready = VecDeque::new();
         for response in responses {
             if response.delay.is_zero() {
@@ -173,6 +177,23 @@ impl MessagerBinding {
             }
         }
         ready
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct MessagerSelection {
+    #[serde(skip)]
+    pub guild_id: Option<GuildId>,
+    pub channel_id: Option<ChannelId>,
+    pub name: Option<String>,
+}
+
+impl MessagerSelection {
+    pub fn channel(channel_id: ChannelId) -> Self {
+        Self {
+            channel_id: Some(channel_id),
+            ..Self::default()
+        }
     }
 }
 

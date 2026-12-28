@@ -3,6 +3,7 @@ use crate::audio::dj::manager::{
     SignalPresetRequest, TrackRequest, TtsMessageRequest,
 };
 use crate::audio::dj::state_machine::ChannelStatus;
+use crate::messagers::{MessagerCommand, MessagerSelection};
 use crate::state::Data;
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
@@ -15,6 +16,7 @@ pub enum BotCommand {
     Dj(DjBotCommand),
     SendMessage(SendMessageRequest),
     VoiceChannel(VoiceChannelRequest),
+    TriggerMessager(TriggerMessagerRequest),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -26,6 +28,13 @@ pub struct SendMessageRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VoiceChannelRequest {
     pub channel_id: Option<ChannelId>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TriggerMessagerRequest {
+    #[serde(flatten)]
+    pub selection: MessagerSelection,
+    pub trigger: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, strum::IntoStaticStr)]
@@ -56,6 +65,16 @@ impl std::fmt::Display for BotCommand {
                 Some(channel_id) => write!(f, "join voice channel {channel_id}"),
                 None => write!(f, "leave voice"),
             },
+            Self::TriggerMessager(request) => {
+                write!(f, "send trigger {:?} to every game", request.trigger)?;
+                if let Some(name) = &request.selection.name {
+                    write!(f, " named {name:?}")?;
+                }
+                if let Some(channel_id) = request.selection.channel_id {
+                    write!(f, " in channel {channel_id}")?;
+                }
+                Ok(())
+            }
         }
     }
 }
@@ -94,6 +113,16 @@ impl BotCommand {
                     Ok(())
                 }
             },
+            Self::TriggerMessager(request) => {
+                bot_state.send_messager_command(
+                    MessagerSelection {
+                        guild_id: Some(guild_id),
+                        ..request.selection.clone()
+                    },
+                    MessagerCommand::Trigger(request.trigger.clone()),
+                )?;
+                Ok(())
+            }
         }
     }
 }

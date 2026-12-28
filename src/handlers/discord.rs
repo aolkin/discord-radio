@@ -1,4 +1,4 @@
-use crate::messagers::{IncomingMessage, Mention, RepliedTo};
+use crate::messagers::{IncomingMessage, Mention, MessagerCommand, MessagerSelection, RepliedTo};
 use crate::state::{Data, MessageActivity, MessageRole};
 use poise::serenity_prelude as serenity;
 
@@ -203,9 +203,9 @@ impl serenity::EventHandler for Handler {
             .member
             .as_ref()
             .map_or_else(Vec::new, |member| member.roles.clone());
-        if let Err(e) = self.data.send_to_messagers(
-            msg.channel_id,
-            IncomingMessage {
+        if let Err(e) = self.data.send_messager_command(
+            MessagerSelection::channel(msg.channel_id),
+            MessagerCommand::Message(IncomingMessage {
                 message_id: msg.id,
                 author_id: msg.author.id,
                 author_roles,
@@ -213,7 +213,7 @@ impl serenity::EventHandler for Handler {
                 content,
                 mentions,
                 replied_to,
-            },
+            }),
         ) {
             tracing::error!("Failed to dispatch a message to messagers: {e:#}");
         }
