@@ -110,6 +110,8 @@ impl serenity::EventHandler for Handler {
         if let Err(e) = crate::startup::restore_messagers(self.data).await {
             tracing::error!("Failed to restore messagers: {e:#}");
         }
+
+        let _ = self.data.restored.set(());
     }
 
     async fn message(&self, ctx: serenity::Context, msg: serenity::Message) {
