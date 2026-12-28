@@ -39,7 +39,9 @@ impl Event {
             Self::Message(_) => trigger.on == TriggerKind::Message,
             Self::Activated => trigger.on == TriggerKind::Activated,
             Self::Deactivated => trigger.on == TriggerKind::Deactivated,
-            Self::Timer(name) => trigger.is_for_timer(name),
+            Self::Triggered(name) => {
+                trigger.on == TriggerKind::Triggered && trigger.trigger.as_ref() == Some(name)
+            }
             Self::SettingChanged(_) => trigger.on == TriggerKind::SettingsChanged,
         }
     }

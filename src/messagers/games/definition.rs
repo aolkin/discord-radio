@@ -201,12 +201,6 @@ pub struct Trigger {
     pub rules: Vec<Rule>,
 }
 
-impl Trigger {
-    pub fn is_for_timer(&self, timer: &str) -> bool {
-        self.on == TriggerKind::Timer && self.timer.as_deref() == Some(timer)
-    }
-}
-
 impl Display for Trigger {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self.on {

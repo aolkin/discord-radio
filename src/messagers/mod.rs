@@ -176,42 +176,6 @@ impl MessagerBinding {
         responses
     }
 
-    pub fn update_game(&mut self, game: Arc<GameDefinition>) -> anyhow::Result<()> {
-        self.handler.update_game(Arc::clone(&game))?;
-        self.pending.retain(|pending| match &pending.action {
-            Action::TimerFinished(timer) => game.triggers.iter().any(|t| t.is_for_timer(timer)),
-            _ => true,
-        });
-        Ok(())
-    }
-
-    pub fn start_timer(&mut self, timer: String, length: Duration) {
-        self.cancel_timer(&timer);
-        self.pending.push(PendingAction {
-            deadline: SystemTime::now() + length.max(MIN_PAUSE),
-            target: MessageId::new(1),
-            action: Action::TimerFinished(timer),
-        });
-    }
-
-    pub fn cancel_timer(&mut self, timer: &str) {
-        self.pending.retain(
-            |pending| !matches!(&pending.action, Action::TimerFinished(name) if name == timer),
-        );
-    }
-
-    pub fn finish_timer(
-        &mut self,
-        target: MessageId,
-        timer: &str,
-    ) -> VecDeque<(MessageId, Action)> {
-        if !self.active {
-            return VecDeque::new();
-        }
-        let responses = self.handler.timer_finished(timer);
-        self.extract_ready(target, responses)
-    }
-
     pub fn get_ready_actions(&mut self) -> VecDeque<(MessageId, Action)> {
         let now = SystemTime::now();
         self.pending.sort_by_key(|pending| pending.deadline);

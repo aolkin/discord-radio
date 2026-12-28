@@ -203,7 +203,7 @@ fn update_game(data: Data, binding: &mut MessagerBinding) {
     let games = &data.games;
     let game = binding.handler.game_name().and_then(|name| games.get(name));
     if let Some(game) = game
-        && let Err(e) = binding.update_game(game)
+        && let Err(e) = binding.handler.update_game(game)
     {
         tracing::error!("Failed to update the rules of a running game: {e:#}");
     }
