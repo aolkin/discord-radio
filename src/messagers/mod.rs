@@ -70,8 +70,6 @@ impl Response {
 
 const MAX_DELAY_DAYS: u64 = 365;
 
-/// The shortest a timer runs, and the shortest wait before a game that was turned on or off
-/// turns a game on or off. Without it, games that set themselves off again keep the bot busy.
 const MIN_PAUSE: Duration = Duration::from_secs(1);
 
 pub fn delay_from_secs(seconds: f64) -> anyhow::Result<Duration> {

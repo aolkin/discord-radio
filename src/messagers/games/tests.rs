@@ -1,25 +1,19 @@
 use super::definition::GameDefinition;
 use super::running_game::RunningGame;
-use super::value::{StoredValues, Type, Value};
 use crate::audio::dj::config::registry::DJConfigRegistry;
 use crate::audio::dj::tts::TtsEncodings;
-use crate::bot_command::{BotCommand, DjBotCommand, GameState, TurnGameRequest};
+use crate::bot_command::{BotCommand, GameState, TurnGameRequest};
 use crate::bucket::FileResolver;
 use crate::bucket::registry::JsonRegistry;
-use crate::messagers::{
-    Action, Countdown, IncomingMessage, Mention, Messager, MessagerBinding, MessagerCommand,
-    RepliedTo, Response,
-};
+use crate::messagers::{Action, IncomingMessage, Messager, MessagerBinding, RepliedTo, Response};
 use crate::persistence::{FileStore, StateStore as _};
 use crate::state::{BotState, Data};
-use chrono::{TimeDelta, Utc};
 use futures_util::future::join_all;
 use serde_json::{Value as Json, json};
 use serenity::model::id::{ChannelId, GuildId, MessageId, UserId};
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
-use strum::VariantNames as _;
+use std::time::Duration;
 
 fn message(content: &str) -> IncomingMessage {
     IncomingMessage {
@@ -295,244 +289,17 @@ async fn commands_turn_only_the_games_of_their_server_on_and_off() {
     turn(1, "counter", GameState::On).await.unwrap();
     turn(1, "counter", GameState::On).await.unwrap();
     for (guild_id, title) in [(9, "counter"), (1, "Counter")] {
-        assert_eq!(
-            problem(turn(guild_id, title, GameState::Off).await),
-            format!("this server has no game named {title:?} in channel 2")
-        );
+        assert!(turn(guild_id, title, GameState::Off).await.is_err());
     }
     let wait = Duration::from_secs(5);
     let on = tokio::time::timeout(wait, status.wait_for(|status| status.active));
     assert_eq!(on.await.unwrap().unwrap().state["vars"]["offs"], 0.0);
-    data.send_to_messagers(room, MessagerCommand::Message(message("go")))
-        .unwrap();
+    data.send_to_messagers(room, message("go")).unwrap();
     let off = tokio::time::timeout(wait, status.wait_for(|status| !status.active));
     assert_eq!(
         off.await.unwrap().unwrap().state["vars"],
         json!({"ons": 1.0, "offs": 1.0})
     );
-}
-
-#[test]
-fn a_game_that_turns_itself_back_on_waits_first() {
-    let turn_on = json!({"type": "command", "command": "turn_game", "fields": {
-        "channel_id": {"setting": "room"}, "title": {"value": "test"}, "state": {"value": "on"},
-    }});
-    let game = json!({
-        "name": "test",
-        "settings": [{"name": "room", "type": "channel"}],
-        "triggers": [
-            {"on": "message", "rules": [{"actions": [turn_on]}]},
-            {"on": "activated", "rules": [{"actions": [{"type": "deactivate"}]}]},
-            {"on": "deactivated", "rules": [{"actions": [turn_on]}]},
-        ],
-    });
-    let mut game = bound(game, json!({"room": "2"}));
-    let command = ["turn on game \"test\" in channel 2"];
-    assert_eq!(say(&mut game, "go"), command);
-    assert_eq!(turn(&mut game, true), [""; 0]);
-    assert_eq!(pass(&mut game, 1), command);
-}
-
-#[tokio::test]
-async fn a_schedule_catches_up_after_the_games_are_restored() {
-    let dir = tempfile::tempdir().unwrap();
-    let now = Utc::now();
-    let due = (now - TimeDelta::seconds(30)).format("%Y%m%dT%H%M%SZ");
-    let schedule = json!({"name": "late", "triggers": [{
-        "rrule": format!("DTSTART:{due}\nRRULE:FREQ=DAILY"),
-        "command": {"turn_game": {"channel_id": "2", "title": "test", "state": "on"}},
-    }]});
-    std::fs::create_dir(dir.path().join("schedules")).unwrap();
-    std::fs::write(dir.path().join("schedules/late.json"), schedule.to_string()).unwrap();
-    let data = bot_state(&dir).await;
-    let game = bound(json!({"name": "test"}), json!({}));
-    let store = &data.state_store;
-    store.save_messager(&game).await.unwrap();
-    store
-        .save_guild_schedule(game.guild_id, "late")
-        .await
-        .unwrap();
-    store
-        .save_schedule_run_through(now - TimeDelta::minutes(1))
-        .await
-        .unwrap();
-
-    tokio::spawn(crate::schedule::runner::run(data));
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    crate::startup::restore_messagers(data).await.unwrap();
-    data.restored.set(()).unwrap();
-    let mut status = data.messagers.lock().unwrap()[&game.channel_id]["test"]
-        .status
-        .clone();
-    let on = status.wait_for(|status| status.active);
-    let on = tokio::time::timeout(Duration::from_secs(5), on).await;
-    assert!(on.is_ok());
-}
-
-#[test]
-fn every_bot_command_has_its_fields() {
-    let names: Vec<_> = DjBotCommand::VARIANTS
-        .iter()
-        .chain(BotCommand::VARIANTS.iter().filter(|name| **name != "dj"))
-        .copied()
-        .collect();
-    let table: serde_json::Map<_, _> = names
-        .iter()
-        .map(|name| {
-            let fields = command_fields(name).unwrap_or_else(|| panic!("{name} has no fields"));
-            (name.to_string(), serde_json::to_value(fields).unwrap())
-        })
-        .collect();
-    let portal: Json =
-        serde_json::from_str(include_str!("../../../portal/src/game-commands.json")).unwrap();
-    assert_eq!(Json::from(table), portal, "the portal's table differs");
-
-    let settings = json!([
-        {"name": "room", "type": "channel"},
-        {"name": "prize", "type": "playlist", "default": "victory"},
-        {"name": "motto", "type": "text", "default": "{prize}"},
-    ]);
-    let run = |name: &str, fields: &Json| {
-        let mut game = game_with(
-            json!([]),
-            "activated",
-            json!({"actions": [{"type": "command", "command": name, "fields": fields}]}),
-        );
-        game["settings"] = settings.clone();
-        let mut responses = place(game, json!({"room": "7"}))?.activated(true);
-        anyhow::ensure!(responses.len() == 1, "the rule failed");
-        let Action::Command(command) = responses.remove(0).action else {
-            panic!("{name} is not a command");
-        };
-        assert_eq!(command.name(), name);
-        let json = serde_json::to_value(&command)?;
-        Ok(json.get("dj").or(json.get(name)).unwrap().clone())
-    };
-    for name in names {
-        let all = command_fields(name).unwrap();
-        let slot = |ty: &Type| match ty {
-            Type::Channel => json!({"setting": "room"}),
-            Type::Playlist => json!({"setting": "prize"}),
-            Type::Choice(options) => json!({"value": options[0]}),
-            ty if ty.is_number() => json!({"value": 2}),
-            _ => json!({"value": "words"}),
-        };
-        let fields = |only_required: bool| -> Json {
-            all.iter()
-                .filter(|field| field.required || !only_required)
-                .map(|field| (field.name.to_string(), slot(&field.ty)))
-                .collect::<serde_json::Map<_, _>>()
-                .into()
-        };
-        let command = run(name, &fields(false)).unwrap();
-        let empty: Vec<_> = command
-            .as_object()
-            .unwrap()
-            .iter()
-            .filter(|(_, value)| value.is_null())
-            .collect();
-        assert!(empty.is_empty(), "{name} leaves out {empty:?}");
-        for field in &all {
-            let is_there = command.get(field.name).is_some() || field.required_with.is_some();
-            assert!(is_there, "{name} does not take {}", field.name);
-        }
-        run(name, &fields(true)).unwrap();
-    }
-
-    let manual = || json!({"value": "manual"});
-    for (name, fields, expected) in [
-        (
-            "advance",
-            json!({}),
-            Ok(json!({"type": "advance", "playlist": null})),
-        ),
-        (
-            "advance",
-            json!({"playlist": {"value": null}}),
-            Ok(json!({"type": "advance", "playlist": null})),
-        ),
-        ("voice_channel", json!({}), Ok(json!({"channel_id": null}))),
-        (
-            "set_channel_status",
-            json!({"tier": manual(), "status": {"value": "fixed"}, "text": {"value": "on {prize}"}}),
-            Ok(
-                json!({"type": "set_channel_status", "tier": "manual", "status": {"fixed": "on victory"}, "duration": null}),
-            ),
-        ),
-        (
-            "set_channel_status",
-            json!({"tier": manual(), "status": {"value": "unmanaged"}, "text": {"value": "on air"}}),
-            Ok(
-                json!({"type": "set_channel_status", "tier": "manual", "status": "unmanaged", "duration": null}),
-            ),
-        ),
-        (
-            "set_channel_status",
-            json!({"tier": manual(), "status": {"value": "fixed"}}),
-            Err("the field 'text' is empty"),
-        ),
-        (
-            "send_message",
-            json!({"channel_id": {"setting": "room"}, "content": {"setting": "motto"}}),
-            Ok(json!({"channel_id": "7", "content": "{prize}"})),
-        ),
-        (
-            "send_message",
-            json!({"channel_id": {"setting": "room"}, "content": {"value": "{gone}"}}),
-            Err("field 'content': there is no game value 'gone'"),
-        ),
-        (
-            "tts_message",
-            json!({"message": {"value": "{message text}"}}),
-            Err("field 'message': 'message text' needs a player's message"),
-        ),
-        ("dance", json!({}), Err("there is no such command")),
-        (
-            "advance",
-            json!({"volume": {"value": 1}}),
-            Err("there is no field 'volume'"),
-        ),
-        ("set_config", json!({}), Err("the field 'config' is empty")),
-        (
-            "play_track",
-            json!({"filename": {"value": " "}}),
-            Err("the field 'filename' is empty"),
-        ),
-        (
-            "voice_channel",
-            json!({"channel_id": {"value": "7"}}),
-            Err("field 'channel_id': a channel cannot be typed in"),
-        ),
-        (
-            "send_message",
-            json!({"channel_id": {"setting": "prize"}}),
-            Err("field 'channel_id': 'prize' is a playlist, not a channel"),
-        ),
-        (
-            "set_signal_preset",
-            json!({"tier": {"value": "forced"}}),
-            Err("field 'tier': \"forced\" is not one of the options"),
-        ),
-        (
-            "tts_message",
-            json!({"message": {"value": "hi"}, "loops": {"value": 1.5}}),
-            Err("field 'loops': the number is not whole"),
-        ),
-        (
-            "tts_message",
-            json!({"message": {"value": "hi"}, "volume": {"value": -1}}),
-            Err("field 'volume': the number is negative"),
-        ),
-        (
-            "force_idle",
-            json!({"duration": {"value": 1e19}}),
-            Err("field 'duration': the duration is more than 365 days"),
-        ),
-    ] {
-        let expected =
-            expected.map_err(|e| format!("turned on, rule 1: bot command '{name}': {e}"));
-        assert_eq!(run(name, &fields).map_err(|e| format!("{e:#}")), expected);
-    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

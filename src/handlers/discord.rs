@@ -111,7 +111,6 @@ impl serenity::EventHandler for Handler {
             tracing::error!("Failed to restore messagers: {e:#}");
         }
 
-        // Discord sends another ready event when the bot has to start a new session.
         let _ = self.data.restored.set(());
     }
 

@@ -110,7 +110,6 @@ pub struct BotState {
     pub cache: OnceLock<Arc<serenity::cache::Cache>>,
     pub schedule_choices: ScheduleChoices,
     pub messagers: StdMutex<HashMap<ChannelId, BTreeMap<String, MessagerHandle>>>,
-    /// Set once playback, voice channels and messagers are restored after a start.
     pub restored: SetOnce<()>,
 }
 
