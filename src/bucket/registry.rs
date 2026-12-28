@@ -75,7 +75,7 @@ impl<T: RegistryEntry> JsonRegistry<T> {
             entries.insert(entry.name().to_string(), Arc::new(entry));
         }
 
-        entries.extend(Self::load_stored(&path, &file_resolver, &defaults).await);
+        entries.extend(Self::load_stored(path, &file_resolver, &defaults).await);
 
         if entries.is_empty() {
             tracing::warn!("No {}s loaded", T::KIND);
@@ -121,7 +121,7 @@ impl<T: RegistryEntry> JsonRegistry<T> {
     }
 
     pub async fn reload(&self) {
-        let loaded = Self::load_stored(&self.path, &self.file_resolver, &self.defaults).await;
+        let loaded = Self::load_stored(self.path, &self.file_resolver, &self.defaults).await;
         for (name, entry) in loaded {
             self.publish(&name, entry);
         }
